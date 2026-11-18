@@ -1,0 +1,567 @@
+/* =========================================================
+   ARCANUM — protótipo de jogo de cartas (navegador)
+   ========================================================= */
+const $  = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const rnd = a => a[Math.floor(Math.random() * a.length)];
+const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const esc = s => String(s).replace(/[&<>"]/g, m => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;' }[m]));
+const CARD = Object.fromEntries(CARDS.map(c => [c.id, c]));
+const appEl = document.getElementById('app');
+
+/* ---------------- estado salvo ---------------- */
+const SAVE_KEY = 'arcanum-proto-v1';
+function defState() {
+  return { collection:{}, level:1, exp:0, hourglass:24, stamina:2, staminaTs:Date.now(), wonder:5,
+    stats:{ packs:0, wins:0, battles:0, wonder:0 }, claimed:{}, progress:{}, deck:'psiquico',
+    seenNews:false, giftDay:'', name:'Aventureiro', started:false };
+}
+let S;
+try { S = Object.assign(defState(), JSON.parse(localStorage.getItem(SAVE_KEY) || '{}')); } catch (e) { S = defState(); }
+function save() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(S)); } catch (e) {} }
+if (!S.started) { buildDeck('psiquico').forEach(id => S.collection[id] = Math.min(2, (S.collection[id] || 0) + 1)); S.started = true; save(); }
+
+const owned = id => S.collection[id] || 0;
+const addCard = id => { S.collection[id] = owned(id) + 1; };
+const uniqueCount = () => Object.values(S.collection).filter(n => n > 0).length;
+const totalCount = () => Object.values(S.collection).reduce((a, b) => a + b, 0);
+const statVal = k => k === 'unique' ? uniqueCount() : (S.stats[k] || 0);
+function gainExp(n) { S.exp += n; while (S.exp >= 100) { S.exp -= 100; S.level++; toast(`Subiu para o Nv. ${S.level}!`); } }
+
+const PACK_CD = 12 * 3600e3;
+function tickStamina() {
+  if (S.stamina >= 2) { S.staminaTs = Date.now(); return; }
+  while (S.stamina < 2 && Date.now() - S.staminaTs >= PACK_CD) { S.stamina++; S.staminaTs += PACK_CD; }
+  if (S.stamina >= 2) S.staminaTs = Date.now();
+  save();
+}
+function staminaLeft() {
+  if (S.stamina >= 2) return 'Cheio';
+  const ms = PACK_CD - (Date.now() - S.staminaTs);
+  return `${Math.floor(ms / 3600e3)} h ${Math.floor(ms % 3600e3 / 60e3)} m`;
+}
+
+/* ---------------- ícones ---------------- */
+const ICONS = {
+  home:'<path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/>',
+  cards:'<rect x="5" y="3" width="14" height="18" rx="2"/><rect x="8" y="6" width="8" height="7" rx="1"/>',
+  social:'<circle cx="8" cy="8" r="3"/><circle cx="16" cy="8" r="3"/><path d="M3 20c0-3 2-5 5-5s5 2 5 5M11 20c0-3 2-5 5-5s5 2 5 5"/>',
+  battle:'<path d="M12 2l2 5 5-2-2 5 5 2-5 2 2 5-5-2-2 5-2-5-5 2 2-5-5-2 5-2-2-5 5 2z"/>',
+  menu:'<path d="M4 7h16M4 12h16M4 17h16"/>',
+  mail:'<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/>',
+  gift:'<rect x="3" y="9" width="18" height="12" rx="1"/><path d="M3 13h18M12 9v12M12 9c-2-4-6-4-6-1s6 1 6 1zm0 0c2-4 6-4 6-1s-6 1-6 1z"/>',
+  ticket:'<path d="M3 7h18v3a2 2 0 0 0 0 4v3H3v-3a2 2 0 0 0 0-4z"/><path d="M14 7v10" stroke-dasharray="2 2"/>',
+  help:'<circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .8-1 1.5V14M12 17.5v.01"/>',
+  back:'<path d="M9 14l-5-5 5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/>',
+  close:'<path d="M6 6l12 12M18 6L6 18"/>',
+  search:'<circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/>',
+  hourglass:'<path d="M6 3h12M6 21h12M7 3c0 5 5 6 5 9s-5 4-5 9M17 3c0 5-5 6-5 9s5 4 5 9"/>',
+  lock:'<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
+  chev:'<path d="M9 6l6 6-6 6"/>',
+  ff:'<path d="M4 6l7 6-7 6zM13 6l7 6-7 6z"/>',
+  bag:'<path d="M5 8h14l-1 13H6zM9 8V6a3 3 0 0 1 6 0v2"/>',
+  grid:'<rect x="4" y="4" width="7" height="7" rx="1"/><rect x="13" y="4" width="7" height="7" rx="1"/><rect x="4" y="13" width="7" height="7" rx="1"/><rect x="13" y="13" width="7" height="7" rx="1"/>',
+  check:'<path d="M5 12l5 5 9-10"/>',
+  list:'<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M8 9l2 2 4-4M8 15h8"/>',
+  trade:'<path d="M7 7h12l-3-3M17 17H5l3 3"/>',
+  box:'<path d="M3 8l9-5 9 5v8l-9 5-9-5zM3 8l9 5 9-5M12 13v8"/>',
+  star:'<path d="M12 3l2.6 5.6 6 .6-4.5 4 1.3 6L12 16l-5.4 3.2 1.3-6-4.5-4 6-.6z"/>',
+  binder:'<rect x="6" y="3" width="13" height="18" rx="2"/><path d="M3 6v13a2 2 0 0 0 2 2M9 8h7"/>',
+  sword:'<path d="M14 4h6v6L9 21l-6-6zM5 13l6 6"/>',
+  people:'<circle cx="9" cy="8" r="3.5"/><path d="M2 20c0-4 3-6 7-6s7 2 7 6M16 4.5a3.5 3.5 0 0 1 0 7M18 14c2 .5 4 2 4 6"/>',
+  frame:'<rect x="3" y="4" width="18" height="16" rx="2"/><rect x="7" y="8" width="5" height="7" rx="1"/><rect x="13" y="8" width="5" height="7" rx="1"/>',
+  user:'<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-7 8-7s8 3 8 7"/>',
+  reset:'<path d="M4 4v6h6"/><path d="M5 15a8 8 0 1 0 2-8L4 10"/>',
+  info:'<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.01"/>',
+  bolt:'<path d="M13 2L4 14h7l-1 8 9-12h-7z"/>',
+};
+const icon = (n, cls = '') => `<svg class="i ${cls}" viewBox="0 0 24 24">${ICONS[n] || ''}</svg>`;
+const AVATAR = `<svg viewBox="0 0 64 64" width="100%" height="100%"><rect width="64" height="64" fill="#dfe8f5"/><path d="M14 64c0-14 8-22 18-22s18 8 18 22z" fill="#3d4b63"/><circle cx="32" cy="28" r="13" fill="#f3c9a8"/><path d="M18 26c0-10 7-16 15-16 9 0 14 7 13 16-3-4-8-6-14-6-6 0-11 2-14 6z" fill="#e8742a"/></svg>`;
+
+/* ---------------- render de cartas ---------------- */
+function typeIcon(t, cls = '') {
+  const T = TYPES[t]; if (!T) return '';
+  return `<i class="ti ${cls} ${t === 'neutro' ? 'tn' : ''}" style="--tc:${T.c}" title="${T.n}"><svg viewBox="0 0 24 24"><path fill-rule="evenodd" d="${T.p}"/></svg></i>`;
+}
+const costHTML = cost => cost.map(t => typeIcon(t)).join('');
+function rarityHTML(r) {
+  if (!r) return '';
+  if (r <= 4) return `<span class="rar d">${'◆'.repeat(r)}</span>`;
+  if (r <= 6) return `<span class="rar s">${'★'.repeat(r - 4)}</span>`;
+  return '<span class="rar c">♛</span>';
+}
+function cardHTML(c, extra = '') {
+  if (!c) return '';
+  const cls = `card ${c.ex ? 'ex' : ''} ${extra}`;
+  const style = `--tc:${c.type ? TYPES[c.type].c : '#c8ccd3'}`;
+  if (c.img) return `<div class="${cls}" style="${style}"><img class="cimg" src="${c.img}" alt="${esc(c.name)}" draggable="false"></div>`;
+  let body;
+  if (c.kind === 'criatura') {
+    body = `<div class="ch"><span class="cst">${['BÁSICO','ESTÁGIO 1','ESTÁGIO 2'][c.stage]}</span><b class="cn">${esc(c.name)}${c.ex ? ' <em>ex</em>' : ''}</b><span class="chp"><small>PV</small>${c.hp}</span>${typeIcon(c.type)}</div>
+      <div class="cev">${c.stage ? 'Evolui de ' + esc(CARD[c.evolvesFrom].name) : '&nbsp;'}</div>
+      <div class="cart"></div>
+      <div class="catks">${c.attacks.map(a => `<div class="ca"><span class="cc">${costHTML(a.cost)}</span><b>${esc(a.name)}</b><span class="cd">${a.dmg || ''}</span></div>${a.text ? `<div class="ct">${esc(a.text)}</div>` : ''}`).join('')}</div>
+      <div class="cf"><span>Fraqueza ${typeIcon(c.weak)}+20</span><span>Recuo ${costHTML(Array(c.retreat).fill('neutro'))}</span></div>`;
+  } else {
+    body = `<div class="ch"><span class="cst">${c.kind === 'apoiador' ? 'APOIADOR' : 'ITEM'}</span><b class="cn">${esc(c.name)}</b><span class="ctr">TREINADOR</span></div>
+      <div class="cart"></div><div class="ctext">${esc(c.text)}</div>
+      ${c.kind === 'apoiador' ? '<div class="cnote">Você só pode jogar 1 carta de Apoiador por turno.</div>' : ''}`;
+  }
+  return `<div class="${cls}" style="${style}"><div class="cface">${body}<div class="crar">${rarityHTML(c.rarity)}</div></div></div>`;
+}
+function packHTML(p, cls = '') {
+  return `<div class="pack ${cls}" style="--c1:${p.c1};--c2:${p.c2};--c3:${p.c3}"><div class="pk">
+    <div class="pk-top"><span class="pk-logo">ARCANUM</span><span class="pk-code">${p.code}</span></div>
+    <div class="pk-band"></div>
+    <div class="pk-art"><div class="pk-swirl"></div><div class="pk-card">${typeIcon(p.type)}</div></div>
+    <div class="pk-name">${p.lines.join('<br>')}</div><div class="pk-sub">${esc(p.mascot)}</div><div class="pk-shine"></div>
+  </div></div>`;
+}
+const logoHTML = () => `<div class="logo"><div class="logo-word">ARCANUM</div><div class="logo-ribbon">CARTAS DE AVENTURA</div><div class="logo-sub">Grimório</div></div>`;
+const counterHTML = () => `<div class="counter"><div class="hg">${icon('ticket')} ${S.stamina}/2</div><div class="hg">${icon('hourglass')} ${S.hourglass}</div></div>`;
+
+/* ---------------- infraestrutura de UI ---------------- */
+let current = null, currentParams = {};
+const NAV = [['home','home'],['collection','cards'],['social','social'],['battle','battle'],['menu','menu']];
+function renderNav(tab) {
+  $('#nav').innerHTML = NAV.map(([s, ic]) => `<button class="nav-btn ${tab === s ? 'on' : ''}" data-act="go" data-to="${s}">${icon(ic)}${s === 'battle' && !S.stats.battles ? '<span class="dot"></span>' : ''}</button>`).join('');
+}
+function go(name, params = {}) {
+  const scr = SCREENS[name]; if (!scr) return;
+  closeModal();
+  current = name; currentParams = params;
+  appEl.classList.toggle('nonav', !!scr.nonav);
+  const el = $('#screen'); el.scrollTop = 0;
+  el.innerHTML = scr.render(params);
+  if (!scr.nonav) renderNav(scr.tab || name);
+  scr.bind && scr.bind(el, params);
+}
+const rerender = () => { const y = $('#screen').scrollTop; go(current, currentParams); $('#screen').scrollTop = y; };
+
+function modal(html, cls = '') {
+  const o = $('#overlay');
+  o.innerHTML = `<div class="ov-bg" data-act="closeModal"></div><div class="ov-box ${cls}">${html}</div>`;
+  o.classList.add('show');
+}
+function closeModal() { const o = $('#overlay'); o.classList.remove('show'); o.innerHTML = ''; }
+let toastT;
+function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), 2200); }
+
+function zoomCard(id, info = '') {
+  const c = CARD[id];
+  modal(`<div class="zoom" data-act="closeModal">${cardHTML(c, 'foil')}<div class="zoom-info">${info || (c.type ? TYPES[c.type].n + ' · ' : '') + 'Você tem ' + owned(id)}</div></div>`, 'clear');
+}
+
+/* ---------------- pacotes ---------------- */
+function rollRarity(slot) {
+  const r = Math.random() * 100;
+  if (slot < 3) return 1;
+  if (slot === 3) return r < 70 ? 1 : r < 92 ? 2 : 3;
+  return r < 55 ? 2 : r < 86 ? 3 : 4;
+}
+function rollPack(packId) {
+  const res = [];
+  for (let i = 0; i < 5; i++) {
+    const r = rollRarity(i);
+    let pool = CARDS.filter(c => c.rarity === r && (c.pack === packId || c.pack === 'todos'));
+    if (!pool.length) pool = CARDS.filter(c => c.rarity === r);
+    res.push(rnd(pool).id);
+  }
+  return res;
+}
+function consumePack() {
+  tickStamina();
+  if (S.stamina > 0) { if (S.stamina === 2) S.staminaTs = Date.now(); S.stamina--; return 'Energia de pacote usada'; }
+  if (S.hourglass >= 12) { S.hourglass -= 12; return '12 Ampulhetas usadas'; }
+  return 'Protótipo: pacote liberado gratuitamente';
+}
+
+/* ---------------- missões ---------------- */
+const missionReady = m => !S.claimed[m.id] && statVal(m.stat) >= m.goal;
+const anyMissionReady = () => MISSIONS.some(missionReady);
+function claimMission(m) {
+  if (!missionReady(m)) return '';
+  S.claimed[m.id] = true;
+  if (m.reward.hourglass) S.hourglass += m.reward.hourglass;
+  if (m.reward.exp) gainExp(m.reward.exp);
+  return m.reward.hourglass ? `+${m.reward.hourglass} Ampulhetas` : `+${m.reward.exp} EXP`;
+}
+
+/* ---------------- revelação de cartas ---------------- */
+let REV = null;
+function startReveal(el, packIdx, ids, news) {
+  REV = { el, packIdx, ids, news, k: 0 };
+  el.innerHTML = `<div class="rv-scr"><div class="rv-stack" data-act="rvNext">${ids.map((id, j) => `
+      <div class="rv-card ${j === 0 ? 'top' : ''} ${CARD[id].rarity >= 3 ? 'shiny' : ''}" style="z-index:${10 - j};--o:${j}">
+        ${news[j] ? '<span class="nova">NOVA</span>' : ''}${cardHTML(CARD[id], CARD[id].rarity >= 3 ? 'foil' : '')}
+        <div class="rv-rar">${rarityHTML(CARD[id].rarity)}</div></div>`).join('')}</div>
+    <div class="rv-count">Toque para ver a próxima</div>
+    <button class="ff" data-act="rvSkip">${icon('ff')}<span>Pular</span></button></div>`;
+}
+function revealNext() {
+  if (!REV) return;
+  const cards = $$('.rv-card', REV.el);
+  cards[REV.k].classList.add('gone'); cards[REV.k].classList.remove('top');
+  REV.k++;
+  if (REV.k >= cards.length) { setTimeout(showSummary, 350); return; }
+  cards[REV.k].classList.add('top');
+  cards.forEach((c, j) => c.style.setProperty('--o', Math.max(0, j - REV.k)));
+}
+function showSummary() {
+  if (!REV) return;
+  const { el, ids, news, packIdx } = REV; REV = null;
+  el.innerHTML = `<div class="sum"><h2>Olha o que saiu!</h2><div class="rainbow"></div>
+    <div class="sum-grid">${ids.map((id, j) => `<div class="sc" style="animation-delay:${j * 70}ms" data-act="zoom" data-id="${id}">${news[j] ? '<span class="nova">NOVA</span>' : ''}${cardHTML(CARD[id])}<span class="cnt">${owned(id)}</span></div>`).join('')}</div>
+    <div class="sum-foot"><button class="btn-next" data-act="go" data-to="packs" data-i="${packIdx}">Próximo</button></div></div>`;
+  if (anyMissionReady()) setTimeout(() => toast('Há missões para completar!'), 600);
+}
+
+/* ---------------- escolha misteriosa ---------------- */
+async function wonderStart(el) {
+  if (S.wonder <= 0) { S.wonder = 5; toast('Protótipo: energia da Escolha Misteriosa recarregada'); }
+  S.wonder--;
+  const ids = [];
+  for (let i = 0; i < 5; i++) { const r = Math.random() * 100; const rar = r < 45 ? 1 : r < 75 ? 2 : r < 92 ? 3 : 4; ids.push(rnd(CARDS.filter(c => c.rarity === rar)).id); }
+  const SLOTS = [[20, 26], [50, 26], [80, 26], [35, 72], [65, 72]];
+  const board = $('#wpb', el), sub = $('#wps', el);
+  board.innerHTML = ids.map((id, i) => `<div class="wpc" data-k="${i}" style="left:${SLOTS[i][0]}%;top:${SLOTS[i][1]}%"><div class="in"><div class="fr">${cardHTML(CARD[id])}</div><div class="bk"><div class="cback"></div></div></div></div>`).join('');
+  const els = $$('.wpc', board);
+  await sleep(2200);
+  if (current !== 'wonder') return;
+  sub.textContent = 'Embaralhando…';
+  els.forEach(e => e.classList.add('flip'));
+  await sleep(650);
+  els.forEach(e => { e.style.left = '50%'; e.style.top = '49%'; });
+  await sleep(600);
+  const perm = shuffle([0, 1, 2, 3, 4]);
+  els.forEach((e, i) => { e.style.left = SLOTS[perm[i]][0] + '%'; e.style.top = SLOTS[perm[i]][1] + '%'; });
+  await sleep(600);
+  if (current !== 'wonder') return;
+  sub.textContent = 'Escolha uma carta!';
+  els.forEach(e => e.classList.add('pickable'));
+  board.onclick = ev => {
+    const e = ev.target.closest('.wpc.pickable'); if (!e) return;
+    board.onclick = null;
+    const id = ids[+e.dataset.k], isNew = !owned(id);
+    els.forEach(x => { x.classList.remove('pickable'); if (x !== e) x.classList.add('fadeout'); });
+    e.classList.add('chosen'); e.style.left = '50%'; e.style.top = '48%'; e.style.width = '46%';
+    setTimeout(() => e.classList.remove('flip'), 450);
+    addCard(id); S.stats.wonder++; save();
+    sub.textContent = isNew ? `NOVA carta: ${CARD[id].name}!` : `Você obteve: ${CARD[id].name}`;
+    setTimeout(() => {
+      els.forEach(x => { if (x !== e) x.classList.remove('flip'); });
+      $('#wpf', el).innerHTML = `<button class="btn-next" data-act="go" data-to="home">Próximo</button>`;
+    }, 1100);
+  };
+}
+
+/* =========================================================
+   TELAS
+   ========================================================= */
+const SCREENS = {
+
+  title: { nonav: true, render() {
+    const spots = [[6,6,58,.5,2,6],[78,3,46,.6,0,7],[30,14,48,.4,1.5,5],[-6,30,70,.75,0,8],[88,44,62,.7,0,6],[-8,50,58,.55,1,7],[44,64,50,.35,1.5,5],[86,70,56,.6,1,6],[12,80,50,.45,2,7],[60,86,46,.5,1,8],[40,93,44,.3,2,6],[55,2,40,.3,2,5]];
+    const feat = [[16,20,25,-4,'fenix'],[64,18,22,3,'espectro'],[6,60,24,-3,'grifo'],[64,58,25,3,'lich']];
+    return `<div class="title-scr" data-act="start">
+      <div class="ver">Ver. 0.1.0<br>ID de Suporte: PROTÓTIPO</div>
+      ${spots.map(([l,t,w,o,b,d]) => `<div class="fc" style="left:${l}%;top:${t}%;--w:${w}px;--o:${o};--b:${b}px;--d:${d}s">${cardHTML(rnd(CARDS))}</div>`).join('')}
+      ${feat.map(([l,t,w,r,id]) => `<div class="feat" style="left:${l}%;top:${t}%;--w:${w}%;--r:${r}deg">${cardHTML(CARD[id], 'foil')}</div>`).join('')}
+      ${logoHTML()}
+      <div class="tap">Toque para iniciar</div>
+      <div class="copy">© Seu Estúdio · Protótipo local</div>
+    </div>`;
+  }},
+
+  home: { tab: 'home', render() {
+    tickStamina();
+    const best = Object.keys(S.collection).filter(id => owned(id) && CARD[id]).sort((a, b) => CARD[b].rarity - CARD[a].rarity).slice(0, 2);
+    return `<div class="home">
+      <div class="home-top">
+        <div class="showcase" data-act="go" data-to="collection">${best.map(id => `<div class="mini">${cardHTML(CARD[id])}</div>`).join('')}<span class="sc-star">${icon('star')}</span></div>
+        <div><div class="avatar" data-act="profile"><div class="av-ring" style="--p:${S.exp}"></div><div class="av-img">${AVATAR}</div>${anyMissionReady() ? '<span class="red-dot"></span>' : ''}</div><div class="lvl">Nv. ${S.level}</div></div>
+        <div class="home-icons">
+          <button class="ic" data-act="soon">${icon('ticket')}</button>
+          <button class="ic" data-act="news">${icon('mail')}</button>
+          <button class="ic" data-act="gift">${icon('gift')}${S.giftDay !== today() ? '<span class="red-dot"></span>' : ''}</button>
+        </div>
+      </div>
+      <div class="divider"></div>
+      <div class="pack-panel">
+        <button class="pp-go" data-act="go" data-to="packs" data-i="0">${icon('cards')}${icon('chev')}</button>
+        <div class="pp-row">${PACKS.map((p, i) => `<div data-act="go" data-to="packs" data-i="${i}">${packHTML(p)}</div>`).join('')}</div>
+        <div class="stam">
+          <div class="stam-bar"><div class="bars"><i class="${S.stamina >= 1 ? 'on' : ''}"></i><i class="${S.stamina >= 2 ? 'on' : ''}"></i></div>${S.stamina >= 2 ? 'Pacotes prontos' : '⏱ ' + staminaLeft()}</div>
+          <div class="hg">${icon('hourglass')} ${S.hourglass}</div>
+        </div>
+      </div>
+      <div class="tiles">
+        <div class="tile twp" data-act="go" data-to="wonder">${icon('grid')}Escolha Misteriosa<div class="pips">${[0,1,2,3,4].map(i => `<i class="${i < S.wonder ? 'on' : ''}"></i>`).join('')}</div></div>
+        <div class="tile shop" data-act="go" data-to="shop">${S.giftDay !== today() ? '<span class="red-dot" style="top:10px;right:10px"></span>' : ''}${icon('bag')}Loja</div>
+      </div>
+      <button class="fab" data-act="go" data-to="missions">${icon('list')}${anyMissionReady() ? '<span class="red-dot"></span>' : ''}<span>Missões</span></button>
+    </div>`;
+  }, bind() {
+    if (!S.seenNews) { S.seenNews = true; save(); setTimeout(showNews, 300); }
+  }},
+
+  packs: { tab: 'home', render(p) {
+    const i = +(p.i || 0) % PACKS.length, pk = PACKS[i], nx = PACKS[(i + 1) % PACKS.length];
+    const feat = CARDS.filter(c => c.pack === pk.id).sort((a, b) => b.rarity - a.rarity).slice(0, 5);
+    return `<div class="psel"><div class="psel-bg" style="background:linear-gradient(162deg,${pk.c3} 0%,${pk.c1} 38%,#f2f5f9 38.3%,#e9eef5)"></div>
+      ${counterHTML()}
+      <div class="feat-strip">${feat.map(c => `<div class="fs-card" data-act="zoom" data-id="${c.id}">${cardHTML(c)}</div>`).join('')}</div>
+      <div class="psel-stage">
+        <div class="psel-next" data-act="go" data-to="packs" data-i="${i + 1}">${packHTML(nx)}</div>
+        <div class="psel-main" data-act="openPack" data-i="${i}">${packHTML(pk)}</div>
+      </div>
+      <div class="psel-info">${esc(pk.name)} · ${S.stamina > 0 ? 'usa 1 energia de pacote' : 'usa 12 ampulhetas'}</div>
+      <button class="btn-main" data-act="openPack" data-i="${i}">Abrir</button>
+      <div class="bar-bottom">
+        <button class="pill" data-act="rates" data-i="${i}">Taxa de Aparição</button>
+        <button class="round" data-act="go" data-to="home">${icon('back')}</button>
+        <button class="pill r" data-act="go" data-to="packs" data-i="${i + 1}">Selecionar<br>outros pacotes ${icon('chev')}</button>
+      </div>
+    </div>`;
+  }},
+
+  open: { nonav: true, render(p) {
+    const pk = PACKS[p.i];
+    return `<div class="open-scr"><div class="open-hint">Siga a linha para abrir</div>
+      <div class="ow"><div class="half top">${packHTML(pk)}</div><div class="half bot">${packHTML(pk)}</div>
+        <div class="cut-line"><div class="cut-prog"></div><div class="cut-hand"></div></div><div class="cut-hit"></div></div>
+      <button class="ff" data-act="go" data-to="packs" data-i="${p.i}" style="left:16px;right:auto">${icon('back')}<span>Voltar</span></button></div>`;
+  }, bind(el, p) {
+    const ow = $('.ow', el), hit = $('.cut-hit', el), prog = $('.cut-prog', el), hand = $('.cut-hand', el);
+    let active = false, maxp = 0, done = false;
+    const pos = e => { const r = $('.cut-line', el).getBoundingClientRect(); return (e.clientX - r.left) / r.width; };
+    hit.addEventListener('pointerdown', e => { if (done) return; if (pos(e) > .3) { toast('Comece pela esquerda da linha'); return; } active = true; hand.style.display = 'none'; hit.setPointerCapture(e.pointerId); });
+    hit.addEventListener('pointermove', e => {
+      if (!active || done) return;
+      maxp = Math.max(maxp, Math.min(1, pos(e))); prog.style.width = (maxp * 100) + '%';
+      if (maxp > .94) {
+        done = true; active = false;
+        const pk = PACKS[p.i]; const msg = consumePack();
+        const ids = rollPack(pk.id); const seen = new Set(); const news = ids.map(id => { const n = !owned(id) && !seen.has(id); seen.add(id); return n; });
+        ids.forEach(addCard); S.stats.packs++; save(); toast(msg);
+        ow.classList.add('cut');
+        setTimeout(() => startReveal(el, p.i, ids, news), 1000);
+      }
+    });
+    const up = () => { if (!done) { active = false; maxp = 0; prog.style.width = '0'; hand.style.display = ''; } };
+    hit.addEventListener('pointerup', up); hit.addEventListener('pointercancel', up);
+  }},
+
+  missions: { nonav: true, render(p) {
+    const tab = p.tab || 'retorno';
+    const list = MISSIONS.filter(m => m.tab === tab);
+    const done = MISSIONS.filter(m => S.claimed[m.id]).length;
+    return `<div class="miss">
+      <div class="miss-head"><h2>Missões</h2><div class="miss-prog"><i style="width:${done / MISSIONS.length * 100}%"></i></div><div class="miss-done">Missões completadas: ${done}/${MISSIONS.length}</div></div>
+      ${list.map(m => { const v = Math.min(statVal(m.stat), m.goal), rd = missionReady(m), cl = S.claimed[m.id];
+        return `<div class="mc ${rd ? 'ready' : ''} ${cl ? 'claimed' : ''}">
+          <div class="mc-ic">${m.reward.hourglass ? icon('hourglass') + `<b>${m.reward.hourglass}</b>` : `<span class="exp">EXP</span><b>${m.reward.exp}</b>`}</div>
+          <div class="mc-body"><p>${esc(m.title)}</p>${rd ? `<button class="claim" data-act="claim" data-id="${m.id}">Completar</button>` : cl ? '<b>✓ Concluída</b>' : `<div class="mc-bar"><span><i style="width:${v / m.goal * 100}%"></i></span>${v}/${m.goal}</div>`}</div></div>`; }).join('')}
+      <div class="miss-bar" style="position:fixed;max-width:440px;margin:0 auto">
+        <div class="tabs">${[['lista','Lista'],['retorno','Retorno'],['diaria','Diária']].map(([k, n]) => `<button class="${k === tab ? 'on' : ''}" data-act="go" data-to="missions" data-tab="${k}">${n}${MISSIONS.some(m => m.tab === k && missionReady(m)) ? ' •' : ''}</button>`).join('')}</div>
+        <div class="row"><button class="round" data-act="go" data-to="home">${icon('close')}</button><button class="btn-all" data-act="claimAll" ${anyMissionReady() ? '' : 'disabled'}>Completar Tudo</button></div>
+      </div></div>`;
+  }},
+
+  collection: { tab: 'collection', render(p) {
+    const showAll = !!p.all, q = (p.q || '').toLowerCase(), ft = p.type || '';
+    const list = CARDS.filter(c => (showAll || owned(c.id)) && (!q || c.name.toLowerCase().includes(q)) && (!ft || (ft === 'tr' ? !c.type : c.type === ft)));
+    return `<div class="col">
+      <div class="col-head"><h1 class="sec-title">Minhas Cartas</h1><button class="help" data-act="news">${icon('help')}</button></div>
+      <div class="rainbow"></div>
+      <div class="col-panel">
+        <div class="col-btns">
+          <button data-act="soon">${icon('binder')}Fichários</button>
+          <button data-act="soon">${icon('frame')}Expositores</button>
+          <button data-act="go" data-to="decks">${icon('box')}Baralhos</button>
+          <button data-act="soon">${icon('star')}Adorno</button>
+        </div>
+        <div class="col-tools">
+          <div class="col-count">${icon('cards')} ${totalCount()}</div>
+          <div class="col-count" title="Cartas diferentes">${uniqueCount()}/${CARDS.length}</div>
+          <label class="toggle" data-act="colAll">Todas <span class="sw ${showAll ? 'on' : ''}"></span></label>
+        </div>
+        <input class="col-search" id="colq" placeholder="Buscar carta…" value="${esc(p.q || '')}">
+        <div class="chips">${[['', 'Todas'], ...DECK_TYPES.map(t => [t, TYPES[t].n]), ['neutro', 'Neutro'], ['tr', 'Treinador']].map(([k, n]) => `<button class="${ft === k ? 'on' : ''}" data-act="colType" data-t="${k}">${k && k !== 'tr' ? typeIcon(k) : ''}${n}</button>`).join('')}</div>
+      </div>
+      <div class="grid">${list.map(c => `<div class="gc ${owned(c.id) ? '' : 'ghost'}" data-act="zoom" data-id="${c.id}">${cardHTML(c)}${owned(c.id) ? `<span class="cnt">${owned(c.id)}</span>` : ''}</div>`).join('') || '<p style="grid-column:1/-1;text-align:center;color:#7d889a">Nenhuma carta encontrada.</p>'}</div>
+    </div>`;
+  }, bind(el, p) {
+    const inp = $('#colq', el);
+    inp.addEventListener('change', () => go('collection', { ...p, q: inp.value }));
+  }},
+
+  decks: { tab: 'collection', render() {
+    return `<div class="col"><div class="top-back"><button class="round" data-act="back">${icon('back')}</button></div>
+      <h1 class="sec-title">Baralhos</h1><div class="rainbow" style="margin-bottom:16px"></div>
+      <div class="list">${DECK_TYPES.map(t => { const ids = buildDeck(t), star = CARDS.filter(c => c.type === t).sort((a, b) => b.rarity - a.rarity)[0];
+        return `<div class="li ${S.deck === t ? 'on' : ''}" data-act="pickDeck" data-t="${t}">${typeIcon(t)}<div class="mini">${cardHTML(star)}</div><div class="grow"><b>${DECK_NAMES[t]}</b><small>20 cartas · Energia ${TYPES[t].n}</small></div><span class="chk">${icon('check')}</span></div>
+        ${S.deck === t ? `<div class="deck-list">${ids.map(id => `<div data-act="zoom" data-id="${id}">${cardHTML(CARD[id])}</div>`).join('')}</div>` : ''}`; }).join('')}</div></div>`;
+  }},
+
+  social: { tab: 'social', render() {
+    return `<div class="hero green"><div class="hero-grid"></div><h1>Espaço Social</h1>
+      ${[[12,30,18,-12],[70,22,16,10],[40,46,20,4],[78,52,15,-8],[8,58,14,8]].map(([l,t,w,r]) => `<div class="hcard" style="left:${l}%;top:${t}%;--w:${w}%;--r:${r}deg"><div class="cback"></div></div>`).join('')}
+      ${[[20,20,'#fff'],[85,15,'#fff'],[50,30,'#fff'],[30,70,'#fff'],[90,80,'#fff']].map(([l,t]) => `<span class="spark" style="left:${l}%;top:${t}%"></span>`).join('')}
+      <div class="blob" style="left:22%;top:66%;width:90px;height:90px;background:#ff8a5c"></div>
+      <div class="blob" style="left:58%;top:62%;width:110px;height:110px;background:#f2c14e"></div>
+      <div class="blob" style="left:6%;top:42%;width:70px;height:70px;background:#8f6bff"></div>
+      <div class="blob" style="left:80%;top:40%;width:80px;height:80px;background:#5fb6ff"></div>
+    </div>
+    <div class="hub-btns">
+      <button class="hub-btn green center" data-act="soon">${icon('frame')}Vitrines da Comunidade</button>
+      <button class="hub-btn green" data-act="soon">${icon('box')}Compartilhamento</button>
+      <button class="hub-btn green" data-act="soon">${icon('trade')}Troca</button>
+    </div>
+    <div class="hub-small"><button data-act="soon">${icon('people')}Amigos</button></div>`;
+  }},
+
+  battle: { tab: 'battle', render() {
+    return `<div class="hero blue"><div class="hero-grid"></div><h1>Batalha</h1>
+      <svg viewBox="0 0 100 100" style="position:absolute;right:6%;top:14%;width:40%;fill:#ffe45c;filter:drop-shadow(0 0 12px #fff8)"><path d="M55 2L20 55h22l-8 43 46-60H56z"/></svg>
+      ${[[18,34,22,-10,'espectro'],[52,46,20,8,'grifo'],[24,62,18,-4,'fenix']].map(([l,t,w,r,id]) => `<div class="hcard" style="left:${l}%;top:${t}%;--w:${w}%;--r:${r}deg">${cardHTML(CARD[id])}</div>`).join('')}
+      ${[[10,20],[80,12],[45,28],[30,80],[88,70],[60,85]].map(([l,t]) => `<span class="spark" style="left:${l}%;top:${t}%"></span>`).join('')}
+      <div class="blob" style="left:70%;top:60%;width:90px;height:90px;background:radial-gradient(#fff,#b78cff);box-shadow:0 0 30px #b78cff"></div>
+    </div>
+    <div class="guide"><button class="round" data-act="rules">${icon('help')}</button>Guia</div>
+    <div class="hub-btns">
+      <button class="hub-btn blue" data-act="versus">${icon('people')}Contra${!S.stats.battles ? '<span class="red-dot"></span>' : ''}</button>
+      <button class="hub-btn blue" data-act="go" data-to="prog">${icon('sword')}Solo</button>
+    </div>
+    <div class="hub-small"><button data-act="go" data-to="decks">${icon('box')}Baralhos</button><button data-act="soon">${icon('frame')}Baralhos da Comunidade</button></div>`;
+  }},
+
+  prog: { tab: 'battle', render() {
+    return `<div class="prog"><div class="prog-head"><h2>Batalha de Progressão</h2>
+      <div class="arena"><div class="stage"></div><div class="scr">${icon('sword')}</div></div>
+      <div class="prog-badge">Temporada 1 · Arcanum</div></div>
+      ${OPPONENTS.map((o, i) => { const un = i === 0 || S.progress[OPPONENTS[i - 1].id], dn = S.progress[o.id];
+        return `<div class="po ${un ? '' : 'locked'}" style="--tc:${TYPES[o.type].c}" data-act="${un ? 'fight' : 'locked'}" data-i="${i}">
+          <div class="po-l"><span class="po-ic">${typeIcon(o.type)}</span><div class="po-card">${cardHTML(CARD[o.boss])}</div><span class="ia">IA</span></div>
+          <div class="po-r"><span class="diff">${o.diff}</span><b>${esc(o.name)}</b>
+            <div class="po-rw">${dn ? '<span class="ok">✓ Vencido</span>' : ''}<span class="rw">${icon('hourglass')}</span><span class="rw">EXP</span></div></div>
+          ${un ? '' : `<div class="po-lock">${icon('lock')}</div>`}</div>`; }).join('')}
+      <div class="bar-bottom" style="position:sticky;bottom:10px;justify-content:center;gap:14px">
+        <button class="pill" data-act="go" data-to="decks">${icon('box')} Baralhos</button>
+        <button class="round" data-act="go" data-to="battle">${icon('back')}</button></div>
+    </div>`;
+  }},
+
+  result: { nonav: true, render(p) {
+    return `<div class="res"><div class="res-top"><div class="avatar"><div class="av-ring" style="--p:${S.exp}"></div><div class="av-img">${AVATAR}</div></div>
+      <small>vs. ${esc(p.opp.name)}</small><h1>${p.win ? 'Vitória!' : 'Derrota'}</h1></div>
+      <div class="res-box"><div class="lbl">EXP de jogador</div><div class="res-item"><div class="orbx">EXP</div><b>${p.exp}</b></div></div>
+      ${p.first ? `<div class="res-box"><div class="lbl">Primeira recompensa</div><div class="res-item">${icon('hourglass')}<b>12</b></div></div>` : ''}
+      <div style="margin-top:auto;padding:24px 0 34px"><button class="btn-next" data-act="go" data-to="prog">Próximo</button></div></div>`;
+  }},
+
+  wonder: { nonav: true, render() {
+    return `<div class="wp"><h2>Escolha Misteriosa</h2><div class="wp-sub" id="wps">Memorize as cartas…</div><div class="wp-board" id="wpb"></div><div class="wp-foot" id="wpf"></div>
+      <div class="top-back"><button class="round" data-act="go" data-to="home">${icon('back')}</button></div></div>`;
+  }, bind(el) { wonderStart(el); }},
+
+  shop: { tab: 'home', render() {
+    const got = S.giftDay === today();
+    return `<div class="col"><div class="top-back"><button class="round" data-act="go" data-to="home">${icon('back')}</button></div>
+      <h1 class="sec-title">Loja</h1><div class="rainbow" style="margin-bottom:16px"></div>
+      <div class="shop-grid">
+        <div class="shop-it ${got ? 'done' : ''}" data-act="gift">${icon('gift')}<b>Presente diário</b><small>${got ? 'Já resgatado hoje' : '+6 Ampulhetas'}</small></div>
+        <div class="shop-it" data-act="soon">${icon('hourglass')}<b>Ampulhetas</b><small>Em breve</small></div>
+        <div class="shop-it" data-act="soon">${icon('star')}<b>Passe Premium</b><small>Em breve</small></div>
+        <div class="shop-it" data-act="soon">${icon('frame')}<b>Adornos</b><small>Em breve</small></div>
+      </div></div>`;
+  }},
+
+  menu: { tab: 'menu', render() {
+    const items = [['profile','user','Perfil',`${esc(S.name)} · Nv. ${S.level}`],['go:missions','list','Missões',''],['news','info','Novidades',''],['rules','help','Regras de batalha',''],['go:decks','box','Baralhos',DECK_NAMES[S.deck]],['reset','reset','Redefinir dados','Apaga a coleção e o progresso']];
+    return `<div class="col"><h1 class="sec-title">Menu</h1><div class="rainbow" style="margin-bottom:16px"></div>
+      <div class="list">${items.map(([a, ic, t, s]) => { const [act, to] = a.split(':'); return `<div class="li" data-act="${act}" ${to ? `data-to="${to}"` : ''}>${icon(ic)}<div class="grow"><b>${t}</b>${s ? `<small>${s}</small>` : ''}</div>${icon('chev')}</div>`; }).join('')}</div></div>`;
+  }},
+
+  battleScr: { nonav: true, render() { return '<div class="bt" id="bt"></div>'; }, bind() { renderBattle(); } },
+};
+
+const today = () => new Date().toISOString().slice(0, 10);
+
+function showNews() {
+  modal(`<div class="mod news"><h3>Novidades</h3><div class="body">
+    <h4>Bem-vindo ao protótipo Arcanum</h4>
+    <p>Este é um protótipo local de jogo de cartas colecionáveis. As cartas aparecem como retângulos pretos — substitua pela sua arte preenchendo o campo <b>img</b> em <code>js/data.js</code>.</p>
+    <h4>Como jogar</h4>
+    <p>• <b>Abra pacotes</b> na tela inicial e siga a linha para rasgar o pacote.<br>• Faça uma <b>Escolha Misteriosa</b> para tentar a sorte.<br>• Complete <b>Missões</b> para ganhar Ampulhetas.<br>• Em <b>Batalha → Solo</b>, enfrente baralhos controlados pela IA. Quem fizer 3 pontos primeiro vence.</p>
+    </div><button class="mod-x" data-act="closeModal">${icon('close')}</button><div style="height:14px"></div></div>`);
+}
+function showRules() {
+  modal(`<div class="mod"><h3>Regras de batalha</h3>
+    <p>• Cada baralho tem 20 cartas. Você começa com 5 na mão e compra 1 por turno.</p>
+    <p>• Escolha 1 personagem Básico como <b>Ativo</b>; até 3 ficam no <b>Banco</b>.</p>
+    <p>• A cada turno a <b>Zona de Energia</b> gera 1 Energia (exceto no 1º turno da partida). Toque nela e depois no personagem para ligá-la.</p>
+    <p>• Toque no seu Ativo para <b>atacar</b> ou <b>recuar</b>. Atacar encerra o turno.</p>
+    <p>• Fraqueza: +20 de dano. Nocautear dá 1 ponto (2 se for <b>ex</b>). 3 pontos vencem.</p>
+    <p>• Evolua personagens que estão em jogo desde o turno anterior. Apenas 1 Apoiador por turno.</p>
+    <div class="mod-foot"><button class="btn-next" data-act="closeModal" style="min-width:160px">Entendi</button></div></div>`);
+}
+
+/* =========================================================
+   AÇÕES (cliques)
+   ========================================================= */
+const ACT = {
+  go: d => go(d.to, { i: d.i, tab: d.tab }),
+  back: () => history.length && go(current === 'decks' ? 'collection' : 'home'),
+  closeModal,
+  start: () => go('home'),
+  soon: () => toast('Disponível em uma versão futura do protótipo'),
+  news: showNews,
+  rules: showRules,
+  zoom: d => zoomCard(d.id),
+  openPack: d => go('open', { i: +d.i }),
+  rvNext: revealNext,
+  rvSkip: () => { if (REV) showSummary(); },
+  rates: d => {
+    const pk = PACKS[d.i];
+    modal(`<div class="mod"><h3>Taxa de Aparição</h3><p style="text-align:center;color:#7d889a">${esc(pk.name)}</p>
+      <table class="rates"><tr><td><b>Cartas 1–3</b></td><td>◆ 100%</td></tr><tr><td><b>Carta 4</b></td><td>◆ 70% · ◆◆ 22% · ◆◆◆ 8%</td></tr><tr><td><b>Carta 5</b></td><td>◆◆ 55% · ◆◆◆ 31% · ◆◆◆◆ 14%</td></tr></table>
+      <div class="mod-foot"><button class="btn-next" data-act="closeModal" style="min-width:140px">OK</button></div></div>`);
+  },
+  claim: d => { const m = MISSIONS.find(x => x.id === d.id); const r = claimMission(m); save(); toast(r); rerender(); },
+  claimAll: () => { const r = MISSIONS.filter(missionReady).map(claimMission); save(); toast(`${r.length} missão(ões) completada(s)!`); rerender(); },
+  colAll: () => go('collection', { ...currentParams, all: !currentParams.all }),
+  colType: d => go('collection', { ...currentParams, type: d.t }),
+  pickDeck: d => { S.deck = d.t; save(); rerender(); toast(`${DECK_NAMES[d.t]} selecionado`); },
+  gift: () => { if (S.giftDay === today()) { toast('Presente diário já resgatado hoje'); return; } S.giftDay = today(); S.hourglass += 6; save(); toast('+6 Ampulhetas!'); rerender(); },
+  profile: () => {
+    modal(`<div class="mod"><h3>Perfil</h3><div class="avatar" style="margin:0 auto 12px"><div class="av-ring" style="--p:${S.exp}"></div><div class="av-img">${AVATAR}</div></div>
+      <p style="text-align:center">Nv. ${S.level} · ${S.exp}/100 EXP<br>Vitórias: ${S.stats.wins} · Pacotes: ${S.stats.packs}</p>
+      <input class="inp" id="pname" maxlength="16" value="${esc(S.name)}">
+      <div class="mod-foot"><button class="btn-next" data-act="saveName" style="min-width:160px">Salvar</button></div></div>`);
+  },
+  saveName: () => { const v = $('#pname').value.trim(); if (v) { S.name = v; save(); } closeModal(); rerender(); },
+  reset: () => modal(`<div class="mod"><h3>Redefinir dados?</h3><p style="text-align:center">Isso apaga sua coleção, missões e progresso neste navegador.</p>
+      <div class="mod-foot"><button class="pill" data-act="closeModal">Cancelar</button><button class="pill" style="background:#ff5a7a;color:#fff" data-act="doReset">Redefinir</button></div></div>`),
+  doReset: () => { try { localStorage.removeItem(SAVE_KEY); } catch (e) {} location.reload(); },
+  locked: () => toast('Vença o baralho anterior para desbloquear'),
+  fight: d => confirmBattle(OPPONENTS[d.i]),
+  versus: () => confirmBattle({ id:'rand', name:'Oponente aleatório', type: rnd(DECK_TYPES), diff:'Livre', boss:null }),
+  startFight: () => { closeModal(); startBattle(PENDING_OPP); },
+};
+let PENDING_OPP = null;
+function confirmBattle(o) {
+  PENDING_OPP = o;
+  modal(`<div class="mod"><h3>vs. ${esc(o.name)}</h3>
+    <p style="text-align:center">${o.diff} · Energia ${typeIcon(o.type)} ${TYPES[o.type].n}</p>
+    <div class="li on" style="cursor:default;margin-top:14px">${typeIcon(S.deck)}<div class="grow"><b>${DECK_NAMES[S.deck]}</b><small>Seu baralho</small></div></div>
+    <div class="mod-foot"><button class="pill" data-act="go" data-to="decks">Trocar baralho</button><button class="btn-main" style="min-width:150px;padding:12px 28px;font-size:17px" data-act="startFight">Batalhar</button></div></div>`);
+}
+
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-b]');
+  if (b && current === 'battleScr') { onBattle(b); return; }
+  const a = e.target.closest('[data-act]');
+  if (a && ACT[a.dataset.act]) ACT[a.dataset.act](a.dataset, a, e);
+});
