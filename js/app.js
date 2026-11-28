@@ -84,7 +84,9 @@ function typeIcon(t, cls = '') {
   const T = TYPES[t]; if (!T) return '';
   return `<i class="ti ${cls} ${t === 'neutro' ? 'tn' : ''}" style="--tc:${T.c}" title="${T.n}"><svg viewBox="0 0 24 24"><path fill-rule="evenodd" d="${T.p}"/></svg></i>`;
 }
-const costHTML = cost => cost.map(t => typeIcon(t)).join('');
+const paHTML = n => `<span class="pa" title="${n} PA">${n}</span>`;
+const areaHTML = a => !AREAS[a] || a === 'none' ? '<span class="ar none" title="Suporte">✦</span>' : `<span class="ar" title="${AREAS[a].n}">${[3, 4, 5, 0, 1, 2].map(i => `<i class="${AREAS[a].cells.includes(i) ? 'on' : ''}"></i>`).join('')}</span>`;
+const rangeHTML = r => `<span class="rg">${r === 'ranged' ? '🏹 Distância' : '⚔ Corpo a corpo'}</span>`;
 function rarityHTML(r) {
   if (!r) return '';
   if (r <= 4) return `<span class="rar d">${'◆'.repeat(r)}</span>`;
@@ -101,8 +103,8 @@ function cardHTML(c, extra = '') {
     body = `<div class="ch"><span class="cst">${['BÁSICO','ESTÁGIO 1','ESTÁGIO 2'][c.stage]}</span><b class="cn">${esc(c.name)}${c.ex ? ' <em>ex</em>' : ''}</b><span class="chp"><small>PV</small>${c.hp}</span>${typeIcon(c.type)}</div>
       <div class="cev">${c.stage ? 'Evolui de ' + esc(CARD[c.evolvesFrom].name) : '&nbsp;'}</div>
       <div class="cart"></div>
-      <div class="catks">${c.attacks.map(a => `<div class="ca"><span class="cc">${costHTML(a.cost)}</span><b>${esc(a.name)}</b><span class="cd">${a.dmg || ''}</span></div>${a.text ? `<div class="ct">${esc(a.text)}</div>` : ''}`).join('')}</div>
-      <div class="cf"><span>Fraqueza ${typeIcon(c.weak)}+20</span><span>Recuo ${costHTML(Array(c.retreat).fill('neutro'))}</span></div>`;
+      <div class="catks">${c.attacks.map(a => `<div class="ca">${paHTML(a.pa)}<b>${esc(a.name)}</b>${areaHTML(a.area)}<span class="cd">${a.dmg || ''}</span></div>${a.text ? `<div class="ct">${esc(a.text)}</div>` : ''}`).join('')}</div>
+      <div class="cf"><span>Fraqueza ${typeIcon(c.weak)}+${RULES.weak}</span>${rangeHTML(c.range)}</div>`;
   } else {
     body = `<div class="ch"><span class="cst">${c.kind === 'apoiador' ? 'APOIADOR' : 'ITEM'}</span><b class="cn">${esc(c.name)}</b><span class="ctr">TREINADOR</span></div>
       <div class="cart"></div><div class="ctext">${esc(c.text)}</div>
@@ -317,7 +319,6 @@ function deckEditorHTML(p) {
           <button class="dk-menu" data-act="deckMenu" title="Montar automaticamente">${icon('menu')}</button>
         </div>
         <div class="dk-status">${status}</div>
-        <div class="dk-energy"><span>Energia</span>${DECK_TYPES.map(t => `<button class="${S.deck === t ? 'on' : ''}" data-act="deckEnergy" data-t="${t}" title="${TYPES[t].n}">${typeIcon(t)}</button>`).join('')}</div>
         <div class="dk-list">${groups.length ? groups.map(id => `<div class="dk-c" data-act="deckRem" data-id="${id}">${cardHTML(CARD[id])}<span class="cnt">×${inDeck(id)}</span><span class="rem">−</span></div>`).join('') : '<p class="empty-msg">Baralho vazio. Toque nas cartas abaixo para colocar.</p>'}</div>
         <div class="dk-hint">Toque numa carta do baralho para tirar · nas suas cartas abaixo para colocar</div>
       </div>
@@ -576,18 +577,20 @@ function showNews() {
     <h4>Bem-vindo ao protótipo Arcanum</h4>
     <p>Este é um protótipo local de jogo de cartas colecionáveis. As cartas aparecem como retângulos pretos — substitua pela sua arte preenchendo o campo <b>img</b> em <code>js/data.js</code>.</p>
     <h4>Como jogar</h4>
-    <p>• <b>Abra pacotes</b> na tela inicial e siga a linha para rasgar o pacote.<br>• Faça uma <b>Escolha Misteriosa</b> para tentar a sorte.<br>• Complete <b>Missões</b> para ganhar Ampulhetas.<br>• Em <b>Batalha → Solo</b>, enfrente baralhos controlados pela IA. Quem fizer 3 pontos primeiro vence.</p>
+    <p>• <b>Abra pacotes</b> na tela inicial e siga a linha para rasgar o pacote.<br>• Faça uma <b>Escolha Misteriosa</b> para tentar a sorte.<br>• Complete <b>Missões</b> para ganhar Ampulhetas.<br>• Em <b>Batalha → Solo</b>, enfrente baralhos controlados pela IA. Perde quem ficar sem cartas na mesa.</p>
     </div><button class="mod-x" data-act="closeModal">${icon('close')}</button><div style="height:14px"></div></div>`);
 }
 function showRules() {
-  modal(`<div class="mod"><h3>Regras de batalha</h3>
-    <p>• Cada baralho tem 20 cartas. Você começa com 5 na mão e compra 1 por turno.</p>
-    <p>• Escolha 1 personagem Básico como <b>Ativo</b>; até 3 ficam no <b>Banco</b>.</p>
-    <p>• A cada turno a <b>Zona de Energia</b> gera 1 Energia (exceto no 1º turno da partida). Toque nela e depois no personagem para ligá-la.</p>
-    <p>• Toque no seu Ativo para <b>atacar</b> ou <b>recuar</b>. Atacar encerra o turno.</p>
-    <p>• Fraqueza: +20 de dano. Nocautear dá 1 ponto (2 se for <b>ex</b>). 3 pontos vencem.</p>
-    <p>• Evolua personagens que estão em jogo desde o turno anterior. Apenas 1 Apoiador por turno.</p>
-    <div class="mod-foot"><button class="btn-next" data-act="closeModal" style="min-width:160px">Entendi</button></div></div>`);
+  modal(`<div class="mod news"><h3>Regras de batalha</h3><div class="body">
+    <p>• Você começa com ${RULES.hand} cartas e compra 1 por turno. Cada lado tem <b>2 linhas de 3 espaços</b>: a <b>linha de frente</b> (perto do meio) e a <b>linha de trás</b>.</p>
+    <p>• Colocar personagens Básicos, evoluir e usar Treinadores/Itens é <b>grátis</b>. Evolua quem está em campo desde o seu turno anterior. Só 1 Apoiador por turno.</p>
+    <p>• A cada turno você tem <b>${RULES.pa} PA</b> (Pontos de Ação). Cada ataque custa os PA da carta e cada personagem ataca <b>uma vez por turno</b>. PA que sobra não acumula.</p>
+    <p>• <b>⚔ Corpo a corpo</b>: ataques de alvo único só acertam a linha de frente do oponente (se ela estiver vazia, a de trás vira a frente). <b>🏹 Distância</b>: acertam qualquer personagem.</p>
+    <p>• Área do ataque (mapa ao lado do nome): <b>alvo único</b>, <b>fila</b> (o alvo e quem está na mesma fila, frente e trás), <b>linha de frente</b> inteira ou <b>todos</b>. ✦ = efeito de suporte, sem alvo.</p>
+    <p>• Efeitos: ${Object.values(STATUS).map(x => `${x.ic} <b>${x.n}</b> ${x.d}`).join('; ')}.</p>
+    <p>• Fraqueza: +${RULES.weak} de dano. Personagem com 0 PV é nocauteado e sai da mesa.</p>
+    <p>• <b>Perde quem ficar sem cartas na mesa.</b></p>
+    </div><div class="mod-foot"><button class="btn-next" data-act="closeModal" style="min-width:160px">Entendi</button></div></div>`);
 }
 
 /* =========================================================
@@ -635,7 +638,6 @@ const ACT = {
     ids.push(d.id); save(); deckRefresh();
   },
   deckRem: d => { const ids = deckIds(), k = ids.lastIndexOf(d.id); if (k >= 0) ids.splice(k, 1); save(); deckRefresh(); },
-  deckEnergy: d => { S.deck = d.t; save(); deckRefresh(); toast(`Energia do baralho: ${TYPES[d.t].n}`); },
   deckMenu: () => modal(`<div class="mod"><h3>Montar baralho</h3>
       <p style="text-align:center;color:#7d889a">Monta automaticamente com as cartas que você tem:</p>
       <div class="dk-auto">${DECK_TYPES.map(t => `<button class="pill" data-act="deckAuto" data-t="${t}">${typeIcon(t)} ${TYPES[t].n}</button>`).join('')}</div>
@@ -672,8 +674,8 @@ let PENDING_OPP = null;
 function confirmBattle(o) {
   PENDING_OPP = o;
   modal(`<div class="mod"><h3>vs. ${esc(o.name)}</h3>
-    <p style="text-align:center">${o.diff} · Energia ${typeIcon(o.type)} ${TYPES[o.type].n}</p>
-    <div class="li on" style="cursor:default;margin-top:14px">${typeIcon(S.deck)}<div class="grow"><b>Meu Baralho</b><small>${deckIds().length} cartas · Energia ${TYPES[S.deck].n}</small></div></div>
+    <p style="text-align:center">${o.diff} · ${typeIcon(o.type)} ${TYPES[o.type].n}</p>
+    <div class="li on" style="cursor:default;margin-top:14px">${icon('box')}<div class="grow"><b>Meu Baralho</b><small>${deckIds().length} cartas</small></div></div>
     <div class="mod-foot"><button class="pill" data-act="go" data-to="decks">Editar baralho</button><button class="btn-main" style="min-width:150px;padding:12px 28px;font-size:17px" data-act="startFight">Batalhar</button></div></div>`);
 }
 

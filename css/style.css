@@ -459,11 +459,12 @@ button:disabled{cursor:default}
 
 /* ---------- BATALHA ---------- */
 .bt{position:absolute;inset:0;overflow:hidden;background:#e4e8f8;user-select:none;
-  --bw:min(19vw,8.4vh,82px); --aw:min(23vw,10.2vh,100px); --hw:min(16vw,64px)}
+  --bw:min(19vw,7.9vh,78px); --hw:min(16vw,64px)}
 .bt-ring{position:absolute;left:50%;top:50%;width:150%;aspect-ratio:1;transform:translate(-50%,-50%);border-radius:50%;border:34px solid;border-color:#ffb998 #e8ecfa #5fc0f6 #e8ecfa;background:#e9edfb}
 .bt-center{position:absolute;left:50%;top:50%;width:34%;aspect-ratio:1;transform:translate(-50%,-50%);border-radius:50%;border:12px solid rgba(255,255,255,.95)}
 .bt-line{position:absolute;left:0;right:0;top:calc(50% - 6px);height:12px;background:rgba(255,255,255,.95)}
-.bt-field{position:absolute;left:0;right:0;top:64px;bottom:118px;display:flex;flex-direction:column;justify-content:space-between;align-items:center}
+.bt-field{position:absolute;left:0;right:0;top:56px;bottom:128px;display:flex;flex-direction:column;justify-content:space-between;align-items:center}
+.fside{display:flex;flex-direction:column;gap:20px}
 .frow{display:flex;gap:min(4vw,18px);justify-content:center}
 .frow.act{flex:1;align-items:center}
 .sl{position:relative;width:var(--bw);cursor:pointer;transition:transform .2s}
@@ -587,3 +588,49 @@ button:disabled{cursor:default}
   -webkit-mask:radial-gradient(closest-side,#000 20%,transparent 72%);mask:radial-gradient(closest-side,#000 20%,transparent 72%);animation:rvSpin 30s linear infinite}
 @keyframes rvSpin{to{transform:translate(-50%,-50%) rotate(360deg)}}
 @media (prefers-reduced-motion:reduce){.rv-rays{animation:none}.ow.cut .ow-sparks i{animation-duration:.01s}}
+
+/* ---------- carta: PA, área e alcance ---------- */
+.ca .pa{flex:none;display:grid;place-items:center;width:5.6cqw;height:5.6cqw;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff6b8,#f2b51c 70%);color:#4a3000;font-size:3.9cqw;font-weight:900;box-shadow:0 0 0 .5cqw #2b2210}
+.ar{flex:none;display:grid;grid-template-columns:repeat(3,1.4cqw);gap:.35cqw;padding:.5cqw;border-radius:.8cqw;background:#262b34}
+.ar i{width:1.4cqw;height:1.4cqw;border-radius:.3cqw;background:#4a5262}
+.ar i.on{background:#ff6b5c}
+.ar.none{display:block;padding:0 .8cqw;font-size:3.6cqw;color:#7fe3c4;background:none}
+.cf .rg{font-size:3.4cqw;color:#c3cad6;white-space:nowrap}
+
+/* ---------- batalha: filas, efeitos e PA ---------- */
+.sl .sts{position:absolute;left:-6px;top:4px;display:flex;flex-direction:column;gap:2px;z-index:2}
+.sl .sts i{display:flex;align-items:center;gap:1px;font-style:normal;font-size:12px;line-height:1;padding:2px 4px 2px 3px;border-radius:999px;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.3)}
+.sl .sts i.neg{background:#ffe1e6}
+.sl .sts i.pos{background:#dcf8ec}
+.sl .sts b{font-size:9px;color:#3a4558}
+.sl.done .card{filter:saturate(.35) brightness(.85)}
+.sl.done::after{content:'✓';position:absolute;right:-4px;bottom:-4px;width:18px;height:18px;border-radius:50%;background:#7d889a;color:#fff;font-size:11px;font-weight:900;display:grid;place-items:center;box-shadow:0 0 0 2px #fff}
+.pa-meter{position:absolute;z-index:6;display:flex;align-items:center;gap:5px;background:rgba(255,255,255,.92);border-radius:999px;padding:4px 10px 4px 6px;box-shadow:var(--shadow-s);font-weight:900;color:#3a4558}
+.pa-meter>b{display:grid;place-items:center;width:26px;height:26px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff6b8,#f2b51c 70%);color:#4a3000;font-size:15px;box-shadow:0 0 0 2px #2b2210}
+.pa-meter>span{font-size:11px;color:#7d889a}
+.pa-meter .pips{display:flex;gap:3px}
+.pa-meter .pips i{width:8px;height:12px;border-radius:3px;background:#d6dde8}
+.pa-meter .pips i.on{background:linear-gradient(#ffe27a,#f2b51c)}
+.pa-meter.m{right:8px;bottom:122px}
+.pa-meter.m.on{box-shadow:0 0 0 2px #ffe27a,0 0 14px rgba(242,181,28,.6)}
+.pa-meter.o{left:8px;top:40px;transform:scale(.8);transform-origin:left top}
+.hc.picked{transform:translateY(-22px) rotate(0)}
+.hc.picked .card{box-shadow:0 0 0 3px #ffe27a,0 0 16px #f2b51c}
+.atk-btn .pa{width:30px;height:30px;font-size:16px;flex:none;display:grid;place-items:center;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff6b8,#f2b51c 70%);color:#4a3000;font-weight:900;box-shadow:0 0 0 2px #2b2210}
+.atk-btn .ar{grid-template-columns:repeat(3,7px);gap:2px;padding:3px;border-radius:4px}
+.atk-btn .ar i{width:7px;height:7px;border-radius:1.5px}
+.atk-btn .ar.none{font-size:18px;padding:0}
+.atk-btn small em{color:#e2456f;font-style:normal;font-weight:800}
+.atk-menu .prev-stat{margin:6px 0 0}
+.pile.o{top:30%}
+.pile.m{top:62%}
+.bt .bt-banner{top:calc(50% - 62px)}
+.bt-ohand{left:14px;transform:none;top:4px}
+.bt-ohand .cback{width:26px;margin:0 -5px}
+.pa-meter.o{left:auto;right:8px;top:36px;transform:scale(.8);transform-origin:right top}
+
+/* barra de PA na placa do jogador (direto no fundo da placa, sem número nem texto) */
+.pabar{display:flex;align-items:center;gap:4px}
+.pabar i{width:8px;height:15px;border-radius:3px;background:#5b6880;box-shadow:inset 0 1px 2px rgba(0,0,0,.4)}
+.pabar i.on{background:linear-gradient(#fff3a6,#f5c518);box-shadow:none}
+.pabar.on i.on{box-shadow:0 0 6px #f5c518}

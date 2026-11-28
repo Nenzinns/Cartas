@@ -23,4 +23,12 @@ Título · Início (pacotes, Escolha Misteriosa, Loja, Missões) · Abertura de 
 busca instantânea; o baralho do jogador tem até 30 cartas e é o usado na batalha) · Espaço Social ·
 Batalha (Solo / Contra) · Progressão · Tabuleiro de batalha com IA · Resultado · Menu.
 
+## Batalha
+
+Cada lado tem 2 linhas de 3 espaços. Sem banco e sem energias: a cada turno o jogador tem PA fixos
+(Pontos de Ação) e cada personagem ataca uma vez gastando os PA do ataque. Colocar, evoluir e usar
+Treinadores é grátis. Corpo a corpo só acerta a linha de frente; à distância acerta qualquer um.
+Áreas: alvo único, fila, linha de frente, todos. Efeitos positivos/negativos em `STATUS` e números
+em `RULES` (ambos em `js/data.js`).
+
 O progresso fica salvo no `localStorage` do navegador (Menu → Redefinir dados para apagar).
