@@ -10,8 +10,8 @@ const other = w => w === 'me' ? 'op' : 'me';
 const creatures = s => [s.active, ...s.bench].filter(Boolean);
 const at = (s, pos) => pos === 'a' ? s.active : s.bench[+pos];
 
-function newSide(type, name) {
-  return { type, name, deck: shuffle(buildDeck(type).map(mkInst)), hand: [], active: null, bench: [null, null, null], discard: [],
+function newSide(type, name, ids) {
+  return { type, name, deck: shuffle((ids || buildDeck(type)).map(mkInst)), hand: [], active: null, bench: [null, null, null], discard: [],
     points: 0, turns: 0, energyCur: null, energyUsed: false, supporterUsed: false, buff: 0, retreatDisc: 0, retreated: false };
 }
 function drawN(s, n) { for (let i = 0; i < n && s.deck.length; i++) s.hand.push(s.deck.shift()); }
@@ -52,7 +52,7 @@ const retreatCost = s => Math.max(0, s.active.card.retreat - s.retreatDisc);
 /* ---------------- início ---------------- */
 function startBattle(opp) {
   UID = 1;
-  const me = newSide(S.deck, S.name), op = newSide(opp.type, 'Oponente');
+  const me = newSide(S.deck, S.name, [...deckIds()]), op = newSide(opp.type, 'Oponente');
   drawOpening(me); drawOpening(op);
   // IA posiciona: o Básico com mais PV vira Ativo, até 2 vão ao Banco
   const basics = op.hand.filter(isBasic).sort((a, b) => b.card.hp - a.card.hp);

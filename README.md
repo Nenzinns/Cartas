@@ -19,7 +19,8 @@ Nomes, PV, ataques, custos e raridades também ficam nesse arquivo.
 ## Telas
 
 Título · Início (pacotes, Escolha Misteriosa, Loja, Missões) · Abertura de pacote
-(arraste pela linha) · Revelação e resumo · Minhas Cartas · Baralhos · Espaço Social ·
+(arraste pela linha) · Revelação e resumo · Minhas Cartas (abas Coleção, Baralhos e Favoritas;
+busca instantânea; o baralho do jogador tem até 30 cartas e é o usado na batalha) · Espaço Social ·
 Batalha (Solo / Contra) · Progressão · Tabuleiro de batalha com IA · Resultado · Menu.
 
 O progresso fica salvo no `localStorage` do navegador (Menu → Redefinir dados para apagar).

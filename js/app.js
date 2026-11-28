@@ -110,12 +110,24 @@ function cardHTML(c, extra = '') {
   }
   return `<div class="${cls}" style="${style}"><div class="cface">${body}<div class="crar">${rarityHTML(c.rarity)}</div></div></div>`;
 }
+/* contorno do pacote: lacres serrilhados em cima/embaixo e corpo "estufado" nas laterais */
+const PACK_CLIP = (() => {
+  const T = 24, SEAL = 7, pts = [];
+  for (let k = 0; k <= T; k++) pts.push([1.5 + k * 97 / T, k % 2 ? 1.4 : 0]);
+  for (let y = SEAL; y <= 100 - SEAL; y += 4.3) pts.push([98.5 + 1.5 * Math.sin(Math.PI * (y - SEAL) / (100 - 2 * SEAL)), y]);
+  for (let k = T; k >= 0; k--) pts.push([1.5 + k * 97 / T, k % 2 ? 98.6 : 100]);
+  for (let y = 100 - SEAL; y >= SEAL; y -= 4.3) pts.push([1.5 - 1.5 * Math.sin(Math.PI * (y - SEAL) / (100 - 2 * SEAL)), y]);
+  return `polygon(${pts.map(([x, y]) => `${x.toFixed(2)}% ${y.toFixed(2)}%`).join(',')})`;
+})();
 function packHTML(p, cls = '') {
-  return `<div class="pack ${cls}" style="--c1:${p.c1};--c2:${p.c2};--c3:${p.c3}"><div class="pk">
-    <div class="pk-top"><span class="pk-logo">ARCANUM</span><span class="pk-code">${p.code}</span></div>
-    <div class="pk-band"></div>
-    <div class="pk-art"><div class="pk-swirl"></div><div class="pk-card">${typeIcon(p.type)}</div></div>
-    <div class="pk-name">${p.lines.join('<br>')}</div><div class="pk-sub">${esc(p.mascot)}</div><div class="pk-shine"></div>
+  return `<div class="pack ${cls}" style="--c1:${p.c1};--c2:${p.c2};--c3:${p.c3}"><div class="pk" style="clip-path:${PACK_CLIP}">
+    <div class="pk-art"><div class="pk-swirl"></div><div class="pk-emblem">${typeIcon(p.type)}</div>
+      <div class="pk-card c2"></div><div class="pk-card">${typeIcon(p.type)}</div><div class="pk-sparks"></div></div>
+    <div class="pk-brand"><span class="pk-logo">ARCANUM</span><span class="pk-rib">CARTAS DE AVENTURA</span></div>
+    <div class="pk-set"><span class="pk-code">${p.code}</span><b>${p.lines.join('<br>')}</b></div>
+    <div class="pk-count">5 CARTAS DE JOGO</div>
+    <div class="pk-seal top"></div><div class="pk-seal bot"></div>
+    <div class="pk-gloss"></div><div class="pk-shine"></div>
   </div></div>`;
 }
 const logoHTML = () => `<div class="logo"><div class="logo-word">ARCANUM</div><div class="logo-ribbon">CARTAS DE AVENTURA</div><div class="logo-sub">Grimório</div></div>`;
@@ -128,6 +140,7 @@ function renderNav(tab) {
   $('#nav').innerHTML = NAV.map(([s, ic]) => `<button class="nav-btn ${tab === s ? 'on' : ''}" data-act="go" data-to="${s}">${icon(ic)}${s === 'battle' && !S.stats.battles ? '<span class="dot"></span>' : ''}</button>`).join('');
 }
 function go(name, params = {}) {
+  if (name === 'decks') { name = 'collection'; params = { view: 'deck' }; }
   const scr = SCREENS[name]; if (!scr) return;
   closeModal();
   current = name; currentParams = params;
@@ -150,7 +163,8 @@ function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.ad
 
 function zoomCard(id, info = '') {
   const c = CARD[id];
-  modal(`<div class="zoom" data-act="closeModal">${cardHTML(c, 'foil')}<div class="zoom-info">${info || (c.type ? TYPES[c.type].n + ' · ' : '') + 'Você tem ' + owned(id)}</div></div>`, 'clear');
+  const star = owned(id) ? `<button class="zfav ${isFav(id) ? 'on' : ''}" data-act="fav" data-id="${id}">${icon('star')}<span>Favorita</span></button>` : '';
+  modal(`<div class="zoom" data-act="closeModal">${cardHTML(c, 'foil')}<div class="zoom-info">${info || (c.type ? TYPES[c.type].n + ' · ' : '') + 'Você tem ' + owned(id)}</div>${star}</div>`, 'clear');
 }
 
 /* ---------------- pacotes ---------------- */
@@ -192,7 +206,8 @@ function claimMission(m) {
 let REV = null;
 function startReveal(el, packIdx, ids, news) {
   REV = { el, packIdx, ids, news, k: 0 };
-  el.innerHTML = `<div class="rv-scr"><div class="rv-stack" data-act="rvNext">${ids.map((id, j) => `
+  const pk = PACKS[packIdx];
+  el.innerHTML = `<div class="rv-scr" style="--c3:${pk.c3}"><div class="rv-rays"></div><div class="rv-flash"></div><div class="rv-stack" data-act="rvNext">${ids.map((id, j) => `
       <div class="rv-card ${j === 0 ? 'top' : ''} ${CARD[id].rarity >= 3 ? 'shiny' : ''}" style="z-index:${10 - j};--o:${j}">
         ${news[j] ? '<span class="nova">NOVA</span>' : ''}${cardHTML(CARD[id], CARD[id].rarity >= 3 ? 'foil' : '')}
         <div class="rv-rar">${rarityHTML(CARD[id].rarity)}</div></div>`).join('')}</div>
@@ -254,6 +269,68 @@ async function wonderStart(el) {
       $('#wpf', el).innerHTML = `<button class="btn-next" data-act="go" data-to="home">Próximo</button>`;
     }, 1100);
   };
+}
+
+/* ---------------- coleção, favoritas e baralho ---------------- */
+const DECK_MAX = 30;
+const favIds = () => Object.keys(S.favs || {}).filter(id => S.favs[id] && CARD[id]);
+const isFav = id => !!(S.favs && S.favs[id]);
+function deckIds() {
+  if (!Array.isArray(S.myDeck)) S.myDeck = buildDeck(S.deck).filter(id => CARD[id]);
+  return S.myDeck;
+}
+const inDeck = id => deckIds().filter(x => x === id).length;
+const deckBasics = () => deckIds().filter(id => CARD[id].kind === 'criatura' && CARD[id].stage === 0).length;
+const norm = t => String(t).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+function matchCard(c, q, ft) {
+  if (ft && (ft === 'tr' ? c.type : c.type !== ft)) return false;
+  if (!q.trim()) return true;
+  const hay = norm([c.name, c.type ? TYPES[c.type].n : 'treinador', c.kind, ...(c.attacks || []).map(a => a.name), c.text || ''].join(' '));
+  return norm(q).trim().split(/\s+/).every(w => hay.includes(w));
+}
+const typeChips = ft => `<div class="chips">${[['', 'Todas'], ...DECK_TYPES.map(t => [t, TYPES[t].n]), ['neutro', 'Neutro'], ['tr', 'Treinador']].map(([k, n]) => `<button class="${ft === k ? 'on' : ''}" data-act="colType" data-t="${k}">${k && k !== 'tr' ? typeIcon(k) : ''}${n}</button>`).join('')}</div>`;
+function searchHTML(p) {
+  return `<div class="col-search-w">${icon('search')}<input class="col-search" id="colq" placeholder="Buscar por nome, tipo ou ataque…" value="${esc(p.q || '')}" autocomplete="off" spellcheck="false"><button class="sclear" data-act="colClear" ${p.q ? '' : 'hidden'}>${icon('close')}</button></div>
+    ${typeChips(p.type || '')}`;
+}
+function colGridHTML(p) {
+  const view = p.view || 'col', q = p.q || '', ft = p.type || '';
+  let list;
+  if (view === 'fav') list = favIds().map(id => CARD[id]).filter(c => matchCard(c, q, ft));
+  else if (view === 'deck') list = CARDS.filter(c => owned(c.id) && matchCard(c, q, ft));
+  else list = CARDS.filter(c => (p.all || owned(c.id)) && matchCard(c, q, ft));
+  if (!list.length) return `<p class="empty-msg">${view === 'fav' && !favIds().length ? 'Nenhuma favorita ainda. Toque numa carta na Coleção e marque a estrela.' : 'Nenhuma carta encontrada.'}</p>`;
+  if (view === 'deck') return list.map(c => { const n = inDeck(c.id), left = owned(c.id) - n;
+    return `<div class="gc ${left > 0 ? '' : 'used'}" data-act="deckAdd" data-id="${c.id}">${cardHTML(c)}<span class="cnt">${left}</span>${n ? `<span class="indeck">${n} no baralho</span>` : ''}</div>`; }).join('');
+  return list.map(c => `<div class="gc ${owned(c.id) ? '' : 'ghost'}" data-act="zoom" data-id="${c.id}">${cardHTML(c)}${owned(c.id) ? `<span class="cnt">${owned(c.id)}</span>` : ''}${isFav(c.id) ? `<span class="favb">${icon('star')}</span>` : ''}</div>`).join('');
+}
+function deckEditorHTML(p) {
+  const ids = deckIds(), n = ids.length, basics = deckBasics();
+  const groups = [...new Set(ids)].sort((a, b) => {
+    const A = CARD[a], B = CARD[b], ka = A.kind === 'criatura' ? 0 : 1, kb = B.kind === 'criatura' ? 0 : 1;
+    return ka - kb || (A.type || '').localeCompare(B.type || '') || (A.stage || 0) - (B.stage || 0) || A.name.localeCompare(B.name); });
+  const status = !basics ? `<span class="bad">Coloque pelo menos 1 personagem Básico</span>` : n < DECK_MAX ? `<span>Pode colocar mais ${DECK_MAX - n}</span>` : `<span class="ok">Baralho completo</span>`;
+  return `
+        <div class="dk-head">
+          <div class="dk-count ${n >= DECK_MAX ? 'full' : ''}"><b>${n}</b>/${DECK_MAX}</div>
+          <div class="dk-bar"><i style="width:${n / DECK_MAX * 100}%"></i></div>
+          <button class="dk-menu" data-act="deckMenu" title="Montar automaticamente">${icon('menu')}</button>
+        </div>
+        <div class="dk-status">${status}</div>
+        <div class="dk-energy"><span>Energia</span>${DECK_TYPES.map(t => `<button class="${S.deck === t ? 'on' : ''}" data-act="deckEnergy" data-t="${t}" title="${TYPES[t].n}">${typeIcon(t)}</button>`).join('')}</div>
+        <div class="dk-list">${groups.length ? groups.map(id => `<div class="dk-c" data-act="deckRem" data-id="${id}">${cardHTML(CARD[id])}<span class="cnt">×${inDeck(id)}</span><span class="rem">−</span></div>`).join('') : '<p class="empty-msg">Baralho vazio. Toque nas cartas abaixo para colocar.</p>'}</div>
+        <div class="dk-hint">Toque numa carta do baralho para tirar · nas suas cartas abaixo para colocar</div>
+      </div>
+      <div class="col-panel dk-pick">
+        <h3>Suas cartas</h3>
+        ${searchHTML(p)}
+      </div>
+      <div class="grid" id="colgrid">${colGridHTML(p)}</div>`;
+}
+function deckRefresh() {
+  const y = $('#screen').scrollTop;
+  go('collection', { ...currentParams });
+  $('#screen').scrollTop = y;
 }
 
 /* =========================================================
@@ -328,28 +405,34 @@ const SCREENS = {
 
   open: { nonav: true, render(p) {
     const pk = PACKS[p.i];
-    return `<div class="open-scr"><div class="open-hint">Siga a linha para abrir</div>
-      <div class="ow"><div class="half top">${packHTML(pk)}</div><div class="half bot">${packHTML(pk)}</div>
-        <div class="cut-line"><div class="cut-prog"></div><div class="cut-hand"></div></div><div class="cut-hit"></div></div>
+    return `<div class="open-scr" style="--c1:${pk.c1};--c3:${pk.c3}"><div class="open-dim"></div><div class="open-hint">Siga a linha para abrir</div>
+      <div class="ow"><div class="ow-rays"></div><div class="ow-halo"></div><div class="half top">${packHTML(pk)}</div><div class="half bot">${packHTML(pk)}</div>
+        <div class="cut-line"><div class="cut-prog"></div><div class="cut-hand"></div></div><div class="ow-seam"></div><div class="ow-beam"></div><div class="ow-sparks"></div><div class="cut-hit"></div></div>
+      <div class="open-flash"></div>
       <button class="ff" data-act="go" data-to="packs" data-i="${p.i}" style="left:16px;right:auto">${icon('back')}<span>Voltar</span></button></div>`;
   }, bind(el, p) {
-    const ow = $('.ow', el), hit = $('.cut-hit', el), prog = $('.cut-prog', el), hand = $('.cut-hand', el);
+    const scr = $('.open-scr', el), ow = $('.ow', el), hit = $('.cut-hit', el), prog = $('.cut-prog', el), hand = $('.cut-hand', el);
     let active = false, maxp = 0, done = false;
     const pos = e => { const r = $('.cut-line', el).getBoundingClientRect(); return (e.clientX - r.left) / r.width; };
     hit.addEventListener('pointerdown', e => { if (done) return; if (pos(e) > .3) { toast('Comece pela esquerda da linha'); return; } active = true; hand.style.display = 'none'; hit.setPointerCapture(e.pointerId); });
     hit.addEventListener('pointermove', e => {
       if (!active || done) return;
-      maxp = Math.max(maxp, Math.min(1, pos(e))); prog.style.width = (maxp * 100) + '%';
+      maxp = Math.max(maxp, Math.min(1, pos(e))); prog.style.width = (maxp * 100) + '%'; scr.style.setProperty('--p', maxp);
       if (maxp > .94) {
         done = true; active = false;
         const pk = PACKS[p.i]; const msg = consumePack();
         const ids = rollPack(pk.id); const seen = new Set(); const news = ids.map(id => { const n = !owned(id) && !seen.has(id); seen.add(id); return n; });
         ids.forEach(addCard); S.stats.packs++; save(); toast(msg);
+        // efeito de luz: fenda brilha, feixe sobe da abertura, raios giram, faíscas voam e a tela clareia
+        $('.ow-sparks', el).innerHTML = Array.from({ length: 26 }, () => {
+          const a = Math.random() * Math.PI * 2, d = 60 + Math.random() * 170;
+          return `<i style="--x:${(Math.cos(a) * d).toFixed(0)}px;--y:${(Math.sin(a) * d * .8 - 40).toFixed(0)}px;--s:${(3 + Math.random() * 6).toFixed(1)}px;--d:${(Math.random() * .25).toFixed(2)}s"></i>`; }).join('');
         ow.classList.add('cut');
-        setTimeout(() => startReveal(el, p.i, ids, news), 1000);
+        scr.classList.add('cut'); setTimeout(() => scr.classList.add('flash'), 1150);
+        setTimeout(() => startReveal(el, p.i, ids, news), 1450);
       }
     });
-    const up = () => { if (!done) { active = false; maxp = 0; prog.style.width = '0'; hand.style.display = ''; } };
+    const up = () => { if (!done) { active = false; maxp = 0; prog.style.width = '0'; scr.style.setProperty('--p', 0); hand.style.display = ''; } };
     hit.addEventListener('pointerup', up); hit.addEventListener('pointercancel', up);
   }},
 
@@ -370,39 +453,38 @@ const SCREENS = {
   }},
 
   collection: { tab: 'collection', render(p) {
-    const showAll = !!p.all, q = (p.q || '').toLowerCase(), ft = p.type || '';
-    const list = CARDS.filter(c => (showAll || owned(c.id)) && (!q || c.name.toLowerCase().includes(q)) && (!ft || (ft === 'tr' ? !c.type : c.type === ft)));
-    return `<div class="col">
-      <div class="col-head"><h1 class="sec-title">Minhas Cartas</h1><button class="help" data-act="news">${icon('help')}</button></div>
-      <div class="rainbow"></div>
-      <div class="col-panel">
-        <div class="col-btns">
-          <button data-act="soon">${icon('binder')}Fichários</button>
-          <button data-act="soon">${icon('frame')}Expositores</button>
-          <button data-act="go" data-to="decks">${icon('box')}Baralhos</button>
-          <button data-act="soon">${icon('star')}Adorno</button>
-        </div>
+    const view = p.view || 'col';
+    const tabs = [['col', 'cards', 'Coleção'], ['deck', 'box', 'Baralhos'], ['fav', 'star', 'Favoritas']];
+    const title = { col: 'Minhas Cartas', deck: 'Meu Baralho', fav: 'Favoritas' }[view];
+    let body = '';
+    if (view === 'col') body = `
         <div class="col-tools">
           <div class="col-count">${icon('cards')} ${totalCount()}</div>
           <div class="col-count" title="Cartas diferentes">${uniqueCount()}/${CARDS.length}</div>
-          <label class="toggle" data-act="colAll">Todas <span class="sw ${showAll ? 'on' : ''}"></span></label>
+          <label class="toggle" data-act="colAll">Todas <span class="sw ${p.all ? 'on' : ''}"></span></label>
         </div>
-        <input class="col-search" id="colq" placeholder="Buscar carta…" value="${esc(p.q || '')}">
-        <div class="chips">${[['', 'Todas'], ...DECK_TYPES.map(t => [t, TYPES[t].n]), ['neutro', 'Neutro'], ['tr', 'Treinador']].map(([k, n]) => `<button class="${ft === k ? 'on' : ''}" data-act="colType" data-t="${k}">${k && k !== 'tr' ? typeIcon(k) : ''}${n}</button>`).join('')}</div>
-      </div>
-      <div class="grid">${list.map(c => `<div class="gc ${owned(c.id) ? '' : 'ghost'}" data-act="zoom" data-id="${c.id}">${cardHTML(c)}${owned(c.id) ? `<span class="cnt">${owned(c.id)}</span>` : ''}</div>`).join('') || '<p style="grid-column:1/-1;text-align:center;color:#7d889a">Nenhuma carta encontrada.</p>'}</div>
+        ${searchHTML(p)}</div>
+      <div class="grid" id="colgrid">${colGridHTML(p)}</div>`;
+    else if (view === 'fav') body = `
+        <p class="fav-note">${icon('star')}<span>Toque numa carta e marque a estrela. As favoritas ficarão à mostra no seu perfil (em breve).</span></p>
+        ${searchHTML(p)}</div>
+      <div class="grid" id="colgrid">${colGridHTML(p)}</div>`;
+    else body = deckEditorHTML(p);
+    return `<div class="col">
+      <div class="col-head"><h1 class="sec-title">${title}</h1><button class="help" data-act="news">${icon('help')}</button></div>
+      <div class="rainbow"></div>
+      <div class="col-panel">
+        <div class="col-btns">${tabs.map(([k, ic, n]) => `<button class="${view === k ? 'on' : ''}" data-act="colView" data-v="${k}">${icon(ic)}${n}${k === 'deck' ? `<small>${deckIds().length}/${DECK_MAX}</small>` : k === 'fav' ? `<small>${favIds().length}</small>` : `<small>${uniqueCount()}</small>`}</button>`).join('')}</div>
+        ${body}
     </div>`;
-  }, bind(el, p) {
-    const inp = $('#colq', el);
-    inp.addEventListener('change', () => go('collection', { ...p, q: inp.value }));
-  }},
-
-  decks: { tab: 'collection', render() {
-    return `<div class="col"><div class="top-back"><button class="round" data-act="back">${icon('back')}</button></div>
-      <h1 class="sec-title">Baralhos</h1><div class="rainbow" style="margin-bottom:16px"></div>
-      <div class="list">${DECK_TYPES.map(t => { const ids = buildDeck(t), star = CARDS.filter(c => c.type === t).sort((a, b) => b.rarity - a.rarity)[0];
-        return `<div class="li ${S.deck === t ? 'on' : ''}" data-act="pickDeck" data-t="${t}">${typeIcon(t)}<div class="mini">${cardHTML(star)}</div><div class="grow"><b>${DECK_NAMES[t]}</b><small>20 cartas · Energia ${TYPES[t].n}</small></div><span class="chk">${icon('check')}</span></div>
-        ${S.deck === t ? `<div class="deck-list">${ids.map(id => `<div data-act="zoom" data-id="${id}">${cardHTML(CARD[id])}</div>`).join('')}</div>` : ''}`; }).join('')}</div></div>`;
+  }, bind(el) {
+    // pesquisa instantânea: atualiza só a grade a cada tecla, sem recarregar a tela
+    const inp = $('#colq', el); if (!inp) return;
+    inp.addEventListener('input', () => {
+      currentParams.q = inp.value;
+      $('#colgrid', el).innerHTML = colGridHTML(currentParams);
+      $('.sclear', el).hidden = !inp.value;
+    });
   }},
 
   social: { tab: 'social', render() {
@@ -479,7 +561,7 @@ const SCREENS = {
   }},
 
   menu: { tab: 'menu', render() {
-    const items = [['profile','user','Perfil',`${esc(S.name)} · Nv. ${S.level}`],['go:missions','list','Missões',''],['news','info','Novidades',''],['rules','help','Regras de batalha',''],['go:decks','box','Baralhos',DECK_NAMES[S.deck]],['reset','reset','Redefinir dados','Apaga a coleção e o progresso']];
+    const items = [['profile','user','Perfil',`${esc(S.name)} · Nv. ${S.level}`],['go:missions','list','Missões',''],['news','info','Novidades',''],['rules','help','Regras de batalha',''],['go:decks','box','Baralhos',`Meu Baralho · ${deckIds().length}/${DECK_MAX}`],['reset','reset','Redefinir dados','Apaga a coleção e o progresso']];
     return `<div class="col"><h1 class="sec-title">Menu</h1><div class="rainbow" style="margin-bottom:16px"></div>
       <div class="list">${items.map(([a, ic, t, s]) => { const [act, to] = a.split(':'); return `<div class="li" data-act="${act}" ${to ? `data-to="${to}"` : ''}>${icon(ic)}<div class="grow"><b>${t}</b>${s ? `<small>${s}</small>` : ''}</div>${icon('chev')}</div>`; }).join('')}</div></div>`;
   }},
@@ -513,7 +595,7 @@ function showRules() {
    ========================================================= */
 const ACT = {
   go: d => go(d.to, { i: d.i, tab: d.tab }),
-  back: () => history.length && go(current === 'decks' ? 'collection' : 'home'),
+  back: () => go('home'),
   closeModal,
   start: () => go('home'),
   soon: () => toast('Disponível em uma versão futura do protótipo'),
@@ -532,8 +614,41 @@ const ACT = {
   claim: d => { const m = MISSIONS.find(x => x.id === d.id); const r = claimMission(m); save(); toast(r); rerender(); },
   claimAll: () => { const r = MISSIONS.filter(missionReady).map(claimMission); save(); toast(`${r.length} missão(ões) completada(s)!`); rerender(); },
   colAll: () => go('collection', { ...currentParams, all: !currentParams.all }),
-  colType: d => go('collection', { ...currentParams, type: d.t }),
-  pickDeck: d => { S.deck = d.t; save(); rerender(); toast(`${DECK_NAMES[d.t]} selecionado`); },
+  colType: d => {
+    currentParams.type = d.t;
+    $$('.chips button').forEach(b => b.classList.toggle('on', b.dataset.t === d.t));
+    $('#colgrid').innerHTML = colGridHTML(currentParams);
+  },
+  colView: d => go('collection', { view: d.v }),
+  colClear: () => { const i = $('#colq'); i.value = ''; i.dispatchEvent(new Event('input')); i.focus(); },
+  fav: (d, el) => {
+    S.favs = S.favs || {};
+    if (S.favs[d.id]) delete S.favs[d.id]; else S.favs[d.id] = true;
+    save(); el.classList.toggle('on', isFav(d.id));
+    toast(isFav(d.id) ? 'Adicionada às favoritas' : 'Removida das favoritas');
+    if (current === 'collection') { const g = $('#colgrid'); if (g) g.innerHTML = colGridHTML(currentParams); }
+  },
+  deckAdd: d => {
+    const ids = deckIds();
+    if (ids.length >= DECK_MAX) { toast(`O baralho já tem ${DECK_MAX} cartas`); return; }
+    if (inDeck(d.id) >= owned(d.id)) { toast('Você não tem mais cópias desta carta'); return; }
+    ids.push(d.id); save(); deckRefresh();
+  },
+  deckRem: d => { const ids = deckIds(), k = ids.lastIndexOf(d.id); if (k >= 0) ids.splice(k, 1); save(); deckRefresh(); },
+  deckEnergy: d => { S.deck = d.t; save(); deckRefresh(); toast(`Energia do baralho: ${TYPES[d.t].n}`); },
+  deckMenu: () => modal(`<div class="mod"><h3>Montar baralho</h3>
+      <p style="text-align:center;color:#7d889a">Monta automaticamente com as cartas que você tem:</p>
+      <div class="dk-auto">${DECK_TYPES.map(t => `<button class="pill" data-act="deckAuto" data-t="${t}">${typeIcon(t)} ${TYPES[t].n}</button>`).join('')}</div>
+      <div class="mod-foot"><button class="pill" style="background:#ff5a7a;color:#fff" data-act="deckClear">Esvaziar baralho</button><button class="pill" data-act="closeModal">Fechar</button></div></div>`),
+  deckAuto: d => {
+    const left = { ...S.collection }, out = [];
+    const take = id => { if (out.length < DECK_MAX && (left[id] || 0) > 0) { left[id]--; out.push(id); } };
+    buildDeck(d.t).forEach(take);
+    CARDS.filter(c => c.type === d.t).sort((a, b) => a.stage - b.stage).forEach(c => { take(c.id); take(c.id); });
+    CARDS.filter(c => !c.type || c.type === 'neutro').forEach(c => take(c.id));
+    S.myDeck = out; S.deck = d.t; save(); closeModal(); deckRefresh(); toast(`Baralho montado: ${out.length} cartas`);
+  },
+  deckClear: () => { S.myDeck = []; save(); closeModal(); deckRefresh(); },
   gift: () => { if (S.giftDay === today()) { toast('Presente diário já resgatado hoje'); return; } S.giftDay = today(); S.hourglass += 6; save(); toast('+6 Ampulhetas!'); rerender(); },
   profile: () => {
     modal(`<div class="mod"><h3>Perfil</h3><div class="avatar" style="margin:0 auto 12px"><div class="av-ring" style="--p:${S.exp}"></div><div class="av-img">${AVATAR}</div></div>
@@ -548,15 +663,18 @@ const ACT = {
   locked: () => toast('Vença o baralho anterior para desbloquear'),
   fight: d => confirmBattle(OPPONENTS[d.i]),
   versus: () => confirmBattle({ id:'rand', name:'Oponente aleatório', type: rnd(DECK_TYPES), diff:'Livre', boss:null }),
-  startFight: () => { closeModal(); startBattle(PENDING_OPP); },
+  startFight: () => {
+    if (!deckBasics()) { toast('Seu baralho precisa de pelo menos 1 personagem Básico'); return; }
+    closeModal(); startBattle(PENDING_OPP);
+  },
 };
 let PENDING_OPP = null;
 function confirmBattle(o) {
   PENDING_OPP = o;
   modal(`<div class="mod"><h3>vs. ${esc(o.name)}</h3>
     <p style="text-align:center">${o.diff} · Energia ${typeIcon(o.type)} ${TYPES[o.type].n}</p>
-    <div class="li on" style="cursor:default;margin-top:14px">${typeIcon(S.deck)}<div class="grow"><b>${DECK_NAMES[S.deck]}</b><small>Seu baralho</small></div></div>
-    <div class="mod-foot"><button class="pill" data-act="go" data-to="decks">Trocar baralho</button><button class="btn-main" style="min-width:150px;padding:12px 28px;font-size:17px" data-act="startFight">Batalhar</button></div></div>`);
+    <div class="li on" style="cursor:default;margin-top:14px">${typeIcon(S.deck)}<div class="grow"><b>Meu Baralho</b><small>${deckIds().length} cartas · Energia ${TYPES[S.deck].n}</small></div></div>
+    <div class="mod-foot"><button class="pill" data-act="go" data-to="decks">Editar baralho</button><button class="btn-main" style="min-width:150px;padding:12px 28px;font-size:17px" data-act="startFight">Batalhar</button></div></div>`);
 }
 
 document.addEventListener('click', e => {
