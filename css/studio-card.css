@@ -1,0 +1,714 @@
+/* =========================================================
+   CARTA NO LAYOUT DO CARDSTUDIO
+   CSS da carta no layout do CardStudio (usado em todo o jogo e no Editor de Cartas),
+   com todos os seletores presos a .lorcana-card para não mexer no resto do jogo.
+   ========================================================= */
+.lorcana-card, .lorcana-card * { box-sizing: border-box; }
+/* moldura do jogo: guarda a carta de 450×630 e a escala para o tamanho do espaço */
+.card.sc { background: none; box-shadow: 0 2px 6px rgba(40,50,70,.28); aspect-ratio: 450/630; border-radius: 4.9%/3.5%; overflow: hidden; }
+.card.sc > .lorcana-card { position: absolute; left: 0; top: 0; transform-origin: 0 0; transform: scale(var(--ss, .25)); box-shadow: none; }
+.card.sc.ex { background: none; }
+
+.lorcana-card {
+  width: 450px;
+  height: 630px;
+  border-radius: 22px;
+  background: #050507;
+  position: relative;
+  overflow: hidden;
+  user-select: none;
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.9);
+  --ink-primary: #722b7a;
+  --ink-secondary: #511959;
+  --ink-subbar: #4d2854;
+  --ink-accent: #a654b0;
+  --ink-gradient: linear-gradient(135deg, var(--ink-primary) 0%, var(--ink-secondary) 100%);
+  --ink-subbar-gradient: var(--ink-subbar);
+}
+
+.lorcana-card.is-location {
+  width: 630px;
+  height: 450px;
+}
+
+/* BORDAS E MOLDURAS */
+.lorcana-card .card-outer-frame {
+  position: absolute;
+  inset: 0;
+  border-style: solid;
+  border-color: #050507;
+  border-width: 12px 12px 42px 12px;
+  border-radius: 22px;
+  pointer-events: none;
+  z-index: 30;
+  transition: all 0.2s ease;
+}
+
+/* Borda da Cor da Tinta (Dual-Ink) */
+.lorcana-card.border-ink .card-outer-frame {
+  border-color: transparent;
+  background: var(--ink-gradient) border-box;
+  -webkit-mask: linear-gradient(#fff 0 0) padding-box, linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  box-shadow: inset 0 0 0 2px var(--ink-accent);
+}
+
+.lorcana-card.border-silver .card-outer-frame {
+  border-color: transparent;
+  background: linear-gradient(135deg, #e2e8f0 0%, #94a3b8 25%, #f8fafc 50%, #64748b 75%, #cbd5e1 100%) border-box;
+  -webkit-mask: linear-gradient(#fff 0 0) padding-box, linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  box-shadow: inset 0 0 0 1px #ffffff;
+}
+
+.lorcana-card.border-yellow .card-outer-frame {
+  border-color: transparent;
+  background: linear-gradient(135deg, #fde047 0%, #eab308 50%, #ca8a04 100%) border-box;
+  -webkit-mask: linear-gradient(#fff 0 0) padding-box, linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  box-shadow: inset 0 0 0 1.5px #fef08a;
+}
+
+.lorcana-card.border-gold .card-outer-frame {
+  border-color: transparent;
+  background:
+    repeating-radial-gradient(circle at 20% 20%, rgba(255, 255, 255, 0.28) 0, rgba(255, 255, 255, 0.28) 1px, transparent 1px, transparent 4px),
+    linear-gradient(135deg, #fef08a 0%, #ca8a04 22%, #fde047 48%, #854d0e 74%, #facc15 100%) border-box;
+  -webkit-mask: linear-gradient(#fff 0 0) padding-box, linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  box-shadow: inset 0 0 0 1.5px #fef9c3;
+}
+
+.lorcana-card.border-prism .card-outer-frame {
+  border-color: transparent;
+  background: linear-gradient(135deg, #090b10 0%, #52525b 25%, #18181b 50%, #a1a1aa 75%, #090b10 100%) border-box;
+  -webkit-mask: linear-gradient(#fff 0 0) padding-box, linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  box-shadow: inset 0 0 0 1.5px #e4e4e7;
+}
+
+.lorcana-card.border-ereader .card-outer-frame {
+  border-color: #d4b46a;
+  border-width: 12px 12px 54px 28px;
+}
+
+.lorcana-card.is-enchanted.border-default .card-outer-frame,
+.lorcana-card.border-extended .card-outer-frame,
+.lorcana-card.border-gallery .card-outer-frame,
+.lorcana-card.border-none .card-outer-frame {
+  border-width: 0px !important;
+  background: none !important;
+  box-shadow: none !important;
+}
+
+.lorcana-card .ereader-dotcode-bars {
+  display: none;
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 36;
+}
+
+.lorcana-card.border-ereader .ereader-dotcode-bars {
+  display: block;
+}
+
+.lorcana-card .ereader-strip-left {
+  position: absolute;
+  left: 6px;
+  top: 90px;
+  bottom: 65px;
+  width: 14px;
+  background:
+    repeating-linear-gradient(180deg, #1e293b 0px, #1e293b 3px, transparent 3px, transparent 5px),
+    repeating-linear-gradient(90deg, #0f172a 0px, #0f172a 2px, #e2e8f0 2px, #e2e8f0 4px);
+  border-radius: 3px;
+  border: 1px solid #78622e;
+}
+
+.lorcana-card .ereader-strip-bottom {
+  position: absolute;
+  left: 34px;
+  right: 20px;
+  bottom: 6px;
+  height: 14px;
+  background:
+    repeating-linear-gradient(90deg, #1e293b 0px, #1e293b 4px, transparent 4px, transparent 6px),
+    repeating-linear-gradient(0deg, #0f172a 0px, #0f172a 2px, #e2e8f0 2px, #e2e8f0 4px);
+  border-radius: 3px;
+  border: 1px solid #78622e;
+}
+
+.lorcana-card.border-ereader .card-bottom-footer {
+  bottom: 22px;
+  left: 34px;
+}
+
+/* ==========================================
+   EFEITOS HOLOGRÁFICOS RESTAURADOS COMPLETOS
+   ========================================== */
+.lorcana-card .foil-art-overlay {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 5;
+  opacity: 0;
+  mix-blend-mode: screen;
+}
+
+.lorcana-card .foil-card-overlay {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 32;
+  opacity: 0;
+  mix-blend-mode: color-dodge;
+}
+
+/* 1. Holo Tradicional */
+.lorcana-card.border-holo .foil-art-overlay {
+  opacity: 0.65;
+  background:
+    radial-gradient(circle at 20% 30%, rgba(255, 255, 255, 0.9) 0%, rgba(255, 255, 255, 0) 3%),
+    radial-gradient(circle at 75% 25%, rgba(255, 255, 255, 0.85) 0%, rgba(255, 255, 255, 0) 4%),
+    radial-gradient(circle at 45% 65%, rgba(255, 255, 255, 0.9) 0%, rgba(255, 255, 255, 0) 2.5%),
+    radial-gradient(circle at 82% 70%, rgba(255, 255, 255, 0.8) 0%, rgba(255, 255, 255, 0) 3.5%),
+    radial-gradient(circle at 30% 45%, rgba(255, 220, 120, 0.6) 0%, transparent 10%),
+    radial-gradient(circle at 68% 52%, rgba(120, 220, 255, 0.6) 0%, transparent 12%),
+    repeating-linear-gradient(115deg,
+      rgba(255, 0, 128, 0.28) 0%,
+      rgba(255, 204, 0, 0.28) 12%,
+      rgba(0, 255, 180, 0.28) 24%,
+      rgba(0, 140, 255, 0.28) 36%,
+      rgba(180, 0, 255, 0.28) 48%,
+      rgba(255, 0, 128, 0.28) 60%);
+}
+
+/* 2. Holo Reversa */
+.lorcana-card.border-reverse .parchment-box {
+  background:
+    repeating-linear-gradient(125deg,
+      rgba(255, 90, 150, 0.25) 0px,
+      rgba(255, 230, 100, 0.25) 25px,
+      rgba(90, 255, 190, 0.25) 50px,
+      rgba(90, 180, 255, 0.25) 75px,
+      rgba(210, 110, 255, 0.25) 100px),
+    radial-gradient(circle at 50% 35%, #f5e4bc 0%, #d8bc82 100%);
+  box-shadow: inset 0 0 18px rgba(255, 255, 255, 0.75);
+}
+
+.lorcana-card.border-reverse .name-bar {
+  background:
+    linear-gradient(115deg, rgba(255, 255, 255, 0.35) 0%, rgba(0, 255, 255, 0.2) 35%, rgba(255, 0, 200, 0.25) 70%, rgba(255, 255, 100, 0.35) 100%),
+    var(--ink-gradient);
+}
+
+.lorcana-card.border-reverse .card-outer-frame {
+  border-color: transparent;
+  background: linear-gradient(135deg, #ff7eb3, #ffd166, #06d6a0, #118ab2, #b5179e, #ff7eb3) border-box;
+  -webkit-mask: linear-gradient(#fff 0 0) padding-box, linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+}
+
+/* 3. Texturizada */
+.lorcana-card.border-textured .foil-card-overlay {
+  opacity: 0.55;
+  mix-blend-mode: overlay;
+  background:
+    repeating-radial-gradient(circle at 50% 30%,
+      rgba(255, 255, 255, 0.38) 0px,
+      rgba(255, 255, 255, 0.38) 1.5px,
+      rgba(0, 0, 0, 0.22) 1.5px,
+      rgba(0, 0, 0, 0.22) 3.5px),
+    linear-gradient(135deg, rgba(255, 0, 140, 0.3), rgba(255, 230, 0, 0.3), rgba(0, 240, 255, 0.3), rgba(170, 0, 255, 0.3));
+}
+
+/* 4. Confete / Estelar */
+.lorcana-card.border-confetti .foil-card-overlay {
+  opacity: 0.7;
+  mix-blend-mode: screen;
+  background-image:
+    radial-gradient(circle, #fff 1.5px, transparent 2px),
+    radial-gradient(circle, #ff5e7e 3px, transparent 3.5px),
+    radial-gradient(circle, #38bdf8 2.5px, transparent 3px),
+    radial-gradient(circle, #facc15 3px, transparent 3.5px),
+    radial-gradient(circle, #4ade80 2.5px, transparent 3px),
+    radial-gradient(circle, #c084fc 3.5px, transparent 4px);
+  background-size: 55px 55px, 75px 75px, 65px 65px, 85px 85px, 70px 70px, 95px 95px;
+  background-position: 0 0, 20px 30px, 40px 10px, 10px 55px, 50px 40px, 30px 70px;
+}
+
+/* 5. Brilho Quebrado */
+.lorcana-card.border-cracked .foil-card-overlay {
+  opacity: 0.65;
+  mix-blend-mode: screen;
+  background:
+    conic-gradient(from 25deg at 20% 25%, rgba(255, 255, 255, 0.6) 0deg, transparent 40deg, rgba(0, 255, 255, 0.4) 90deg, transparent 140deg),
+    conic-gradient(from 110deg at 75% 30%, rgba(255, 100, 220, 0.5) 0deg, transparent 50deg, rgba(255, 255, 255, 0.6) 110deg, transparent 170deg),
+    conic-gradient(from 60deg at 40% 60%, rgba(255, 230, 80, 0.5) 0deg, transparent 45deg, rgba(100, 220, 255, 0.5) 100deg, transparent 160deg),
+    repeating-linear-gradient(60deg, rgba(255, 255, 255, 0.18) 0px, rgba(255, 255, 255, 0.18) 2px, transparent 2px, transparent 16px),
+    repeating-linear-gradient(-45deg, rgba(255, 255, 255, 0.18) 0px, rgba(255, 255, 255, 0.18) 2px, transparent 2px, transparent 18px);
+}
+
+/* 6. Prismática */
+.lorcana-card.border-prism .foil-card-overlay {
+  opacity: 0.6;
+  mix-blend-mode: screen;
+  background:
+    repeating-linear-gradient(45deg, rgba(255, 255, 255, 0.15) 0px, rgba(255, 255, 255, 0.15) 10px, transparent 10px, transparent 20px),
+    repeating-linear-gradient(-45deg, rgba(255, 255, 255, 0.15) 0px, rgba(255, 255, 255, 0.15) 10px, transparent 10px, transparent 20px),
+    linear-gradient(135deg, rgba(255, 0, 128, 0.28), rgba(0, 255, 255, 0.28), rgba(255, 255, 0, 0.28));
+}
+
+/* 7. Radiante */
+.lorcana-card.border-radiant .foil-card-overlay {
+  opacity: 0.68;
+  mix-blend-mode: screen;
+  background:
+    repeating-linear-gradient(45deg, rgba(255, 255, 255, 0.32) 0px, rgba(255, 255, 255, 0.32) 2px, transparent 2px, transparent 9px),
+    repeating-linear-gradient(-45deg, rgba(255, 255, 255, 0.32) 0px, rgba(255, 255, 255, 0.32) 2px, transparent 2px, transparent 9px),
+    linear-gradient(125deg, rgba(255, 80, 180, 0.28), rgba(255, 220, 80, 0.28), rgba(80, 250, 210, 0.28), rgba(90, 160, 255, 0.28));
+}
+
+/* 8. Galeria / Alternativa */
+.lorcana-card.border-gallery .foil-card-overlay {
+  opacity: 0.5;
+  mix-blend-mode: screen;
+  background-image:
+    radial-gradient(circle, rgba(255, 255, 255, 0.95) 1px, transparent 2.5px),
+    radial-gradient(circle, rgba(255, 240, 180, 0.85) 1.5px, transparent 3.5px),
+    radial-gradient(circle, rgba(200, 240, 255, 0.85) 1px, transparent 3px);
+  background-size: 90px 90px, 130px 130px, 110px 110px;
+  background-position: 15px 20px, 55px 70px, 85px 35px;
+}
+
+/* Dourada */
+.lorcana-card.border-gold .foil-card-overlay {
+  opacity: 0.42;
+  mix-blend-mode: screen;
+  background:
+    radial-gradient(circle, rgba(254, 240, 138, 0.8) 1px, transparent 2.5px),
+    linear-gradient(135deg, rgba(250, 204, 21, 0.35), rgba(161, 98, 7, 0.15), rgba(254, 240, 138, 0.4));
+  background-size: 40px 40px, 100% 100%;
+}
+
+/* CAMADA DA ARTE */
+.lorcana-card .art-layer {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  right: 12px;
+  height: 335px;
+  background: #1a202c;
+  overflow: hidden;
+  z-index: 1;
+  cursor: default;
+}
+
+.lorcana-card.is-enchanted:not(.border-default) .art-layer,
+.lorcana-card.is-location .art-layer {
+  top: 12px;
+  left: 12px;
+  right: 12px;
+  bottom: 42px;
+  height: auto;
+}
+
+.lorcana-card.is-enchanted.border-default .art-layer,
+.lorcana-card.border-extended .art-layer,
+.lorcana-card.border-gallery .art-layer,
+.lorcana-card.border-none .art-layer {
+  top: 0 !important;
+  left: 0 !important;
+  right: 0 !important;
+  bottom: 0 !important;
+  height: 100% !important;
+}
+
+.lorcana-card .art-img {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform-origin: center center;
+  pointer-events: none;
+  max-width: none;
+  user-select: none;
+}
+
+/* GRADE '+' */
+.lorcana-card .location-plus-grid {
+  position: absolute;
+  z-index: 12;
+  display: none;
+  justify-content: space-evenly;
+  align-content: space-evenly;
+  align-items: center;
+  justify-items: center;
+  pointer-events: none;
+}
+
+.lorcana-card .location-plus-grid.is-full-card-grid {
+  z-index: 39;
+}
+
+.lorcana-card .plus-grid-symbol {
+  width: 38px;
+  height: 38px;
+  filter: drop-shadow(0 3px 4px rgba(0, 0, 0, 0.95)) drop-shadow(0 1px 2px rgba(0, 0, 0, 0.9));
+}
+
+/* CUSTO E LORE */
+.lorcana-card .cost-and-lore-stack {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  width: 76px;
+  z-index: 40;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  pointer-events: none;
+}
+
+.lorcana-card.is-location .cost-and-lore-stack {
+  left: auto;
+  right: 8px;
+  top: 8px;
+}
+
+.lorcana-card .ink-cost-wrapper {
+  width: 76px;
+  height: 76px;
+  filter: drop-shadow(0 4px 6px rgba(0, 0, 0, 0.95)) drop-shadow(0 1px 3px rgba(0, 0, 0, 0.9));
+}
+
+.lorcana-card .lore-under-cost {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  margin-top: 2px;
+}
+
+.lorcana-card .lore-icon-svg {
+  width: 24px;
+  height: 30px;
+  filter: drop-shadow(0 3px 5px rgba(0, 0, 0, 0.95)) drop-shadow(0 1px 2px rgba(0, 0, 0, 0.9));
+}
+
+/* SEÇÃO INFERIOR */
+.lorcana-card .card-lower-section {
+  position: absolute;
+  bottom: 42px;
+  left: 12px;
+  right: 12px;
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  pointer-events: none;
+}
+
+.lorcana-card.border-extended:not(.is-enchanted) .card-lower-section,
+.lorcana-card.border-gallery:not(.is-enchanted) .card-lower-section,
+.lorcana-card.border-none:not(.is-enchanted) .card-lower-section {
+  left: 0;
+  right: 0;
+}
+
+.lorcana-card .middle-assembly {
+  position: relative;
+  width: 100%;
+  z-index: 25;
+  flex-shrink: 0;
+}
+
+.lorcana-card .name-bar {
+  min-height: 60px;
+  background: var(--ink-gradient);
+  padding: 6px 135px 6px 16px;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  border-top: 2px solid rgba(255, 255, 255, 0.22);
+  transition: background 0.2s ease;
+}
+
+.lorcana-card.has-move-badge .name-bar {
+  padding-left: 86px;
+}
+
+.lorcana-card.is-location .name-bar {
+  padding: 6px 135px 6px 86px;
+  text-align: center;
+  align-items: center;
+}
+
+.lorcana-card.is-enchanted .name-bar {
+  background: transparent !important;
+  border-top: none;
+  padding-bottom: 2px;
+}
+
+.lorcana-card .name-bar.is-empty-name {
+  background: transparent !important;
+  border-top: none !important;
+}
+
+.lorcana-card .card-title-text {
+  font-family: 'Barlow Condensed', sans-serif;
+  font-weight: 800;
+  font-size: 32px;
+  line-height: 0.95;
+  color: #ffffff;
+  text-transform: uppercase;
+  letter-spacing: 0.6px;
+  text-shadow: 0 2px 4px rgba(0, 0, 0, 0.65);
+}
+
+.lorcana-card.is-enchanted .card-title-text {
+  color: #ffffff;
+  -webkit-text-fill-color: #ffffff;
+  -webkit-text-stroke: 5px var(--ink-primary);
+  paint-order: stroke fill;
+  filter: drop-shadow(0 3px 4px rgba(0, 0, 0, 0.95));
+}
+
+.lorcana-card .card-subtitle-text {
+  font-family: 'Barlow Condensed', sans-serif;
+  font-weight: 600;
+  font-size: 18px;
+  color: #f1f5f9;
+  line-height: 1.05;
+  margin-top: 2px;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.8);
+}
+
+/* BARRA DE CLASSIFICAÇÃO DUAL-INK */
+.lorcana-card .classification-bar {
+  height: 25px;
+  background: var(--ink-subbar-gradient);
+  border-top: 1.5px solid rgba(255, 255, 255, 0.25);
+  border-bottom: 2px solid #1a151b;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  padding: 0 24px;
+  transition: background 0.2s ease;
+}
+
+.lorcana-card .classification-label {
+  font-family: 'Crimson Pro', serif;
+  font-style: italic;
+  font-weight: 700;
+  font-size: 16px;
+  color: #f8fafc;
+  letter-spacing: 0.3px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.lorcana-card .stats-container {
+  position: absolute;
+  right: 8px;
+  top: 4px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  z-index: 35;
+}
+
+.lorcana-card .dice-box-left {
+  position: absolute;
+  left: 8px;
+  top: 4px;
+  z-index: 35;
+}
+
+.lorcana-card .dice-box-right {
+  position: absolute;
+  right: 8px;
+  top: 4px;
+  z-index: 35;
+}
+
+.lorcana-card .stat-svg-box {
+  width: 58px;
+  height: 58px;
+  filter: drop-shadow(0 4px 6px rgba(0, 0, 0, 0.95)) drop-shadow(0 1px 3px rgba(0, 0, 0, 0.9));
+}
+
+.lorcana-card .move-cost-box {
+  position: absolute;
+  left: 8px;
+  top: -6px;
+  width: 68px;
+  height: 68px;
+  z-index: 35;
+  display: none;
+  filter: drop-shadow(0 4px 6px rgba(0, 0, 0, 0.95)) drop-shadow(0 1px 3px rgba(0, 0, 0, 0.9));
+}
+
+/* PERGAMINHO / CAIXA DE REGRAS */
+.lorcana-card .parchment-box {
+  width: 100%;
+  height: 173px;
+  max-height: 173px;
+  background: radial-gradient(circle at 50% 35%, #f5e4bc 0%, #e7cf9b 65%, #d8bc82 100%);
+  z-index: 10;
+  padding: 10px 18px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  overflow: hidden;
+}
+
+.lorcana-card.is-enchanted .parchment-box {
+  height: auto;
+  min-height: 36px;
+  max-height: 173px;
+  background: linear-gradient(180deg, rgba(16, 20, 29, 0.45) 0%, rgba(10, 12, 18, 0.78) 100%);
+  backdrop-filter: blur(3px);
+  border-left: 2px solid rgba(243, 201, 105, 0.7);
+  border-bottom: 2px solid rgba(243, 201, 105, 0.7);
+  width: calc(100% - 12px);
+  margin: 0 auto;
+}
+
+.lorcana-card .text-fit-wrapper {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: 100%;
+}
+
+.lorcana-card .rules-content {
+  font-family: 'Barlow Condensed', sans-serif;
+  font-size: 19.5px;
+  line-height: 1.18;
+  color: #141416;
+  font-weight: 500;
+}
+
+.lorcana-card.is-enchanted .rules-content {
+  color: #ffffff;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.95);
+}
+
+.lorcana-card .ability-badge {
+  display: inline-block;
+  background: #232020;
+  color: #ffffff;
+  font-family: 'Barlow Condensed', sans-serif;
+  font-weight: 800;
+  font-size: 0.92em;
+  text-transform: uppercase;
+  padding: 0.05em 0.6em 0.1em 0.45em;
+  margin-left: -16px;
+  margin-right: 0.25em;
+  clip-path: polygon(0 0, calc(100% - 7px) 0, 100% 50%, calc(100% - 7px) 100%, 0 100%);
+  letter-spacing: 0.4px;
+}
+
+.lorcana-card .inline-symbol {
+  display: inline-flex;
+  width: 0.95em;
+  height: 0.95em;
+  vertical-align: -0.12em;
+  margin: 0 1px;
+  align-items: center;
+  justify-content: center;
+}
+
+.lorcana-card .inline-symbol.target-grid {
+  width: 1.45em;
+}
+
+.lorcana-card .flavor-divider {
+  width: 85%;
+  height: 10px;
+  margin: 2px 0;
+  flex-shrink: 0;
+}
+
+.lorcana-card .flavor-content {
+  font-family: 'Barlow Condensed', sans-serif;
+  font-style: italic;
+  font-weight: 400;
+  font-size: 19px;
+  line-height: 1.12;
+  color: #1c1917;
+}
+
+.lorcana-card.is-enchanted .flavor-content {
+  color: #f1f5f9;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.95);
+}
+
+/* RODAPÉ */
+.lorcana-card .card-bottom-footer {
+  position: absolute;
+  bottom: 6px;
+  left: 16px;
+  right: 16px;
+  height: 32px;
+  z-index: 38;
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  color: #ffffff;
+  font-family: 'Barlow Condensed', sans-serif;
+  pointer-events: none;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.98), 1px 1px 0 rgba(0, 0, 0, 0.95);
+}
+
+.lorcana-card .footer-left-col {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.05;
+}
+
+.lorcana-card .artist-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+.lorcana-card .set-number-row {
+  font-size: 13.5px;
+  font-weight: 700;
+  letter-spacing: 0.5px;
+}
+
+.lorcana-card .footer-center-rarity {
+  position: absolute;
+  left: 50%;
+  bottom: 1px;
+  transform: translateX(-50%);
+  width: 26px;
+  height: 26px;
+}
+
+.lorcana-card .footer-right-col {
+  text-align: right;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.05;
+  max-width: 190px;
+}
+
+/* base que o CardStudio recebe do Tailwind (preflight) */
+.lorcana-card { font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif; font-size: 16px; line-height: 1.5; color: #e2e8f0; text-align: left; }
+.lorcana-card svg, .lorcana-card img { display: block; vertical-align: middle; }
+.lorcana-card .inline-symbol svg { display: block; }
+.lorcana-card p, .lorcana-card div { margin: 0; }

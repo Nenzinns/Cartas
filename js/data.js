@@ -18,24 +18,28 @@ const TYPES = {
 
 const WEAK = { fogo:'agua', agua:'raio', planta:'fogo', raio:'luta', psiquico:'sombra', luta:'psiquico', sombra:'luta', neutro:'luta' };
 
+/* Código das contas de desenvolvedor (libera a Oficina de Cartas e o CardStudio no Menu).
+   Protótipo local: o código fica no navegador, então não é uma proteção de verdade. */
+const DEV_CODE = 'nenzin';
+
 /* ---------------- regras da batalha (números para balancear) ---------------- */
 const RULES = {
   pa: 5,            // Pontos de Ação por rodada (fixo)
   hand: 5,          // cartas na mão inicial
-  weak: 20,         // dano extra contra a fraqueza
+  weak: 2,          // dano extra contra a fraqueza (cartas de teste)
 };
 
 /* Efeitos de status. `t` = turnos. Negativos acabam no fim do turno de quem sofre;
    positivos acabam no início do próximo turno de quem recebeu (protegem durante o turno do oponente). */
 const STATUS = {
-  veneno:    { n:'Envenenado', ic:'☠', neg:true,  tick:-10, d:'perde 10 PV no início de cada turno seu' },
-  queimado:  { n:'Queimado',   ic:'🔥', neg:true,  tick:-20, d:'perde 20 PV no início de cada turno seu' },
+  veneno:    { n:'Envenenado', ic:'☠', neg:true,  tick:-1, d:'perde 1 PV no início de cada turno seu' },
+  queimado:  { n:'Queimado',   ic:'🔥', neg:true,  tick:-2, d:'perde 2 PV no início de cada turno seu' },
   atordoado: { n:'Atordoado',  ic:'💫', neg:true,  stun:true, d:'não pode atacar' },
-  fraco:     { n:'Enfraquecido', ic:'⬇', neg:true, out:-20, d:'causa 20 de dano a menos' },
-  exposto:   { n:'Exposto',    ic:'🎯', neg:true,  inc:+20, d:'recebe 20 de dano a mais' },
-  furia:     { n:'Fúria',      ic:'⚔', neg:false, out:+20, d:'causa 20 de dano a mais' },
-  escudo:    { n:'Escudo',     ic:'🛡', neg:false, inc:-20, d:'recebe 20 de dano a menos' },
-  regen:     { n:'Regeneração', ic:'✚', neg:false, tick:+20, d:'recupera 20 PV no início de cada turno seu' },
+  fraco:     { n:'Enfraquecido', ic:'⬇', neg:true, out:-2, d:'causa 2 de dano a menos' },
+  exposto:   { n:'Exposto',    ic:'🎯', neg:true,  inc:+2, d:'recebe 2 de dano a mais' },
+  furia:     { n:'Fúria',      ic:'⚔', neg:false, out:+2, d:'causa 2 de dano a mais' },
+  escudo:    { n:'Escudo',     ic:'🛡', neg:false, inc:-2, d:'recebe 2 de dano a menos' },
+  regen:     { n:'Regeneração', ic:'✚', neg:false, tick:+2, d:'recupera 2 PV no início de cada turno seu' },
 };
 
 /* Áreas dos ataques: single = alvo único, line = fila (o alvo e quem está atrás/à frente dele),
@@ -47,6 +51,17 @@ const AREAS = {
   all:    { n:'Todos',       cells:[0,1,2,3,4,5] },
   none:   { n:'Suporte',     cells:[] },
 };
+/* Níveis das habilidades (cor dos quadrinhos na grade). O nível é o custo em PA do jogador. */
+const LEVELS = { 1:{ n:'Emerald', c:'#2fbf71' }, 2:{ n:'Amber', c:'#f2b51c' }, 3:{ n:'Ruby', c:'#e0435f' } };
+
+/* Vantagens: quem está na lista "vence" o outro. Com vantagem, o Bônus de Ação (punho esquerdo) soma no dano
+   de quem ataca; quando é quem defende que tem vantagem, a Reação (punho direito) reduz o dano recebido.
+   Ex.: Fogo vence Planta (bônus vale); Fogo contra Água não tem efeito.
+   Raça e Classe usam o nome escrito na carta (sem diferenciar maiúsculas), ex.: RACE_ADV = { human:['beast'] }. */
+const ADV = { fogo:['planta'], agua:['fogo'], planta:['agua'], raio:['agua'], psiquico:['luta'], luta:['sombra'], sombra:['psiquico'], neutro:[] };
+const RACE_ADV = {};
+const CLASS_ADV = {};
+
 const turns = n => n === 1 ? '1 turno' : n + ' turnos';
 function fxText(area, fx) {
   const t = [];
@@ -61,57 +76,58 @@ function fxText(area, fx) {
   if (fx.healAll) t.push(`Cura ${fx.healAll} de todos os seus personagens.`);
   return t.join(' ');
 }
-/* A(nome, PA, dano, área, efeitos) */
+/* A(nome, custo em PA, dano, área, efeitos) — nas cartas da Oficina o custo é o nível da habilidade */
 const A  = (name, pa, dmg, area, fx) => ({ name, pa, dmg, area, fx: fx || {}, text: fxText(area, fx || {}) });
-/* cr(id, nome, tipo, estágio, evolui de, PV, alcance 'melee'|'ranged', ataques, raridade, pacote, ex) */
+/* cr(id, nome, tipo, estágio, evolui de, PV, alcance 'melee'|'ranged', ataques, raridade, pacote, ex)
+   acts = PA da carta (quantas ações ela faz por turno); act/react = punhos de Ação e Reação */
 const cr = (id, name, type, stage, from, hp, range, attacks, rarity, pack, ex) =>
-  ({ id, name, kind:'criatura', type, stage, evolvesFrom: from, hp, range, attacks, weak: WEAK[type], rarity, pack, ex: !!ex, img: null });
+  ({ id, name, kind:'criatura', type, stage, evolvesFrom: from, hp, range, attacks, weak: WEAK[type], rarity, pack, ex: !!ex, img: null, acts: 1, act: 0, react: 0 });
 const tr = (id, name, kind, effect, text, rarity) =>
   ({ id, name, kind, effect, text, rarity, pack:'todos', img: null });
 const M = 'melee', R = 'ranged';
 
 const CARDS = [
   // ---------- FOGO ----------
-  cr('brasinho','Brasinho','fogo',0,null,60,R,[A('Brasa',1,20,'single')],1,'dragao'),
-  cr('salamandra','Salamandra Ígnea','fogo',1,'brasinho',90,R,[A('Labareda',2,30,'single',{hit:['queimado',2]})],2,'dragao'),
-  cr('dragao_rubro','Dragão Rubro','fogo',2,'salamandra',150,R,[A('Mordida Ardente',2,50,'single'),A('Sopro Infernal',4,50,'front',{hit:['queimado',1]})],3,'dragao'),
-  cr('fenix','Fênix Cinzenta','fogo',0,null,140,R,[A('Asa Flamejante',2,40,'single'),A('Renascer',3,0,'none',{healAll:30})],4,'dragao',true),
+  cr('brasinho','Brasinho','fogo',0,null,6,R,[A('Brasa',1,2,'single')],1,'dragao'),
+  cr('salamandra','Salamandra Ígnea','fogo',1,'brasinho',9,R,[A('Labareda',2,3,'single',{hit:['queimado',2]})],2,'dragao'),
+  cr('dragao_rubro','Dragão Rubro','fogo',2,'salamandra',15,R,[A('Mordida Ardente',2,5,'single'),A('Sopro Infernal',4,5,'front',{hit:['queimado',1]})],3,'dragao'),
+  cr('fenix','Fênix Cinzenta','fogo',0,null,14,R,[A('Asa Flamejante',2,4,'single'),A('Renascer',3,0,'none',{healAll:3})],4,'dragao',true),
   // ---------- LUTA ----------
-  cr('recruta','Recruta','luta',0,null,70,M,[A('Golpe',1,20,'single')],1,'dragao'),
-  cr('gladiador','Gladiador','luta',1,'recruta',110,M,[A('Investida',2,50,'single'),A('Grito de Guerra',1,0,'none',{allies:['furia',2]})],2,'dragao'),
-  cr('golem','Golem de Pedra','luta',0,null,100,M,[A('Punho Rochoso',2,40,'single'),A('Muralha',1,0,'none',{self:['escudo',2]})],2,'dragao'),
+  cr('recruta','Recruta','luta',0,null,7,M,[A('Golpe',1,2,'single')],1,'dragao'),
+  cr('gladiador','Gladiador','luta',1,'recruta',11,M,[A('Investida',2,5,'single'),A('Grito de Guerra',1,0,'none',{allies:['furia',2]})],2,'dragao'),
+  cr('golem','Golem de Pedra','luta',0,null,10,M,[A('Punho Rochoso',2,4,'single'),A('Muralha',1,0,'none',{self:['escudo',2]})],2,'dragao'),
   // ---------- SOMBRA ----------
-  cr('ladino','Ladino','sombra',0,null,60,M,[A('Punhalada',1,20,'single')],1,'pacto'),
-  cr('assassino','Assassino Noturno','sombra',1,'ladino',100,R,[A('Lâmina Envenenada',2,30,'single',{hit:['veneno',3]})],2,'pacto'),
-  cr('morcego','Morcego Vampiro','sombra',0,null,50,R,[A('Sugar Vida',1,20,'single',{heal:10})],1,'pacto'),
-  cr('lich','Lich','sombra',0,null,150,R,[A('Toque Gélido',2,30,'single',{hit:['fraco',2]}),A('Ceifar Almas',4,30,'all')],4,'pacto',true),
+  cr('ladino','Ladino','sombra',0,null,6,M,[A('Punhalada',1,2,'single')],1,'pacto'),
+  cr('assassino','Assassino Noturno','sombra',1,'ladino',10,R,[A('Lâmina Envenenada',2,3,'single',{hit:['veneno',3]})],2,'pacto'),
+  cr('morcego','Morcego Vampiro','sombra',0,null,5,R,[A('Sugar Vida',1,2,'single',{heal:1})],1,'pacto'),
+  cr('lich','Lich','sombra',0,null,15,R,[A('Toque Gélido',2,3,'single',{hit:['fraco',2]}),A('Ceifar Almas',4,3,'all')],4,'pacto',true),
   // ---------- PSÍQUICO ----------
-  cr('vidente','Vidente','psiquico',0,null,60,R,[A('Visão Turva',1,10,'single',{hit:['exposto',2]})],1,'pacto'),
-  cr('oraculo','Oráculo','psiquico',1,'vidente',90,R,[A('Pulso Mental',2,30,'line')],2,'pacto'),
-  cr('arquimaga','Arquimaga','psiquico',2,'oraculo',130,R,[A('Tempestade Astral',4,40,'all'),A('Barreira Arcana',2,0,'none',{allies:['escudo',1]})],3,'pacto'),
-  cr('espectro','Espectro Astral','psiquico',0,null,140,R,[A('Esfera Etérea',2,40,'single'),A('Controle Mental',3,30,'single',{hit:['atordoado',1]})],4,'pacto',true),
+  cr('vidente','Vidente','psiquico',0,null,6,R,[A('Visão Turva',1,1,'single',{hit:['exposto',2]})],1,'pacto'),
+  cr('oraculo','Oráculo','psiquico',1,'vidente',9,R,[A('Pulso Mental',2,3,'line')],2,'pacto'),
+  cr('arquimaga','Arquimaga','psiquico',2,'oraculo',13,R,[A('Tempestade Astral',4,4,'all'),A('Barreira Arcana',2,0,'none',{allies:['escudo',1]})],3,'pacto'),
+  cr('espectro','Espectro Astral','psiquico',0,null,14,R,[A('Esfera Etérea',2,4,'single'),A('Controle Mental',3,3,'single',{hit:['atordoado',1]})],4,'pacto',true),
   // ---------- RAIO ----------
-  cr('faisca','Faísca','raio',0,null,50,R,[A('Choque',1,20,'single')],1,'tempestade'),
-  cr('lobo_tempestade','Lobo Tempestade','raio',1,'faisca',100,M,[A('Presa Elétrica',2,40,'single'),A('Corrente',3,30,'line',{hit:['atordoado',1]})],2,'tempestade'),
-  cr('grifo','Grifo Trovão','raio',0,null,130,R,[A('Garra',1,30,'single'),A('Trovão',4,50,'front')],4,'tempestade',true),
+  cr('faisca','Faísca','raio',0,null,5,R,[A('Choque',1,2,'single')],1,'tempestade'),
+  cr('lobo_tempestade','Lobo Tempestade','raio',1,'faisca',10,M,[A('Presa Elétrica',2,4,'single'),A('Corrente',3,3,'line',{hit:['atordoado',1]})],2,'tempestade'),
+  cr('grifo','Grifo Trovão','raio',0,null,13,R,[A('Garra',1,3,'single'),A('Trovão',4,5,'front')],4,'tempestade',true),
   // ---------- ÁGUA ----------
-  cr('gota','Gota-Viva','agua',0,null,50,R,[A('Jato',1,20,'single')],1,'tempestade'),
-  cr('serpe','Serpe das Marés','agua',1,'gota',90,M,[A('Onda',2,30,'front')],2,'tempestade'),
-  cr('leviata','Leviatã','agua',2,'serpe',150,M,[A('Mordida Abissal',2,60,'single'),A('Maremoto',4,40,'all')],3,'tempestade'),
+  cr('gota','Gota-Viva','agua',0,null,5,R,[A('Jato',1,2,'single')],1,'tempestade'),
+  cr('serpe','Serpe das Marés','agua',1,'gota',9,M,[A('Onda',2,3,'front')],2,'tempestade'),
+  cr('leviata','Leviatã','agua',2,'serpe',15,M,[A('Mordida Abissal',2,6,'single'),A('Maremoto',4,4,'all')],3,'tempestade'),
   // ---------- PLANTA ----------
-  cr('broto','Broto Errante','planta',0,null,60,M,[A('Chicote',1,20,'single'),A('Esporos',1,0,'single',{hit:['veneno',2]})],1,'tempestade'),
-  cr('ent','Ent Jovem','planta',1,'broto',100,M,[A('Raiz Profunda',2,30,'single',{heal:20})],2,'tempestade'),
-  cr('guardiao','Guardião Ancestral','planta',2,'ent',160,M,[A('Fúria da Floresta',3,60,'line'),A('Bênção da Mata',2,0,'none',{allies:['regen',2]})],3,'tempestade'),
+  cr('broto','Broto Errante','planta',0,null,6,M,[A('Chicote',1,2,'single'),A('Esporos',1,0,'single',{hit:['veneno',2]})],1,'tempestade'),
+  cr('ent','Ent Jovem','planta',1,'broto',10,M,[A('Raiz Profunda',2,3,'single',{heal:2})],2,'tempestade'),
+  cr('guardiao','Guardião Ancestral','planta',2,'ent',16,M,[A('Fúria da Floresta',3,6,'line'),A('Bênção da Mata',2,0,'none',{allies:['regen',2]})],3,'tempestade'),
   // ---------- NEUTRO ----------
-  cr('corvo','Corvo Mensageiro','neutro',0,null,50,R,[A('Bicada',1,20,'single')],1,'todos'),
-  cr('javali','Javali','neutro',0,null,70,M,[A('Arremetida',2,40,'single')],1,'todos'),
-  cr('mimico','Mímico','neutro',0,null,60,M,[A('Mordida Falsa',1,50,'single',{coin:true})],2,'todos'),
+  cr('corvo','Corvo Mensageiro','neutro',0,null,5,R,[A('Bicada',1,2,'single')],1,'todos'),
+  cr('javali','Javali','neutro',0,null,7,M,[A('Arremetida',2,4,'single')],1,'todos'),
+  cr('mimico','Mímico','neutro',0,null,6,M,[A('Mordida Falsa',1,5,'single',{coin:true})],2,'todos'),
   // ---------- TREINADORES (não custam PA) ----------
   tr('estrategista','Estrategista','apoiador','draw2','Compre 2 cartas.',2),
-  tr('curandeira','Curandeira','apoiador','heal50','Cure 50 de dano de um dos seus personagens.',2),
-  tr('mestre_armas','Mestre de Armas','apoiador','buff20','Durante este turno, os ataques dos seus personagens causam +20 de dano.',2),
+  tr('curandeira','Curandeira','apoiador','heal50','Cure 5 de dano de um dos seus personagens.',2),
+  tr('mestre_armas','Mestre de Armas','apoiador','buff20','Durante este turno, os ataques dos seus personagens causam +2 de dano.',2),
   tr('batedora','Batedora','apoiador','pa2','Ganhe 2 PA neste turno.',2),
-  tr('pocao','Poção','item','heal20','Cure 20 de dano de um dos seus personagens.',1),
+  tr('pocao','Poção','item','heal20','Cure 2 de dano de um dos seus personagens.',1),
   tr('antidoto','Antídoto','item','cleanse','Remova todos os efeitos negativos de um dos seus personagens.',1),
   tr('pergaminho','Pergaminho de Busca','item','seekBasic','Coloque 1 personagem Básico aleatório do seu baralho na sua mão.',1),
 ];

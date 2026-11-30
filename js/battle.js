@@ -6,7 +6,13 @@
 const B = { st: null };
 let UID = 1;
 
-const mkInst = id => ({ uid: UID++, id, card: CARD[id], dmg: 0, st: {}, acted: false, played: 0 });
+const mkInst = id => ({ uid: UID++, id, card: CARD[id], dmg: 0, st: {}, used: [], played: 0 });
+const actsOf = x => Math.max(1, x.card.acts || 1);           // PA da carta: ações por turno
+const actsLeft = x => actsOf(x) - x.used.length;
+const lc = v => String(v || '').trim().toLowerCase();
+// `a` tem vantagem sobre `d` pelo elemento, raça ou classe (tabelas ADV, RACE_ADV e CLASS_ADV em data.js)
+const hasAdv = (a, d) => (ADV[a.type] || []).includes(d.type)
+  || (RACE_ADV[lc(a.race)] || []).map(lc).includes(lc(d.race)) || (CLASS_ADV[lc(a.cls)] || []).map(lc).includes(lc(d.cls));
 const isBasic = x => x.card.kind === 'criatura' && x.card.stage === 0;
 const other = w => w === 'me' ? 'op' : 'me';
 const occupied = s => s.field.map((x, i) => x ? i : -1).filter(i => i >= 0);
@@ -46,12 +52,15 @@ function calcDmg(s, a, atk, d) {
   let v = atk.dmg + s.buff;
   for (const k in a.st) if (a.st[k] > 0 && STATUS[k].out) v += STATUS[k].out;
   for (const k in d.st) if (d.st[k] > 0 && STATUS[k].inc) v += STATUS[k].inc;
-  if (d.card.weak === a.card.type) v += RULES.weak;
+  if (d.card.weak && d.card.weak === a.card.type) v += RULES.weak;
+  if (a.card.act && hasAdv(a.card, d.card)) v += a.card.act;     // punho esquerdo: Bônus de Ação
+  if (d.card.react && hasAdv(d.card, a.card)) v -= d.card.react; // punho direito: Reação
   return Math.max(0, v);
 }
 function whyNot(s, idx, ai) {
   const a = s.field[idx], atk = a.card.attacks[ai], o = B.st[s === B.st.me ? 'op' : 'me'];
-  if (a.acted) return 'Já atacou neste turno';
+  if (a.used.includes(ai)) return 'Já usada neste turno';
+  if (actsLeft(a) <= 0) return actsOf(a) > 1 ? `Já fez ${actsOf(a)} ações` : 'Já agiu neste turno';
   if (hasSt(a, 'atordoado')) return 'Atordoado';
   if (s.pa < atk.pa) return `Faltam ${atk.pa - s.pa} PA`;
   if (atk.area !== 'none' && !occupied(o).length) return 'Sem alvos';
@@ -90,13 +99,13 @@ function canPlay(s, inst) {
 function placeAt(who, hi, idx) {
   const st = B.st, s = st[who], inst = s.hand[hi];
   if (!inst || s.field[idx] || !isBasic(inst)) return false;
-  s.hand.splice(hi, 1); s.field[idx] = inst; inst.played = st.turn; inst.acted = false;
+  s.hand.splice(hi, 1); s.field[idx] = inst; inst.played = st.turn; inst.used = [];
   st.fx = { [inst.uid]: 'evo' };
   return true;
 }
 function evolveAt(who, hi, idx) {
   const st = B.st, s = st[who], inst = s.hand[hi], old = s.field[idx];
-  inst.dmg = old.dmg; inst.acted = old.acted; inst.played = st.turn;
+  inst.dmg = old.dmg; inst.used = old.used.slice(); inst.played = st.turn;
   inst.st = {}; for (const k in old.st) if (!STATUS[k].neg) inst.st[k] = old.st[k]; // evoluir cura os efeitos negativos
   s.discard.push(old); s.hand.splice(hi, 1); s.field[idx] = inst;
   st.fx = { [inst.uid]: 'evo' };
@@ -109,9 +118,9 @@ function applyTrainer(who, hi, idx) {
   const t = idx != null ? s.field[idx] : null;
   switch (c.effect) {
     case 'draw2': drawN(s, 2); break;
-    case 'heal50': case 'heal20': { const v = Math.min(t.dmg, c.effect === 'heal50' ? 50 : 20); t.dmg -= v; st.pops = { [t.uid]: { txt: `+${v}`, heal: true } }; break; }
+    case 'heal50': case 'heal20': { const v = Math.min(t.dmg, c.effect === 'heal50' ? 5 : 2); t.dmg -= v; st.pops = { [t.uid]: { txt: `+${v}`, heal: true } }; break; }
     case 'cleanse': negOf(t).forEach(k => delete t.st[k]); st.pops = { [t.uid]: { txt: 'Curado', heal: true } }; break;
-    case 'buff20': s.buff += 20; break;
+    case 'buff20': s.buff += 2; break;
     case 'pa2': s.pa += 2; break;
     case 'seekBasic': { const pick = rnd(s.deck.filter(isBasic)); s.deck.splice(s.deck.indexOf(pick), 1); s.hand.push(pick); shuffle(s.deck); break; }
   }
@@ -144,7 +153,7 @@ async function beginTurn(who) {
   const s = st[who];
   st.cur = who; st.turn++; s.turns++; st.mode = 'main'; st.sel = null;
   s.pa = RULES.pa; s.buff = 0; s.supporterUsed = false;
-  s.field.forEach(x => { if (x) x.acted = false; });
+  s.field.forEach(x => { if (x) x.used = []; });
   // efeitos que agem no início do turno (veneno, queimadura, regeneração); positivos terminam aqui
   const pops = {};
   s.field.forEach(x => {
@@ -176,7 +185,7 @@ async function doAttack(who, idx, ai, t) {
   if (!a || st.over || !canAttack(s, idx, ai)) return;
   const atk = a.card.attacks[ai];
   st.busy = true; st.sel = null;
-  s.pa -= atk.pa; a.acted = true;
+  s.pa -= atk.pa; a.used.push(ai);
   let land = true;
   if (atk.fx.coin) {
     land = Math.random() < .5;
@@ -192,7 +201,7 @@ async function doAttack(who, idx, ai, t) {
     d.dmg += dmg;
     if (land && atk.fx.hit) addStatus(d, ...atk.fx.hit);
     fx[d.uid] = dmg ? 'shake' : '';
-    pops[d.uid] = { txt: dmg ? `-${dmg}${d.card.weak === a.card.type ? '!' : ''}` : (atk.fx.hit && land ? STATUS[atk.fx.hit[0]].ic : 'Errou') };
+    pops[d.uid] = { txt: dmg ? `-${dmg}${d.card.weak === a.card.type || (a.card.act && hasAdv(a.card, d.card)) ? '!' : ''}` : (atk.fx.hit && land ? STATUS[atk.fx.hit[0]].ic : 'Errou') };
   });
   if (atk.fx.self) addStatus(a, ...atk.fx.self);
   if (atk.fx.allies) s.field.forEach(x => { if (x) { addStatus(x, ...atk.fx.allies); pops[x.uid] = { txt: STATUS[atk.fx.allies[0]].ic, heal: true }; } });
@@ -252,11 +261,11 @@ function scoreAttack(s, o, a, atk, t) {
   hits.forEach(i => {
     const d = o.field[i], dmg = calcDmg(s, a, atk, d), left = hpLeft(d);
     v += Math.min(dmg, left) * p;
-    if (dmg >= left) v += 50 * p;
-    if (atk.fx.hit && !hasSt(d, atk.fx.hit[0])) v += 15;
+    if (dmg >= left) v += 5 * p;
+    if (atk.fx.hit && !hasSt(d, atk.fx.hit[0])) v += 1.5;
   });
-  if (atk.fx.self && !hasSt(a, atk.fx.self[0])) v += 15;
-  if (atk.fx.allies) s.field.forEach(x => { if (x && !hasSt(x, atk.fx.allies[0])) v += 10; });
+  if (atk.fx.self && !hasSt(a, atk.fx.self[0])) v += 1.5;
+  if (atk.fx.allies) s.field.forEach(x => { if (x && !hasSt(x, atk.fx.allies[0])) v += 1; });
   if (atk.fx.heal) v += Math.min(a.dmg, atk.fx.heal);
   if (atk.fx.healAll) s.field.forEach(x => { if (x) v += Math.min(x.dmg, atk.fx.healAll); });
   return v;
@@ -271,7 +280,7 @@ function bestMove(who) {
       const ts = clickTargets(a, atk, o) || [null];
       ts.forEach(t => {
         const v = scoreAttack(s, o, a, atk, t);
-        const key = v / atk.pa + v * .01;
+        const key = v / Math.max(1, atk.pa) + v * .01;
         if (v > 0 && (!best || key > best.key)) best = { idx, ai, t, key };
       });
     });
@@ -299,7 +308,7 @@ async function aiTurn(who) {
     const tt = trainerTargets(s, c);
     if (tt) {
       if (c.effect === 'cleanse') idx = tt[0];
-      else { idx = tt.sort((a, b) => s.field[b].dmg - s.field[a].dmg)[0]; if (s.field[idx].dmg < (c.effect === 'heal50' ? 40 : 20)) continue; }
+      else { idx = tt.sort((a, b) => s.field[b].dmg - s.field[a].dmg)[0]; if (s.field[idx].dmg < (c.effect === 'heal50' ? 4 : 2)) continue; }
     }
     if (c.effect === 'buff20' && !bestMove(who)) continue;
     if (c.effect === 'seekBasic' && !s.field.includes(null)) continue;
@@ -416,14 +425,15 @@ function onSlot(side, pos) {
 }
 function statusLine(x) {
   const sts = Object.keys(x.st).map(k => `${STATUS[k].ic} ${STATUS[k].n} (${x.st[k]})`).join(' · ');
-  return `<div class="prev-stat">PV ${Math.max(0, hpLeft(x))}/${x.card.hp}${sts ? ' · ' + sts : ''}</div>`;
+  const acts = B.st && B.st.mode === 'main' ? ` · Ações ${Math.max(0, actsLeft(x))}/${actsOf(x)}` : ` · PA ${actsOf(x)}`;
+  return `<div class="prev-stat">PV ${Math.max(0, hpLeft(x))}/${x.card.hp}${acts}${sts ? ' · ' + sts : ''}</div>`;
 }
 function attackMenu(idx) {
   const st = B.st, me = st.me, a = me.field[idx];
   const atks = a.card.attacks.map((x, ai) => {
     const why = whyNot(me, idx, ai);
-    const dmg = x.dmg ? x.dmg + me.buff + (hasSt(a, 'furia') ? 20 : 0) - (hasSt(a, 'fraco') ? 20 : 0) : '';
-    return `<button class="atk-btn" data-b="atk" data-idx="${idx}" data-ai="${ai}" ${why ? 'disabled' : ''}>${paHTML(x.pa)}<b>${esc(x.name)}</b>${areaHTML(x.area)}<span class="d">${dmg}</span><small>${AREAS[x.area].n}${x.text ? ' · ' + esc(x.text) : ''}${why ? ` <em>(${why})</em>` : ''}</small></button>`;
+    const dmg = x.dmg ? Math.max(0, x.dmg + me.buff + (hasSt(a, 'furia') ? STATUS.furia.out : 0) + (hasSt(a, 'fraco') ? STATUS.fraco.out : 0)) : '';
+    return `<button class="atk-btn" data-b="atk" data-idx="${idx}" data-ai="${ai}" ${why ? 'disabled' : ''}>${paHTML(x.pa, x.lvl)}<b>${esc(x.name)}</b>${areaHTML(x.area, x.lvl)}<span class="d">${dmg}</span><small>${AREAS[x.area].n}${x.text ? ' · ' + esc(x.text) : ''}${why ? ` <em>(${why})</em>` : ''}</small></button>`;
   }).join('');
   modal(`<div class="atk-menu">${cardHTML(a.card)}${statusLine(a)}<div class="atk-list">${atks}</div></div>`, 'clear');
 }
@@ -440,7 +450,7 @@ function battleMenu() {
 function slotHTML(side, pos, tg) {
   const st = B.st, inst = st[side].field[pos];
   const can = side === 'me' && inst && myMain() && !st.sel && canAnyAttack(st.me, pos);
-  const done = side === st.cur && inst && inst.acted && st.mode === 'main';
+  const done = side === st.cur && inst && st.mode === 'main' && (actsLeft(inst) <= 0 || inst.card.attacks.every((_, ai) => inst.used.includes(ai)));
   const cls = `sl ${tg.includes(pos) ? 'tgt' : ''} ${can ? 'can' : ''} ${done ? 'done' : ''} ${inst && st.fx[inst.uid] ? st.fx[inst.uid] : ''}`;
   if (!inst) return `<div class="${cls}" data-b="slot" data-side="${side}" data-pos="${pos}"><div class="ph"></div></div>`;
   const c = inst.card, hp = Math.max(0, hpLeft(inst)), pct = hp / c.hp * 100, pop = st.pops && st.pops[inst.uid];

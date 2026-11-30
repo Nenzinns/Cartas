@@ -84,8 +84,10 @@ function typeIcon(t, cls = '') {
   const T = TYPES[t]; if (!T) return '';
   return `<i class="ti ${cls} ${t === 'neutro' ? 'tn' : ''}" style="--tc:${T.c}" title="${T.n}"><svg viewBox="0 0 24 24"><path fill-rule="evenodd" d="${T.p}"/></svg></i>`;
 }
-const paHTML = n => `<span class="pa" title="${n} PA">${n}</span>`;
-const areaHTML = a => !AREAS[a] || a === 'none' ? '<span class="ar none" title="Suporte">✦</span>' : `<span class="ar" title="${AREAS[a].n}">${[3, 4, 5, 0, 1, 2].map(i => `<i class="${AREAS[a].cells.includes(i) ? 'on' : ''}"></i>`).join('')}</span>`;
+// lvl = nível da habilidade (cor em LEVELS); sem nível usa o dourado das cartas de teste
+const paHTML = (n, lvl) => LEVELS[lvl] ? `<span class="pa lv" style="--lc:${LEVELS[lvl].c}" title="Nível ${lvl} (${LEVELS[lvl].n}) · custa ${n} PA">${n}</span>` : `<span class="pa" title="${n} PA">${n}</span>`;
+const areaHTML = (a, lvl) => !AREAS[a] || a === 'none' ? `<span class="ar none" ${LEVELS[lvl] ? `style="color:${LEVELS[lvl].c}"` : ''} title="Suporte">✦</span>` : `<span class="ar" ${LEVELS[lvl] ? `style="--lc:${LEVELS[lvl].c}"` : ''} title="${AREAS[a].n}">${[3, 4, 5, 0, 1, 2].map(i => `<i class="${AREAS[a].cells.includes(i) ? 'on' : ''}"></i>`).join('')}</span>`;
+const lineage = c => [c.race, c.cls, c.elem].filter(Boolean).map(esc).join(' • ');
 const rangeHTML = r => `<span class="rg">${r === 'ranged' ? '🏹 Distância' : '⚔ Corpo a corpo'}</span>`;
 function rarityHTML(r) {
   if (!r) return '';
@@ -93,21 +95,24 @@ function rarityHTML(r) {
   if (r <= 6) return `<span class="rar s">${'★'.repeat(r - 4)}</span>`;
   return '<span class="rar c">♛</span>';
 }
+const artHTML = c => c.art ? `<div class="cart" style="background-image:url('${artURL(c.art)}');background-position:50% ${c.artY == null ? 50 : c.artY}%"></div>` : '<div class="cart"></div>';
 function cardHTML(c, extra = '') {
   if (!c) return '';
   const cls = `card ${c.ex ? 'ex' : ''} ${extra}`;
   const style = `--tc:${c.type ? TYPES[c.type].c : '#c8ccd3'}`;
   if (c.img) return `<div class="${cls}" style="${style}"><img class="cimg" src="${c.img}" alt="${esc(c.name)}" draggable="false"></div>`;
+  if (c.studio) return `<div class="${cls} sc">${studioCardHTML(c.studio, c.studioOv || {})}</div>`; // layout do CardStudio
   let body;
   if (c.kind === 'criatura') {
     body = `<div class="ch"><span class="cst">${['BÁSICO','ESTÁGIO 1','ESTÁGIO 2'][c.stage]}</span><b class="cn">${esc(c.name)}${c.ex ? ' <em>ex</em>' : ''}</b><span class="chp"><small>PV</small>${c.hp}</span>${typeIcon(c.type)}</div>
-      <div class="cev">${c.stage ? 'Evolui de ' + esc(CARD[c.evolvesFrom].name) : '&nbsp;'}</div>
-      <div class="cart"></div>
-      <div class="catks">${c.attacks.map(a => `<div class="ca">${paHTML(a.pa)}<b>${esc(a.name)}</b>${areaHTML(a.area)}<span class="cd">${a.dmg || ''}</span></div>${a.text ? `<div class="ct">${esc(a.text)}</div>` : ''}`).join('')}</div>
-      <div class="cf"><span>Fraqueza ${typeIcon(c.weak)}+${RULES.weak}</span>${rangeHTML(c.range)}</div>`;
+      <div class="cev">${c.stage && CARD[c.evolvesFrom] ? 'Evolui de ' + esc(CARD[c.evolvesFrom].name) : lineage(c) || '&nbsp;'}</div>
+      ${artHTML(c)}
+      <div class="catks">${c.attacks.map(a => `<div class="ca">${paHTML(a.pa, a.lvl)}<b>${esc(a.name)}</b>${areaHTML(a.area, a.lvl)}<span class="cd">${a.dmg || ''}</span></div>${a.text ? `<div class="ct">${esc(a.text)}</div>` : ''}`).join('')}</div>
+      ${c.custom ? `<div class="cf"><span class="fists" title="Ação (punho esquerdo) · Reação (punho direito)">✊${c.act} ✋${c.react}</span><span class="cpa" title="PA da carta: ações por turno">PA ${c.acts}</span>${rangeHTML(c.range)}</div>`
+        : `<div class="cf"><span>Fraqueza ${typeIcon(c.weak)}+${RULES.weak}</span>${rangeHTML(c.range)}</div>`}`;
   } else {
     body = `<div class="ch"><span class="cst">${c.kind === 'apoiador' ? 'APOIADOR' : 'ITEM'}</span><b class="cn">${esc(c.name)}</b><span class="ctr">TREINADOR</span></div>
-      <div class="cart"></div><div class="ctext">${esc(c.text)}</div>
+      ${artHTML(c)}<div class="ctext">${esc(c.text)}</div>
       ${c.kind === 'apoiador' ? '<div class="cnote">Você só pode jogar 1 carta de Apoiador por turno.</div>' : ''}`;
   }
   return `<div class="${cls}" style="${style}"><div class="cface">${body}<div class="crar">${rarityHTML(c.rarity)}</div></div></div>`;
@@ -462,6 +467,7 @@ const SCREENS = {
         <div class="col-tools">
           <div class="col-count">${icon('cards')} ${totalCount()}</div>
           <div class="col-count" title="Cartas diferentes">${uniqueCount()}/${CARDS.length}</div>
+          ${S.dev ? `<button class="col-count forge-go" data-act="go" data-to="forge" title="Editor de Cartas">＋ Editor</button>` : ''}
           <label class="toggle" data-act="colAll">Todas <span class="sw ${p.all ? 'on' : ''}"></span></label>
         </div>
         ${searchHTML(p)}</div>
@@ -562,7 +568,7 @@ const SCREENS = {
   }},
 
   menu: { tab: 'menu', render() {
-    const items = [['profile','user','Perfil',`${esc(S.name)} · Nv. ${S.level}`],['go:missions','list','Missões',''],['news','info','Novidades',''],['rules','help','Regras de batalha',''],['go:decks','box','Baralhos',`Meu Baralho · ${deckIds().length}/${DECK_MAX}`],['reset','reset','Redefinir dados','Apaga a coleção e o progresso']];
+    const items = [['profile','user','Perfil',`${esc(S.name)} · Nv. ${S.level}`],['go:missions','list','Missões',''],['news','info','Novidades',''],['rules','help','Regras de batalha',''],['go:decks','box','Baralhos',`Meu Baralho · ${deckIds().length}/${DECK_MAX}`],...(S.dev ? [['go:forge','frame','Editor de Cartas',`Desenhe as cartas e diga o que cada uma faz · ${CUSTOM.length} carta(s)`],['devLogout','lock','Sair do modo desenvolvedor','']] : [['devLogin','lock','Desenvolvedor','Entrar com o código de desenvolvedor']]),['reset','reset','Redefinir dados','Apaga a coleção e o progresso']];
     return `<div class="col"><h1 class="sec-title">Menu</h1><div class="rainbow" style="margin-bottom:16px"></div>
       <div class="list">${items.map(([a, ic, t, s]) => { const [act, to] = a.split(':'); return `<div class="li" data-act="${act}" ${to ? `data-to="${to}"` : ''}>${icon(ic)}<div class="grow"><b>${t}</b>${s ? `<small>${s}</small>` : ''}</div>${icon('chev')}</div>`; }).join('')}</div></div>`;
   }},
@@ -584,11 +590,13 @@ function showRules() {
   modal(`<div class="mod news"><h3>Regras de batalha</h3><div class="body">
     <p>• Você começa com ${RULES.hand} cartas e compra 1 por turno. Cada lado tem <b>2 linhas de 3 espaços</b>: a <b>linha de frente</b> (perto do meio) e a <b>linha de trás</b>.</p>
     <p>• Colocar personagens Básicos, evoluir e usar Treinadores/Itens é <b>grátis</b>. Evolua quem está em campo desde o seu turno anterior. Só 1 Apoiador por turno.</p>
-    <p>• A cada turno você tem <b>${RULES.pa} PA</b> (Pontos de Ação). Cada ataque custa os PA da carta e cada personagem ataca <b>uma vez por turno</b>. PA que sobra não acumula.</p>
+    <p>• A cada turno você tem <b>${RULES.pa} PA</b> (Pontos de Ação). Cada habilidade custa PA igual ao seu <b>nível</b> (cor: ${Object.entries(LEVELS).map(([k, l]) => `<b style="color:${l.c}">${l.n}</b> ${k}`).join(', ')}). PA que sobra não acumula.</p>
+    <p>• Cada carta também tem o <b>seu PA</b>: quantas ações ela pode fazer por turno. Cada habilidade só pode ser usada <b>1 vez por turno</b>.</p>
+    <p>• <b>✊ Ação</b> (punho esquerdo) soma no dano e <b>✋ Reação</b> (punho direito) reduz o dano recebido — só quando a carta tem <b>vantagem</b> de elemento, raça ou classe (ex.: Fogo contra Planta sim; Fogo contra Água não).</p>
     <p>• <b>⚔ Corpo a corpo</b>: ataques de alvo único só acertam a linha de frente do oponente (se ela estiver vazia, a de trás vira a frente). <b>🏹 Distância</b>: acertam qualquer personagem.</p>
     <p>• Área do ataque (mapa ao lado do nome): <b>alvo único</b>, <b>fila</b> (o alvo e quem está na mesma fila, frente e trás), <b>linha de frente</b> inteira ou <b>todos</b>. ✦ = efeito de suporte, sem alvo.</p>
     <p>• Efeitos: ${Object.values(STATUS).map(x => `${x.ic} <b>${x.n}</b> ${x.d}`).join('; ')}.</p>
-    <p>• Fraqueza: +${RULES.weak} de dano. Personagem com 0 PV é nocauteado e sai da mesa.</p>
+    <p>• Cartas de teste (sem punhos) usam Fraqueza: +${RULES.weak} de dano. Personagem com 0 PV é nocauteado e sai da mesa.</p>
     <p>• <b>Perde quem ficar sem cartas na mesa.</b></p>
     </div><div class="mod-foot"><button class="btn-next" data-act="closeModal" style="min-width:160px">Entendi</button></div></div>`);
 }
