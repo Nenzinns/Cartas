@@ -104,6 +104,16 @@ Para configurar o banco, rode no **SQL Editor** do Supabase, nesta ordem:
    (`publish_card`, `set_card_active`) e a pasta pública de artes `card-art` no Storage.
    Se rodar o `economy.sql` de novo, rode o `cards.sql` depois (ele ajusta o sorteio para só usar cartas ativas).
 
+5. `supabase/pvp.sql` — partidas online entre dois jogadores (**Batalha → Contra**): tabelas `matches` e `match_moves`,
+   tempo real e as funções `pvp_create`, `pvp_join`, `pvp_move`, `pvp_finish`, `pvp_cancel`.
+
+**Partidas online:** quem cria recebe um código de convite; o amigo entra com o código. A partida guarda a semente e os
+baralhos, e cada jogada vai para o servidor em ordem. Os dois aparelhos rodam o mesmo motor com a mesma semente e as
+mesmas jogadas, então ficam iguais; o tempo real avisa o outro aparelho a cada jogada. Dá para sair e voltar (a partida é
+refeita pelas jogadas do servidor). Lados no motor: quem cria = `me`, quem entra = `op`; na tela cada um se vê embaixo.
+Ainda não há conferência das jogadas no servidor (passo 3), limite de tempo por turno nem recompensas.
+Para testar sem servidor: `tests/fake-pvp-server.js` simula o servidor e o tempo real entre duas abas.
+
 **Desenvolvedores:** a permissão do Editor vem da conta. Para liberar uma conta, rode no SQL Editor
 `insert into public.devs (user_id) select id from auth.users where email = 'email-da-conta';`.
 No Editor, **Salvar rascunho** guarda só no aparelho; **Publicar** envia a carta (e a arte) para o servidor e ela passa a

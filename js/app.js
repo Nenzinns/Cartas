@@ -605,9 +605,9 @@ const SCREENS = {
   result: { nonav: true, render(p) {
     return `<div class="res"><div class="res-top"><div class="avatar"><div class="av-ring" style="--p:${S.exp}"></div><div class="av-img">${avatarHTML()}</div></div>
       <small>vs. ${esc(p.opp.name)}</small><h1>${p.win ? 'Vitória!' : 'Derrota'}</h1></div>
-      <div class="res-box"><div class="lbl">EXP de jogador</div><div class="res-item"><div class="orbx">EXP</div><b>${p.exp}</b></div></div>
+      ${p.pvp ? `<div class="res-box"><div class="lbl">Partida online</div></div>` : `<div class="res-box"><div class="lbl">EXP de jogador</div><div class="res-item"><div class="orbx">EXP</div><b>${p.exp}</b></div></div>`}
       ${p.first ? `<div class="res-box"><div class="lbl">Primeira recompensa</div><div class="res-item">${icon('coin', 'gold')}<b>12</b></div></div>` : ''}
-      <div style="margin-top:auto;padding:24px 0 34px"><button class="btn-next" data-act="go" data-to="prog">Próximo</button></div></div>`;
+      <div style="margin-top:auto;padding:24px 0 34px"><button class="btn-next" data-act="go" data-to="${p.pvp ? 'pvp' : 'prog'}">Próximo</button></div></div>`;
   }},
 
   wonder: { nonav: true, render() {
@@ -762,7 +762,7 @@ const ACT = {
   doReset: () => { try { localStorage.removeItem(SAVE_KEY); } catch (e) {} location.reload(); },
   locked: () => toast('Vença o baralho anterior para desbloquear'),
   fight: d => confirmBattle(OPPONENTS[d.i]),
-  versus: () => confirmBattle({ id:'rand', name:'Oponente aleatório', type: rnd(DECK_TYPES), diff:'Livre', boss:null }),
+  versus: () => go('pvp'),   // Contra: partida online com um amigo (js/pvp.js)
   battleDeck: d => { S.deckSel = d.id; save(); confirmBattle(PENDING_OPP); },
   startFight: () => {
     if (!deckBasics()) { toast('Seu baralho precisa de pelo menos 1 personagem'); return; }

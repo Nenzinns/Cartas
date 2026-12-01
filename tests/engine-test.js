@@ -69,6 +69,17 @@ const before = JSON.stringify(g);
 const bad = [E.attack(g, 'me', 0, 0, 0), E.endTurn(g, 'me'), E.place(g, 'me', 99, 0), E.useItem(g, 'op', 0, 0)];
 const unchanged = JSON.stringify(g) === before && bad.every(r => !r.ok);
 
+// "Pronto" dos dois jogadores, em qualquer ordem, dá a mesma partida
+const mk = () => { const g2 = E.create({ seed: 77, me: { ids: buildDeck('fogo') }, op: { ids: buildDeck('agua') } });
+  for (const w of ['me', 'op']) { const s2 = g2[w]; const i = s2.hand.findIndex(E.isChar); E.place(g2, w, i, 1); } return g2; };
+const ga = mk(), gb = mk();
+const r1a = E.ready(ga, 'me'), r1b = E.ready(ga, 'op'), r2a = E.ready(gb, 'op'), r2b = E.ready(gb, 'me');
+// depois do "Pronto", não dá mais para mexer no campo
+const gc = mk(); E.ready(gc, 'me'); const ci = gc.me.hand.findIndex(E.isChar);
+const lockedOk = (ci < 0 || !E.place(gc, 'me', ci, 2).ok) && !E.unplace(gc, 'me', 1).ok;
+const readyOk = r1a.ok && r1b.ok && r2a.ok && r2b.ok && ga.phase === 'main' && JSON.stringify(ga) === JSON.stringify(gb) && lockedOk;
+console.log(`"Pronto" dos dois em qualquer ordem dá a mesma partida: ${readyOk}`);
+if (!readyOk) process.exit(1);
 console.log(`partidas: ${total} · terminaram: ${ended} · maior duração: ${maxTurns} turnos · falhas: ${fails}`);
 console.log(`sementes diferentes dão partidas diferentes: ${differs} · jogadas inválidas recusadas sem mudar o estado: ${unchanged}`);
 if (fails || !differs || !unchanged || ended < total) process.exit(1);

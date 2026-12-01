@@ -121,7 +121,7 @@ const E = (() => {
   }
   // { seed, me: { name, type, ids }, op: { name, type, ids } }
   function create(opt) {
-    const g = { v: 1, seed: opt.seed >>> 0 || newSeed(), rng: 0, uid: 1, turn: 0, cur: null, phase: 'setup', winner: null };
+    const g = { v: 1, seed: opt.seed != null ? opt.seed >>> 0 : newSeed(), rng: 0, uid: 1, turn: 0, cur: null, phase: 'setup', winner: null };
     g.rng = g.seed;
     g.me = newSide(g, opt.me); g.op = newSide(g, opt.op);
     drawOpening(g, g.me); drawOpening(g, g.op);
@@ -140,6 +140,7 @@ const E = (() => {
     if (!(slot >= 0 && slot < 6) || s.field[slot]) return fail('Espaço ocupado');
     if (g.phase === 'main' && g.cur !== who) return fail('Não é o seu turno');
     if (g.phase !== 'setup' && g.phase !== 'main') return fail('A partida acabou');
+    if (g.phase === 'setup' && g.ready && g.ready[who]) return fail('Você já está pronto');
     s.hand.splice(hi, 1); s.field[slot] = h; h.played = g.turn; h.used = [];
     if (g.phase === 'main') s.pa += RULES.paPerCard;   // mais uma carta em campo = mais PA
     return ok([{ t: 'place', who, uid: h.uid }]);
@@ -148,6 +149,7 @@ const E = (() => {
   function unplace(g, who, slot) {
     const s = g[who], x = s.field[slot];
     if (g.phase !== 'setup' || !x) return fail('Só na preparação');
+    if (g.ready && g.ready[who]) return fail('Você já está pronto');
     s.field[slot] = null; s.hand.push(x);
     return ok([]);
   }
@@ -158,6 +160,16 @@ const E = (() => {
     const first = rand(g) < 0.5 ? 'me' : 'op';
     g.phase = 'main';
     return ok([{ t: 'first', who: first }, ...beginTurn(g, first)]);
+  }
+  // "Pronto" de um jogador na preparação. Quando os dois estão prontos, a partida começa (sorteia quem joga primeiro).
+  function ready(g, who) {
+    if (g.phase !== 'setup') return fail('Já começou');
+    if (!occupied(g[who]).length) return fail('Coloque pelo menos 1 personagem');
+    g.ready = g.ready || { me: false, op: false };
+    if (g.ready[who]) return fail('Você já está pronto');
+    g.ready[who] = true;
+    if (g.ready.me && g.ready.op) return start(g);
+    return ok([{ t: 'ready', who }]);
   }
   // usar item (cartas utilizáveis: não custam PA)
   function useItem(g, who, hi, slot) {
@@ -271,7 +283,7 @@ const E = (() => {
     setCards, card: C, rand, shuffle, newSeed,
     other, side, occupied, frontRow, hpLeft, paFor, actsOf, actsLeft, hasSt, negOf, isChar, atkOf, aimSide,
     clickTargets, hitsFor, calcDmg, previewDmg, whyNot, canAttack, canAnyAttack, itemTargets, itemOk, canPlay,
-    create, place, unplace, start, useItem, attack, endTurn, concede,
+    create, place, unplace, ready, start, useItem, attack, endTurn, concede,
   };
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = E;
