@@ -143,6 +143,9 @@ Testes: `node tests/engine-test.js` (motor), `node supabase/build-function.js &&
    ao abrir o jogo, e o servidor passa a usar esses valores em `open_pack`, `claim_gift`, `battle_start/finish`,
    `claim_mission` e `pvp_reward`. Sem nada publicado, valem os padrões de `js/data.js` (`PACKS`, `OPPONENTS`,
    `MISSIONS`, `ECONOMY`).
+10. `supabase/matchmaking.sql` — **fila "Contra"**: "Procurar adversário" (`pvp_queue`) entra na partida de quem já está
+   procurando ou entra na fila e espera; a tela avisa a cada 15 s que continua ali (`pvp_queue_ping`) e quem parou de
+   avisar há mais de 45 s não é escolhido. Sair da tela tira da fila. O código de convite continua para jogar com amigos.
 
 As regras das cartas ficam em `js/cards-core.js` (sem navegador, roda também no servidor); `js/custom.js` guarda as
 cartas do Editor no navegador.

@@ -30,6 +30,21 @@ window.__fake = (uid, name) => {
       d.moves[a.p_id].push(row); put(d); emit({ table: 'match_moves', event: 'INSERT', row }); return { data: { n }, error: null };
     }
     if (fn === 'pvp_finish') { const m = d.matches[a.p_id]; if (m && m.status === 'playing') { m.status = 'over'; m.winner = a.p_winner; put(d); } return { data: { ok: true }, error: null }; }
+    if (fn === 'pvp_queue') {   // imita supabase/matchmaking.sql
+      Object.values(d.matches).forEach(m => { if (m.p1 === uid && m.status === 'waiting') m.status = 'canceled'; });
+      const m = Object.values(d.matches).filter(x => x.public_queue && x.status === 'waiting' && x.p1 !== uid && Date.now() - x.updated_at < 45000).sort((x, y) => x.created - y.created)[0];
+      if (m) {
+        Object.assign(m, { p2: uid, p2_name: a.p_name, p2_deck: a.p_deck, status: 'playing', updated_at: Date.now(), turn_started: new Date().toISOString(), waiting_for: ['me', 'op'] }); put(d);
+        emit({ table: 'matches', event: 'UPDATE', row: m }); return { data: { id: m.id, matched: true }, error: null };
+      }
+      const id = 'm' + Math.random().toString(36).slice(2, 9), code = Math.random().toString(36).slice(2, 8).toUpperCase();
+      d.matches[id] = { id, code, status: 'waiting', public_queue: true, created: Date.now(), seed: Math.floor(Math.random() * 4294967295), p1: uid, p2: null, p1_name: a.p_name, p2_name: null, p1_deck: a.p_deck, p2_deck: null, winner: null, updated_at: Date.now() };
+      d.moves[id] = []; put(d); return { data: { id, matched: false }, error: null };
+    }
+    if (fn === 'pvp_queue_ping') {
+      const m = d.matches[a.p_id]; if (m && m.p1 === uid && m.status === 'waiting') { m.updated_at = Date.now(); put(d); }
+      return { data: { status: m && [m.p1, m.p2].includes(uid) ? m.status : null }, error: null };
+    }
     if (fn === 'pvp_cancel') { const m = d.matches[a.p_id]; if (m && m.p1 === uid && m.status === 'waiting') { m.status = 'canceled'; put(d); } return { data: { ok: true }, error: null }; }
     return err('desconhecida: ' + fn);
   };

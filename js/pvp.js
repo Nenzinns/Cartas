@@ -15,6 +15,7 @@ function pvpErr(e) {
   if (/partida_indisponivel/.test(m)) return 'Essa partida já começou ou foi cancelada.';
   if (/baralho_invalido/.test(m)) return 'Seu baralho precisa ter entre 1 e 40 cartas.';
   if (/partida_encerrada/.test(m)) return 'Essa partida já terminou.';
+  if (/pvp_queue/.test(m) && /PGRST202|does not exist|schema cache/i.test(m)) return 'O servidor ainda não tem a fila (rode o supabase/matchmaking.sql).';
   if (/PGRST202|function .* does not exist|PGRST205|relation .* does not exist|schema cache/i.test(m)) return 'O servidor ainda não tem as partidas online (rode o supabase/pvp.sql).';
   return typeof errText === 'function' ? errText(e) : m;
 }
@@ -166,8 +167,9 @@ function pvpListHTML(list) {
   return list.map(m => {
     const mine = m.p1 === myUid(), other = mine ? m.p2_name : m.p1_name;
     const myTurn = m.status === 'playing' && (m.waiting_for || []).includes(mine ? 'me' : 'op');
-    const sub = m.status === 'waiting' ? `Esperando adversário · código <b>${esc(m.code)}</b>` : `Contra ${esc(other || 'Adversário')} · ${myTurn ? '<b class="pvp-yours">sua vez</b>' : `vez de ${esc(other || 'Adversário')}`}`;
-    return `<div class="li ${myTurn ? 'on' : ''}" data-act="pvpOpen" data-id="${m.id}">${icon(m.status === 'waiting' ? 'people' : 'sword')}<div class="grow"><b>${m.status === 'waiting' ? 'Sua partida' : 'Continuar partida'}</b><small>${sub}</small></div>${icon('chev')}</div>`;
+    const q = m.status === 'waiting' && m.public_queue;
+    const sub = q ? 'Procurando adversário…' : m.status === 'waiting' ? `Esperando adversário · código <b>${esc(m.code)}</b>` : `Contra ${esc(other || 'Adversário')} · ${myTurn ? '<b class="pvp-yours">sua vez</b>' : `vez de ${esc(other || 'Adversário')}`}`;
+    return `<div class="li ${myTurn ? 'on' : ''}" ${q ? `data-act="go" data-to="pvpSearch" data-i="${m.id}"` : `data-act="pvpOpen" data-id="${m.id}"`}>${icon(m.status === 'waiting' ? 'people' : 'sword')}<div class="grow"><b>${q ? 'Na fila' : m.status === 'waiting' ? 'Sua partida' : 'Continuar partida'}</b><small>${sub}</small></div>${icon('chev')}</div>`;
   }).join('');
 }
 Object.assign(SCREENS, {
@@ -177,16 +179,17 @@ Object.assign(SCREENS, {
       <div class="top-back"><button class="round" data-act="go" data-to="battle">${icon('back')}</button></div>
       <h1 class="sec-title">Contra</h1><div class="rainbow"></div>
       <div class="col-panel pvp">
-        <p class="pvp-intro">Jogue contra um amigo: um cria a partida e envia o código; o outro entra com o código. É por turnos: cada um joga quando for a sua vez.</p>
+        <p class="pvp-intro">Jogue contra outra pessoa, por turnos: cada um joga quando for a sua vez. <b>Procurar adversário</b> acha alguém que também está procurando; com um amigo, use o código de convite.</p>
         <div class="li on" style="cursor:default">${icon('box')}<div class="grow"><b>${esc(curDeck().name)}</b><small>${n} cartas · ${chars} personagens</small></div><button class="pill" data-act="go" data-to="decks">Trocar</button></div>
-        <div class="pvp-btns"><button class="btn-main" data-act="pvpCreate">Criar partida</button><button class="pill" data-act="pvpJoinAsk">Entrar com código</button></div>
+        <div class="pvp-btns"><button class="btn-main" data-act="pvpQueue">Procurar adversário</button>
+          <div class="pvp-btns2"><button class="pill" data-act="pvpCreate">Criar com código</button><button class="pill" data-act="pvpJoinAsk">Entrar com código</button></div></div>
         <h3 class="pvp-h">Suas partidas</h3>
         <div class="list" id="pvplist" style="padding:0"><p class="empty-msg">Carregando…</p></div>
       </div></div>`;
   }, async bind(el) {
     if (!SB || !ONLINE.user) return;
     try {
-      const { data, error } = await withTimeout(SB.from('matches').select('id, code, status, p1, p2, p1_name, p2_name, waiting_for, updated_at')
+      const { data, error } = await withTimeout(SB.from('matches').select('*')
         .in('status', ['waiting', 'playing']).order('updated_at', { ascending: false }).limit(10));
       if (error) throw error;
       const box = $('#pvplist', el); if (box) box.innerHTML = pvpListHTML(data || []);
@@ -217,7 +220,57 @@ Object.assign(SCREENS, {
   }},
 });
 
+// fila: esperando alguém que também está procurando (a partida começa sozinha)
+Object.assign(SCREENS, {
+  pvpSearch: { tab: 'battle', render() {
+    return `<div class="col">
+      <div class="top-back"><button class="round" data-act="pvpQueueCancel">${icon('back')}</button></div>
+      <h1 class="sec-title">Procurando adversário</h1><div class="rainbow"></div>
+      <div class="col-panel pvp">
+        <div class="pvp-radar"><i></i><i></i><i></i>${icon('people')}</div>
+        <p class="pvp-intro">Esperando alguém que também esteja procurando… <b id="pvpsecs">0:00</b></p>
+        <div class="pvp-btns"><button class="pill" style="background:#ff5a7a;color:#fff" data-act="pvpQueueCancel">Cancelar</button></div>
+        <p class="pvp-intro small">A partida começa sozinha quando alguém aparecer. Deixe esta tela aberta: ao sair, você sai da fila.</p>
+      </div></div>`;
+  }, bind(el, p) {
+    pvpStop();
+    const id = p.i, t0 = Date.now();
+    PVP.queueId = id;
+    const found = () => { if (current !== 'pvpSearch' || PVP.queueId !== id) return; PVP.queueId = null; pvpStop(); pvpEnter(id); };
+    const check = async () => {
+      try { const { data } = await SB.rpc('pvp_queue_ping', { p_id: id });
+        if (data && data.status === 'playing') found();
+        else if (data && data.status !== 'waiting' && current === 'pvpSearch') { PVP.queueId = null; pvpStop(); toast('A busca foi cancelada.'); go('pvp'); } } catch (e) {}
+    };
+    PVP.waitChan = SB.channel('queue-' + id)
+      .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'matches', filter: `id=eq.${id}` }, r => { if (r.new && r.new.status === 'playing') found(); })
+      .subscribe();
+    let k = 0;
+    PVP.poll = setInterval(() => {
+      if (current !== 'pvpSearch') { pvpQueueLeave(id); return; }   // saiu da tela: sai da fila
+      const s = Math.floor((Date.now() - t0) / 1000), el2 = $('#pvpsecs'); if (el2) el2.textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+      if (++k % 15 === 0) check();                                        // a cada 15 s: "continuo aqui" (e confere se alguém entrou)
+    }, 1000);
+    check();
+  }},
+});
+function pvpQueueLeave(id) {
+  if (PVP.queueId !== id) return;
+  PVP.queueId = null; pvpStop();
+  SB.rpc('pvp_cancel', { p_id: id }).then(() => {}, () => {});
+}
+
 Object.assign(ACT, {
+  pvpQueue: async () => {
+    const ids = pvpDeck();
+    if (!ids.some(id => CARD[id].kind === 'criatura')) { toast('Seu baralho precisa de pelo menos 1 personagem'); return; }
+    try {
+      const { data, error } = await withTimeout(SB.rpc('pvp_queue', { p_name: S.name, p_deck: ids }));
+      if (error) throw error;
+      if (data.matched) { toast('Adversário encontrado!'); pvpEnter(data.id); } else go('pvpSearch', { i: data.id });
+    } catch (e) { toast(pvpErr(e)); }
+  },
+  pvpQueueCancel: () => { const id = PVP.queueId; if (id) pvpQueueLeave(id); toast('Você saiu da fila'); go('pvp'); },
   pvpCreate: async () => {
     const ids = pvpDeck();
     if (!ids.some(id => CARD[id].kind === 'criatura')) { toast('Seu baralho precisa de pelo menos 1 personagem'); return; }
