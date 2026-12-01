@@ -27,7 +27,7 @@ function startBattle(opp) {
 }
 // abre a tela com um estado do motor (contra a IA ou numa partida online)
 function openBattle({ g, lk, opp, pvp = null, turnT0 = Date.now() }) {
-  B.st = { g, lk, opp, pvp, turnT0, sel: null, fx: {}, pops: null, ghosts: {}, banner: g.phase === 'setup' ? 'Coloque seus personagens nos espaços' : null,
+  B.st = { g, lk, opp, pvp, turnT0, sel: null, fx: {}, pops: null, ghosts: {}, banner: g.phase === 'setup' ? setupMsg() : null,
     bannerPersist: g.phase === 'setup', busy: false, auto: false, ended: false, q: Promise.resolve() };
 }
 // "Pronto" na preparação. Contra a IA, ela fica pronta junto.
@@ -64,6 +64,9 @@ function ghostsFor(events) {
   events.forEach(e => { if (e.t === 'ko') e.ghosts.forEach(([pos, inst]) => { (st.ghosts[e.side] = st.ghosts[e.side] || {})[pos] = inst; }); });
 }
 const oppName = () => (isPvp() ? G()[opK()].name || 'Adversário' : 'O oponente');
+const setupMsg = () => 'Coloque 1 personagem e toque em Pronto';
+// limite de personagens em campo deste jogador agora, como texto
+const limitMsg = () => { const n = E.fieldLimit(G(), myK()); return `Limite de ${n} ${n === 1 ? 'personagem' : 'personagens'} em campo agora (sobe 1 a cada turno seu, até ${RULES.fieldMax}).`; };
 async function play(events) {
   const st = B.st;
   for (const e of events) {
@@ -77,7 +80,9 @@ async function play(events) {
         if (G().phase === 'setup' || e.n == null) showBanner(mine ? 'O tempo da preparação acabou: seus personagens foram colocados.' : `O tempo de ${oppName()} na preparação acabou.`, 1800);
         else showBanner(mine ? `Seu tempo acabou! (${e.n} de ${e.max})` : `O tempo de ${oppName()} acabou (${e.n} de ${e.max})`, 1800);
         st.sel = null; closeModal(); renderBattle(); await sleep(1200); break;
-      case 'turn': st.turnT0 = Date.now(); st.sel = null; showBanner(mine ? 'Seu turno' : (isPvp() ? `Vez de ${oppName()}` : 'Turno do oponente'), 1100); renderBattle(); break;
+      case 'turn': { st.turnT0 = Date.now(); st.sel = null;
+        const lim = E.fieldLimit(G(), myK()), grew = mine && lim > 1 && lim <= RULES.fieldMax && G()[myK()].turns <= RULES.fieldMax;
+        showBanner(mine ? (grew ? `Seu turno · agora até ${lim} personagens em campo` : 'Seu turno') : (isPvp() ? `Vez de ${oppName()}` : 'Turno do oponente'), grew ? 1600 : 1100); renderBattle(); break; }
       case 'ticks': st.pops = e.pops; renderBattle(); await sleep(1000); st.pops = null; break;
       case 'item': showBanner(`${mine ? 'Você usou' : `${oppName()} usou`} ${e.name}`); st.pops = Object.keys(e.pops).length ? e.pops : null; renderBattle();
         if (st.pops) { await sleep(900); st.pops = null; } break;
@@ -147,7 +152,7 @@ function aiSlotFor(s, inst) {
 function aiPlace(who) {
   const g = G(), s = g[who];
   for (let i = s.hand.length - 1; i >= 0; i--) {
-    if (!E.isChar(s.hand[i]) || !s.field.includes(null)) continue;
+    if (!E.isChar(s.hand[i]) || !E.canPlaceMore(g, who)) continue;
     E.place(g, who, i, aiSlotFor(s, s.hand[i]));
   }
 }
@@ -199,7 +204,7 @@ async function aiTurn(who) {
   const act = (a, args, opts) => (mine ? doMove(a, args, opts) : run(E[a](g, who, ...args), opts));
   const placeAll = () => {
     for (let i = s.hand.length - 1; i >= 0; i--) {
-      if (!E.isChar(s.hand[i]) || !s.field.includes(null)) continue;
+      if (!E.isChar(s.hand[i]) || !E.canPlaceMore(g, who)) continue;
       const slot = aiSlotFor(s, s.hand[i]);
       if (mine) { const r = E.place(g, who, i, slot); if (r.ok && isPvp()) pvpSend({ who, a: 'place', args: [i, slot] }); } else E.place(g, who, i, slot);
     }
@@ -208,7 +213,7 @@ async function aiTurn(who) {
   const step = async () => { renderBattle(); await sleep(550); };
   const stillAuto = () => B.st === st && g.phase === 'main' && g.cur === who && (!mine || st.auto);
   // 1. Personagens
-  if (stillAuto() && s.hand.some(E.isChar) && s.field.includes(null)) { placeAll(); await step(); }
+  if (stillAuto() && s.hand.some(E.isChar) && E.canPlaceMore(g, who)) { placeAll(); await step(); }
   // 2. Itens
   for (let i = s.hand.length - 1; i >= 0 && stillAuto(); i--) {
     const h = s.hand[i]; if (!h || E.isChar(h) || !E.canPlay(g, who, i)) continue;
@@ -219,11 +224,11 @@ async function aiTurn(who) {
       else { idx = tt.sort((a, b) => s.field[b].dmg - s.field[a].dmg)[0]; if (s.field[idx].dmg < Math.max(2, Math.min(4, c.n - 1))) continue; }
     }
     if (c.effect === 'buff' && !bestMove(g, who)) continue;
-    if (c.effect === 'seek' && !s.field.includes(null)) continue;
+    if (c.effect === 'seek' && !E.canPlaceMore(g, who)) continue;
     await act('useItem', [i, idx], { chain: false }); st.busy = true; await sleep(300);
     i = s.hand.length;
   }
-  if (stillAuto() && s.hand.some(E.isChar) && s.field.includes(null)) { placeAll(); await step(); }
+  if (stillAuto() && s.hand.some(E.isChar) && E.canPlaceMore(g, who)) { placeAll(); await step(); }
   // 3. Ataques enquanto houver PA
   for (let guard = 0; guard < 12 && stillAuto(); guard++) {
     const m = bestMove(g, who); if (!m) break;
@@ -249,7 +254,7 @@ function setSel(sel, msg) { const st = B.st; st.sel = sel; st.banner = msg; st.b
 function clearSel() {
   const st = B.st, g = st.g, waiting = g.phase === 'setup' && g.ready && g.ready[myK()];
   st.sel = null;
-  st.banner = g.phase === 'setup' ? (waiting ? `Esperando ${oppName()} ficar pronto…` : 'Coloque seus personagens nos espaços') : null;
+  st.banner = g.phase === 'setup' ? (waiting ? `Esperando ${oppName()} ficar pronto…` : setupMsg()) : null;
   st.bannerPersist = g.phase === 'setup';
 }
 
@@ -266,6 +271,7 @@ function onBattle(el) {
     return;
   }
   if (k === 'cancel') { clearSel(); renderBattle(); return; }
+  if (k === 'unplace') { closeModal(); doMove('unplace', [+el.dataset.pos], { chain: false }); return; }
   if (k === 'ready') return finishSetup();
   if (k === 'hand') return onHand(+el.dataset.i);
   if (k === 'slot') return onSlot(el.dataset.side, +el.dataset.pos);
@@ -293,13 +299,13 @@ function onHand(i) {
   if (g.phase === 'setup') {
     if (g.ready && g.ready[myK()]) { toast('Você já está pronto'); return; }
     if (!E.isChar(h)) { toast('Na preparação, coloque apenas personagens'); return; }
-    if (!me.field.includes(null)) { toast('Todos os espaços estão ocupados'); return; }
+    if (!E.canPlaceMore(g, myK())) { toast(limitMsg()); return; }
     return setSel({ kind: 'place', hi: i }, 'Escolha um espaço vazio');
   }
   const ok = myMain() && E.canPlay(g, myK(), i);
   const label = c.kind === 'criatura' ? 'Colocar em campo' : 'Usar';
   let why = '';
-  if (myMain() && !ok) why = c.kind === 'criatura' ? 'Todos os espaços estão ocupados.' : 'Não há efeito para usar agora.';
+  if (myMain() && !ok) why = c.kind === 'criatura' ? (me.field.includes(null) ? limitMsg() : 'Todos os espaços estão ocupados.') : 'Não há efeito para usar agora.';
   modal(`<div style="width:78%;margin:0 auto">${cardHTML(c)}</div>
     ${why ? `<div class="prev-stat">${why}</div>` : ''}
     <div class="prev-act"><button class="pill" data-b="close">Fechar</button>${ok ? `<button class="btn-main" data-b="play" data-i="${i}">${label}</button>` : ''}</div>`, 'clear');
@@ -307,7 +313,7 @@ function onHand(i) {
 // alvos possíveis para a seleção atual, por lado da tela
 function selTargets() {
   const st = B.st, g = st.g, sel = st.sel, me = g[myK()]; if (!sel) return { me: [], op: [] };
-  if (sel.kind === 'place') return { me: [0, 1, 2, 3, 4, 5].filter(i => !me.field[i]), op: [] };
+  if (sel.kind === 'place') return { me: E.canPlaceMore(g, myK()) ? [0, 1, 2, 3, 4, 5].filter(i => !me.field[i]) : [], op: [] };
   if (sel.kind === 'item') return { me: E.itemTargets(me, C(me.hand[sel.hi])) || [], op: [] };
   if (sel.kind === 'attack') { const atk = E.atkOf(me.field[sel.idx], sel.ai), t = E.clickTargets(g, myK(), sel.idx, sel.ai) || [];
     return atk.support ? { me: t, op: [] } : { me: [], op: t }; }
@@ -324,7 +330,12 @@ function onSlot(view, pos) {
     if (sel.kind === 'attack') { doMove('attack', [sel.idx, sel.ai, pos]); return; }
     renderBattle(); return;
   }
-  if (g.phase === 'setup' && view === 'me' && inst) { doMove('unplace', [pos], { chain: false }); return; } // devolve à mão
+  if (g.phase === 'setup' && view === 'me' && inst) { // na preparação: ver a carta e, se quiser, devolver à mão
+    const locked = g.ready && g.ready[myK()];
+    modal(`<div style="width:78%;margin:0 auto">${cardHTML(C(inst))}</div>${statusLine(inst)}
+      <div class="prev-act"><button class="pill" data-b="close">Fechar</button>${locked ? '' : `<button class="btn-main" data-b="unplace" data-pos="${pos}">Devolver à mão</button>`}</div>`, 'clear');
+    return;
+  }
   if (!inst) return;
   if (view === 'me' && myMain()) return attackMenu(pos);
   modal(`<div style="width:78%;margin:0 auto">${cardHTML(C(inst))}</div>${statusLine(inst)}
@@ -420,7 +431,7 @@ function renderBattle() {
     <button class="bt-menu" data-b="menu">${icon('menu')}</button>
     <div class="pile m"><div class="cback"></div><span>${me.deck.length}</span></div>
     <div class="bt-hand" style="--ov:${ov}px">${me.hand.map((h, i) => {
-      const off = i - (n - 1) / 2, playable = g.phase === 'setup' ? !iAmReady && E.isChar(h) && me.field.includes(null) : (myMain() && E.canPlay(g, myK(), i));
+      const off = i - (n - 1) / 2, playable = g.phase === 'setup' ? E.canPlay(g, myK(), i) : (myMain() && E.canPlay(g, myK(), i));
       const picked = st.sel && st.sel.hi === i && st.sel.kind !== 'attack';
       return `<div class="hc ${playable ? 'playable' : ''} ${picked ? 'picked' : ''}" data-b="hand" data-i="${i}" style="--r:${off * 3}deg;--y:${Math.abs(off) * 3}px">${cardHTML(C(h))}</div>`; }).join('')}</div>
     <div class="bt-mybar"><span>${esc(S.name)}</span>${paBar(me, g.cur === myK())}</div>

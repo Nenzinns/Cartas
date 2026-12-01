@@ -13,33 +13,31 @@ vm.runInContext('var CARD = Object.fromEntries(CARDS.map(c => [c.id, c]));', ctx
 load('engine.js');
 const { E, buildDeck, ELEMENTS } = vm.runInContext('({ E, buildDeck, ELEMENTS })', ctx);
 
-// robô simples: coloca personagens, usa itens sem alvo, ataca enquanto puder e passa a vez
+// robô simples: coloca personagens (dentro do limite), usa o ataque que mais causa dano enquanto puder e passa a vez
 function bot(g, who, log) {
-  const s = g[who];
+  const s = g[who], atks = vm.runInContext('atksOf', ctx);
   for (let i = s.hand.length - 1; i >= 0; i--) {
-    if (E.isChar(s.hand[i]) && s.field.includes(null)) { const r = E.place(g, who, i, s.field.indexOf(null)); log.push(['place', who, i, r.ok]); }
+    if (E.isChar(s.hand[i]) && E.canPlaceMore(g, who)) { const r = E.place(g, who, i, s.field.indexOf(null)); log.push(['place', who, i, r.ok]); }
   }
   for (let guard = 0; guard < 20 && g.phase === 'main'; guard++) {
-    let done = false;
-    for (const idx of E.occupied(s)) {
-      const atks = vm.runInContext('atksOf', ctx)(E.card(s.field[idx]));
-      for (let ai = 0; ai < atks.length && !done; ai++) {
-        if (!E.canAttack(g, who, idx, ai)) continue;
-        const t = (E.clickTargets(g, who, idx, ai) || [null])[0];
-        const r = E.attack(g, who, idx, ai, t);
-        if (!r.ok) throw new Error('jogada válida recusada: ' + r.why);
-        log.push(['attack', who, idx, ai, t]); done = true;
-      }
-      if (done) break;
-    }
-    if (!done) break;
+    let best = null;
+    for (const idx of E.occupied(s)) atks(E.card(s.field[idx])).forEach((atk, ai) => {
+      if (!E.canAttack(g, who, idx, ai)) return;
+      const t = (E.clickTargets(g, who, idx, ai) || [null])[0], o = g[E.other(who)];
+      const d = t == null ? (atk.support ? 0.5 : 1) : atk.support ? 0.5 : (o.field[t] ? E.calcDmg(g, who, s.field[idx], atk, o.field[t]) : 0);
+      if (d > 0 && (!best || d > best.d)) best = { idx, ai, t, d };
+    });
+    if (!best) break;
+    const r = E.attack(g, who, best.idx, best.ai, best.t);
+    if (!r.ok) throw new Error('jogada válida recusada: ' + r.why);
+    log.push(['attack', who, best.idx, best.ai, best.t]);
   }
   if (g.phase === 'main') { const r = E.endTurn(g, who); if (!r.ok) throw new Error(r.why); log.push(['end', who]); }
 }
 function game(seed, typeA, typeB) {
   const g = E.create({ seed, me: { name: 'A', type: typeA, ids: buildDeck(typeA) }, op: { name: 'B', type: typeB, ids: buildDeck(typeB) } });
   const log = [];
-  for (const w of ['me', 'op']) { const s = g[w]; for (let i = s.hand.length - 1; i >= 0; i--) if (E.isChar(s.hand[i]) && s.field.includes(null)) E.place(g, w, i, s.field.indexOf(null)); }
+  for (const w of ['me', 'op']) { const s = g[w]; for (let i = s.hand.length - 1; i >= 0; i--) if (E.isChar(s.hand[i]) && E.canPlaceMore(g, w)) E.place(g, w, i, s.field.indexOf(null)); }
   const st = E.start(g); if (!st.ok) throw new Error(st.why);
   let turns = 0;
   while (g.phase === 'main' && turns < 300) {
@@ -95,6 +93,16 @@ const gs = E.create({ seed: 9, me: { ids: buildDeck('fogo') }, op: { ids: buildD
 const ts = E.timeout(gs, 'me'), setupOk = ts.ok && gs.ready.me && E.occupied(gs.me).length > 0 && JSON.stringify(E.waitingFor(gs)) === '["op"]';
 console.log(`tempo esgotado (passa a vez, 3 seguidos perde, zera ao jogar, preparação): ${timeoutOk && setupOk}`);
 if (!timeoutOk || !setupOk) process.exit(1);
+// limite de personagens em campo: 1 na preparação e no 1º turno, +1 a cada turno do jogador, até 6
+const gl = E.create({ seed: 31, me: { ids: buildDeck('terra') }, op: { ids: buildDeck('vazio') } });
+const charIdx = w => gl[w].hand.findIndex(E.isChar);
+const lim0 = E.fieldLimit(gl, 'me'), p1 = E.place(gl, 'me', charIdx('me'), 0), p2 = E.place(gl, 'me', charIdx('me'), 1);
+E.place(gl, 'op', charIdx('op'), 0); E.ready(gl, 'me'); E.ready(gl, 'op');
+const limits = [];
+for (let k = 0; k < 16 && gl.phase === 'main'; k++) { limits.push(E.fieldLimit(gl, gl.cur)); E.endTurn(gl, gl.cur); }
+const limitOk = lim0 === 1 && p1.ok && !p2.ok && limits.slice(0, 2).every(n => n === 1) && limits[2] === 2 && Math.max(...limits) === 6;
+console.log(`limite de personagens (1, 1, 2… até 6): ${limitOk} ${JSON.stringify(limits)}`);
+if (!limitOk) process.exit(1);
 console.log(`partidas: ${total} · terminaram: ${ended} · maior duração: ${maxTurns} turnos · falhas: ${fails}`);
 console.log(`sementes diferentes dão partidas diferentes: ${differs} · jogadas inválidas recusadas sem mudar o estado: ${unchanged}`);
 if (fails || !differs || !unchanged || ended < total) process.exit(1);

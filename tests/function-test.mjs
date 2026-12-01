@@ -79,7 +79,8 @@ await send('me', 'hack', [], 400);                                              
 
 // preparação: cada um coloca personagens e fica pronto
 for (const w of ['me', 'op']) {
-  for (let k = 0; k < 6; k++) { const g = replica(), s = g[w], hi = s.hand.findIndex(E.isChar); if (hi < 0 || !s.field.includes(null)) break; await send(w, 'place', [hi, s.field.indexOf(null)]); }
+  for (let k = 0; k < 6; k++) { const g = replica(), s = g[w], hi = s.hand.findIndex(E.isChar); if (hi < 0 || !E.canPlaceMore(g, w)) break; await send(w, 'place', [hi, s.field.indexOf(null)]); }
+  { const g = replica(), s = g[w], hi = s.hand.findIndex(E.isChar); if (hi >= 0) await send(w, 'place', [hi, s.field.indexOf(null)], 422); }   // passou do limite: recusado
   await send(w, 'ready', []);
 }
 // partida: cada um joga na sua vez; de vez em quando tenta trapacear
@@ -125,8 +126,18 @@ for (let k = 1; k <= 3; k++) {
 async function send2(w) { const r = await call(tokOf[w], { match_id: 'M2', move: { who: w, a: 'endTurn', args: [] } }); clockOk.push(r.status === 200); }
 console.log(`relógio: ${clockOk.every(Boolean) ? 'ok' : JSON.stringify(clockOk)} · partida 2: ${m2.status}, vencedor ${m2.winner} (esperado ${winner}) · quem precisa jogar agora: ${JSON.stringify(m2.waiting_for)}`);
 if (!clockOk.every(Boolean) || m2.status !== 'over' || m2.winner !== winner) { console.log('relógio errado'); process.exit(1); }
+// ---------- partida antiga (começou com outras regras): só dá para desistir ----------
+db.matches.push({ id: 'M3', code: 'OLD111', status: 'playing', seed: 999, p1: 'U1', p2: 'U2', p1_name: 'Ana', p2_name: 'Beto',
+  p1_deck: buildDeck('fogo'), p2_deck: buildDeck('ar'), winner: null, rewarded: false, turn_started: new Date().toISOString(), waiting_for: ['me', 'op'] });
+db.match_moves.push({ match_id: 'M3', n: 0, by: 'U1', move: { who: 'me', a: 'attack', args: [0, 0, 0] } });   // jogada que as regras de agora recusam
+const m3 = db.matches[2], rw0 = db.rewards;
+const old1 = await call('tok-beto', { match_id: 'M3', move: { who: 'op', a: 'ready', args: [] } });
+const old2 = await call('tok-beto', { match_id: 'M3', move: { who: 'op', a: 'concede', args: [] } });
+const oldOk = old1.status === 409 && /regras antigas/.test(old1.body.why) && old2.status === 200 && m3.status === 'over' && m3.winner === 'me' && db.rewards === rw0 + 1;
+console.log(`partida antiga: jogada recusada com aviso e desistência aceita: ${oldOk}`);
+if (!oldOk) { console.log(JSON.stringify({ old1, old2, m3 })); process.exit(1); }
 console.log(`jogadas aceitas: ${ok} · trapaças recusadas: ${rejectedCheats} · partida: ${m.status}, vencedor ${m.winner} (réplica: ${fin.winner}) · EXP dada: ${db.rewards}x`);
 await send('me', 'endTurn', [], 409);                                                         // jogar depois do fim
 if (problems.length) { console.log('PROBLEMAS:\n' + problems.slice(0, 10).join('\n')); process.exit(1); }
-if (m.status !== 'over' || m.winner !== fin.winner || db.rewards !== 2) { console.log('fim da partida errado'); process.exit(1); }
+if (m.status !== 'over' || m.winner !== fin.winner || db.rewards !== 3) { console.log('fim da partida errado'); process.exit(1); }
 console.log('OK');

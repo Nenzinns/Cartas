@@ -133,13 +133,13 @@ function pvpSend(move) {
       try { await pvpPost(id, move); return; }
       catch (e) {
         if (/fora_de_ordem/.test(e.message) && tries < 3) { await sleep(300 + 300 * tries); continue; } // outra jogada entrou antes: tenta de novo
-        toast(e.why ? `O servidor recusou a jogada: ${e.why}` : pvpErr(e)); pvpResync(); return;
+        pvpResync(e.why ? `O servidor recusou a jogada: ${e.why}` : pvpErr(e)); return;
       }
     }
   });
 }
 // os aparelhos ficaram diferentes (ou caiu a internet): refaz a partida pelas jogadas do servidor
-async function pvpResync() {
+async function pvpResync(why) {
   if (!PVP.id || !B.st || !isPvp()) return;
   const st = B.st;
   try {
@@ -149,9 +149,9 @@ async function pvpResync() {
     st.g = pvpBuild(row, moves); PVP.next = moves.length; PVP.buf = {};
     if (row.turn_started) st.turnT0 = Date.parse(row.turn_started);
     st.busy = false; st.sel = null; st.ghosts = {}; st.q = Promise.resolve();
-    renderBattle(); toast('Partida sincronizada de novo.');
+    renderBattle(); toast(why ? `${why} A partida voltou ao que está no servidor.` : 'Partida sincronizada de novo.');
     if (st.g.phase === 'over') finish(st.g.winner);
-  } catch (e) { toast(pvpErr(e)); }
+  } catch (e) { toast(why || pvpErr(e)); }
 }
 // fim da partida: quem decide o vencedor e dá a EXP é o servidor; aqui só atualiza a EXP na tela depois
 function pvpFinish() {

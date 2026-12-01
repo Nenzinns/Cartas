@@ -69,6 +69,9 @@ Cada lado tem 2 linhas de 3 espaços. O jogador recebe **1 PA por personagem em 
 (`RULES.paPerCard`, mais `RULES.paBase` = 0; colocar um personagem durante o turno dá +1 na hora) para todas as cartas:
 cada habilidade custa PA igual ao seu **nível**. Cada carta tem as suas **Ações** = quantas vezes ela pode agir
 no turno, e cada habilidade só pode ser usada 1 vez por turno.
+**Limite de personagens em campo** (`RULES.fieldMax` = 6): 1 na preparação e no 1º turno do jogador, +1 a cada
+turno dele, até 6 — evita derrotas muito rápidas. Na preparação, tocar num personagem colocado abre a carta com
+"Devolver à mão" (antes devolvia direto).
 **Elemento, Raça e Classe** — todo personagem tem um de cada (`ELEMENTS`, `RACES`, `CLASSES` em `js/data.js`):
 
 - Elementos: Fogo → Ar → Eletricidade → Água → Planta → Terra → Vazio

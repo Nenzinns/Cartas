@@ -51,7 +51,17 @@ async function handle(req) {
   const g = E.create({ seed: Number(m.seed), me: { name: m.p1_name, ids: m.p1_deck || [] }, op: { name: m.p2_name, ids: m.p2_deck || [] } });
   for (const r of done || []) {
     const x = E[r.move.a] ? E[r.move.a](g, r.move.who, ...(r.move.args || [])) : { ok: false };
-    if (!x.ok) return reply({ error: 'historico_invalido', n: r.n }, 500);
+    if (!x.ok) {
+      // a partida começou com regras antigas e não dá mais para refazer: só dá para desistir dela
+      if (!timeout && move.a === 'concede') {
+        const n = (done || []).length, now = new Date().toISOString();
+        await admin.from('match_moves').insert({ match_id, n, by: uid, move: { who: side, a: 'concede', args: [] } });
+        await admin.from('matches').update({ updated_at: now, waiting_for: [], status: 'over', winner: E.other(side) }).eq('id', match_id).eq('status', 'playing');
+        await admin.rpc('pvp_reward', { p_match: match_id });
+        return reply({ n, over: true, winner: E.other(side) });
+      }
+      return reply({ error: 'historico_invalido', n: r.n, why: 'Esta partida começou com regras antigas. Desista dela (menu → Desistir) e comece outra.' }, 409);
+    }
   }
 
   // jogadas a gravar: a do jogador, ou "tempo esgotado" de quem estava devendo

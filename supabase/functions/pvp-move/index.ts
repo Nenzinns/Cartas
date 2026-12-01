@@ -1,6 +1,6 @@
 // @ts-nocheck
 // GERADO por supabase/build-function.js a partir de js/data.js, js/cards-core.js, js/engine.js e supabase/function-handler.js.
-// Não edite à mão: mude os arquivos do jogo e gere de novo. (tamanho das regras: 51579)
+// Não edite à mão: mude os arquivos do jogo e gere de novo. (tamanho das regras: 52318)
 import { createClient } from 'npm:@supabase/supabase-js@2.45.4';
 
 // ===== js/data.js =====
@@ -81,6 +81,7 @@ const RULES = {
   paBase: 0,        // Pontos de Ação do jogador no início de cada turno…
   paPerCard: 1,     // …mais este tanto por personagem dele em campo (colocar um personagem no turno também dá +1)
   hand: 5,          // cartas na mão inicial
+  fieldMax: 6,      // limite de personagens em campo: 1 na preparação e no 1º turno, +1 a cada turno seu, até fieldMax
   turnSeconds: 60,  // partidas online: tempo de cada turno (e da preparação)
   strikesToLose: 3, // partidas online: quem deixar o tempo acabar tantas vezes seguidas perde
 };
@@ -538,6 +539,9 @@ const E = (() => {
   const hasSt = (x, k) => !!(x.st[k] > 0);
   const negOf = x => Object.keys(x.st).filter(k => STATUS[k].neg);
   const isChar = x => !!C(x) && C(x).kind === 'criatura';
+  // quantos personagens o jogador pode ter em campo agora: 1 na preparação e no 1º turno dele, +1 a cada turno, até RULES.fieldMax
+  const fieldLimit = (g, who) => Math.min(RULES.fieldMax || 6, Math.max(1, g[who].turns));
+  const canPlaceMore = (g, who) => g[who].field.includes(null) && occupied(g[who]).length < fieldLimit(g, who);
   const atkOf = (x, ai) => atksOf(C(x))[ai];
   // lado que a habilidade mira: ataque = oponente, suporte = os seus personagens
   const aimSide = (g, who, atk) => (atk.support ? g[who] : g[other(who)]);
@@ -599,9 +603,9 @@ const E = (() => {
   }
   function canPlay(g, who, hi) {
     const s = g[who], h = s.hand[hi]; if (!h) return false;
-    if (g.phase === 'setup') return isChar(h) && s.field.includes(null);
+    if (g.phase === 'setup') return isChar(h) && canPlaceMore(g, who) && !(g.ready && g.ready[who]);
     if (g.phase !== 'main' || g.cur !== who) return false;
-    return isChar(h) ? s.field.includes(null) : itemOk(s, C(h));
+    return isChar(h) ? canPlaceMore(g, who) : itemOk(s, C(h));
   }
 
   /* ---------------- criação da partida ---------------- */
@@ -639,6 +643,7 @@ const E = (() => {
     if (g.phase === 'main' && g.cur !== who) return fail('Não é o seu turno');
     if (g.phase !== 'setup' && g.phase !== 'main') return fail('A partida acabou');
     if (g.phase === 'setup' && g.ready && g.ready[who]) return fail('Você já está pronto');
+    if (occupied(s).length >= fieldLimit(g, who)) { const n = fieldLimit(g, who); return fail(`Limite de ${n} ${n === 1 ? 'personagem' : 'personagens'} em campo agora (aumenta 1 a cada turno seu, até ${RULES.fieldMax || 6})`); }
     s.hand.splice(hi, 1); s.field[slot] = h; h.played = g.turn; h.used = [];
     if (g.phase === 'main') s.pa += RULES.paPerCard;   // mais uma carta em campo = mais PA
     return ok([{ t: 'place', who, uid: h.uid }]);
@@ -782,7 +787,7 @@ const E = (() => {
     if (g.phase === 'setup') {
       if (g.ready && g.ready[who]) return fail('Já está pronto');
       const s = g[who];
-      for (let i = s.hand.length - 1; i >= 0; i--) if (isChar(s.hand[i]) && s.field.includes(null)) place(g, who, i, s.field.indexOf(null));
+      for (let i = s.hand.length - 1; i >= 0; i--) if (isChar(s.hand[i]) && canPlaceMore(g, who)) place(g, who, i, s.field.indexOf(null));
       if (!occupied(s).length) { g.phase = 'over'; g.winner = other(who); return ok([{ t: 'timeout', who }, { t: 'over', winner: g.winner, abandoned: who }]); }
       const r = ready(g, who);
       return ok([{ t: 'timeout', who }, ...r.events]);
@@ -804,7 +809,7 @@ const E = (() => {
 
   return {
     setCards, card: C, rand, shuffle, newSeed,
-    other, side, occupied, frontRow, hpLeft, paFor, actsOf, actsLeft, hasSt, negOf, isChar, atkOf, aimSide,
+    other, side, occupied, frontRow, hpLeft, paFor, actsOf, actsLeft, hasSt, negOf, isChar, atkOf, aimSide, fieldLimit, canPlaceMore,
     clickTargets, hitsFor, calcDmg, previewDmg, whyNot, canAttack, canAnyAttack, itemTargets, itemOk, canPlay,
     create, place, unplace, ready, start, useItem, attack, endTurn, timeout, concede, waitingFor,
   };
@@ -866,7 +871,17 @@ async function handle(req) {
   const g = E.create({ seed: Number(m.seed), me: { name: m.p1_name, ids: m.p1_deck || [] }, op: { name: m.p2_name, ids: m.p2_deck || [] } });
   for (const r of done || []) {
     const x = E[r.move.a] ? E[r.move.a](g, r.move.who, ...(r.move.args || [])) : { ok: false };
-    if (!x.ok) return reply({ error: 'historico_invalido', n: r.n }, 500);
+    if (!x.ok) {
+      // a partida começou com regras antigas e não dá mais para refazer: só dá para desistir dela
+      if (!timeout && move.a === 'concede') {
+        const n = (done || []).length, now = new Date().toISOString();
+        await admin.from('match_moves').insert({ match_id, n, by: uid, move: { who: side, a: 'concede', args: [] } });
+        await admin.from('matches').update({ updated_at: now, waiting_for: [], status: 'over', winner: E.other(side) }).eq('id', match_id).eq('status', 'playing');
+        await admin.rpc('pvp_reward', { p_match: match_id });
+        return reply({ n, over: true, winner: E.other(side) });
+      }
+      return reply({ error: 'historico_invalido', n: r.n, why: 'Esta partida começou com regras antigas. Desista dela (menu → Desistir) e comece outra.' }, 409);
+    }
   }
 
   // jogadas a gravar: a do jogador, ou "tempo esgotado" de quem estava devendo

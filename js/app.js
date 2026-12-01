@@ -676,6 +676,7 @@ function showRules() {
   modal(`<div class="mod news"><h3>Regras de batalha</h3><div class="body">
     <p>• Você começa com ${RULES.hand} cartas e compra 1 por turno. Cada lado tem <b>2 linhas de 3 espaços</b>: a <b>linha de frente</b> (perto do meio) e a <b>linha de trás</b>.</p>
     <p>• Existem dois tipos de carta: <b>Personagens</b> e <b>Itens</b> (cartas utilizáveis). Colocar personagens em campo e usar Itens é <b>grátis</b>.</p>
+    <p>• <b>Limite de personagens em campo:</b> 1 na preparação e no seu 1º turno, 2 no 2º turno, e assim por diante até ${RULES.fieldMax}.</p>
     <p>• A cada turno você recebe <b>${RULES.paBase ? RULES.paBase + ' + ' : ''}${RULES.paPerCard} PA</b> (Pontos de Ação, do jogador) <b>por personagem seu em campo</b> (colocar um personagem durante o turno dá +${RULES.paPerCard} na hora). Cada habilidade custa PA igual ao seu <b>nível</b> (cor: ${Object.entries(LEVELS).map(([k, l]) => `<b style="color:${l.c}">${l.n}</b> ${k}`).join(', ')}). PA que sobra não acumula.</p>
     <p>• Cada carta tem as suas <b>Ações</b>: quantas vezes ela pode agir por turno. Cada habilidade só pode ser usada <b>1 vez por turno</b> (a ✊ Ação pode repetir).</p>
     <p>• Todo personagem tem <b>Elemento, Raça e Classe</b>. Em cada lista, quem vem antes vence os 3 seguintes (o ciclo fecha no fim):<br>
