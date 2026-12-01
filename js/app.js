@@ -29,7 +29,7 @@ function fixState(raw) {
   if (!Array.isArray(st.decks) || !st.decks.length) {
     st.decks = [{ id: 'd1', name: 'Meu Baralho', ids: Array.isArray(st.myDeck) ? st.myDeck.filter(id => CARD[id]) : buildDeck(st.deck).filter(id => CARD[id]) }];
   }
-  delete st.myDeck;
+  delete st.myDeck; delete st.dev; // o modo desenvolvedor agora vem da conta (servidor)
   if (!st.decks.some(d => d.id === st.deckSel)) st.deckSel = st.decks[0].id;
   if (!st.started) { buildDeck('ar').forEach(id => st.collection[id] = Math.min(2, (st.collection[id] || 0) + 1)); st.started = true; }
   return st;
@@ -47,7 +47,11 @@ const owned = id => S.collection[id] || 0;
 const addCard = id => { S.collection[id] = owned(id) + 1; };
 // economia no servidor ligada? (js/online.js)
 const online = () => typeof econOn === 'function' && econOn();
-const uniqueCount = () => Object.entries(S.collection).filter(([k, n]) => n > 0 && !(online() && k.startsWith('u_'))).length;
+// carta do Editor ainda não publicada (só existe neste navegador)
+const localOnly = k => String(k).startsWith('u_') && !(typeof OFFICIAL !== 'undefined' && OFFICIAL.has(k));
+// conta de desenvolvedor (permissão no servidor, ver supabase/cards.sql)
+const isDev = () => typeof ONLINE !== 'undefined' && !!ONLINE.dev;
+const uniqueCount = () => Object.entries(S.collection).filter(([k, n]) => n > 0 && CARD[k] && !(online() && localOnly(k))).length;
 const totalCount = () => Object.values(S.collection).reduce((a, b) => a + b, 0);
 const statVal = k => k === 'unique' ? uniqueCount() : (S.stats[k] || 0);
 function gainExp(n) { S.exp += n; while (S.exp >= 100) { S.exp -= 100; S.level++; toast(`Subiu para o Nv. ${S.level}!`); } }
@@ -284,7 +288,7 @@ function showSummary() {
 async function wonderStart(el) {
   let ids = [];
   if (online()) { // com conta, o servidor sorteia as 5 cartas
-    try { const r = await econ('wonder_start'); ids = (r.ids || []).map(id => CARD[id] ? id : rnd(CARDS).id); if (r.refill) toast('Protótipo: energia da Escolha Misteriosa recarregada'); }
+    try { const r = await econ('wonder_start'); if ((r.ids || []).some(id => !CARD[id])) await loadOfficial(); ids = (r.ids || []).map(id => CARD[id] ? id : rnd(CARDS).id); if (r.refill) toast('Protótipo: energia da Escolha Misteriosa recarregada'); }
     catch (e) { toast(econErr(e)); go('home'); return; }
   } else {
     if (S.wonder <= 0) { S.wonder = 5; toast('Protótipo: energia da Escolha Misteriosa recarregada'); }
@@ -333,8 +337,9 @@ const DECKS_MAX = 10;
 const curDeck = () => S.decks.find(d => d.id === S.deckSel) || S.decks[0];   // o baralho aberto e usado na batalha
 const deckIds = () => curDeck().ids;
 const deckPersonagens = d => d.ids.filter(id => CARD[id] && CARD[id].kind === 'criatura').length;
+const knownIds = ids => ids.filter(id => CARD[id]);   // ignora cartas que este aparelho ainda não conhece
 const inDeck = id => deckIds().filter(x => x === id).length;
-const deckBasics = () => deckIds().filter(id => CARD[id].kind === 'criatura').length; // personagens no baralho
+const deckBasics = () => deckIds().filter(id => CARD[id] && CARD[id].kind === 'criatura').length; // personagens no baralho
 const norm = t => String(t).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 // a busca acha por nome, elemento, raça, classe, habilidade ou texto
 function matchCard(c, q) {
@@ -357,7 +362,7 @@ function colGridHTML(p) {
   return list.map(c => `<div class="gc ${owned(c.id) ? '' : 'ghost'}" data-act="zoom" data-id="${c.id}">${cardHTML(c)}${owned(c.id) ? `<span class="cnt">${owned(c.id)}</span>` : ''}${isFav(c.id) ? `<span class="favb">${icon('star')}</span>` : ''}</div>`).join('');
 }
 function deckEditorHTML(p) {
-  const ids = deckIds(), n = ids.length, basics = deckBasics();
+  const ids = knownIds(deckIds()), n = ids.length, basics = deckBasics();
   const groups = [...new Set(ids)].sort((a, b) => {
     const A = CARD[a], B = CARD[b], ka = A.kind === 'criatura' ? 0 : 1, kb = B.kind === 'criatura' ? 0 : 1;
     return ka - kb || (A.type || '').localeCompare(B.type || '') || A.name.localeCompare(B.name); });
@@ -479,7 +484,9 @@ const SCREENS = {
         done = true; active = false;
         const pk = PACKS[p.i], before = { ...S.collection };
         // com conta, quem sorteia é o servidor; sem conta, o próprio jogo
-        const job = online() ? econ('open_pack', { p_pack: pk.id }).then(r => ({ ids: (r.ids || []).filter(id => CARD[id]), msg: r.msg }))
+        const job = online() ? econ('open_pack', { p_pack: pk.id }).then(async r => {
+            if ((r.ids || []).some(id => !CARD[id])) await loadOfficial();
+            return { ids: (r.ids || []).filter(id => CARD[id]), msg: r.msg }; })
           : Promise.resolve((() => { const msg = consumePack(), ids = rollPack(pk.id); ids.forEach(addCard); S.stats.packs++; return { ids, msg }; })());
         const newsOf = ids => { const seen = new Set(); return ids.map(id => { const n = !before[id] && !seen.has(id); seen.add(id); return n; }); };
         // efeito de luz: fenda brilha, feixe sobe da abertura, raios giram, faíscas voam e a tela clareia
@@ -521,7 +528,7 @@ const SCREENS = {
         <div class="col-tools">
           <div class="col-count">${icon('cards')} ${totalCount()}</div>
           <div class="col-count" title="Cartas diferentes">${uniqueCount()}/${CARDS.length}</div>
-          ${S.dev ? `<button class="col-count forge-go" data-act="go" data-to="forge" title="Editor de Cartas">＋ Editor</button>` : ''}
+          ${isDev() ? `<button class="col-count forge-go" data-act="go" data-to="forge" title="Editor de Cartas">＋ Editor</button>` : ''}
           <label class="toggle" data-act="colAll">Todas <span class="sw ${p.all ? 'on' : ''}"></span></label>
         </div>
         ${searchHTML(p)}</div>
@@ -621,7 +628,7 @@ const SCREENS = {
   }},
 
   menu: { tab: 'menu', render() {
-    const items = [['account','user','Conta',accountLine()],['profile','user','Perfil',`${esc(S.name)} · Nv. ${S.level}`],['go:missions','list','Missões',''],['news','info','Novidades',''],['rules','help','Regras de batalha',''],['go:decks','box','Baralhos',`${S.decks.length} baralho(s) · na batalha: ${esc(curDeck().name)}`],...(S.dev ? [['go:forge','frame','Editor de Cartas',`Desenhe as cartas e diga o que cada uma faz · ${CUSTOM.length} carta(s)`],['devLogout','lock','Sair do modo desenvolvedor','']] : [['devLogin','lock','Desenvolvedor','Entrar com o código de desenvolvedor']]),['reset','reset','Redefinir dados','Apaga a coleção e o progresso']];
+    const items = [['account','user','Conta',accountLine()],['profile','user','Perfil',`${esc(S.name)} · Nv. ${S.level}`],['go:missions','list','Missões',''],['news','info','Novidades',''],['rules','help','Regras de batalha',''],['go:decks','box','Baralhos',`${S.decks.length} baralho(s) · na batalha: ${esc(curDeck().name)}`],...(isDev() ? [['go:forge','frame','Editor de Cartas',`Crie e publique cartas · ${CUSTOM.length} carta(s)`]] : []),['reset','reset','Redefinir dados','Apaga a coleção e o progresso']];
     return `<div class="col"><h1 class="sec-title">Menu</h1><div class="rainbow" style="margin-bottom:16px"></div>
       <div class="list">${items.map(([a, ic, t, s]) => { const [act, to] = a.split(':'); return `<div class="li" data-act="${act}" ${to ? `data-to="${to}"` : ''}>${icon(ic)}<div class="grow"><b>${t}</b>${s ? `<small>${s}</small>` : ''}</div>${icon('chev')}</div>`; }).join('')}</div></div>`;
   }},

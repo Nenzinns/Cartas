@@ -20,8 +20,8 @@ Nomes, PV, ataques, custos e raridades também ficam nesse arquivo.
 
 ## Editor de Cartas (contas de desenvolvedor)
 
-Menu → **Desenvolvedor** → digite o código (`DEV_CODE` em `js/data.js`). Isso libera o **Editor de Cartas**
-(Menu e "＋ Editor" na Coleção). É um protótipo local: o código fica no navegador, não é proteção de verdade.
+Contas marcadas como desenvolvedor no servidor (tabela `devs`, ver "Online" abaixo) veem o **Editor de Cartas**
+no Menu e o botão "＋ Editor" na Coleção. Cartas publicadas pelo Editor vão para todos os jogadores.
 
 Tudo num só lugar, dentro do jogo (sem programas à parte). O formulário segue esta ordem:
 
@@ -93,4 +93,11 @@ Para configurar o banco, rode no **SQL Editor** do Supabase, nesta ordem:
 3. `supabase/catalog.sql` — cartas de teste, pacotes e missões. É gerado de `js/data.js` com `node supabase/gen-catalog.js`;
    gere e rode de novo sempre que mudar cartas, pacotes ou missões.
 
-Cartas criadas no Editor ainda ficam só no navegador (não saem nos pacotes do servidor).
+4. `supabase/cards.sql` — cartas oficiais: quem é desenvolvedor (tabela `devs`), cartas publicadas pelo Editor
+   (`publish_card`, `set_card_active`) e a pasta pública de artes `card-art` no Storage.
+   Se rodar o `economy.sql` de novo, rode o `cards.sql` depois (ele ajusta o sorteio para só usar cartas ativas).
+
+**Desenvolvedores:** a permissão do Editor vem da conta. Para liberar uma conta, rode no SQL Editor
+`insert into public.devs (user_id) select id from auth.users where email = 'email-da-conta';`.
+No Editor, **Salvar rascunho** guarda só no aparelho; **Publicar** envia a carta (e a arte) para o servidor e ela passa a
+sair nos pacotes de todos. **Tirar dos pacotes** para de sortear a carta sem tirar as cópias de quem já tem.

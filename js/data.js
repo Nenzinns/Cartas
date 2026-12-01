@@ -68,9 +68,7 @@ function axisKey(map, txt) {
   return Object.keys(map).find(k => stem(k) === stem(t)) || '';
 }
 
-/* Código das contas de desenvolvedor (libera a Oficina de Cartas e o CardStudio no Menu).
-   Protótipo local: o código fica no navegador, então não é uma proteção de verdade. */
-const DEV_CODE = 'nenzin';
+/* Contas de desenvolvedor (Editor de Cartas): definidas no servidor, na tabela `devs` (ver supabase/cards.sql). */
 
 /* ---------------- regras da batalha (números para balancear) ---------------- */
 const RULES = {

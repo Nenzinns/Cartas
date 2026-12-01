@@ -313,25 +313,92 @@ function openEditor(id) {
 function devLockedHTML() {
   return `<div class="col forge"><div class="top-back"><button class="round" data-act="go" data-to="menu">${icon('back')}</button></div>
     <h1 class="sec-title">Editor de Cartas</h1><div class="rainbow"></div>
-    <div class="col-panel"><p class="ff-intro">${icon('lock')} Só para contas de desenvolvedor.</p>
-    <button class="btn-main ff-imp" data-act="devLogin">Entrar como desenvolvedor</button></div></div>`;
+    <div class="col-panel"><p class="ff-intro">${icon('lock')} Só para contas de desenvolvedor. A permissão é dada no servidor (tabela <b>devs</b>).</p></div></div>`;
+}
+
+/* ---------------- publicar (cartas oficiais) ---------------- */
+// o que importa para comparar a carta local com a publicada
+const pubKey = d => JSON.stringify({ kind: d.kind, look: d.look, abil: d.abil, effect: d.effect, effN: d.effN, range: d.range, rarity: d.rarity, pack: d.pack, ex: d.ex });
+function pubStatus(d) {
+  const o = typeof OFFICIAL !== 'undefined' && OFFICIAL.get(d.id);
+  if (!o) return { k: 'draft', n: 'Rascunho' };
+  if (d.pubKey !== pubKey(d)) return { k: 'changed', n: 'Alterada (publique de novo)' };
+  return o.active ? { k: 'pub', n: 'Publicada' } : { k: 'off', n: 'Fora dos pacotes' };
+}
+// envia a arte para o Storage (se ainda estiver só neste navegador) e devolve o endereço público
+async function uploadArt(d) {
+  const src = d.look.artSrc || '';
+  if (!src.startsWith('idb:') && !src.startsWith('data:')) return src;
+  const blob = await dataURLToBlob(await artAsDataURL(src));
+  const ext = ({ 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'image/gif': 'gif' })[blob.type] || 'png';
+  const path = `${d.id}/${Date.now().toString(36)}.${ext}`;
+  const { error } = await SB.storage.from('card-art').upload(path, blob, { contentType: blob.type || 'image/png', upsert: false });
+  if (error) throw error;
+  return SB.storage.from('card-art').getPublicUrl(path).data.publicUrl;
+}
+function pubErr(e) {
+  const m = String((e && (e.message || e.code)) || e || '');
+  if (/sem_permissao|row-level security|unauthorized|403/i.test(m)) return 'Sua conta não tem permissão de desenvolvedor.';
+  if (/id_invalido/.test(m)) return 'Esta carta tem um código inválido para publicar.';
+  if (/grande_demais|too large|payload/i.test(m)) return 'A carta ou a arte é grande demais.';
+  if (/PGRST202|function .* does not exist|schema cache/i.test(m)) return 'O servidor ainda não tem as cartas oficiais (rode o supabase/cards.sql).';
+  return typeof errText === 'function' ? errText(e) : m;
+}
+async function publishDef() {
+  if (typeof SB === 'undefined' || !SB || !ONLINE.user || !isDev()) { toast('Entre com uma conta de desenvolvedor para publicar.'); return; }
+  if (!saveDef()) return;
+  const d = ED.def;
+  toast('Publicando…');
+  try {
+    const url = await uploadArt(d);
+    if (url !== d.look.artSrc) { d.look.artSrc = url; }
+    syncLook(d);
+    const def = clone(d); delete def.pubKey; delete def.pubAt; delete def.review;
+    def.look.setInfo = setInfoOf(d);
+    const { data, error } = await withTimeout(SB.rpc('publish_card', { p_id: d.id, p_kind: d.kind, p_rarity: +d.rarity, p_pack: d.pack, p_def: def }), 15000);
+    if (error) throw error;
+    d.pubKey = pubKey(d); d.pubAt = data.updated_at;
+    const k = CUSTOM.findIndex(x => x.id === d.id); if (k >= 0) CUSTOM[k] = clone(d);
+    saveCustom(); artGC();
+    OFFICIAL.set(d.id, { id: d.id, def, active: true, updated_at: data.updated_at });
+    registerCustom(d); CARD[d.id].official = true; CARD[d.id].active = true;
+    rerender(); toast('Carta publicada! Ela já sai nos pacotes de todos os jogadores.');
+  } catch (e) { toast(pubErr(e)); }
+}
+async function setActive(on) {
+  const d = ED.def;
+  try {
+    const { error } = await withTimeout(SB.rpc('set_card_active', { p_id: d.id, p_active: on }));
+    if (error) throw error;
+    const o = OFFICIAL.get(d.id); if (o) o.active = on;
+    if (CARD[d.id]) CARD[d.id].active = on;
+    rerender(); toast(on ? 'A carta voltou aos pacotes.' : 'A carta saiu dos pacotes (quem já tem continua com ela).');
+  } catch (e) { toast(pubErr(e)); }
+}
+// cartas oficiais que não estão neste aparelho (publicadas em outro): tocar copia para o Editor
+function remoteOfficial() {
+  if (typeof OFFICIAL === 'undefined') return [];
+  return [...OFFICIAL.values()].filter(o => !CUSTOM.some(d => d.id === o.id) && CARD[o.id]);
 }
 function forgeGridHTML() {
   const q = nrm(ED.q);
   const list = CUSTOM.filter(d => CARD[d.id] && (!ED.col || d.collection === ED.col) &&
     (!q || nrm([CARD[d.id].name, d.look.cardSubtitle, d.look.cardClass, d.look.rulesText, d.collection].join(' ')).includes(q)));
-  if (!list.length) return `<p class="empty-msg" style="padding:0 30px">${CUSTOM.length ? 'Nenhuma carta encontrada.' : 'Nenhuma carta ainda. Toque em “Nova carta” ou importe um arquivo .json.'}</p>`;
-  return list.map(d => `<div class="gc" data-act="forgeEdit" data-id="${d.id}">${cardHTML(CARD[d.id])}${d.review ? '<span class="ff-rev">Revisar</span>' : ''}</div>`).join('');
+  const remote = remoteOfficial().filter(o => !q || nrm(CARD[o.id].name).includes(q));
+  if (!list.length && !remote.length) return `<p class="empty-msg" style="padding:0 30px">${CUSTOM.length ? 'Nenhuma carta encontrada.' : 'Nenhuma carta ainda. Toque em “Nova carta” ou importe um arquivo .json.'}</p>`;
+  return list.map(d => { const st = pubStatus(d);
+      return `<div class="gc" data-act="forgeEdit" data-id="${d.id}">${cardHTML(CARD[d.id])}<span class="ff-pub ${st.k}">${st.n}</span></div>`; }).join('')
+    + remote.map(o => `<div class="gc" data-act="forgeFetch" data-id="${o.id}">${cardHTML(CARD[o.id])}<span class="ff-pub remote">Oficial · tocar para editar</span></div>`).join('');
 }
 Object.assign(SCREENS, {
   forge: { tab: 'menu', render() {
-    if (!S.dev) return devLockedHTML();
+    if (!isDev()) return devLockedHTML();
     const cols = [...new Set(CUSTOM.map(d => d.collection).filter(Boolean))];
     return `<div class="col forge">
       <div class="top-back"><button class="round" data-act="go" data-to="menu">${icon('back')}</button></div>
       <h1 class="sec-title">Editor de Cartas</h1><div class="rainbow"></div>
       <div class="col-panel">
-        <p class="ff-intro">Monte a carta e diga o que ela faz, tudo aqui. Ao salvar, ela entra no jogo (pacotes, coleção e batalha).</p>
+        <p class="ff-intro">Monte a carta e diga o que ela faz. <b>Salvar</b> guarda só neste aparelho (rascunho); <b>Publicar</b> manda para o servidor e ela passa a sair nos pacotes de todos os jogadores.</p>
         <div class="ff-actions">
           <button class="btn-main ff-imp" data-act="forgeNew">＋ Nova carta${readDraft() ? ' <small>(rascunho)</small>' : ''}</button>
           <div class="ff-actions2">
@@ -351,7 +418,7 @@ Object.assign(SCREENS, {
   }},
 
   forgeEdit: { tab: 'menu', render() {
-    const d = ED.def; if (!d || !S.dev) return SCREENS.forge.render();
+    const d = ED.def; if (!d || !isDev()) return SCREENS.forge.render();
     return `<div class="col forge">
       <div class="top-back"><button class="round" data-act="forgeBack">${icon('back')}</button></div>
       <h1 class="sec-title">${ED.isNew ? 'Nova carta' : 'Editar carta'}</h1><div class="rainbow"></div>
@@ -367,9 +434,10 @@ Object.assign(SCREENS, {
         </div>
       </div>
       <form class="ff-form" id="ffform" onsubmit="return false">${editorFormHTML()}</form>
+      ${pubBarHTML()}
       <div class="ff-foot">
         ${ED.isNew ? '' : `<button class="pill ff-del" data-act="forgeDel">Excluir</button>`}
-        <button class="btn-main" data-act="forgeSave">Salvar carta</button>
+        <button class="btn-main" data-act="forgeSave">Salvar rascunho</button>
       </div>
     </div>`;
   }, bind(el) {
@@ -429,6 +497,16 @@ Object.assign(SCREENS, {
   }},
 });
 
+// faixa de publicação no fim do Editor
+function pubBarHTML() {
+  const d = ED.def, st = pubStatus(d), o = typeof OFFICIAL !== 'undefined' && OFFICIAL.get(d.id);
+  return `<div class="ff-sec ff-pubbar ${st.k}"><h4>Publicação</h4>
+    <p class="ff-hint"><b>${st.n}.</b> ${st.k === 'draft' ? 'Só existe neste aparelho. Publique para ela sair nos pacotes de todos.'
+      : st.k === 'changed' ? 'Há mudanças que os jogadores ainda não veem.'
+      : st.k === 'off' ? 'Publicada, mas não sai nos pacotes. Quem já tem continua com ela.' : 'Todos os jogadores podem tirar esta carta nos pacotes.'}</p>
+    <div class="ff-row" style="margin-top:8px"><button class="btn-main" data-act="edPublish">${o ? '⬆ Publicar mudanças' : '⬆ Publicar carta'}</button>
+      ${o ? `<button class="pill" data-act="edActive" data-on="${o.active ? 0 : 1}">${o.active ? 'Tirar dos pacotes' : 'Voltar aos pacotes'}</button>` : ''}</div></div>`;
+}
 // troca a carta pelo modelo (carta de teste), mantendo o id
 function useModel(cid) {
   const c = CARD[cid]; if (!c) return;
@@ -469,6 +547,14 @@ Object.assign(ACT, {
   edSaveLeave: () => { closeModal(); if (saveDef()) { ED.def = null; go('forge'); } },
   forgeSave: () => { if (saveDef()) { ED.def = null; go('forge'); } },
   edUndo, edRedo,
+  edPublish: () => publishDef(),
+  edActive: d => setActive(d.on === '1'),
+  // carta oficial publicada em outro aparelho: copia para o Editor deste
+  forgeFetch: d => {
+    const o = OFFICIAL.get(d.id); if (!o) return;
+    const def = normalizeDef(clone(o.def)); def.id = o.id; def.pubKey = pubKey(def); def.pubAt = o.updated_at; def.review = false;
+    CUSTOM.push(def); saveCustom(); registerCustom(def); openEditor(def.id);
+  },
   edDraftDiscard: () => { clearDraft(); ED.def = blankDef(); ED.hist = []; ED.fut = []; rerender(); toast('Rascunho descartado'); },
   edKind: d => { if (ED.def.kind === d.k) return; edSnap('kind', false); ED.def.kind = d.k; edChanged(true); },
   edInk: d => {
@@ -511,22 +597,14 @@ Object.assign(ACT, {
     const c = clone(ED.def); c.id = newCardId(); c.look.cardTitle = (c.look.cardTitle || 'Carta') + ' (cópia)'; c.review = false;
     ED.def = c; ED.isNew = true; ED.fromDraft = false; ED.hist = []; ED.fut = []; saveDraft(); go('forgeEdit'); toast('Cópia criada: salve para guardar');
   },
-  forgeDel: () => modal(`<div class="mod"><h3>Excluir carta?</h3><p style="text-align:center">“${esc(ED.def.look.cardTitle || 'Sem nome')}” sai do editor, da sua coleção e do seu baralho. Não dá para desfazer (a não ser que você tenha um backup).</p>
+  forgeDel: () => modal(`<div class="mod"><h3>Excluir carta?</h3><p style="text-align:center">“${esc(ED.def.look.cardTitle || 'Sem nome')}” sai do Editor deste aparelho${typeof OFFICIAL !== 'undefined' && OFFICIAL.has(ED.def.id) ? '. A versão publicada continua no jogo (use “Tirar dos pacotes” para ela parar de sair)' : ', da sua coleção e do seu baralho'}. Não dá para desfazer (a não ser que você tenha um backup).</p>
       <div class="mod-foot"><button class="pill" data-act="closeModal">Cancelar</button><button class="pill" style="background:#ff5a7a;color:#fff" data-act="forgeDelOk">Excluir</button></div></div>`),
   forgeDelOk: () => {
     const id = ED.def.id;
     CUSTOM = CUSTOM.filter(x => x.id !== id); saveCustom();
-    unregisterCustom(id); CUSTOM.forEach(registerCustom); save(); artGC();
+    const o = typeof OFFICIAL !== 'undefined' && OFFICIAL.get(id);
+    if (o) registerOfficial(o); else unregisterCustom(id);   // a publicada continua no jogo
+    CUSTOM.forEach(registerCustom); save(); artGC();
     ED.def = null; closeModal(); toast('Carta excluída'); go('forge');
   },
-  devLogin: () => modal(`<div class="mod"><h3>Conta de desenvolvedor</h3>
-      <p style="text-align:center;color:#7d889a">Digite o código de desenvolvedor para liberar o Editor de Cartas.</p>
-      <input class="inp" id="devcode" type="password" autocomplete="off" placeholder="Código">
-      <div class="mod-foot"><button class="pill" data-act="closeModal">Cancelar</button><button class="btn-next" style="min-width:140px" data-act="devCheck">Entrar</button></div></div>`),
-  devCheck: () => {
-    const v = ($('#devcode') || {}).value || '';
-    if (v.trim() !== DEV_CODE) { toast('Código incorreto'); return; }
-    S.dev = true; save(); closeModal(); toast('Modo desenvolvedor ativado'); go('forge');
-  },
-  devLogout: () => { S.dev = false; save(); toast('Modo desenvolvedor desativado'); rerender(); },
 });

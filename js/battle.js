@@ -118,7 +118,7 @@ function applyTrainer(who, hi, idx) {
 /* ---------------- início ---------------- */
 function startBattle(opp) {
   UID = 1;
-  const me = newSide(S.deck, S.name, [...deckIds()]), op = newSide(opp.type, 'Oponente');
+  const me = newSide(S.deck, S.name, knownIds(deckIds())), op = newSide(opp.type, 'Oponente');
   drawOpening(me); drawOpening(op);
   B.st = { me, op, opp, turn: 0, cur: null, mode: 'setup', sel: null, fx: {}, pops: null,
     banner: 'Coloque seus personagens nos espaços', bannerPersist: true, busy: false, over: false, auto: false };

@@ -822,3 +822,10 @@ select.fi{padding:8px 6px}
 .login-btns{display:flex;flex-direction:column;gap:10px;margin-top:14px;align-items:stretch}
 .login-btns .btn-next,.login-btns .pill{width:100%;justify-content:center;margin:0}
 .login-scr .copy{position:absolute;bottom:16px}
+
+/* Editor: situação de publicação */
+.ff-pub{position:absolute;left:50%;bottom:-9px;transform:translateX(-50%);font-size:10px;font-weight:800;padding:2px 8px;border-radius:999px;white-space:nowrap;box-shadow:0 0 0 2px #fff;color:#fff;background:#9aa5b5}
+.ff-pub.pub{background:#1fb96b}.ff-pub.changed{background:#f2a516}.ff-pub.off{background:#7d889a}.ff-pub.remote{background:#3fa0e8}
+.ff-pubbar{margin:14px 14px 0}
+.ff-pubbar.pub{box-shadow:0 0 0 2px #1fb96b,var(--shadow)}.ff-pubbar.changed{box-shadow:0 0 0 2px #f2a516,var(--shadow)}
+.ff-pubbar .btn-main{margin:0;min-width:0;padding:12px 22px;font-size:16px}

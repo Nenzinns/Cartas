@@ -9,7 +9,7 @@
 const SB_URL = 'https://xpxfylnvhvcqciopupdp.supabase.co';
 const SB_KEY = 'sb_publishable_yY7KTxCps7jxI1V_l5W5Jw_xTWCPru8';
 const SB = window.supabase && window.supabase.createClient ? window.supabase.createClient(SB_URL, SB_KEY) : null;
-const ONLINE = { user: null, state: 'off', at: 0, timer: null, pending: false, cloudAt: undefined, last: '', busy: false, econ: false };
+const ONLINE = { user: null, state: 'off', at: 0, timer: null, pending: false, cloudAt: undefined, last: '', busy: false, econ: false, dev: false };
 const BACKUP_KEY = SAVE_KEY + '-antes-da-conta';
 
 const accEmail = () => (ONLINE.user && ONLINE.user.email) || '';
@@ -42,7 +42,8 @@ const withTimeout = (p, ms = 6000) => Promise.race([p, new Promise((_, rej) => s
    tabela `player` e só mudam pelas funções do servidor. O save da nuvem guarda só o resto (baralhos, foto, nome…)
    e as cópias das cartas do Editor (ids "u_…"), que ainda não existem no servidor. */
 const ECON_KEYS = ['gold', 'exp', 'level', 'stamina', 'staminaTs', 'wonder', 'stats', 'claimed', 'progress', 'giftDay', 'collection'];
-const localCards = col => Object.fromEntries(Object.entries(col || {}).filter(([k]) => k.startsWith('u_')));
+// cartas do Editor que ainda não foram publicadas (só existem neste navegador)
+const localCards = col => Object.fromEntries(Object.entries(col || {}).filter(([k]) => localOnly(k)));
 function freeData() {
   if (!ONLINE.econ) return S;
   const o = { ...S }; ECON_KEYS.forEach(k => delete o[k]); o.collection = localCards(S.collection);
@@ -162,13 +163,46 @@ function econErr(e) {
   return errText(e);
 }
 
+/* ---------------- cartas oficiais (publicadas pelo Editor) ----------------
+   Ficam na tabela `cards` do servidor (ver supabase/cards.sql). Todo jogador logado baixa ao abrir o jogo;
+   elas entram nos pacotes do servidor, na coleção e na batalha. */
+const OFFICIAL = new Map();   // id -> { def, active, updated_at }
+function registerOfficial(r) {
+  const d = normalizeDef(clone(r.def)); d.id = r.id;
+  const c = customToCard(d);
+  c.official = true; c.active = r.active;
+  if (r.def.look && r.def.look.setInfo) c.studio.setInfo = r.def.look.setInfo;  // numeração de quando foi publicada
+  const k = CARDS.findIndex(x => x.id === r.id);
+  if (k >= 0) CARDS[k] = c; else CARDS.push(c);
+  CARD[r.id] = c;
+}
+async function loadOfficial() {
+  if (!SB || !ONLINE.user) return;
+  try {
+    const { data, error } = await withTimeout(SB.from('cards').select('id, def, active, updated_at').not('def', 'is', null), 10000);
+    if (error) throw error;
+    OFFICIAL.clear();
+    (data || []).forEach(r => {
+      OFFICIAL.set(r.id, r);
+      // no aparelho do desenvolvedor, o rascunho local da mesma carta continua valendo para o Editor
+      if (!CUSTOM.some(d => d.id === r.id)) registerOfficial(r);
+      else { const c = CARD[r.id]; if (c) { c.official = true; c.active = r.active; } }
+    });
+  } catch (e) { console.warn('cartas oficiais indisponíveis:', e && e.message); }
+}
+async function loadDev() {
+  ONLINE.dev = false;
+  if (!SB || !ONLINE.user) return;
+  try { const { data, error } = await withTimeout(SB.rpc('is_dev')); if (!error) ONLINE.dev = !!data; } catch (e) {}
+}
+
 /* ---------------- início ---------------- */
 async function onlineReady() {
   if (!SB) return;
   try {
     const { data } = await withTimeout(SB.auth.getSession(), 4000);
     ONLINE.user = data && data.session ? data.session.user : null;
-    if (ONLINE.user) { await pullSave(); await econLoad(); }
+    if (ONLINE.user) { await loadOfficial(); await pullSave(); await econLoad(); await loadDev(); }
   } catch (e) { ONLINE.state = 'err'; console.warn('online:', e); }
 }
 
@@ -208,8 +242,10 @@ function accountModal(msg = '') {
 const accFields = () => ({ email: (($('#accmail') || {}).value || '').trim(), password: ($('#accpass') || {}).value || '' });
 async function afterLogin(user, isNew) {
   ONLINE.user = user;
+  await loadOfficial();
   await pullSave();
   await econLoad();
+  await loadDev();
   closeModal(); go('home');
   toast(isNew ? 'Conta criada! Bem-vindo ao Open TCG.' : 'Bem-vindo de volta!');
 }
@@ -240,7 +276,7 @@ Object.assign(ACT, {
   accSignOut: async () => {
     try { if (ONLINE.pending) await pushSave(); } catch (e) {}
     try { await SB.auth.signOut(); } catch (e) {}
-    ONLINE.user = null; ONLINE.state = 'off'; ONLINE.econ = false; ONLINE.cloudAt = undefined; ONLINE.last = '';
+    ONLINE.user = null; ONLINE.state = 'off'; ONLINE.econ = false; ONLINE.dev = false; ONLINE.cloudAt = undefined; ONLINE.last = '';
     closeModal(); go('login'); toast('Você saiu da conta.');
   },
 });
