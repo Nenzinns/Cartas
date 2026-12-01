@@ -1,0 +1,864 @@
+// @ts-nocheck
+// GERADO por supabase/build-function.js a partir de js/data.js, js/cards-core.js, js/engine.js e supabase/function-handler.js.
+// Não edite à mão: mude os arquivos do jogo e gere de novo. (tamanho das regras: 49658)
+import { createClient } from 'npm:@supabase/supabase-js@2.45.4';
+
+// ===== js/data.js =====
+/* =========================================================
+   DADOS DO PROTÓTIPO
+   Para usar a arte das suas cartas, preencha o campo `img`
+   de cada carta com o caminho da imagem, ex.: img:'cartas/brasinho.png'
+   Quando `img` está vazio, a carta aparece como retângulo preto.
+   ========================================================= */
+
+/* Elementos (a ordem é a do ciclo de afinidades, ver AFFINITY abaixo).
+   `neutro` fica fora do ciclo: só aparece em cartas do editor cujo elemento não foi reconhecido. */
+const TYPES = {
+  fogo:         { n:'Fogo',         c:'#f0643a', p:'M12 2c1 4 6 6 6 12a6 6 0 0 1-12 0c0-3 2-5 3-6 0 2 1 3 2 3 0-3-1-6 1-9z' },
+  ar:           { n:'Ar',           c:'#7fcfe0', p:'M3 4h18v2.6H3zM5 9h14v2.6H5zM8 14h10v2.6H8zM10 19h6v2.6h-6z' },
+  eletricidade: { n:'Eletricidade', c:'#f2c230', p:'M13 2L4 14h7l-1 8 9-12h-7z' },
+  agua:         { n:'Água',         c:'#3a9bef', p:'M12 2C9 7 5 11 5 15a7 7 0 0 0 14 0c0-4-4-8-7-13z' },
+  planta:       { n:'Planta',       c:'#4cbf5a', p:'M5 20C4 10 10 4 20 4c0 10-6 16-15 16z' },
+  terra:        { n:'Terra',        c:'#b27a40', p:'M2 20L9 7l4 6 3-4 6 11z' },
+  vazio:        { n:'Vazio',        c:'#6a4fa3', p:'M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm0 5a5 5 0 1 1 0 10 5 5 0 0 1 0-10z' },
+  neutro:       { n:'Neutro',       c:'#d9dce2', p:'M12 2l2.9 6.6 7.1.6-5.4 4.7 1.6 7L12 17.3 5.8 21l1.6-7L2 9.2l7.1-.6z' },
+};
+// nomes dos tipos antigos (saves e cartas do editor feitas antes) -> elemento novo
+const TYPE_ALIAS = { raio:'eletricidade', psiquico:'ar', luta:'terra', sombra:'vazio' };
+const typeKey = t => TYPES[t] ? t : TYPE_ALIAS[t] || 'neutro';
+
+/* ---------------- Elemento, Raça e Classe ----------------
+   Cada personagem tem um de cada. Nas três listas, quem vem antes é mais forte que os próximos:
+   1 posição à frente = ±3, 2 posições = ±2, 3 posições = ±1 (o ciclo fecha: o último vence o primeiro).
+   Ex.: Fogo contra Ar: +3 no dano · Suporte contra Conjuradores: -2 no dano.
+   Quem ataca soma Elemento + Raça + Classe no dano (pode ficar negativo). */
+const ELEMENTS = ['fogo', 'ar', 'eletricidade', 'agua', 'planta', 'terra', 'vazio'];
+const RACES = {
+  arcanos:'Arcanos', abissais:'Abissais', elementares:'Elementares', titanicos:'Titânicos',
+  bestiais:'Bestiais', fauna:'Fauna', terrenos:'Terrenos',
+};
+const CLASSES = {
+  vanguarda:'Vanguarda', furtivos:'Furtivos', atiradores:'Atiradores', conjuradores:'Conjuradores',
+  elementais:'Elementais', suporte:'Suporte', artifices:'Artífices',
+};
+const AFFINITY = [0, 3, 2, 1]; // bônus por distância no ciclo (1, 2 e 3 posições)
+const AXES = [
+  { k:'type', n:'Elemento', list: ELEMENTS,             name: k => TYPES[k].n },
+  { k:'race', n:'Raça',     list: Object.keys(RACES),   name: k => RACES[k] },
+  { k:'cls',  n:'Classe',   list: Object.keys(CLASSES), name: k => CLASSES[k] },
+];
+// +3..-3: quanto `a` ganha contra `b` numa lista em ciclo
+function affinity(list, a, b) {
+  const i = list.indexOf(a), j = list.indexOf(b), n = list.length;
+  if (i < 0 || j < 0 || i === j) return 0;
+  const f = (j - i + n) % n;
+  return f <= 3 ? AFFINITY[f] || 0 : -(AFFINITY[n - f] || 0);
+}
+// bônus total de dano de `a` atacando `d` (e o detalhe de cada eixo)
+function matchup(a, d) {
+  const parts = AXES.map(x => ({ n: x.n, v: affinity(x.list, a[x.k], d[x.k]) }));
+  return { parts, total: parts.reduce((s, p) => s + p.v, 0) };
+}
+// quem cada valor vence/perde (para dicas na tela)
+function beatsOf(list, k) {
+  const i = list.indexOf(k), n = list.length; if (i < 0) return { win: [], lose: [] };
+  const at = f => list[(i + f + n) % n];
+  return { win: [1, 2, 3].map(at), lose: [-1, -2, -3].map(at) };
+}
+// texto livre ("Arcano", "Suportes", "artifice") -> chave da lista
+function axisKey(map, txt) {
+  const t = String(txt || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').trim();
+  if (!t) return '';
+  if (map[t]) return t;
+  const stem = w => w.replace(/ais$/, 'al').replace(/(es|s)$/, '').replace(/e$/, ''); // Elementais = Elemental
+  return Object.keys(map).find(k => stem(k) === stem(t)) || '';
+}
+
+/* Contas de desenvolvedor (Editor de Cartas): definidas no servidor, na tabela `devs` (ver supabase/cards.sql). */
+
+/* ---------------- regras da batalha (números para balancear) ---------------- */
+const RULES = {
+  paBase: 0,        // Pontos de Ação do jogador no início de cada turno…
+  paPerCard: 1,     // …mais este tanto por personagem dele em campo (colocar um personagem no turno também dá +1)
+  hand: 5,          // cartas na mão inicial
+};
+
+/* Efeitos de status. `t` = turnos. Negativos acabam no fim do turno de quem sofre;
+   positivos acabam no início do próximo turno de quem recebeu (protegem durante o turno do oponente). */
+const STATUS = {
+  veneno:    { n:'Envenenado', ic:'☠', neg:true,  tick:-1, d:'perde 1 PV no início de cada turno seu' },
+  queimado:  { n:'Queimado',   ic:'🔥', neg:true,  tick:-2, d:'perde 2 PV no início de cada turno seu' },
+  atordoado: { n:'Atordoado',  ic:'💫', neg:true,  stun:true, d:'não pode atacar' },
+  fraco:     { n:'Enfraquecido', ic:'⬇', neg:true, out:-2, d:'causa 2 de dano a menos' },
+  exposto:   { n:'Exposto',    ic:'🎯', neg:true,  inc:+2, d:'recebe 2 de dano a mais' },
+  furia:     { n:'Fúria',      ic:'⚔', neg:false, out:+2, d:'causa 2 de dano a mais' },
+  escudo:    { n:'Escudo',     ic:'🛡', neg:false, inc:-2, d:'recebe 2 de dano a menos' },
+  regen:     { n:'Regeneração', ic:'✚', neg:false, tick:+2, d:'recupera 2 PV no início de cada turno seu' },
+};
+
+/* Áreas das habilidades: single = alvo único, line = fila (o alvo e quem está atrás/à frente dele),
+   front = todos da linha de frente, all = todos. Ataque mira o oponente; Suporte mira os seus personagens.
+   none = sem alvo (só cartas antigas). */
+const AREAS = {
+  single: { n:'Alvo único',  cells:[1] },
+  line:   { n:'Fila',        cells:[1,4] },
+  front:  { n:'Linha de frente', cells:[0,1,2] },
+  all:    { n:'Todos',       cells:[0,1,2,3,4,5] },
+  none:   { n:'Suporte',     cells:[] },
+};
+/* Níveis das habilidades (cor dos quadrinhos na grade). O nível é o custo em PA do jogador. */
+const LEVELS = { 1:{ n:'Emerald', c:'#2fbf71' }, 2:{ n:'Amber', c:'#f2b51c' }, 3:{ n:'Ruby', c:'#e0435f' } };
+
+const turns = n => n === 1 ? '1 turno' : n + ' turnos';
+/* Texto dos efeitos. A área não é escrita: a grade antes do nome já mostra os alvos (e a cor, o custo em PA). */
+function fxText(area, fx, support) {
+  const t = [];
+  if (support) {
+    const one = area === 'single', to = one ? 'ao aliado' : 'aos aliados', of = one ? 'do aliado' : 'dos aliados';
+    if (fx.coin) t.push('Jogue uma moeda: se sair coroa, não faz efeito.');
+    if (fx.mend && fx.aid) t.push(`Cura ${fx.mend} e dá ${STATUS[fx.aid[0]].n} (${turns(fx.aid[1])}) ${to}.`);
+    else if (fx.mend) t.push(`Cura ${fx.mend} ${of}.`);
+    else if (fx.aid) t.push(`Dá ${STATUS[fx.aid[0]].n} (${turns(fx.aid[1])}) ${to}.`);
+    return t.join(' ');
+  }
+  if (fx.coin) t.push('Jogue uma moeda: se sair coroa, não causa dano.');
+  if (fx.hit) t.push(`Deixa ${area === 'single' ? 'o alvo' : 'os atingidos'} ${STATUS[fx.hit[0]].n} (${turns(fx.hit[1])}).`);
+  if (fx.self) t.push(`Este personagem fica com ${STATUS[fx.self[0]].n} (${turns(fx.self[1])}).`);
+  if (fx.allies) t.push(`Seus personagens ficam com ${STATUS[fx.allies[0]].n} (${turns(fx.allies[1])}).`);
+  if (fx.heal) t.push(`Cura ${fx.heal} deste personagem.`);
+  if (fx.healAll) t.push(`Cura ${fx.healAll} de todos os seus personagens.`);
+  return t.join(' ');
+}
+/* A(nome, custo em PA, dano, área, efeitos) = ataque · Sp(nome, custo, área, efeitos) = suporte nos seus personagens
+   (efeitos de suporte: mend = cura, aid = [efeito positivo, turnos]). Nas cartas do Editor o custo é o nível. */
+const A  = (name, pa, dmg, area, fx, support) => ({ name, pa, dmg: support ? 0 : dmg, area, fx: fx || {}, support: !!support, text: fxText(area, fx || {}, support) });
+const Sp = (name, pa, area, fx) => A(name, pa, 0, area, fx, true);
+/* Dois tipos de carta: Personagens (cr) e Itens, as cartas utilizáveis (it). Ainda não existem evoluções.
+   cr(id, nome, 'elemento/raça/classe', PV, alcance 'melee'|'ranged', ataques, raridade, pacote, ex)
+   acts = Ações da carta (quantas vezes ela age por turno); act/react = punhos ✊ Ação e ✋ Reação */
+/* punhos sugeridos pela classe [✊ Ação, ✋ Reação] e alcance sugerido (usados nas cartas de teste e no Editor) */
+const CLASS_FISTS = { vanguarda:[2,2], furtivos:[3,0], atiradores:[2,1], conjuradores:[1,1], elementais:[2,1], suporte:[1,1], artifices:[1,2] };
+const CLASS_RANGE = { vanguarda:'melee', furtivos:'melee', atiradores:'ranged', conjuradores:'ranged', elementais:'ranged', suporte:'ranged', artifices:'melee' };
+const cr = (id, name, erc, hp, range, attacks, rarity, pack, ex) => {
+  const [type, race, cls] = erc.split('/'), [act, react] = CLASS_FISTS[cls] || [1, 0];
+  return { id, name, kind:'criatura', type, race, cls, hp, range, attacks, rarity, pack, ex: !!ex, img: null, acts: 1, act, react };
+};
+/* ✊ Ação: toda carta com ✊ > 0 pode atacar causando ✊ de dano. Custa 0 PA do jogador, gasta 1 das Ações da carta e
+   pode repetir no turno (as habilidades escritas só 1 vez). Habilidades com "+n de dano" causam ✊ + n.
+   ✋ Reação: o personagem sempre recebe ✋ de dano a menos. */
+const BASIC_ATK = new WeakMap();
+const basicAtk = c => { let b = BASIC_ATK.get(c);
+  if (!b || b.dmg !== c.act) BASIC_ATK.set(c, b = { name:'Ação', pa:0, dmg:c.act, area:'single', fx:{}, text:'', basic:true });
+  return b; };
+const atksOf = c => c.kind !== 'criatura' ? [] : c.act > 0 ? [basicAtk(c), ...c.attacks] : c.attacks;
+/* Itens (cartas utilizáveis): efeito + quantidade. O texto da carta sai do efeito. */
+const ITEM_FX = {
+  draw:    { n:'Comprar cartas',            def:2, text: n => `Compre ${n} ${n === 1 ? 'carta' : 'cartas'}.` },
+  heal:    { n:'Curar um personagem',       def:3, text: n => `Cure ${n} de dano de um dos seus personagens.` },
+  cleanse: { n:'Remover efeitos negativos',        text: () => 'Remova todos os efeitos negativos de um dos seus personagens.' },
+  buff:    { n:'Mais dano neste turno',     def:2, text: n => `Durante este turno, os ataques dos seus personagens causam +${n} de dano.` },
+  pa:      { n:'Ganhar PA',                 def:2, text: n => `Ganhe ${n} PA neste turno.` },
+  seek:    { n:'Buscar personagem',                text: () => 'Coloque 1 personagem aleatório do seu baralho na sua mão.' },
+};
+const ITEM_LEGACY = { draw2:['draw', 2], heal50:['heal', 5], heal20:['heal', 2], buff20:['buff', 2], pa2:['pa', 2], cleanse:['cleanse', 0], seekBasic:['seek', 0] };
+const itemText = (e, n) => (ITEM_FX[e] || ITEM_FX.draw).text(+n || 0);
+const it = (id, name, effect, n, rarity) =>
+  ({ id, name, kind:'item', effect, n, text: itemText(effect, n), rarity, pack:'todos', img: null });
+const M = 'melee', R = 'ranged';
+
+const CARDS = [
+  // ---------- FOGO ----------
+  cr('brasinho','Brasinho','fogo/elementares/elementais',9,R,[A('Brasa',1,2,'single')],1,'dragao'),
+  cr('salamandra','Salamandra Ígnea','fogo/bestiais/elementais',10,R,[A('Labareda',2,3,'single',{hit:['queimado',2]})],2,'dragao'),
+  cr('dragao_rubro','Dragão Rubro','fogo/titanicos/vanguarda',13,R,[A('Mordida Ardente',2,5,'single'),A('Sopro Infernal',4,5,'front',{hit:['queimado',1]})],3,'dragao'),
+  cr('fenix','Fênix Cinzenta','fogo/arcanos/suporte',12,R,[A('Asa Flamejante',2,4,'single'),Sp('Renascer',3,'all',{mend:3})],4,'dragao',true),
+  // ---------- TERRA ----------
+  cr('recruta','Recruta','terra/terrenos/vanguarda',9,M,[A('Golpe',1,2,'single')],1,'dragao'),
+  cr('gladiador','Gladiador','terra/terrenos/vanguarda',11,M,[A('Investida',2,5,'single'),Sp('Grito de Guerra',1,'all',{aid:['furia',2]})],2,'dragao'),
+  cr('golem','Golem de Pedra','terra/elementares/artifices',10,M,[A('Punho Rochoso',2,4,'single'),Sp('Muralha',1,'single',{aid:['escudo',2]})],2,'dragao'),
+  // ---------- VAZIO ----------
+  cr('ladino','Ladino','vazio/terrenos/furtivos',9,M,[A('Punhalada',1,2,'single')],1,'pacto'),
+  cr('assassino','Assassino Noturno','vazio/abissais/furtivos',10,R,[A('Lâmina Envenenada',2,3,'single',{hit:['veneno',3]})],2,'pacto'),
+  cr('morcego','Morcego Vampiro','vazio/fauna/furtivos',8,R,[A('Sugar Vida',1,2,'single',{heal:1})],1,'pacto'),
+  cr('lich','Lich','vazio/abissais/conjuradores',13,R,[A('Toque Gélido',2,3,'single',{hit:['fraco',2]}),A('Ceifar Almas',4,3,'all')],4,'pacto',true),
+  // ---------- AR ----------
+  cr('vidente','Vidente','ar/arcanos/suporte',9,R,[A('Visão Turva',1,1,'single',{hit:['exposto',2]})],1,'pacto'),
+  cr('oraculo','Oráculo','ar/arcanos/conjuradores',10,R,[A('Pulso Mental',2,3,'line')],2,'pacto'),
+  cr('arquimaga','Arquimaga','ar/arcanos/conjuradores',12,R,[A('Tempestade Astral',4,4,'all'),Sp('Barreira Arcana',2,'all',{aid:['escudo',1]})],3,'pacto'),
+  cr('espectro','Espectro Astral','ar/abissais/conjuradores',12,R,[A('Esfera Etérea',2,4,'single'),A('Controle Mental',3,3,'single',{hit:['atordoado',1]})],4,'pacto',true),
+  // ---------- ELETRICIDADE ----------
+  cr('faisca','Faísca','eletricidade/elementares/elementais',8,R,[A('Choque',1,2,'single')],1,'tempestade'),
+  cr('lobo_tempestade','Lobo Tempestade','eletricidade/bestiais/vanguarda',10,M,[A('Presa Elétrica',2,4,'single'),A('Corrente',3,3,'line',{hit:['atordoado',1]})],2,'tempestade'),
+  cr('grifo','Grifo Trovão','eletricidade/bestiais/atiradores',12,R,[A('Garra',1,3,'single'),A('Trovão',4,5,'front')],4,'tempestade',true),
+  // ---------- ÁGUA ----------
+  cr('gota','Gota-Viva','agua/elementares/elementais',8,R,[A('Jato',1,2,'single')],1,'tempestade'),
+  cr('serpe','Serpe das Marés','agua/fauna/vanguarda',10,M,[A('Onda',2,3,'front')],2,'tempestade'),
+  cr('leviata','Leviatã','agua/titanicos/vanguarda',13,M,[A('Mordida Abissal',2,6,'single'),A('Maremoto',4,4,'all')],3,'tempestade'),
+  // ---------- PLANTA ----------
+  cr('broto','Broto Errante','planta/elementares/suporte',9,M,[A('Chicote',1,2,'single'),A('Esporos',1,0,'single',{hit:['veneno',2]})],1,'tempestade'),
+  cr('ent','Ent Jovem','planta/titanicos/suporte',10,M,[A('Raiz Profunda',2,3,'single',{heal:2})],2,'tempestade'),
+  cr('guardiao','Guardião Ancestral','planta/titanicos/vanguarda',13,M,[A('Fúria da Floresta',3,6,'line'),Sp('Bênção da Mata',2,'all',{aid:['regen',2]})],3,'tempestade'),
+  // ---------- VÁRIOS ELEMENTOS ----------
+  cr('corvo','Corvo Mensageiro','ar/fauna/atiradores',8,R,[A('Bicada',1,2,'single')],1,'todos'),
+  cr('javali','Javali','terra/fauna/vanguarda',9,M,[A('Arremetida',2,4,'single')],1,'todos'),
+  cr('mimico','Mímico','vazio/abissais/artifices',9,M,[A('Mordida Falsa',1,5,'single',{coin:true})],2,'todos'),
+  // ---------- ITENS (cartas utilizáveis: não custam PA) ----------
+  it('estrategista','Estrategista','draw',2,2),
+  it('curandeira','Curandeira','heal',5,2),
+  it('mestre_armas','Mestre de Armas','buff',2,2),
+  it('batedora','Batedora','pa',2,2),
+  it('pocao','Poção','heal',2,1),
+  it('antidoto','Antídoto','cleanse',0,1),
+  it('pergaminho','Pergaminho de Busca','seek',0,1),
+];
+
+const PACKS = [
+  { id:'dragao',     name:'Fúria do Dragão',   lines:['FÚRIA DO','DRAGÃO'],      mascot:'Dragão Rubro',    type:'fogo',     code:'A1', c1:'#ff8a3d', c2:'#b8231f', c3:'#ffd36b' },
+  { id:'pacto',      name:'Pacto Sombrio',     lines:['PACTO','SOMBRIO'],        mascot:'Espectro Astral', type:'vazio',    code:'A1', c1:'#9a6bff', c2:'#33238a', c3:'#f0a6ff' },
+  { id:'tempestade', name:'Tempestade Arcana', lines:['TEMPESTADE','ARCANA'],    mascot:'Grifo Trovão',    type:'eletricidade', code:'A1', c1:'#33c9dc', c2:'#2051c4', c3:'#ffe45c' },
+];
+
+const DECK_TYPES = ELEMENTS;
+const DECK_NAMES = { fogo:'Baralho Chamas', ar:'Baralho Ventos', eletricidade:'Baralho Trovão', agua:'Baralho Marés', planta:'Baralho Floresta', terra:'Baralho Rocha', vazio:'Baralho Vazio' };
+
+const OPPONENTS = [
+  { id:'o1', name:'Baralho Serpe',           type:'agua',     diff:'Iniciante',     boss:'serpe' },
+  { id:'o2', name:'Baralho Lobo Tempestade', type:'eletricidade', diff:'Iniciante',     boss:'lobo_tempestade' },
+  { id:'o3', name:'Baralho Gladiador',       type:'terra',    diff:'Intermediário', boss:'gladiador' },
+  { id:'o4', name:'Baralho Guardião',        type:'planta',   diff:'Intermediário', boss:'guardiao' },
+  { id:'o5', name:'Baralho Fênix ex',        type:'fogo',     diff:'Avançado',      boss:'fenix' },
+  { id:'o6', name:'Baralho Lich ex',         type:'vazio',    diff:'Avançado',      boss:'lich' },
+  { id:'o7', name:'Baralho Espectro ex',     type:'ar',       diff:'Especialista',  boss:'espectro' },
+];
+
+/* Missões. As diárias, semanais e mensais se renovam sozinhas (dia/semana/mês em UTC; a semana começa na segunda)
+   e contam só o que foi feito no período. As conquistas valem uma vez. Moedas de ouro vêm das missões
+   (e do presente diário); as batalhas dão só EXP.
+   stat: packs = pacotes abertos, wonder = Escolhas Misteriosas, battles = batalhas, wins = vitórias, unique = cartas diferentes */
+const MISSIONS = [
+  { id:'d_pack',   tab:'dia',       title:'Abrir 1 Pacote',                      stat:'packs',   goal:1,  reward:{ gold:6 } },
+  { id:'d_wonder', tab:'dia',       title:'Fazer 1 Escolha Misteriosa',          stat:'wonder',  goal:1,  reward:{ gold:4 } },
+  { id:'d_battle', tab:'dia',       title:'Participar de 2 Batalhas',            stat:'battles', goal:2,  reward:{ gold:6 } },
+  { id:'d_win',    tab:'dia',       title:'Vencer 1 Batalha',                    stat:'wins',    goal:1,  reward:{ gold:8 } },
+  { id:'w_pack',   tab:'semana',    title:'Abrir 7 Pacotes',                     stat:'packs',   goal:7,  reward:{ gold:25 } },
+  { id:'w_battle', tab:'semana',    title:'Participar de 10 Batalhas',           stat:'battles', goal:10, reward:{ gold:25 } },
+  { id:'w_win',    tab:'semana',    title:'Vencer 5 Batalhas',                   stat:'wins',    goal:5,  reward:{ gold:30 } },
+  { id:'m_pack',   tab:'mes',       title:'Abrir 25 Pacotes',                    stat:'packs',   goal:25, reward:{ gold:80 } },
+  { id:'m_wonder', tab:'mes',       title:'Fazer 15 Escolhas Misteriosas',       stat:'wonder',  goal:15, reward:{ gold:50 } },
+  { id:'m_win',    tab:'mes',       title:'Vencer 20 Batalhas',                  stat:'wins',    goal:20, reward:{ gold:100 } },
+  { id:'r_pack3',  tab:'conquista', title:'Abrir 3 Pacotes',                     stat:'packs',   goal:3,  reward:{ gold:12 } },
+  { id:'r_win1',   tab:'conquista', title:'Vencer 1 Batalha',                    stat:'wins',    goal:1,  reward:{ gold:12 } },
+  { id:'r_win3',   tab:'conquista', title:'Vencer 3 Batalhas',                   stat:'wins',    goal:3,  reward:{ gold:24 } },
+  { id:'l_pack10', tab:'conquista', title:'Abrir 10 Pacotes',                    stat:'packs',   goal:10, reward:{ gold:30 } },
+  { id:'l_col10',  tab:'conquista', title:'Colecionar 10 cartas diferentes',     stat:'unique',  goal:10, reward:{ gold:12 } },
+  { id:'l_col25',  tab:'conquista', title:'Colecionar 25 cartas diferentes',     stat:'unique',  goal:25, reward:{ gold:30 } },
+];
+// período de cada aba de missões (as conquistas não têm)
+const MISSION_PERIOD = { dia: 'day', semana: 'week', mes: 'month' };
+// chave do período atual em UTC (igual ao servidor): dia '2026-12-01', semana = segunda-feira, mês '2026-12'
+function periodKey(per, t = new Date()) {
+  const iso = d => d.toISOString().slice(0, 10);
+  if (per === 'day') return iso(t);
+  if (per === 'week') { const d = new Date(Date.UTC(t.getUTCFullYear(), t.getUTCMonth(), t.getUTCDate())); d.setUTCDate(d.getUTCDate() - (d.getUTCDay() + 6) % 7); return iso(d); }
+  if (per === 'month') return iso(t).slice(0, 7);
+  return '';
+}
+
+/* Monta um baralho de 20 cartas a partir de um tipo */
+function buildDeck(type) {
+  type = typeKey(type);
+  const ids = [];
+  CARDS.filter(c => c.kind === 'criatura' && c.type === type).forEach(c => ids.push(c.id, c.id));
+  ['estrategista','pergaminho','pocao','curandeira','javali','corvo','mestre_armas','mimico','antidoto','batedora']
+    .forEach(id => ids.push(id, id));
+  return ids.slice(0, 20);
+}
+
+
+// ===== js/cards-core.js =====
+/* =========================================================
+   REGRAS DAS CARTAS (sem navegador)
+   Como uma carta do Editor (def) vira carta do jogo: Vida, Ações, punhos, Raça • Classe • Elemento,
+   habilidades e itens. Também ajusta as cartas de teste (custo = nível). Não usa armazenamento nem tela,
+   então roda igual no navegador e no servidor (supabase/functions/pvp-move).
+   Depende de js/data.js. O armazenamento das cartas do Editor fica em js/custom.js.
+   ========================================================= */
+const nrm = t => String(t || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').trim();
+
+/* ---------------- desenho padrão ----------------
+   O desenho (`look`) guarda o que aparece na carta: o hexágono é a Vida (hp), as estrelas são as Ações (acts)
+   e os punhos são ✊ Ação (act) e ✋ Reação (react). `char` = personagem (mostra Vida, Ações e punhos). */
+const INK_OF_TYPE = { fogo: 'ruby', ar: 'sapphire', eletricidade: 'amber', agua: 'sapphire', planta: 'emerald', terra: 'steel', vazio: 'amethyst', neutro: 'steel' };
+const LEVEL_INK = { 1: 'emerald', 2: 'amber', 3: 'ruby' };
+const AREA_TAG = { single: 'alvo', line: 'coluna', front: 'fileira', all: 'todos', none: 'alvo' };
+const RARITY_LOOK = { 1: 'triangle-bronze', 2: 'diamond-silver', 3: 'pentagon-gold', 4: 'hexagon-rainbow' };
+function defaultLook() {
+  return {
+    activeInks: ['ruby'], borderStyle: 'default', cardTitle: 'NOVA CARTA', cardSubtitle: '', cardClass: '',
+    char: true, hp: '10', acts: 1, act: '1', react: '1', rulesText: '', flavorText: '', artistName: '', setInfo: '',
+    rarityType: RARITY_LOOK[1], artSrc: '', artZoom: 100, artX: 0, artY: 0,
+    chkSubtitle: true, chkFlavor: true, chkArtist: true, chkArt: true,
+  };
+}
+// desenhos do CardStudio e das versões anteriores -> campos atuais (o que o jogo não usa sai)
+const LOOK_OLD = ['inkCost', 'loreCount', 'diceStat1', 'diceStat1Val', 'diceStat2', 'diceStat2Val', 'statMove', 'locationPlusGrid', 'cardLayout',
+  'inkable', 'chkCostType', 'chkCost', 'chkLore', 'chkDice1', 'chkDice2', 'chkMove', 'chkGrid', 'chkRules', 'chkClass', 'chkTitle', 'chkSet', 'chkRarity', 'chkBorder'];
+function normalizeLook(look) {
+  const L = { ...defaultLook(), ...(look || {}) };
+  if ('inkCost' in L) L.hp = String(L.inkCost);
+  if ('loreCount' in L) L.acts = +L.loreCount || 1;
+  if ('diceStat1Val' in L) L.act = String(L.diceStat1Val);
+  if ('diceStat2Val' in L) L.react = String(L.diceStat2Val);
+  LOOK_OLD.forEach(k => delete L[k]);
+  if (!Array.isArray(L.activeInks) || !L.activeInks.length) L.activeInks = ['steel'];
+  return L;
+}
+
+/* ---------------- Raça • Classe • Elemento ---------------- */
+const CLASS_TYPE = [[/fire|fogo|flame|chama/i, 'fogo'], [/eletric|electric|storm|thunder|raio|trov/i, 'eletricidade'], [/water|agua|água|sea|mar\b|ocean/i, 'agua'],
+  [/nature|plant|planta|forest|floresta/i, 'planta'], [/earth|terra|stone|pedra|rocha|luta/i, 'terra'], [/void|vazio|shadow|dark|sombra|trevas/i, 'vazio'],
+  [/\bair\b|\bar\b|wind|vento|psychic|ps[ií]q/i, 'ar'], [/neutr/i, 'neutro']];
+function parseClass(cls) {
+  const clean = String(cls || '').replace(/\{[^}]*\}/g, '').trim();
+  const [race = '', klass = '', elem = ''] = clean.split(/\s*[•·|\/]\s*/);
+  const type = (CLASS_TYPE.find(([re]) => re.test(elem)) || CLASS_TYPE.find(([re]) => re.test(clean)) || [])[1] || 'neutro';
+  return { race: race.trim(), cls: klass.trim(), elemText: elem.trim(), type,
+    raceKey: axisKey(RACES, race), clsKey: axisKey(CLASSES, klass) };
+}
+
+/* ---------------- habilidades ----------------
+   Cada habilidade é guardada em campos (def.abil) e o texto da carta é gerado a partir deles,
+   então o que está escrito é sempre o que acontece no jogo. */
+const INK_LEVEL = Object.fromEntries(Object.entries(LEVELS).map(([k, l]) => [l.n.toLowerCase(), +k]));
+const FX_KEYS = ['hit', 'hitT', 'self', 'selfT', 'allies', 'alliesT', 'heal', 'healAll', 'coin', 'aid', 'aidT', 'mend'];
+// ataque: hit (no alvo), self e heal (em quem usa) · suporte: aid (efeito positivo) e mend (cura) nos aliados da área
+const noFx = () => ({ hit: '', hitT: 2, self: '', selfT: 1, allies: '', alliesT: 1, heal: 0, healAll: 0, coin: false, aid: '', aidT: 2, mend: 0 });
+const newAbility = () => ({ name: 'Habilidade', kind: 'attack', lvl: 1, area: 'single', dmg: 2, plus: false, ...noFx(), note: '' });
+// habilidades antigas "de suporte" (área sem alvo) viram Suporte com área: em si mesmo = alvo único, aliados = todos
+function normalizeAbil(a) {
+  a = { ...noFx(), note: '', plus: false, ...a };
+  if (a.area === 'none') {
+    a.kind = 'support';
+    a.area = a.allies || +a.healAll ? 'all' : 'single';
+    if (!a.aid) { a.aid = a.allies || a.self || ''; a.aidT = a.allies ? a.alliesT : a.selfT; }
+    if (!+a.mend) a.mend = +a.healAll || +a.heal || 0;
+    Object.assign(a, { self: '', allies: '', heal: 0, healAll: 0, hit: '', dmg: 0, plus: false });
+  }
+  if (a.kind !== 'support') a.kind = 'attack';
+  if (!AREAS[a.area] || a.area === 'none') a.area = 'single';
+  return a;
+}
+function abilFx(a) {
+  const fx = {};
+  if (a.kind === 'support') {
+    if (a.aid) fx.aid = [a.aid, +a.aidT || 1];
+    if (+a.mend) fx.mend = +a.mend;
+    if (a.coin) fx.coin = true;
+    return fx;
+  }
+  if (a.hit) fx.hit = [a.hit, +a.hitT || 1];
+  if (a.self) fx.self = [a.self, +a.selfT || 1];
+  if (a.allies) fx.allies = [a.allies, +a.alliesT || 1];
+  if (+a.heal) fx.heal = +a.heal;
+  if (+a.healAll) fx.healAll = +a.healAll;
+  if (a.coin) fx.coin = true;
+  return fx;
+}
+// efeitos do jogo ({hit:[…]}) -> campos do editor
+const flatFx = fx => ({ ...noFx(), hit: fx.hit ? fx.hit[0] : '', hitT: fx.hit ? fx.hit[1] : 2, self: fx.self ? fx.self[0] : '', selfT: fx.self ? fx.self[1] : 1,
+  allies: fx.allies ? fx.allies[0] : '', alliesT: fx.allies ? fx.allies[1] : 1, heal: fx.heal || 0, healAll: fx.healAll || 0, coin: !!fx.coin,
+  aid: fx.aid ? fx.aid[0] : '', aidT: fx.aid ? fx.aid[1] : 2, mend: fx.mend || 0 });
+// habilidade de uma carta do jogo -> campos do editor
+const abilFromAtk = a => normalizeAbil({ name: a.name, kind: a.support ? 'support' : 'attack', lvl: a.lvl, area: a.area, dmg: a.dmg, plus: false, ...flatFx(a.fx), note: '' });
+// linha do texto da carta: "[{alvo emerald}Nome] {punho} +2 de dano. Deixa o alvo Queimado (2 turnos)."
+function abilityLine(a) {
+  const ink = LEVEL_INK[a.lvl] || 'emerald', dmg = +a.dmg || 0, parts = [], sup = a.kind === 'support';
+  const tag = a.area === 'none' ? `{${ink}}` : `{${AREA_TAG[a.area] || 'alvo'} ${ink}}`;
+  if (!sup && a.area !== 'none') { if (a.plus) parts.push(`{punho}${dmg ? ' +' + dmg : ''}.`); else if (dmg) parts.push(`${dmg} de dano.`); }
+  const t = fxText(a.area, abilFx(a), sup); if (t) parts.push(t);
+  if (String(a.note || '').trim()) parts.push(String(a.note).trim());
+  return `[${tag}${String(a.name || 'Habilidade').trim() || 'Habilidade'}] ${parts.join(' ')}`.trim();
+}
+// só para cartas antigas, que tinham as habilidades escritas à mão: "[{alvo emerald}Nome] 6 de dano…"
+function parseAbility(line) {
+  const m = line.match(/^\s*\[\{\s*([^\s}]*)\s*([^}]*)\}\s*([^\]]*)\]\s*(.*)$/) || line.match(/^\s*\[([^\]]*)\]\s*(.*)$/);
+  if (!m) return null;
+  const [tag, color, name, text] = m.length === 5 ? [m[1], m[2], m[3], m[4]] : ['', '', m[1], m[2]];
+  const t = nrm(text), tg = nrm(tag), a = { name: name.trim(), ...noFx(), note: '' };
+  a.area = /colun|fila/.test(tg) ? 'line' : /fileir|linha|frente/.test(tg) ? 'front' : /todos|tudo|area/.test(tg) ? 'all' : 'single';
+  const dm = t.match(/(\+\s*)?(\d+)\s*(de\s*)?dano/);
+  a.dmg = dm ? +dm[2] : 0;
+  a.plus = !!(dm && dm[1]);
+  a.lvl = INK_LEVEL[nrm(color)] || INK_LEVEL[tg] || 1;
+  if (/chama|queim/.test(t)) a.hit = 'queimado';
+  else if (/venen/.test(t)) a.hit = 'veneno';
+  else if (/atordo|paralis/.test(t)) { a.hit = 'atordoado'; a.hitT = 1; }
+  else if (/enfraquec/.test(t)) a.hit = 'fraco';
+  else if (/expost|vulner/.test(t)) a.hit = 'exposto';
+  if (/recupera|cura/.test(t)) { const hv = +((t.match(/(\d+)\s*(de\s*)?(pv|vida)/) || [])[1] || 2); if (/todos|aliad/.test(t)) a.healAll = hv; else a.heal = hv; }
+  if (/bloqueia|escudo|protege|defesa/.test(t)) { if (a.area === 'single' && !/aliad|todos/.test(t)) a.self = 'escudo'; else a.allies = 'escudo'; }
+  if (/furia|fortalec/.test(t)) a.self = 'furia';
+  if (/regener/.test(t)) a.allies = 'regen';
+  if (/moeda/.test(t)) a.coin = true;
+  if (!a.dmg && !a.plus && !a.hit) a.area = 'none';
+  return a;
+}
+
+/* ---------------- carta do editor (def) ----------------
+   def = { id, kind: 'criatura'|'item', look, abil: [...], effect, effN, range, rarity, pack, collection, ex } */
+function normalizeDef(d) {
+  d.look = normalizeLook(d.look);
+  d.kind = d.kind === 'item' || d.kind === 'apoiador' ? 'item' : 'criatura';
+  // Elemento/Raça/Classe que antes eram escolhidos fora do texto passam para o texto da carta
+  if (d.elem || d.raceK || d.clsK) {
+    const parts = String(d.look.cardClass || '').split(/\s*•\s*/); while (parts.length < 3) parts.push('');
+    if (RACES[d.raceK]) parts[0] = RACES[d.raceK];
+    if (CLASSES[d.clsK]) parts[1] = CLASSES[d.clsK];
+    if (d.elem && TYPES[typeKey(d.elem)]) parts[2] = TYPES[typeKey(d.elem)].n;
+    d.look.cardClass = parts.join(' • ');
+  }
+  delete d.elem; delete d.raceK; delete d.clsK;
+  if (!Array.isArray(d.abil)) d.abil = String(d.look.rulesText || '').split(/\n+/).map(parseAbility).filter(Boolean).map(a => {
+    const o = d.fx && d.fx[nrm(a.name)];
+    return o ? { ...a, ...Object.fromEntries(FX_KEYS.filter(k => k in o).map(k => [k, o[k]])) } : a;
+  });
+  delete d.fx;
+  d.abil = d.abil.map(normalizeAbil);
+  const old = ITEM_LEGACY[d.effect]; if (old) { d.effect = old[0]; d.effN = old[1]; }
+  if (!ITEM_FX[d.effect]) d.effect = 'draw';
+  if (d.effN == null || d.effN === '') d.effN = ITEM_FX[d.effect].def || 0;
+  d.rarity = Math.min(4, Math.max(1, +d.rarity || 1));
+  d.range = d.range === 'melee' ? 'melee' : 'ranged';
+  d.pack = d.pack || 'todos';
+  d.v = 4;
+  return syncLook(d);
+}
+// o que o desenho mostra e vem de outro lugar: texto das regras, raridade e se é personagem
+function syncLook(d) {
+  const L = d.look, cr = d.kind === 'criatura';
+  L.char = cr;
+  L.rulesText = cr ? d.abil.map(abilityLine).join('\n') : itemText(d.effect, d.effN);
+  L.rarityType = RARITY_LOOK[d.rarity] || RARITY_LOOK[1];
+  return d;
+}
+// numeração automática dentro da coleção: "003/012 • PT • A1"
+// tudo o que o jogo precisa saber de uma carta
+function cardInfo(d) {
+  const L = d.look, pc = parseClass(L.cardClass);
+  return {
+    name: String(L.cardTitle || 'Sem nome').trim() || 'Sem nome',
+    hp: Math.max(1, parseInt(L.hp) || 1), pa: Math.max(1, +L.acts || 1),
+    act: Math.max(0, parseInt(L.act) || 0), react: Math.max(0, parseInt(L.react) || 0),
+    race: pc.raceKey, cls: pc.clsKey, type: pc.type, abilities: d.abil || [],
+  };
+}
+
+/* ---------------- carta do jogo ---------------- */
+function customToCard(d) {
+  const I = cardInfo(d), cr = d.kind === 'criatura';
+  // numeração: no navegador vem da posição na coleção (setInfoOf em js/custom.js); no servidor, a gravada na carta
+  const studio = { ...d.look, cardClass: cr ? d.look.cardClass : 'Utilizável', setInfo: typeof setInfoOf === 'function' ? setInfoOf(d) : (d.look.setInfo || '') };
+  const base = { id: d.id, name: I.name, rarity: +d.rarity || 1, pack: d.pack || 'todos', img: null, custom: true, studio, studioOv: null };
+  if (!cr) return { ...base, kind: 'item', effect: d.effect, n: +d.effN || 0, text: itemText(d.effect, d.effN) };
+  return { ...base, kind: 'criatura', type: I.type,
+    hp: I.hp, range: d.range === 'melee' ? 'melee' : 'ranged', weak: null, ex: !!d.ex,
+    acts: I.pa, act: I.act, react: I.react, race: I.race, cls: I.cls,
+    attacks: I.abilities.map(a => {
+      // o nível da habilidade (cor) é o seu custo em PA do jogador
+      const sup = a.kind === 'support', area = AREAS[a.area] ? a.area : 'single';
+      const dmg = sup || area === 'none' ? 0 : Math.max(0, (+a.dmg || 0) + (a.plus ? I.act : 0));
+      return { ...A(a.name || 'Habilidade', a.lvl, dmg, area, abilFx(a), sup), lvl: a.lvl, plus: a.plus ? +a.dmg : null };
+    }) };
+}
+
+
+/* ---------------- cartas de teste no modelo do Editor ----------------
+   As cartas de data.js ganham o mesmo desenho das cartas do Editor.
+   Como no Editor, o custo em PA de cada habilidade é o seu nível (tinta): Emerald 1, Amber 2, Ruby 3. */
+function lookFromCard(c, num, total) {
+  const cr = c.kind === 'criatura', pack = PACKS.find(p => p.id === c.pack);
+  return { ...defaultLook(),
+    activeInks: [cr ? INK_OF_TYPE[c.type] || 'steel' : 'steel'], borderStyle: c.ex ? 'gold' : 'default',
+    cardTitle: c.name, cardSubtitle: cr ? (c.ex ? 'ex' : 'Personagem') : 'Item',
+    cardClass: cr ? [RACES[c.race], CLASSES[c.cls], TYPES[c.type].n].join(' • ') : 'Utilizável',
+    char: cr, hp: String(c.hp || ''), acts: c.acts || 1, act: String(c.act || 0), react: String(c.react || 0),
+    rulesText: cr ? c.attacks.map(a => abilityLine(abilFromAtk(a))).join('\n') : c.text,
+    setInfo: `${String(num).padStart(3, '0')}/${total} • PT • ${pack ? pack.code : 'A1'}`,
+    rarityType: RARITY_LOOK[c.rarity] || RARITY_LOOK[1], chkFlavor: false, chkArtist: false };
+}
+CARDS.forEach((c, i, all) => {
+  if (c.kind === 'criatura') c.attacks.forEach(a => { a.lvl = Math.min(3, Math.max(1, a.pa)); a.pa = a.lvl; });
+  c.studio = lookFromCard(c, i + 1, all.length); c.studioOv = null;
+});
+
+
+
+// ===== js/engine.js =====
+/* =========================================================
+   MOTOR DA BATALHA — só as regras, sem tela
+   - O estado da partida (`g`) é um objeto simples (dá para guardar em JSON e mandar pela rede).
+   - Cada jogada é uma função E.xxx(g, …) que confere se é válida, muda o estado e devolve uma
+     lista de acontecimentos (events) para a tela animar. Jogada inválida: { ok: false, why }.
+   - Os sorteios usam uma semente guardada no estado: a mesma partida com as mesmas jogadas dá
+     sempre o mesmo resultado (no seu aparelho, no do oponente e no servidor).
+   Depende só de js/data.js (RULES, STATUS, matchup, atksOf, basicAtk…). Funciona no navegador e no Node.
+   Campo de cada lado: índices 0-2 = linha de frente, 3-5 = linha de trás (índice % 3 = a fila).
+   ========================================================= */
+const E = (() => {
+  /* ---------------- cartas ---------------- */
+  // de onde vêm as cartas pelo id (no navegador, o mapa CARD de js/app.js)
+  let cardOf = id => (typeof CARD !== 'undefined' ? CARD[id] : null);
+  const setCards = fn => { cardOf = fn; };
+  const C = x => cardOf(x.id);
+
+  /* ---------------- sorteio com semente (mulberry32) ---------------- */
+  function rand(g) {
+    let t = (g.rng = (g.rng + 0x6D2B79F5) >>> 0);
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  }
+  function shuffle(g, a) {
+    for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rand(g) * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
+    return a;
+  }
+  const newSeed = () => (Math.random() * 4294967296) >>> 0;
+
+  /* ---------------- consultas ---------------- */
+  const other = w => (w === 'me' ? 'op' : 'me');
+  const side = (g, w) => g[w];
+  const occupied = s => s.field.map((x, i) => (x ? i : -1)).filter(i => i >= 0);
+  const frontRow = s => ([0, 1, 2].some(i => s.field[i]) ? [0, 1, 2] : [3, 4, 5]);
+  const hpLeft = x => C(x).hp - x.dmg;
+  const paFor = s => RULES.paBase + occupied(s).length * RULES.paPerCard;   // PA do jogador: 1 por personagem em campo
+  const actsOf = x => Math.max(1, C(x).acts || 1);                          // Ações da carta por turno
+  const actsLeft = x => actsOf(x) - x.used.length;
+  const hasSt = (x, k) => !!(x.st[k] > 0);
+  const negOf = x => Object.keys(x.st).filter(k => STATUS[k].neg);
+  const isChar = x => !!C(x) && C(x).kind === 'criatura';
+  const atkOf = (x, ai) => atksOf(C(x))[ai];
+  // lado que a habilidade mira: ataque = oponente, suporte = os seus personagens
+  const aimSide = (g, who, atk) => (atk.support ? g[who] : g[other(who)]);
+  // espaços que o jogador pode tocar como alvo (null = sem escolha)
+  function clickTargets(g, who, idx, ai) {
+    const a = g[who].field[idx]; if (!a) return [];
+    const atk = atkOf(a, ai), o = aimSide(g, who, atk);
+    if (atk.area !== 'single' && atk.area !== 'line') return null;
+    const pool = C(a).range === 'melee' && !atk.support ? frontRow(o) : [0, 1, 2, 3, 4, 5];
+    return pool.filter(i => o.field[i]);
+  }
+  // quem é atingido de fato (no lado `o`, a partir do alvo t)
+  function hitsFor(atk, o, t) {
+    if (atk.area === 'single') return t == null ? [] : [t];
+    if (atk.area === 'line') return t == null ? [] : [t % 3, (t % 3) + 3].filter(i => o.field[i]);
+    if (atk.area === 'front') return frontRow(o).filter(i => o.field[i]);
+    if (atk.area === 'all') return occupied(o);
+    return [];
+  }
+  function calcDmg(g, who, a, atk, d) {
+    if (!atk.dmg) return 0;
+    let v = atk.dmg + g[who].buff;
+    for (const k in a.st) if (a.st[k] > 0 && STATUS[k].out) v += STATUS[k].out;
+    for (const k in d.st) if (d.st[k] > 0 && STATUS[k].inc) v += STATUS[k].inc;
+    v += matchup(C(a), C(d)).total;     // Elemento + Raça + Classe
+    v -= C(d).react || 0;                // ✋ Reação: sempre reduz
+    return Math.max(0, v);
+  }
+  // por que essa habilidade não pode ser usada agora ('' = pode)
+  function whyNot(g, who, idx, ai) {
+    const s = g[who], a = s.field[idx]; if (!a) return 'Sem personagem';
+    const atk = atkOf(a, ai); if (!atk) return 'Habilidade inexistente';
+    if (g.phase !== 'main' || g.cur !== who) return 'Não é o seu turno';
+    if (!atk.basic && a.used.includes(ai)) return 'Já usada neste turno';
+    if (actsLeft(a) <= 0) return actsOf(a) > 1 ? `Já fez ${actsOf(a)} ações` : 'Já agiu neste turno';
+    if (hasSt(a, 'atordoado')) return 'Atordoado';
+    if (s.pa < atk.pa) return `Faltam ${atk.pa - s.pa} PA`;
+    if (atk.area !== 'none' && !atk.support && !occupied(g[other(who)]).length) return 'Sem alvos';
+    const ct = clickTargets(g, who, idx, ai);
+    if (ct && !ct.length) return 'Sem alvos ao alcance';
+    return '';
+  }
+  const canAttack = (g, who, idx, ai) => !whyNot(g, who, idx, ai);
+  // dano de uma carta em outra, sem partida (para o Editor): habilidade + afinidade − ✋ Reação
+  const previewDmg = (aCard, atk, dCard) => (atk.dmg ? Math.max(0, atk.dmg + matchup(aCard, dCard).total - (dCard.react || 0)) : 0);
+  const canAnyAttack = (g, who, idx) => !!g[who].field[idx] && atksOf(C(g[who].field[idx])).some((_, ai) => canAttack(g, who, idx, ai));
+  // itens: em quem dá para usar (null = sem alvo)
+  function itemTargets(s, c) {
+    if (c.effect === 'heal') return occupied(s).filter(i => s.field[i].dmg > 0);
+    if (c.effect === 'cleanse') return occupied(s).filter(i => negOf(s.field[i]).length);
+    return null;
+  }
+  function itemOk(s, c) {
+    const t = itemTargets(s, c); if (t) return t.length > 0;
+    if (c.effect === 'draw') return s.deck.length > 0;
+    if (c.effect === 'seek') return s.deck.some(isChar);
+    if (c.effect === 'buff') return occupied(s).length > 0;
+    return true;
+  }
+  function canPlay(g, who, hi) {
+    const s = g[who], h = s.hand[hi]; if (!h) return false;
+    if (g.phase === 'setup') return isChar(h) && s.field.includes(null);
+    if (g.phase !== 'main' || g.cur !== who) return false;
+    return isChar(h) ? s.field.includes(null) : itemOk(s, C(h));
+  }
+
+  /* ---------------- criação da partida ---------------- */
+  const mkInst = (g, id) => ({ uid: g.uid++, id, dmg: 0, st: {}, used: [], played: 0 });
+  function newSide(g, p) {
+    return { name: p.name || '', type: p.type || '', deck: shuffle(g, (p.ids || []).filter(id => cardOf(id)).map(id => mkInst(g, id))),
+      hand: [], field: Array(6).fill(null), discard: [], turns: 0, pa: 0, buff: 0 };
+  }
+  const drawN = (s, n) => { let k = 0; for (; k < n && s.deck.length; k++) s.hand.push(s.deck.shift()); return k; };
+  // mão inicial: garante pelo menos 1 personagem
+  function drawOpening(g, s) {
+    const bi = s.deck.findIndex(isChar);
+    if (bi >= 0) s.hand.push(s.deck.splice(bi, 1)[0]);
+    shuffle(g, s.deck); drawN(s, RULES.hand - s.hand.length);
+  }
+  // { seed, me: { name, type, ids }, op: { name, type, ids } }
+  function create(opt) {
+    const g = { v: 1, seed: opt.seed != null ? opt.seed >>> 0 : newSeed(), rng: 0, uid: 1, turn: 0, cur: null, phase: 'setup', winner: null };
+    g.rng = g.seed;
+    g.me = newSide(g, opt.me); g.op = newSide(g, opt.op);
+    drawOpening(g, g.me); drawOpening(g, g.op);
+    return g;
+  }
+
+  /* ---------------- jogadas ---------------- */
+  const fail = why => ({ ok: false, why, events: [] });
+  const ok = events => ({ ok: true, events });
+  function addStatus(x, k, t) { x.st[k] = Math.max(x.st[k] || 0, t); }
+
+  // colocar personagem da mão num espaço vazio (na preparação ou no seu turno: +1 PA)
+  function place(g, who, hi, slot) {
+    const s = g[who], h = s.hand[hi];
+    if (!h || !isChar(h)) return fail('Só personagens vão para o campo');
+    if (!(slot >= 0 && slot < 6) || s.field[slot]) return fail('Espaço ocupado');
+    if (g.phase === 'main' && g.cur !== who) return fail('Não é o seu turno');
+    if (g.phase !== 'setup' && g.phase !== 'main') return fail('A partida acabou');
+    if (g.phase === 'setup' && g.ready && g.ready[who]) return fail('Você já está pronto');
+    s.hand.splice(hi, 1); s.field[slot] = h; h.played = g.turn; h.used = [];
+    if (g.phase === 'main') s.pa += RULES.paPerCard;   // mais uma carta em campo = mais PA
+    return ok([{ t: 'place', who, uid: h.uid }]);
+  }
+  // durante a preparação: devolver à mão
+  function unplace(g, who, slot) {
+    const s = g[who], x = s.field[slot];
+    if (g.phase !== 'setup' || !x) return fail('Só na preparação');
+    if (g.ready && g.ready[who]) return fail('Você já está pronto');
+    s.field[slot] = null; s.hand.push(x);
+    return ok([]);
+  }
+  // fim da preparação: sorteia quem começa e abre o primeiro turno
+  function start(g) {
+    if (g.phase !== 'setup') return fail('Já começou');
+    if (!occupied(g.me).length || !occupied(g.op).length) return fail('Coloque pelo menos 1 personagem');
+    const first = rand(g) < 0.5 ? 'me' : 'op';
+    g.phase = 'main';
+    return ok([{ t: 'first', who: first }, ...beginTurn(g, first)]);
+  }
+  // "Pronto" de um jogador na preparação. Quando os dois estão prontos, a partida começa (sorteia quem joga primeiro).
+  function ready(g, who) {
+    if (g.phase !== 'setup') return fail('Já começou');
+    if (!occupied(g[who]).length) return fail('Coloque pelo menos 1 personagem');
+    g.ready = g.ready || { me: false, op: false };
+    if (g.ready[who]) return fail('Você já está pronto');
+    g.ready[who] = true;
+    if (g.ready.me && g.ready.op) return start(g);
+    return ok([{ t: 'ready', who }]);
+  }
+  // usar item (cartas utilizáveis: não custam PA)
+  function useItem(g, who, hi, slot) {
+    const s = g[who], h = s.hand[hi]; if (!h) return fail('Carta inexistente');
+    const c = C(h);
+    if (g.phase !== 'main' || g.cur !== who) return fail('Não é o seu turno');
+    if (isChar(h) || !itemOk(s, c)) return fail('Não há efeito para usar agora');
+    const tt = itemTargets(s, c);
+    if (tt && !tt.includes(slot)) return fail('Alvo inválido');
+    s.hand.splice(hi, 1); s.discard.push(h);
+    const t = tt ? s.field[slot] : null, pops = {};
+    switch (c.effect) {
+      case 'draw': drawN(s, c.n); break;
+      case 'heal': { const v = Math.min(t.dmg, c.n); t.dmg -= v; pops[t.uid] = { txt: `+${v}`, heal: true }; break; }
+      case 'cleanse': negOf(t).forEach(k => delete t.st[k]); pops[t.uid] = { txt: 'Curado', heal: true }; break;
+      case 'buff': s.buff += c.n; break;
+      case 'pa': s.pa += c.n; break;
+      case 'seek': {
+        const pool = s.deck.filter(isChar);
+        if (pool.length) { const pick = pool[Math.floor(rand(g) * pool.length)]; s.deck.splice(s.deck.indexOf(pick), 1); s.hand.push(pick); shuffle(g, s.deck); }
+        break;
+      }
+    }
+    return ok([{ t: 'item', who, name: c.name, pops }]);
+  }
+  // usar uma habilidade (ou a ✊ Ação). t = espaço escolhido como alvo (quando há escolha)
+  function attack(g, who, idx, ai, t) {
+    const why = whyNot(g, who, idx, ai); if (why) return fail(why);
+    const s = g[who], ow = other(who), o = g[ow], a = s.field[idx], atk = atkOf(a, ai);
+    const aim = aimSide(g, who, atk), ct = clickTargets(g, who, idx, ai);
+    if (ct) { if (t == null) t = ct[0]; if (!ct.includes(t)) return fail('Alvo fora de alcance'); }
+    s.pa -= atk.pa; a.used.push(ai);
+    const ev = [];
+    let land = true;
+    if (atk.fx.coin) { land = rand(g) < 0.5; ev.push({ t: 'coin', land }); }
+    const hits = atk.area === 'none' ? [] : hitsFor(atk, aim, t);
+    ev.push({ t: 'use', who, uid: a.uid, name: atk.name, card: C(a).name });
+    const fx = {}, pops = {};
+    const heal = (x, n) => { const v = Math.min(x.dmg, n); if (v) { x.dmg -= v; pops[x.uid] = { txt: `+${v}`, heal: true }; } };
+    if (atk.support) hits.forEach(i => {   // suporte: cura e efeitos positivos nos seus personagens
+      const x = s.field[i]; if (!x) return;
+      if (!land) { pops[x.uid] = { txt: 'Errou' }; return; }
+      if (atk.fx.aid) { addStatus(x, ...atk.fx.aid); pops[x.uid] = { txt: STATUS[atk.fx.aid[0]].ic, heal: true }; }
+      if (atk.fx.mend) heal(x, atk.fx.mend);
+    });
+    else hits.forEach(i => {
+      const d = o.field[i]; if (!d) return;
+      const dmg = land ? calcDmg(g, who, a, atk, d) : 0;
+      d.dmg += dmg;
+      if (land && atk.fx.hit) addStatus(d, ...atk.fx.hit);
+      fx[d.uid] = dmg ? 'shake' : '';
+      const mu = matchup(C(a), C(d)).total;
+      pops[d.uid] = { txt: dmg ? `-${dmg}${mu > 0 ? '!' : ''}` : (atk.fx.hit && land ? STATUS[atk.fx.hit[0]].ic : 'Errou') };
+    });
+    if (atk.fx.self) addStatus(a, ...atk.fx.self);
+    if (atk.fx.allies) s.field.forEach(x => { if (x) { addStatus(x, ...atk.fx.allies); pops[x.uid] = { txt: STATUS[atk.fx.allies[0]].ic, heal: true }; } });
+    if (atk.fx.heal) heal(a, atk.fx.heal);
+    if (atk.fx.healAll) s.field.forEach(x => x && heal(x, atk.fx.healAll));
+    if (atk.fx.self) pops[a.uid] = pops[a.uid] || { txt: STATUS[atk.fx.self[0]].ic, heal: true };
+    ev.push({ t: 'hits', fx, pops });
+    ev.push(...removeKOs(g, ow, who));
+    return ok(ev);
+  }
+  // tira do campo quem chegou a 0 PV; perde quem ficar sem cartas na mesa
+  function removeKOs(g, w, killer) {
+    const s = g[w], dead = occupied(s).filter(i => hpLeft(s.field[i]) <= 0);
+    if (!dead.length) return [];
+    // ghosts: cópia de quem caiu, para a tela mostrar o nocaute antes de tirar do campo
+    const ev = [{ t: 'ko', side: w, uids: dead.map(i => s.field[i].uid), names: dead.map(i => C(s.field[i]).name),
+      ghosts: dead.map(i => [i, JSON.parse(JSON.stringify(s.field[i]))]) }];
+    dead.forEach(i => { s.discard.push(s.field[i]); s.field[i] = null; });
+    if (!occupied(s).length) { g.phase = 'over'; g.winner = killer; ev.push({ t: 'empty', side: w }, { t: 'over', winner: killer }); }
+    return ev;
+  }
+  // começo do turno: veneno/queimadura/regeneração, efeitos positivos acabam, PA novos e compra 1 carta
+  function beginTurn(g, who) {
+    const s = g[who];
+    g.cur = who; g.turn++; s.turns++; s.buff = 0;
+    s.field.forEach(x => { if (x) x.used = []; });
+    const ev = [{ t: 'turn', who }], pops = {};
+    s.field.forEach(x => {
+      if (!x) return;
+      for (const k in x.st) {
+        const S2 = STATUS[k];
+        if (S2.tick < 0) { x.dmg += -S2.tick; pops[x.uid] = { txt: `${S2.ic} ${S2.tick}` }; }
+        if (S2.tick > 0 && x.dmg > 0) { const v = Math.min(x.dmg, S2.tick); x.dmg -= v; pops[x.uid] = { txt: `+${v}`, heal: true }; }
+        if (!S2.neg && --x.st[k] <= 0) delete x.st[k];
+      }
+    });
+    if (Object.keys(pops).length) ev.push({ t: 'ticks', pops });
+    ev.push(...removeKOs(g, who, other(who)));
+    if (g.phase === 'over') return ev;
+    s.pa = paFor(s);
+    drawN(s, 1);
+    return ev;
+  }
+  // encerrar o turno: efeitos negativos de quem jogou diminuem; vez do outro
+  function endTurn(g, who) {
+    if (g.phase !== 'main' || g.cur !== who) return fail('Não é o seu turno');
+    g[who].field.forEach(x => { if (x) for (const k in x.st) if (STATUS[k].neg && --x.st[k] <= 0) delete x.st[k]; });
+    return ok(beginTurn(g, other(who)));
+  }
+  // desistir
+  function concede(g, who) {
+    if (g.phase === 'over') return fail('A partida acabou');
+    g.phase = 'over'; g.winner = other(who);
+    return ok([{ t: 'over', winner: g.winner, conceded: who }]);
+  }
+
+  return {
+    setCards, card: C, rand, shuffle, newSeed,
+    other, side, occupied, frontRow, hpLeft, paFor, actsOf, actsLeft, hasSt, negOf, isChar, atkOf, aimSide,
+    clickTargets, hitsFor, calcDmg, previewDmg, whyNot, canAttack, canAnyAttack, itemTargets, itemOk, canPlay,
+    create, place, unplace, ready, start, useItem, attack, endTurn, concede,
+  };
+})();
+if (typeof module !== 'undefined' && module.exports) module.exports = E;
+
+
+// ===== supabase/function-handler.js =====
+/* ---------------- servidor: conferir e registrar uma jogada de partida online ----------------
+   Recebe { match_id, move: { who, a, args } } de um jogador logado.
+   Refaz a partida inteira com o mesmo motor do jogo (mesma semente e jogadas já registradas),
+   confere se a nova jogada é válida para esse jogador e só então grava. Quando a partida acaba,
+   marca o vencedor e dá a EXP dos dois (moedas de ouro ficam só para as missões). */
+const MOVES_OK = ['place', 'unplace', 'ready', 'useItem', 'attack', 'endTurn', 'concede'];
+const CORS = {
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
+  'Access-Control-Allow-Methods': 'POST, OPTIONS',
+};
+const reply = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: { ...CORS, 'Content-Type': 'application/json' } });
+const BASE_CARDS = Object.fromEntries(CARDS.map(c => [c.id, c]));   // cartas de teste (já ajustadas pelo cards-core)
+var CARD = {};
+E.setCards(id => CARD[id]);
+
+async function handle(req) {
+  if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS });
+  if (req.method !== 'POST') return reply({ error: 'metodo' }, 405);
+  const admin = createClient(Deno.env.get('SUPABASE_URL'), Deno.env.get('SUPABASE_SERVICE_ROLE_KEY'), { auth: { persistSession: false } });
+  const jwt = (req.headers.get('Authorization') || '').replace(/^Bearer\s+/i, '');
+  const { data: auth, error: authErr } = await admin.auth.getUser(jwt);
+  if (authErr || !auth || !auth.user) return reply({ error: 'precisa_entrar' }, 401);
+  const uid = auth.user.id;
+
+  let body;
+  try { body = await req.json(); } catch (e) { return reply({ error: 'jogada_invalida' }, 400); }
+  const { match_id, move } = body || {};
+  if (!match_id || !move || !MOVES_OK.includes(move.a) || !Array.isArray(move.args || []) || JSON.stringify(move).length > 2000)
+    return reply({ error: 'jogada_invalida', why: 'Jogada desconhecida' }, 400);
+
+  const { data: m } = await admin.from('matches').select('*').eq('id', match_id).maybeSingle();
+  if (!m || (uid !== m.p1 && uid !== m.p2)) return reply({ error: 'sem_partida' }, 403);
+  if (m.status !== 'playing') return reply({ error: 'partida_encerrada' }, 409);
+  const side = uid === m.p1 ? 'me' : 'op';
+  if (move.who !== side) return reply({ error: 'lado_errado' }, 403);
+
+  // cartas: as de teste + as publicadas que estão nos baralhos desta partida
+  CARD = { ...BASE_CARDS };
+  const extra = [...new Set([...(m.p1_deck || []), ...(m.p2_deck || [])])].filter(id => !BASE_CARDS[id]);
+  if (extra.length) {
+    const { data: rows } = await admin.from('cards').select('id, def').in('id', extra).not('def', 'is', null);
+    (rows || []).forEach(r => { const d = normalizeDef(JSON.parse(JSON.stringify(r.def))); d.id = r.id; CARD[r.id] = customToCard(d); });
+  }
+
+  // refaz a partida com as jogadas já registradas
+  const { data: done, error: mvErr } = await admin.from('match_moves').select('n, move').eq('match_id', match_id).order('n');
+  if (mvErr) return reply({ error: 'servidor', why: mvErr.message }, 500);
+  const g = E.create({ seed: Number(m.seed), me: { name: m.p1_name, ids: m.p1_deck || [] }, op: { name: m.p2_name, ids: m.p2_deck || [] } });
+  for (const r of done || []) {
+    const x = E[r.move.a] ? E[r.move.a](g, r.move.who, ...(r.move.args || [])) : { ok: false };
+    if (!x.ok) return reply({ error: 'historico_invalido', n: r.n }, 500);
+  }
+
+  // confere a jogada nova
+  const args = move.args || [];
+  const res = E[move.a](g, side, ...args);
+  if (!res.ok) return reply({ error: 'jogada_invalida', why: res.why }, 422);
+
+  // grava (se outra jogada entrou antes, o número já existe e o aparelho tenta de novo)
+  const n = (done || []).length;
+  const { error: insErr } = await admin.from('match_moves').insert({ match_id, n, by: uid, move: { who: side, a: move.a, args } });
+  if (insErr) return reply({ error: 'fora_de_ordem' }, 409);
+
+  const now = new Date().toISOString();
+  if (g.phase === 'over') {
+    await admin.from('matches').update({ status: 'over', winner: g.winner, updated_at: now }).eq('id', match_id).eq('status', 'playing');
+    await admin.rpc('pvp_reward', { p_match: match_id });
+  } else {
+    await admin.from('matches').update({ updated_at: now }).eq('id', match_id);
+  }
+  return reply({ n, over: g.phase === 'over', winner: g.winner });
+}
+
+Deno.serve(req => handle(req).catch(e => reply({ error: 'servidor', why: String((e && e.message) || e) }, 500)));
+

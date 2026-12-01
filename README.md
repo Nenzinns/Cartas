@@ -111,8 +111,23 @@ Para configurar o banco, rode no **SQL Editor** do Supabase, nesta ordem:
 baralhos, e cada jogada vai para o servidor em ordem. Os dois aparelhos rodam o mesmo motor com a mesma semente e as
 mesmas jogadas, então ficam iguais; o tempo real avisa o outro aparelho a cada jogada. Dá para sair e voltar (a partida é
 refeita pelas jogadas do servidor). Lados no motor: quem cria = `me`, quem entra = `op`; na tela cada um se vê embaixo.
-Ainda não há conferência das jogadas no servidor (passo 3), limite de tempo por turno nem recompensas.
-Para testar sem servidor: `tests/fake-pvp-server.js` simula o servidor e o tempo real entre duas abas.
+6. **Função `pvp-move`** (Edge Function) e depois `supabase/pvp-server.sql`: toda jogada online passa pela função, que
+   refaz a partida com o motor do jogo e só grava jogadas válidas; o fim e o vencedor também são decididos nela.
+   Recompensa online: só EXP (vencer +25, perder +10).
+7. `supabase/missions.sql` — **missões diárias, semanais e mensais** (se renovam sozinhas, em UTC; a semana começa na
+   segunda) que dão moedas de ouro, e **conquistas** que valem uma vez. O progresso de cada período fica no servidor
+   (`player.pstats`). Presente diário: +6 moedas. Batalhas (Solo e online): só EXP. Para um banco novo, o
+   `economy.sql`, o `pvp-server.sql` e o `catalog.sql` já têm tudo isso; o `missions.sql` aplica só o que mudou.
+   As missões ficam em `MISSIONS` (`js/data.js`); depois de mudar, rode `node supabase/gen-catalog.js` e o `catalog.sql`.
+   Gere o arquivo com `node supabase/build-function.js` (junta `js/data.js`, `js/cards-core.js`, `js/engine.js` e
+   `supabase/function-handler.js` em `supabase/functions/pvp-move/index.ts`) e publique no painel (Edge Functions).
+   **Sempre que mudar regras, cartas de teste ou o motor, gere e publique de novo.**
+
+Testes: `node tests/engine-test.js` (motor), `node supabase/build-function.js && node tests/function-test.mjs`
+(a função do servidor com um banco simulado, incluindo jogadas trapaceadas) e `tests/fake-pvp-server.js`
+(simula o servidor e o tempo real para testar com duas abas). Ainda não há limite de tempo por turno.
+As regras das cartas ficam em `js/cards-core.js` (sem navegador, roda também no servidor); `js/custom.js` guarda as
+cartas do Editor no navegador.
 
 **Desenvolvedores:** a permissão do Editor vem da conta. Para liberar uma conta, rode no SQL Editor
 `insert into public.devs (user_id) select id from auth.users where email = 'email-da-conta';`.

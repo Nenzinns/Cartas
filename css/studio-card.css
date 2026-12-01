@@ -147,12 +147,14 @@
 /* ==========================================
    EFEITOS HOLOGRÁFICOS RESTAURADOS COMPLETOS
    ========================================== */
+/* As camadas de brilho só existem nas bordas com efeito: camadas de mistura de cores (mix-blend-mode),
+   mesmo invisíveis, faziam alguns celulares desenharem "chuvisco" nas cartas giradas da mão. */
 .lorcana-card .foil-art-overlay {
   position: absolute;
   inset: 0;
   pointer-events: none;
   z-index: 5;
-  opacity: 0;
+  display: none;
   mix-blend-mode: screen;
 }
 
@@ -161,8 +163,12 @@
   inset: 0;
   pointer-events: none;
   z-index: 32;
-  opacity: 0;
+  display: none;
   mix-blend-mode: color-dodge;
+}
+.lorcana-card.border-holo .foil-art-overlay,
+.lorcana-card:is(.border-textured, .border-confetti, .border-cracked, .border-prism, .border-radiant, .border-gallery, .border-gold) .foil-card-overlay {
+  display: block;
 }
 
 /* 1. Holo Tradicional */
@@ -608,7 +614,7 @@
 }
 
 /* base que o CardStudio recebe do Tailwind (preflight) */
-.lorcana-card { font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif; font-size: 16px; line-height: 1.5; color: #e2e8f0; text-align: left; }
+.lorcana-card { isolation: isolate; font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif; font-size: 16px; line-height: 1.5; color: #e2e8f0; text-align: left; }
 .lorcana-card svg, .lorcana-card img { display: block; vertical-align: middle; }
 .lorcana-card .inline-symbol svg { display: block; }
 .lorcana-card p, .lorcana-card div { margin: 0; }

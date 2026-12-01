@@ -225,17 +225,38 @@ const OPPONENTS = [
   { id:'o7', name:'Baralho Espectro ex',     type:'ar',       diff:'Especialista',  boss:'espectro' },
 ];
 
+/* Missões. As diárias, semanais e mensais se renovam sozinhas (dia/semana/mês em UTC; a semana começa na segunda)
+   e contam só o que foi feito no período. As conquistas valem uma vez. Moedas de ouro vêm das missões
+   (e do presente diário); as batalhas dão só EXP.
+   stat: packs = pacotes abertos, wonder = Escolhas Misteriosas, battles = batalhas, wins = vitórias, unique = cartas diferentes */
 const MISSIONS = [
-  { id:'d_pack',   tab:'diaria',  title:'Abrir 1 Pacote',                         stat:'packs',   goal:1,  reward:{ gold:6 } },
-  { id:'d_wonder', tab:'diaria',  title:'Realizar uma Escolha Misteriosa 1 vez',  stat:'wonder',  goal:1,  reward:{ gold:3 } },
-  { id:'d_battle', tab:'diaria',  title:'Participar de 1 Batalha',                stat:'battles', goal:1,  reward:{ exp:20 } },
-  { id:'r_pack3',  tab:'retorno', title:'Abrir 3 Pacotes',                        stat:'packs',   goal:3,  reward:{ gold:12 } },
-  { id:'r_win1',   tab:'retorno', title:'Vencer 1 Batalha',                       stat:'wins',    goal:1,  reward:{ gold:12 } },
-  { id:'r_win3',   tab:'retorno', title:'Vencer 3 Batalhas',                      stat:'wins',    goal:3,  reward:{ gold:24 } },
-  { id:'l_col10',  tab:'lista',   title:'Colecionar 10 cartas diferentes',        stat:'unique',  goal:10, reward:{ gold:12 } },
-  { id:'l_col25',  tab:'lista',   title:'Colecionar 25 cartas diferentes',        stat:'unique',  goal:25, reward:{ gold:30 } },
-  { id:'l_pack10', tab:'lista',   title:'Abrir 10 Pacotes',                       stat:'packs',   goal:10, reward:{ gold:30 } },
+  { id:'d_pack',   tab:'dia',       title:'Abrir 1 Pacote',                      stat:'packs',   goal:1,  reward:{ gold:6 } },
+  { id:'d_wonder', tab:'dia',       title:'Fazer 1 Escolha Misteriosa',          stat:'wonder',  goal:1,  reward:{ gold:4 } },
+  { id:'d_battle', tab:'dia',       title:'Participar de 2 Batalhas',            stat:'battles', goal:2,  reward:{ gold:6 } },
+  { id:'d_win',    tab:'dia',       title:'Vencer 1 Batalha',                    stat:'wins',    goal:1,  reward:{ gold:8 } },
+  { id:'w_pack',   tab:'semana',    title:'Abrir 7 Pacotes',                     stat:'packs',   goal:7,  reward:{ gold:25 } },
+  { id:'w_battle', tab:'semana',    title:'Participar de 10 Batalhas',           stat:'battles', goal:10, reward:{ gold:25 } },
+  { id:'w_win',    tab:'semana',    title:'Vencer 5 Batalhas',                   stat:'wins',    goal:5,  reward:{ gold:30 } },
+  { id:'m_pack',   tab:'mes',       title:'Abrir 25 Pacotes',                    stat:'packs',   goal:25, reward:{ gold:80 } },
+  { id:'m_wonder', tab:'mes',       title:'Fazer 15 Escolhas Misteriosas',       stat:'wonder',  goal:15, reward:{ gold:50 } },
+  { id:'m_win',    tab:'mes',       title:'Vencer 20 Batalhas',                  stat:'wins',    goal:20, reward:{ gold:100 } },
+  { id:'r_pack3',  tab:'conquista', title:'Abrir 3 Pacotes',                     stat:'packs',   goal:3,  reward:{ gold:12 } },
+  { id:'r_win1',   tab:'conquista', title:'Vencer 1 Batalha',                    stat:'wins',    goal:1,  reward:{ gold:12 } },
+  { id:'r_win3',   tab:'conquista', title:'Vencer 3 Batalhas',                   stat:'wins',    goal:3,  reward:{ gold:24 } },
+  { id:'l_pack10', tab:'conquista', title:'Abrir 10 Pacotes',                    stat:'packs',   goal:10, reward:{ gold:30 } },
+  { id:'l_col10',  tab:'conquista', title:'Colecionar 10 cartas diferentes',     stat:'unique',  goal:10, reward:{ gold:12 } },
+  { id:'l_col25',  tab:'conquista', title:'Colecionar 25 cartas diferentes',     stat:'unique',  goal:25, reward:{ gold:30 } },
 ];
+// período de cada aba de missões (as conquistas não têm)
+const MISSION_PERIOD = { dia: 'day', semana: 'week', mes: 'month' };
+// chave do período atual em UTC (igual ao servidor): dia '2026-12-01', semana = segunda-feira, mês '2026-12'
+function periodKey(per, t = new Date()) {
+  const iso = d => d.toISOString().slice(0, 10);
+  if (per === 'day') return iso(t);
+  if (per === 'week') { const d = new Date(Date.UTC(t.getUTCFullYear(), t.getUTCMonth(), t.getUTCDate())); d.setUTCDate(d.getUTCDate() - (d.getUTCDay() + 6) % 7); return iso(d); }
+  if (per === 'month') return iso(t).slice(0, 7);
+  return '';
+}
 
 /* Monta um baralho de 20 cartas a partir de um tipo */
 function buildDeck(type) {

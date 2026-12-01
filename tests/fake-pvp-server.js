@@ -61,7 +61,14 @@ window.__fake = (uid, name) => {
     return ch;
   };
   const removeChannel = ch => { (ch._subs || []).forEach(s => { const i = listeners.indexOf(s); if (i >= 0) listeners.splice(i, 1); }); };
+  // função pvp-move: aqui só repassa (a conferência de verdade é testada em tests/function-test.mjs)
+  const functions = { invoke: async (name, { body }) => {
+    const r = await rpc('pvp_move', { p_id: body.match_id, p_move: body.move });
+    if (!r.error) return { data: r.data, error: null };
+    return { data: null, error: Object.assign(new Error(r.error.message), { context: { status: 409, json: async () => ({ error: r.error.message }) } }) };
+  } };
   SB.rpc = rpc; SB.from = from; SB.channel = channel; SB.removeChannel = removeChannel;
+  Object.defineProperty(SB, 'functions', { value: functions, configurable: true });
   ONLINE.user = { id: uid, email: uid + '@teste' }; S.name = name;
   return 'servidor simulado pronto para ' + name;
 };

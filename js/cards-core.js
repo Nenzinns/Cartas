@@ -1,0 +1,215 @@
+/* =========================================================
+   REGRAS DAS CARTAS (sem navegador)
+   Como uma carta do Editor (def) vira carta do jogo: Vida, Ações, punhos, Raça • Classe • Elemento,
+   habilidades e itens. Também ajusta as cartas de teste (custo = nível). Não usa armazenamento nem tela,
+   então roda igual no navegador e no servidor (supabase/functions/pvp-move).
+   Depende de js/data.js. O armazenamento das cartas do Editor fica em js/custom.js.
+   ========================================================= */
+const nrm = t => String(t || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').trim();
+
+/* ---------------- desenho padrão ----------------
+   O desenho (`look`) guarda o que aparece na carta: o hexágono é a Vida (hp), as estrelas são as Ações (acts)
+   e os punhos são ✊ Ação (act) e ✋ Reação (react). `char` = personagem (mostra Vida, Ações e punhos). */
+const INK_OF_TYPE = { fogo: 'ruby', ar: 'sapphire', eletricidade: 'amber', agua: 'sapphire', planta: 'emerald', terra: 'steel', vazio: 'amethyst', neutro: 'steel' };
+const LEVEL_INK = { 1: 'emerald', 2: 'amber', 3: 'ruby' };
+const AREA_TAG = { single: 'alvo', line: 'coluna', front: 'fileira', all: 'todos', none: 'alvo' };
+const RARITY_LOOK = { 1: 'triangle-bronze', 2: 'diamond-silver', 3: 'pentagon-gold', 4: 'hexagon-rainbow' };
+function defaultLook() {
+  return {
+    activeInks: ['ruby'], borderStyle: 'default', cardTitle: 'NOVA CARTA', cardSubtitle: '', cardClass: '',
+    char: true, hp: '10', acts: 1, act: '1', react: '1', rulesText: '', flavorText: '', artistName: '', setInfo: '',
+    rarityType: RARITY_LOOK[1], artSrc: '', artZoom: 100, artX: 0, artY: 0,
+    chkSubtitle: true, chkFlavor: true, chkArtist: true, chkArt: true,
+  };
+}
+// desenhos do CardStudio e das versões anteriores -> campos atuais (o que o jogo não usa sai)
+const LOOK_OLD = ['inkCost', 'loreCount', 'diceStat1', 'diceStat1Val', 'diceStat2', 'diceStat2Val', 'statMove', 'locationPlusGrid', 'cardLayout',
+  'inkable', 'chkCostType', 'chkCost', 'chkLore', 'chkDice1', 'chkDice2', 'chkMove', 'chkGrid', 'chkRules', 'chkClass', 'chkTitle', 'chkSet', 'chkRarity', 'chkBorder'];
+function normalizeLook(look) {
+  const L = { ...defaultLook(), ...(look || {}) };
+  if ('inkCost' in L) L.hp = String(L.inkCost);
+  if ('loreCount' in L) L.acts = +L.loreCount || 1;
+  if ('diceStat1Val' in L) L.act = String(L.diceStat1Val);
+  if ('diceStat2Val' in L) L.react = String(L.diceStat2Val);
+  LOOK_OLD.forEach(k => delete L[k]);
+  if (!Array.isArray(L.activeInks) || !L.activeInks.length) L.activeInks = ['steel'];
+  return L;
+}
+
+/* ---------------- Raça • Classe • Elemento ---------------- */
+const CLASS_TYPE = [[/fire|fogo|flame|chama/i, 'fogo'], [/eletric|electric|storm|thunder|raio|trov/i, 'eletricidade'], [/water|agua|água|sea|mar\b|ocean/i, 'agua'],
+  [/nature|plant|planta|forest|floresta/i, 'planta'], [/earth|terra|stone|pedra|rocha|luta/i, 'terra'], [/void|vazio|shadow|dark|sombra|trevas/i, 'vazio'],
+  [/\bair\b|\bar\b|wind|vento|psychic|ps[ií]q/i, 'ar'], [/neutr/i, 'neutro']];
+function parseClass(cls) {
+  const clean = String(cls || '').replace(/\{[^}]*\}/g, '').trim();
+  const [race = '', klass = '', elem = ''] = clean.split(/\s*[•·|\/]\s*/);
+  const type = (CLASS_TYPE.find(([re]) => re.test(elem)) || CLASS_TYPE.find(([re]) => re.test(clean)) || [])[1] || 'neutro';
+  return { race: race.trim(), cls: klass.trim(), elemText: elem.trim(), type,
+    raceKey: axisKey(RACES, race), clsKey: axisKey(CLASSES, klass) };
+}
+
+/* ---------------- habilidades ----------------
+   Cada habilidade é guardada em campos (def.abil) e o texto da carta é gerado a partir deles,
+   então o que está escrito é sempre o que acontece no jogo. */
+const INK_LEVEL = Object.fromEntries(Object.entries(LEVELS).map(([k, l]) => [l.n.toLowerCase(), +k]));
+const FX_KEYS = ['hit', 'hitT', 'self', 'selfT', 'allies', 'alliesT', 'heal', 'healAll', 'coin', 'aid', 'aidT', 'mend'];
+// ataque: hit (no alvo), self e heal (em quem usa) · suporte: aid (efeito positivo) e mend (cura) nos aliados da área
+const noFx = () => ({ hit: '', hitT: 2, self: '', selfT: 1, allies: '', alliesT: 1, heal: 0, healAll: 0, coin: false, aid: '', aidT: 2, mend: 0 });
+const newAbility = () => ({ name: 'Habilidade', kind: 'attack', lvl: 1, area: 'single', dmg: 2, plus: false, ...noFx(), note: '' });
+// habilidades antigas "de suporte" (área sem alvo) viram Suporte com área: em si mesmo = alvo único, aliados = todos
+function normalizeAbil(a) {
+  a = { ...noFx(), note: '', plus: false, ...a };
+  if (a.area === 'none') {
+    a.kind = 'support';
+    a.area = a.allies || +a.healAll ? 'all' : 'single';
+    if (!a.aid) { a.aid = a.allies || a.self || ''; a.aidT = a.allies ? a.alliesT : a.selfT; }
+    if (!+a.mend) a.mend = +a.healAll || +a.heal || 0;
+    Object.assign(a, { self: '', allies: '', heal: 0, healAll: 0, hit: '', dmg: 0, plus: false });
+  }
+  if (a.kind !== 'support') a.kind = 'attack';
+  if (!AREAS[a.area] || a.area === 'none') a.area = 'single';
+  return a;
+}
+function abilFx(a) {
+  const fx = {};
+  if (a.kind === 'support') {
+    if (a.aid) fx.aid = [a.aid, +a.aidT || 1];
+    if (+a.mend) fx.mend = +a.mend;
+    if (a.coin) fx.coin = true;
+    return fx;
+  }
+  if (a.hit) fx.hit = [a.hit, +a.hitT || 1];
+  if (a.self) fx.self = [a.self, +a.selfT || 1];
+  if (a.allies) fx.allies = [a.allies, +a.alliesT || 1];
+  if (+a.heal) fx.heal = +a.heal;
+  if (+a.healAll) fx.healAll = +a.healAll;
+  if (a.coin) fx.coin = true;
+  return fx;
+}
+// efeitos do jogo ({hit:[…]}) -> campos do editor
+const flatFx = fx => ({ ...noFx(), hit: fx.hit ? fx.hit[0] : '', hitT: fx.hit ? fx.hit[1] : 2, self: fx.self ? fx.self[0] : '', selfT: fx.self ? fx.self[1] : 1,
+  allies: fx.allies ? fx.allies[0] : '', alliesT: fx.allies ? fx.allies[1] : 1, heal: fx.heal || 0, healAll: fx.healAll || 0, coin: !!fx.coin,
+  aid: fx.aid ? fx.aid[0] : '', aidT: fx.aid ? fx.aid[1] : 2, mend: fx.mend || 0 });
+// habilidade de uma carta do jogo -> campos do editor
+const abilFromAtk = a => normalizeAbil({ name: a.name, kind: a.support ? 'support' : 'attack', lvl: a.lvl, area: a.area, dmg: a.dmg, plus: false, ...flatFx(a.fx), note: '' });
+// linha do texto da carta: "[{alvo emerald}Nome] {punho} +2 de dano. Deixa o alvo Queimado (2 turnos)."
+function abilityLine(a) {
+  const ink = LEVEL_INK[a.lvl] || 'emerald', dmg = +a.dmg || 0, parts = [], sup = a.kind === 'support';
+  const tag = a.area === 'none' ? `{${ink}}` : `{${AREA_TAG[a.area] || 'alvo'} ${ink}}`;
+  if (!sup && a.area !== 'none') { if (a.plus) parts.push(`{punho}${dmg ? ' +' + dmg : ''}.`); else if (dmg) parts.push(`${dmg} de dano.`); }
+  const t = fxText(a.area, abilFx(a), sup); if (t) parts.push(t);
+  if (String(a.note || '').trim()) parts.push(String(a.note).trim());
+  return `[${tag}${String(a.name || 'Habilidade').trim() || 'Habilidade'}] ${parts.join(' ')}`.trim();
+}
+// só para cartas antigas, que tinham as habilidades escritas à mão: "[{alvo emerald}Nome] 6 de dano…"
+function parseAbility(line) {
+  const m = line.match(/^\s*\[\{\s*([^\s}]*)\s*([^}]*)\}\s*([^\]]*)\]\s*(.*)$/) || line.match(/^\s*\[([^\]]*)\]\s*(.*)$/);
+  if (!m) return null;
+  const [tag, color, name, text] = m.length === 5 ? [m[1], m[2], m[3], m[4]] : ['', '', m[1], m[2]];
+  const t = nrm(text), tg = nrm(tag), a = { name: name.trim(), ...noFx(), note: '' };
+  a.area = /colun|fila/.test(tg) ? 'line' : /fileir|linha|frente/.test(tg) ? 'front' : /todos|tudo|area/.test(tg) ? 'all' : 'single';
+  const dm = t.match(/(\+\s*)?(\d+)\s*(de\s*)?dano/);
+  a.dmg = dm ? +dm[2] : 0;
+  a.plus = !!(dm && dm[1]);
+  a.lvl = INK_LEVEL[nrm(color)] || INK_LEVEL[tg] || 1;
+  if (/chama|queim/.test(t)) a.hit = 'queimado';
+  else if (/venen/.test(t)) a.hit = 'veneno';
+  else if (/atordo|paralis/.test(t)) { a.hit = 'atordoado'; a.hitT = 1; }
+  else if (/enfraquec/.test(t)) a.hit = 'fraco';
+  else if (/expost|vulner/.test(t)) a.hit = 'exposto';
+  if (/recupera|cura/.test(t)) { const hv = +((t.match(/(\d+)\s*(de\s*)?(pv|vida)/) || [])[1] || 2); if (/todos|aliad/.test(t)) a.healAll = hv; else a.heal = hv; }
+  if (/bloqueia|escudo|protege|defesa/.test(t)) { if (a.area === 'single' && !/aliad|todos/.test(t)) a.self = 'escudo'; else a.allies = 'escudo'; }
+  if (/furia|fortalec/.test(t)) a.self = 'furia';
+  if (/regener/.test(t)) a.allies = 'regen';
+  if (/moeda/.test(t)) a.coin = true;
+  if (!a.dmg && !a.plus && !a.hit) a.area = 'none';
+  return a;
+}
+
+/* ---------------- carta do editor (def) ----------------
+   def = { id, kind: 'criatura'|'item', look, abil: [...], effect, effN, range, rarity, pack, collection, ex } */
+function normalizeDef(d) {
+  d.look = normalizeLook(d.look);
+  d.kind = d.kind === 'item' || d.kind === 'apoiador' ? 'item' : 'criatura';
+  // Elemento/Raça/Classe que antes eram escolhidos fora do texto passam para o texto da carta
+  if (d.elem || d.raceK || d.clsK) {
+    const parts = String(d.look.cardClass || '').split(/\s*•\s*/); while (parts.length < 3) parts.push('');
+    if (RACES[d.raceK]) parts[0] = RACES[d.raceK];
+    if (CLASSES[d.clsK]) parts[1] = CLASSES[d.clsK];
+    if (d.elem && TYPES[typeKey(d.elem)]) parts[2] = TYPES[typeKey(d.elem)].n;
+    d.look.cardClass = parts.join(' • ');
+  }
+  delete d.elem; delete d.raceK; delete d.clsK;
+  if (!Array.isArray(d.abil)) d.abil = String(d.look.rulesText || '').split(/\n+/).map(parseAbility).filter(Boolean).map(a => {
+    const o = d.fx && d.fx[nrm(a.name)];
+    return o ? { ...a, ...Object.fromEntries(FX_KEYS.filter(k => k in o).map(k => [k, o[k]])) } : a;
+  });
+  delete d.fx;
+  d.abil = d.abil.map(normalizeAbil);
+  const old = ITEM_LEGACY[d.effect]; if (old) { d.effect = old[0]; d.effN = old[1]; }
+  if (!ITEM_FX[d.effect]) d.effect = 'draw';
+  if (d.effN == null || d.effN === '') d.effN = ITEM_FX[d.effect].def || 0;
+  d.rarity = Math.min(4, Math.max(1, +d.rarity || 1));
+  d.range = d.range === 'melee' ? 'melee' : 'ranged';
+  d.pack = d.pack || 'todos';
+  d.v = 4;
+  return syncLook(d);
+}
+// o que o desenho mostra e vem de outro lugar: texto das regras, raridade e se é personagem
+function syncLook(d) {
+  const L = d.look, cr = d.kind === 'criatura';
+  L.char = cr;
+  L.rulesText = cr ? d.abil.map(abilityLine).join('\n') : itemText(d.effect, d.effN);
+  L.rarityType = RARITY_LOOK[d.rarity] || RARITY_LOOK[1];
+  return d;
+}
+// numeração automática dentro da coleção: "003/012 • PT • A1"
+// tudo o que o jogo precisa saber de uma carta
+function cardInfo(d) {
+  const L = d.look, pc = parseClass(L.cardClass);
+  return {
+    name: String(L.cardTitle || 'Sem nome').trim() || 'Sem nome',
+    hp: Math.max(1, parseInt(L.hp) || 1), pa: Math.max(1, +L.acts || 1),
+    act: Math.max(0, parseInt(L.act) || 0), react: Math.max(0, parseInt(L.react) || 0),
+    race: pc.raceKey, cls: pc.clsKey, type: pc.type, abilities: d.abil || [],
+  };
+}
+
+/* ---------------- carta do jogo ---------------- */
+function customToCard(d) {
+  const I = cardInfo(d), cr = d.kind === 'criatura';
+  // numeração: no navegador vem da posição na coleção (setInfoOf em js/custom.js); no servidor, a gravada na carta
+  const studio = { ...d.look, cardClass: cr ? d.look.cardClass : 'Utilizável', setInfo: typeof setInfoOf === 'function' ? setInfoOf(d) : (d.look.setInfo || '') };
+  const base = { id: d.id, name: I.name, rarity: +d.rarity || 1, pack: d.pack || 'todos', img: null, custom: true, studio, studioOv: null };
+  if (!cr) return { ...base, kind: 'item', effect: d.effect, n: +d.effN || 0, text: itemText(d.effect, d.effN) };
+  return { ...base, kind: 'criatura', type: I.type,
+    hp: I.hp, range: d.range === 'melee' ? 'melee' : 'ranged', weak: null, ex: !!d.ex,
+    acts: I.pa, act: I.act, react: I.react, race: I.race, cls: I.cls,
+    attacks: I.abilities.map(a => {
+      // o nível da habilidade (cor) é o seu custo em PA do jogador
+      const sup = a.kind === 'support', area = AREAS[a.area] ? a.area : 'single';
+      const dmg = sup || area === 'none' ? 0 : Math.max(0, (+a.dmg || 0) + (a.plus ? I.act : 0));
+      return { ...A(a.name || 'Habilidade', a.lvl, dmg, area, abilFx(a), sup), lvl: a.lvl, plus: a.plus ? +a.dmg : null };
+    }) };
+}
+
+
+/* ---------------- cartas de teste no modelo do Editor ----------------
+   As cartas de data.js ganham o mesmo desenho das cartas do Editor.
+   Como no Editor, o custo em PA de cada habilidade é o seu nível (tinta): Emerald 1, Amber 2, Ruby 3. */
+function lookFromCard(c, num, total) {
+  const cr = c.kind === 'criatura', pack = PACKS.find(p => p.id === c.pack);
+  return { ...defaultLook(),
+    activeInks: [cr ? INK_OF_TYPE[c.type] || 'steel' : 'steel'], borderStyle: c.ex ? 'gold' : 'default',
+    cardTitle: c.name, cardSubtitle: cr ? (c.ex ? 'ex' : 'Personagem') : 'Item',
+    cardClass: cr ? [RACES[c.race], CLASSES[c.cls], TYPES[c.type].n].join(' • ') : 'Utilizável',
+    char: cr, hp: String(c.hp || ''), acts: c.acts || 1, act: String(c.act || 0), react: String(c.react || 0),
+    rulesText: cr ? c.attacks.map(a => abilityLine(abilFromAtk(a))).join('\n') : c.text,
+    setInfo: `${String(num).padStart(3, '0')}/${total} • PT • ${pack ? pack.code : 'A1'}`,
+    rarityType: RARITY_LOOK[c.rarity] || RARITY_LOOK[1], chkFlavor: false, chkArtist: false };
+}
+CARDS.forEach((c, i, all) => {
+  if (c.kind === 'criatura') c.attacks.forEach(a => { a.lvl = Math.min(3, Math.max(1, a.pa)); a.pa = a.lvl; });
+  c.studio = lookFromCard(c, i + 1, all.length); c.studioOv = null;
+});
+

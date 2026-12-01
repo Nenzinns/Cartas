@@ -41,7 +41,7 @@ const withTimeout = (p, ms = 6000) => Promise.race([p, new Promise((_, rej) => s
 /* Com a economia no servidor (supabase/economy.sql), moedas, EXP, energia, coleção, missões etc. vêm da
    tabela `player` e só mudam pelas funções do servidor. O save da nuvem guarda só o resto (baralhos, foto, nome…)
    e as cópias das cartas do Editor (ids "u_…"), que ainda não existem no servidor. */
-const ECON_KEYS = ['gold', 'exp', 'level', 'stamina', 'staminaTs', 'wonder', 'stats', 'claimed', 'progress', 'giftDay', 'collection'];
+const ECON_KEYS = ['gold', 'exp', 'level', 'stamina', 'staminaTs', 'wonder', 'stats', 'pstats', 'claimed', 'progress', 'giftDay', 'collection'];
 // cartas do Editor que ainda não foram publicadas (só existem neste navegador)
 const localCards = col => Object.fromEntries(Object.entries(col || {}).filter(([k]) => localOnly(k)));
 function freeData() {

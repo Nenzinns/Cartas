@@ -89,14 +89,30 @@ async function pvpCatchUp() {
     (data || []).forEach(pvpOnMove);
   } catch (e) {}
 }
-// manda uma jogada deste aparelho (uma de cada vez, na ordem em que foram feitas)
+// manda uma jogada para o servidor conferir (função pvp-move): uma de cada vez, na ordem em que foram feitas.
+// Se a função ainda não foi publicada, usa o caminho antigo (pvp_move direto no banco).
+async function pvpPost(id, move) {
+  const { data, error } = await withTimeout(SB.functions.invoke('pvp-move', { body: { match_id: id, move } }), 12000);
+  if (!error) return data;
+  let body = null; try { body = error.context && typeof error.context.json === 'function' ? await error.context.json() : null; } catch (e) {}
+  const status = error.context && error.context.status;
+  if (!body && (status === 404 || /not found|failed to send|fetch/i.test(String(error.message)))) { // função não publicada
+    const r = await withTimeout(SB.rpc('pvp_move', { p_id: id, p_move: move }));
+    if (r.error) throw r.error;
+    return r.data;
+  }
+  throw Object.assign(new Error((body && body.error) || error.message), { why: body && body.why });
+}
 function pvpSend(move) {
   const id = PVP.id;
   PVP.sendQ = PVP.sendQ.then(async () => {
-    try {
-      const { error } = await withTimeout(SB.rpc('pvp_move', { p_id: id, p_move: move }));
-      if (error) throw error;
-    } catch (e) { toast(pvpErr(e)); pvpResync(); }
+    for (let tries = 0; tries < 4; tries++) {
+      try { await pvpPost(id, move); return; }
+      catch (e) {
+        if (/fora_de_ordem/.test(e.message) && tries < 3) { await sleep(300 + 300 * tries); continue; } // outra jogada entrou antes: tenta de novo
+        toast(e.why ? `O servidor recusou a jogada: ${e.why}` : pvpErr(e)); pvpResync(); return;
+      }
+    }
   });
 }
 // os aparelhos ficaram diferentes (ou caiu a internet): refaz a partida pelas jogadas do servidor
@@ -113,9 +129,9 @@ async function pvpResync() {
     if (st.g.phase === 'over') finish(st.g.winner);
   } catch (e) { toast(pvpErr(e)); }
 }
-function pvpFinish(winnerSide) {
-  const id = PVP.id;
-  PVP.sendQ.then(() => SB.rpc('pvp_finish', { p_id: id, p_winner: winnerSide })).catch(() => {});
+// fim da partida: quem decide o vencedor e dá a EXP é o servidor; aqui só atualiza a EXP na tela depois
+function pvpFinish() {
+  PVP.sendQ.then(() => sleep(1500)).then(() => (typeof econLoad === 'function' ? econLoad() : null)).catch(() => {});
   setTimeout(pvpStop, 2500);
   PVP.id = null;
 }

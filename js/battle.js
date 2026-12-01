@@ -110,22 +110,22 @@ function finish(winnerSide) {
   const st = B.st; if (st.ended) return;
   st.ended = true; st.busy = false; st.sel = null;
   const win = winnerSide === myK();
-  if (isPvp()) { // partida online: registra o fim e mostra o resultado (sem recompensas por enquanto)
-    pvpFinish(winnerSide);
+  if (isPvp()) { // partida online: o servidor confere o fim e dá a EXP (vencer +25, perder +10; moedas só nas missões)
+    pvpFinish();
     showBanner(win ? 'Vitória!' : 'Derrota…', 3000); renderBattle();
-    setTimeout(() => go('result', { win, opp: { id: 'pvp', name: oppName() }, exp: 0, first: false, pvp: true }), 1900);
+    setTimeout(() => go('result', { win, opp: { id: 'pvp', name: oppName() }, exp: win ? 25 : 10, first: false, pvp: true }), 1900);
     return;
   }
-  if (online()) { // com conta, quem dá EXP e moedas é o servidor
+  if (online()) { // com conta, quem dá a EXP é o servidor
     showBanner(win ? 'Vitória!' : 'Derrota…', 3000); renderBattle();
     const t0 = Date.now(), toResult = (exp, first) => setTimeout(() => go('result', { win, opp: st.opp, exp, first }), Math.max(0, 1900 - (Date.now() - t0)));
     econ('battle_finish', { p_opp: st.opp.id, p_win: win }).then(r => toResult(r.exp, r.first)).catch(e => { toast(econErr(e)); toResult(0, false); });
     return;
   }
-  S.stats.battles++; if (win) S.stats.wins++;
+  bumpStat('battles'); if (win) bumpStat('wins');
   const first = win && st.opp.id !== 'rand' && !S.progress[st.opp.id];
   if (win && st.opp.id !== 'rand') S.progress[st.opp.id] = true;
-  const exp = win ? 25 : 10; gainExp(exp); if (first) S.gold += 12; save();
+  const exp = win ? 25 : 10; gainExp(exp); save();   // só EXP: moedas de ouro vêm das missões
   showBanner(win ? 'Vitória!' : 'Derrota…', 3000); renderBattle();
   setTimeout(() => go('result', { win, opp: st.opp, exp, first }), 1900);
 }

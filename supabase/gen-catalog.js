@@ -8,7 +8,8 @@ vm.runInContext(src + '\n;this.__ = { CARDS, MISSIONS, buildDeck };', ctx);
 const { CARDS, MISSIONS, buildDeck } = ctx.__;
 const q = v => `'${String(v).replace(/'/g, "''")}'`;
 const cards = CARDS.map(c => `  (${q(c.id)}, ${c.rarity}, ${q(c.pack || 'todos')}, ${q(c.kind)})`).join(',\n');
-const missions = MISSIONS.map(m => `  (${q(m.id)}, ${q(m.stat)}, ${m.goal}, ${m.reward.gold || 0}, ${m.reward.exp || 0})`).join(',\n');
+const PERIOD = { dia: 'day', semana: 'week', mes: 'month' };
+const missions = MISSIONS.map(m => `  (${q(m.id)}, ${q(m.stat)}, ${m.goal}, ${m.reward.gold || 0}, ${m.reward.exp || 0}, ${q(PERIOD[m.tab] || 'once')})`).join(',\n');
 // coleção inicial: as cartas do primeiro baralho (até 2 cópias de cada)
 const start = {}; buildDeck('ar').forEach(id => { start[id] = Math.min(2, (start[id] || 0) + 1); });
 const out = `-- =========================================================
@@ -19,9 +20,10 @@ insert into public.cards (id, rarity, pack, kind) values
 ${cards}
 on conflict (id) do update set rarity = excluded.rarity, pack = excluded.pack, kind = excluded.kind;
 
-insert into public.missions (id, stat, goal, gold, exp) values
+insert into public.missions (id, stat, goal, gold, exp, period) values
 ${missions}
-on conflict (id) do update set stat = excluded.stat, goal = excluded.goal, gold = excluded.gold, exp = excluded.exp;
+on conflict (id) do update set stat = excluded.stat, goal = excluded.goal, gold = excluded.gold, exp = excluded.exp, period = excluded.period;
+delete from public.missions where id not in (${MISSIONS.map(m => q(m.id)).join(', ')});
 
 insert into public.config (key, value) values ('starter_collection', ${q(JSON.stringify(start))}::jsonb)
 on conflict (key) do update set value = excluded.value;

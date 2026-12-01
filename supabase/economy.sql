@@ -16,12 +16,14 @@ create table if not exists public.cards (
   kind   text not null
 );
 create table if not exists public.missions (
-  id   text primary key,
-  stat text not null,
-  goal int  not null,
-  gold int  not null default 0,
-  exp  int  not null default 0
+  id     text primary key,
+  stat   text not null,
+  goal   int  not null,
+  gold   int  not null default 0,
+  exp    int  not null default 0,
+  period text not null default 'once'      -- 'day' | 'week' | 'month' (renovam) ou 'once' (conquista)
 );
+alter table public.missions add column if not exists period text not null default 'once';
 create table if not exists public.config (
   key   text primary key,
   value jsonb not null
@@ -50,10 +52,12 @@ create table if not exists public.player (
   progress       jsonb not null default '{}',             -- oponentes da Batalha Solo já vencidos
   gift_day       date,
   collection     jsonb not null default '{}',             -- { id_da_carta: cópias }
+  pstats         jsonb not null default '{}',             -- progresso do dia/semana/mês: { day: { k: '2026-12-01', packs: 1… }, week…, month… }
   battle_opp     text,
   battle_started timestamptz,
   updated_at     timestamptz not null default now()
 );
+alter table public.player add column if not exists pstats jsonb not null default '{}';
 alter table public.player enable row level security;
 drop policy if exists "player: ler o próprio" on public.player;
 create policy "player: ler o próprio" on public.player
@@ -104,7 +108,7 @@ create or replace function game.save(p public.player) returns void
 language sql security definer set search_path = public, pg_temp as $$
   update public.player set gold = p.gold, exp = p.exp, level = p.level, stamina = p.stamina, stamina_ts = p.stamina_ts,
     wonder = p.wonder, wonder_ids = p.wonder_ids, stats = p.stats, claimed = p.claimed, progress = p.progress,
-    gift_day = p.gift_day, collection = p.collection, battle_opp = p.battle_opp, battle_started = p.battle_started,
+    gift_day = p.gift_day, collection = p.collection, pstats = p.pstats, battle_opp = p.battle_opp, battle_started = p.battle_started,
     updated_at = now()
   where user_id = p.user_id;
 $$;
@@ -114,7 +118,7 @@ create or replace function game.out(p public.player) returns jsonb
 language sql stable as $$
   select jsonb_build_object('gold', p.gold, 'exp', p.exp, 'level', p.level, 'stamina', p.stamina,
     'staminaTs', (extract(epoch from p.stamina_ts) * 1000)::bigint, 'wonder', p.wonder, 'stats', p.stats,
-    'claimed', p.claimed, 'progress', p.progress, 'giftDay', coalesce(p.gift_day::text, ''), 'collection', p.collection);
+    'claimed', p.claimed, 'progress', p.progress, 'giftDay', coalesce(p.gift_day::text, ''), 'collection', p.collection, 'pstats', p.pstats);
 $$;
 
 create or replace function game.add_card(col jsonb, cid text) returns jsonb
@@ -130,6 +134,29 @@ end $$;
 
 create or replace function game.bump(stats jsonb, k text, n int default 1) returns jsonb
 language sql immutable as $$ select stats || jsonb_build_object(k, coalesce((stats->>k)::int, 0) + n) $$;
+
+-- chave do período atual (em UTC, igual ao jogo): dia '2026-12-01', semana = segunda-feira '2026-11-30', mês '2026-12'
+create or replace function game.pkey(per text) returns text
+language sql stable as $$
+  select case per
+    when 'day'   then to_char(now() at time zone 'utc', 'YYYY-MM-DD')
+    when 'week'  then to_char(date_trunc('week', now() at time zone 'utc'), 'YYYY-MM-DD')
+    when 'month' then to_char(now() at time zone 'utc', 'YYYY-MM')
+  end;
+$$;
+-- soma uma estatística no total e no progresso do dia, da semana e do mês (zera quando o período vira)
+create or replace function game.stat(p public.player, k text, n int default 1) returns public.player
+language plpgsql as $$
+declare per text; cur jsonb;
+begin
+  p.stats := game.bump(p.stats, k, n);
+  foreach per in array array['day', 'week', 'month'] loop
+    cur := p.pstats->per;
+    if cur is null or cur->>'k' is distinct from game.pkey(per) then cur := jsonb_build_object('k', game.pkey(per)); end if;
+    p.pstats := p.pstats || jsonb_build_object(per, game.bump(cur, k, n));
+  end loop;
+  return p;
+end $$;
 
 -- sorteia 1 carta de uma raridade (do pacote ou "todos"; se não houver, de qualquer pacote)
 create or replace function game.pick(rar int, pk text) returns text
@@ -174,7 +201,7 @@ begin
     ids := ids || cid;
     p.collection := game.add_card(p.collection, cid);
   end loop;
-  p.stats := game.bump(p.stats, 'packs');
+  p := game.stat(p, 'packs');
   perform game.save(p);
   return jsonb_build_object('ids', to_jsonb(ids), 'msg', msg, 'state', game.out(p));
 end $$;
@@ -206,27 +233,36 @@ begin
   cid := p.wonder_ids->>p_index;
   p.collection := game.add_card(p.collection, cid);
   p.wonder_ids := null;
-  p.stats := game.bump(p.stats, 'wonder');
+  p := game.stat(p, 'wonder');
   perform game.save(p);
   return jsonb_build_object('id', cid, 'state', game.out(p));
 end $$;
 
--- resgatar missão
+-- resgatar missão. Diárias/semanais/mensais contam só o progresso do período atual e podem ser
+-- resgatadas de novo no próximo período (a marca fica como "id@período"); conquistas, uma vez só.
 create or replace function public.claim_mission(p_id text) returns jsonb
 language plpgsql security definer set search_path = public, pg_temp as $$
-declare p public.player; m public.missions; v int;
+declare p public.player; m public.missions; v int; ck text;
 begin
   p := game.load(auth.uid());
   select * into m from public.missions where id = p_id;
   if not found then raise exception 'missao_desconhecida'; end if;
-  if (p.claimed->>p_id)::boolean then raise exception 'ja_resgatada'; end if;
+  ck := case when m.period = 'once' then p_id else p_id || '@' || game.pkey(m.period) end;
+  if (p.claimed->>ck)::boolean then raise exception 'ja_resgatada'; end if;
   if m.stat = 'unique' then
     select count(*) into v from jsonb_each_text(p.collection) e where e.value::int > 0;
-  else
+  elsif m.period = 'once' then
     v := coalesce((p.stats->>m.stat)::int, 0);
+  elsif p.pstats->m.period->>'k' = game.pkey(m.period) then
+    v := coalesce((p.pstats->m.period->>m.stat)::int, 0);
+  else
+    v := 0;
   end if;
   if v < m.goal then raise exception 'missao_incompleta'; end if;
-  p.claimed := p.claimed || jsonb_build_object(p_id, true);
+  -- limpa marcas de períodos que já passaram
+  select coalesce(jsonb_object_agg(k, val), '{}'::jsonb) into p.claimed from jsonb_each(p.claimed) e(k, val)
+    where position('@' in k) = 0 or split_part(k, '@', 2) in (game.pkey('day'), game.pkey('week'), game.pkey('month'));
+  p.claimed := p.claimed || jsonb_build_object(ck, true);
   p.gold := p.gold + m.gold;
   p := game.add_exp(p, m.exp);
   perform game.save(p);
@@ -266,11 +302,11 @@ begin
     raise exception 'batalha_invalida';
   end if;
   p.battle_started := null; p.battle_opp := null;
-  p.stats := game.bump(p.stats, 'battles');
+  p := game.stat(p, 'battles');
   if p_win then
-    p.stats := game.bump(p.stats, 'wins');
+    p := game.stat(p, 'wins');
     if p_opp <> 'rand' and not coalesce((p.progress->>p_opp)::boolean, false) then
-      first := true; p.progress := p.progress || jsonb_build_object(p_opp, true); p.gold := p.gold + 12;
+      first := true; p.progress := p.progress || jsonb_build_object(p_opp, true);   -- batalhas dão só EXP; moedas vêm das missões
     end if;
   end if;
   xp := case when p_win then 25 else 10 end;

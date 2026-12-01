@@ -29,6 +29,7 @@ function fixState(raw) {
   if (!Array.isArray(st.decks) || !st.decks.length) {
     st.decks = [{ id: 'd1', name: 'Meu Baralho', ids: Array.isArray(st.myDeck) ? st.myDeck.filter(id => CARD[id]) : buildDeck(st.deck).filter(id => CARD[id]) }];
   }
+  st.pstats = st.pstats || {};   // progresso do dia/semana/mês (missões que se renovam)
   delete st.myDeck; delete st.dev; // o modo desenvolvedor agora vem da conta (servidor)
   if (!st.decks.some(d => d.id === st.deckSel)) st.deckSel = st.decks[0].id;
   if (!st.started) { buildDeck('ar').forEach(id => st.collection[id] = Math.min(2, (st.collection[id] || 0) + 1)); st.started = true; }
@@ -53,7 +54,32 @@ const localOnly = k => String(k).startsWith('u_') && !(typeof OFFICIAL !== 'unde
 const isDev = () => typeof ONLINE !== 'undefined' && !!ONLINE.dev;
 const uniqueCount = () => Object.entries(S.collection).filter(([k, n]) => n > 0 && CARD[k] && !(online() && localOnly(k))).length;
 const totalCount = () => Object.values(S.collection).reduce((a, b) => a + b, 0);
-const statVal = k => k === 'unique' ? uniqueCount() : (S.stats[k] || 0);
+// progresso de uma missão: diárias/semanais/mensais contam só o período atual; conquistas, o total
+function statOf(m) {
+  if (m.stat === 'unique') return uniqueCount();
+  const per = MISSION_PERIOD[m.tab];
+  if (!per) return S.stats[m.stat] || 0;
+  const cur = (S.pstats || {})[per];
+  return cur && cur.k === periodKey(per) ? cur[m.stat] || 0 : 0;
+}
+// marca de missão resgatada: as que se renovam levam o período ("d_pack@2026-12-01")
+const claimKey = m => (MISSION_PERIOD[m.tab] ? `${m.id}@${periodKey(MISSION_PERIOD[m.tab])}` : m.id);
+// soma uma estatística (no total e no dia/semana/mês) — só sem a economia do servidor; com ela, quem soma é o servidor
+function bumpStat(k, n = 1) {
+  S.stats[k] = (S.stats[k] || 0) + n;
+  S.pstats = S.pstats || {};
+  ['day', 'week', 'month'].forEach(per => {
+    const key = periodKey(per), cur = S.pstats[per] && S.pstats[per].k === key ? S.pstats[per] : { k: key };
+    cur[k] = (cur[k] || 0) + n; S.pstats[per] = cur;
+  });
+}
+// quanto falta para as missões de um período se renovarem
+function renewIn(per) {
+  const now = new Date(), y = now.getUTCFullYear(), mo = now.getUTCMonth(), d = now.getUTCDate(), dow = (now.getUTCDay() + 6) % 7;
+  const next = per === 'week' ? Date.UTC(y, mo, d + 7 - dow) : per === 'month' ? Date.UTC(y, mo + 1, 1) : Date.UTC(y, mo, d + 1);
+  const h = Math.ceil((next - now) / 3600e3);
+  return h <= 24 ? `${h} h` : `${Math.ceil(h / 24)} dias`;
+}
 function gainExp(n) { S.exp += n; while (S.exp >= 100) { S.exp -= 100; S.level++; toast(`Subiu para o Nv. ${S.level}!`); } }
 
 const PACK_CD = 12 * 3600e3;
@@ -244,11 +270,11 @@ function consumePack() {
 }
 
 /* ---------------- missões ---------------- */
-const missionReady = m => !S.claimed[m.id] && statVal(m.stat) >= m.goal;
+const missionReady = m => !S.claimed[claimKey(m)] && statOf(m) >= m.goal;
 const anyMissionReady = () => MISSIONS.some(missionReady);
 function claimMission(m) {
   if (!missionReady(m)) return '';
-  S.claimed[m.id] = true;
+  S.claimed[claimKey(m)] = true;
   if (m.reward.gold) S.gold += m.reward.gold;
   if (m.reward.exp) gainExp(m.reward.exp);
   return m.reward.gold ? `+${m.reward.gold} moedas de ouro` : `+${m.reward.exp} EXP`;
@@ -320,7 +346,7 @@ async function wonderStart(el) {
     e.classList.add('chosen'); e.style.left = '50%'; e.style.top = '48%'; e.style.width = '46%';
     setTimeout(() => e.classList.remove('flip'), 450);
     if (online()) econ('wonder_pick', { p_index: +e.dataset.k }).catch(err => toast(econErr(err)));
-    else { addCard(id); S.stats.wonder++; save(); }
+    else { addCard(id); bumpStat('wonder'); save(); }
     sub.textContent = isNew ? `NOVA carta: ${CARD[id].name}!` : `Você obteve: ${CARD[id].name}`;
     setTimeout(() => {
       els.forEach(x => { if (x !== e) x.classList.remove('flip'); });
@@ -487,7 +513,7 @@ const SCREENS = {
         const job = online() ? econ('open_pack', { p_pack: pk.id }).then(async r => {
             if ((r.ids || []).some(id => !CARD[id])) await loadOfficial();
             return { ids: (r.ids || []).filter(id => CARD[id]), msg: r.msg }; })
-          : Promise.resolve((() => { const msg = consumePack(), ids = rollPack(pk.id); ids.forEach(addCard); S.stats.packs++; return { ids, msg }; })());
+          : Promise.resolve((() => { const msg = consumePack(), ids = rollPack(pk.id); ids.forEach(addCard); bumpStat('packs'); return { ids, msg }; })());
         const newsOf = ids => { const seen = new Set(); return ids.map(id => { const n = !before[id] && !seen.has(id); seen.add(id); return n; }); };
         // efeito de luz: fenda brilha, feixe sobe da abertura, raios giram, faíscas voam e a tela clareia
         $('.ow-sparks', el).innerHTML = Array.from({ length: 26 }, () => {
@@ -504,17 +530,18 @@ const SCREENS = {
   }},
 
   missions: { nonav: true, render(p) {
-    const tab = p.tab || 'retorno';
+    const tab = p.tab || 'dia', per = MISSION_PERIOD[tab];
     const list = MISSIONS.filter(m => m.tab === tab);
-    const done = MISSIONS.filter(m => S.claimed[m.id]).length;
+    const done = MISSIONS.filter(m => S.claimed[claimKey(m)]).length;
     return `<div class="miss">
-      <div class="miss-head"><h2>Missões</h2><div class="miss-prog"><i style="width:${done / MISSIONS.length * 100}%"></i></div><div class="miss-done">Missões completadas: ${done}/${MISSIONS.length}</div></div>
-      ${list.map(m => { const v = Math.min(statVal(m.stat), m.goal), rd = missionReady(m), cl = S.claimed[m.id];
+      <div class="miss-head"><h2>Missões</h2><div class="miss-prog"><i style="width:${done / MISSIONS.length * 100}%"></i></div><div class="miss-done">Missões completadas: ${done}/${MISSIONS.length}</div>
+        <div class="miss-renew">${per ? `Renovam em ${renewIn(per)}` : 'Conquistas: valem uma vez'}</div></div>
+      ${list.map(m => { const v = Math.min(statOf(m), m.goal), rd = missionReady(m), cl = S.claimed[claimKey(m)];
         return `<div class="mc ${rd ? 'ready' : ''} ${cl ? 'claimed' : ''}">
           <div class="mc-ic">${m.reward.gold ? icon('coin', 'gold') + `<b>${m.reward.gold}</b>` : `<span class="exp">EXP</span><b>${m.reward.exp}</b>`}</div>
           <div class="mc-body"><p>${esc(m.title)}</p>${rd ? `<button class="claim" data-act="claim" data-id="${m.id}">Completar</button>` : cl ? '<b>✓ Concluída</b>' : `<div class="mc-bar"><span><i style="width:${v / m.goal * 100}%"></i></span>${v}/${m.goal}</div>`}</div></div>`; }).join('')}
       <div class="miss-bar" style="position:fixed;max-width:440px;margin:0 auto">
-        <div class="tabs">${[['lista','Lista'],['retorno','Retorno'],['diaria','Diária']].map(([k, n]) => `<button class="${k === tab ? 'on' : ''}" data-act="go" data-to="missions" data-tab="${k}">${n}${MISSIONS.some(m => m.tab === k && missionReady(m)) ? ' •' : ''}</button>`).join('')}</div>
+        <div class="tabs">${[['dia','Diárias'],['semana','Semanais'],['mes','Mensais'],['conquista','Conquistas']].map(([k, n]) => `<button class="${k === tab ? 'on' : ''}" data-act="go" data-to="missions" data-tab="${k}">${n}${MISSIONS.some(m => m.tab === k && missionReady(m)) ? ' •' : ''}</button>`).join('')}</div>
         <div class="row"><button class="round" data-act="go" data-to="home">${icon('close')}</button><button class="btn-all" data-act="claimAll" ${anyMissionReady() ? '' : 'disabled'}>Completar Tudo</button></div>
       </div></div>`;
   }},
@@ -605,8 +632,7 @@ const SCREENS = {
   result: { nonav: true, render(p) {
     return `<div class="res"><div class="res-top"><div class="avatar"><div class="av-ring" style="--p:${S.exp}"></div><div class="av-img">${avatarHTML()}</div></div>
       <small>vs. ${esc(p.opp.name)}</small><h1>${p.win ? 'Vitória!' : 'Derrota'}</h1></div>
-      ${p.pvp ? `<div class="res-box"><div class="lbl">Partida online</div></div>` : `<div class="res-box"><div class="lbl">EXP de jogador</div><div class="res-item"><div class="orbx">EXP</div><b>${p.exp}</b></div></div>`}
-      ${p.first ? `<div class="res-box"><div class="lbl">Primeira recompensa</div><div class="res-item">${icon('coin', 'gold')}<b>12</b></div></div>` : ''}
+      <div class="res-box"><div class="lbl">${p.pvp ? 'Partida online · EXP' : 'EXP de jogador'}</div><div class="res-item"><div class="orbx">EXP</div><b>${p.exp}</b></div></div>
       <div style="margin-top:auto;padding:24px 0 34px"><button class="btn-next" data-act="go" data-to="${p.pvp ? 'pvp' : 'prog'}">Próximo</button></div></div>`;
   }},
 
