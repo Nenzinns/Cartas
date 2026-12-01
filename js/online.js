@@ -1,21 +1,21 @@
 /* =========================================================
    ONLINE (Supabase): conta e save na nuvem
-   - Sem conta, o jogo funciona como antes (save só no navegador).
-   - Com conta, o save também vai para a tabela `saves` (ver supabase/schema.sql)
-     e volta em qualquer aparelho em que você entrar.
+   - Para jogar é preciso entrar com uma conta (tela de entrar logo depois do título).
+   - O save vai para a tabela `saves` (ver supabase/schema.sql) e a economia para a `player`
+     (supabase/economy.sql); tudo volta em qualquer aparelho em que você entrar.
    A URL e a chave "publishable" são públicas de propósito: a segurança vem das regras do banco
    (cada jogador só lê e altera o próprio save). Nunca coloque aqui a chave secreta.
    ========================================================= */
 const SB_URL = 'https://xpxfylnvhvcqciopupdp.supabase.co';
 const SB_KEY = 'sb_publishable_yY7KTxCps7jxI1V_l5W5Jw_xTWCPru8';
 const SB = window.supabase && window.supabase.createClient ? window.supabase.createClient(SB_URL, SB_KEY) : null;
-const ONLINE = { user: null, state: 'off', at: 0, timer: null, pending: false, cloudAt: undefined, last: '', busy: false };
+const ONLINE = { user: null, state: 'off', at: 0, timer: null, pending: false, cloudAt: undefined, last: '', busy: false, econ: false };
 const BACKUP_KEY = SAVE_KEY + '-antes-da-conta';
 
 const accEmail = () => (ONLINE.user && ONLINE.user.email) || '';
 function accountLine() {
-  if (!SB) return 'Sem conexão com o servidor · jogando só neste navegador';
-  if (!ONLINE.user) return 'Convidado · entre para salvar na nuvem';
+  if (!SB) return 'Sem conexão com o servidor';
+  if (!ONLINE.user) return '';
   const st = { sync: 'salvando…', ok: 'salvo na nuvem', err: 'erro ao salvar (tentando de novo)' }[ONLINE.state] || 'conectado';
   return `${esc(accEmail())} · ${st}`;
 }
@@ -38,9 +38,24 @@ const withTimeout = (p, ms = 6000) => Promise.race([p, new Promise((_, rej) => s
    Cada aparelho lembra a versão da nuvem que conhece (cloudAt). Antes de enviar, confere se outro
    aparelho salvou depois: se sim, carrega o mais novo em vez de sobrescrever. Ao voltar para o jogo
    (trocar de aba/app), também busca o mais novo. E só envia quando algo mudou de verdade. */
-const snap = () => JSON.stringify({ ...S, savedAt: 0 });
+/* Com a economia no servidor (supabase/economy.sql), moedas, EXP, energia, coleção, missões etc. vêm da
+   tabela `player` e só mudam pelas funções do servidor. O save da nuvem guarda só o resto (baralhos, foto, nome…)
+   e as cópias das cartas do Editor (ids "u_…"), que ainda não existem no servidor. */
+const ECON_KEYS = ['gold', 'exp', 'level', 'stamina', 'staminaTs', 'wonder', 'stats', 'claimed', 'progress', 'giftDay', 'collection'];
+const localCards = col => Object.fromEntries(Object.entries(col || {}).filter(([k]) => k.startsWith('u_')));
+function freeData() {
+  if (!ONLINE.econ) return S;
+  const o = { ...S }; ECON_KEYS.forEach(k => delete o[k]); o.collection = localCards(S.collection);
+  return o;
+}
+const snap = () => JSON.stringify({ ...freeData(), savedAt: 0 });
 function useCloud(row) {
-  S = fixState(row.data);
+  const d = row.data || {};
+  if (!('gold' in d)) { // save só com a parte livre: mantém moedas, coleção etc. que já estão aqui (o servidor manda os certos logo depois)
+    const keep = Object.fromEntries(ECON_KEYS.map(k => [k, S[k]]));
+    keep.collection = { ...(S.collection || {}), ...(d.collection || {}) };
+    S = fixState({ ...d, ...keep });
+  } else S = fixState(d);
   try { localStorage.setItem(SAVE_KEY, JSON.stringify(S)); } catch (e) {}
   ONLINE.cloudAt = row.updated_at; ONLINE.last = snap(); ONLINE.state = 'ok'; ONLINE.at = Date.now();
 }
@@ -69,11 +84,11 @@ async function pushSave() {
     const { data: cur, error: e1 } = await cloudRow('data, updated_at');
     if (e1) throw e1;
     if (cur && ONLINE.cloudAt !== undefined && cur.updated_at !== ONLINE.cloudAt) {
-      useCloud(cur); showCloud('Progresso atualizado com o de outro aparelho.');
+      useCloud(cur); if (ONLINE.econ) await econLoad(); showCloud('Progresso atualizado com o de outro aparelho.');
       return;
     }
     const { data, error } = await withTimeout(SB.from('saves')
-      .upsert({ user_id: ONLINE.user.id, data: S, updated_at: new Date().toISOString() }).select('updated_at').single());
+      .upsert({ user_id: ONLINE.user.id, data: freeData(), updated_at: new Date().toISOString() }).select('updated_at').single());
     if (error) throw error;
     ONLINE.cloudAt = data.updated_at; ONLINE.last = snap(); ONLINE.state = 'ok'; ONLINE.at = Date.now();
   } catch (e) {
@@ -95,9 +110,9 @@ async function cloudRefresh() {
   try {
     if (ONLINE.pending) { await pushSave(); return; }
     const { data, error } = await cloudRow('updated_at');
-    if (error || !data || data.updated_at === ONLINE.cloudAt) return;
+    if (error || !data || data.updated_at === ONLINE.cloudAt) { if (ONLINE.econ && await econLoad()) showCloud(); return; }
     const full = await cloudRow('data, updated_at');
-    if (full.data) { useCloud(full.data); showCloud('Progresso atualizado com o de outro aparelho.'); }
+    if (full.data) { useCloud(full.data); if (ONLINE.econ) await econLoad(); showCloud('Progresso atualizado com o de outro aparelho.'); }
   } catch (e) { /* sem internet: tenta de novo na próxima vez */ }
   finally { ONLINE.busy = false; }
 }
@@ -107,64 +122,117 @@ document.addEventListener('visibilitychange', () => {
 });
 window.addEventListener('focus', () => cloudRefresh());
 
+/* ---------------- economia no servidor ---------------- */
+const econOn = () => !!(SB && ONLINE.user && ONLINE.econ);
+// aplica o que o servidor devolveu (mantém as cartas do Editor, que são só deste navegador)
+function applyEcon(st, levelToast) {
+  if (!st) return;
+  const lvl = S.level, mine = localCards(S.collection);
+  ECON_KEYS.forEach(k => { if (k in st) S[k] = st[k]; });
+  S.collection = { ...(st.collection || {}), ...mine };
+  S.stats = { packs: 0, wins: 0, battles: 0, wonder: 0, ...(S.stats || {}) };
+  S.claimed = S.claimed || {}; S.progress = S.progress || {};
+  try { localStorage.setItem(SAVE_KEY, JSON.stringify(S)); } catch (e) {}
+  if (levelToast && S.level > lvl) setTimeout(() => toast(`Subiu para o Nv. ${S.level}!`), 1200);
+}
+// estado da economia no servidor. Se o economy.sql ainda não foi rodado, o jogo segue com a economia local.
+async function econLoad() {
+  if (!SB || !ONLINE.user) return false;
+  try {
+    const { data, error } = await withTimeout(SB.rpc('game_state'), 8000);
+    if (error) throw error;
+    ONLINE.econ = true; applyEcon(data); return true;
+  } catch (e) { ONLINE.econ = false; console.warn('economia no servidor indisponível:', e && e.message); return false; }
+}
+// chama uma função do servidor e aplica o estado que volta
+async function econ(fn, args) {
+  const { data, error } = await withTimeout(SB.rpc(fn, args || {}), 8000);
+  if (error) throw error;
+  if (data && data.state) applyEcon(data.state, true);
+  return data;
+}
+function econErr(e) {
+  const m = String((e && (e.message || e.code)) || e || '');
+  if (/sem_energia/.test(m)) return 'Sem energia de pacote e sem 12 moedas de ouro.';
+  if (/ja_resgatado/.test(m)) return 'Presente diário já resgatado hoje.';
+  if (/ja_resgatada/.test(m)) return 'Esta missão já foi resgatada.';
+  if (/missao_incompleta/.test(m)) return 'Esta missão ainda não está completa.';
+  if (/batalha_invalida/.test(m)) return 'Batalha curta demais: sem recompensa.';
+  if (/sem_escolha/.test(m)) return 'Esta Escolha Misteriosa expirou. Tente de novo.';
+  return errText(e);
+}
+
 /* ---------------- início ---------------- */
 async function onlineReady() {
   if (!SB) return;
   try {
     const { data } = await withTimeout(SB.auth.getSession(), 4000);
     ONLINE.user = data && data.session ? data.session.user : null;
-    if (ONLINE.user) await pullSave();
+    if (ONLINE.user) { await pullSave(); await econLoad(); }
   } catch (e) { ONLINE.state = 'err'; console.warn('online:', e); }
 }
 
-/* ---------------- tela de conta ---------------- */
-function accountModal(msg = '') {
-  const head = `<div class="mod acc"><button class="mod-close" data-act="closeModal" aria-label="Fechar">${icon('close')}</button><h3>Conta</h3>`;
-  if (!SB) { modal(`${head}<p style="text-align:center">Não foi possível falar com o servidor. Verifique a internet e recarregue a página.</p></div>`); return; }
-  if (ONLINE.user) {
-    modal(`${head}
-      <p class="acc-mail">${esc(accEmail())}</p>
-      <p class="acc-st">${accountLine().split(' · ').slice(1).join(' · ')}${ONLINE.at ? ` · ${new Date(ONLINE.at).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}` : ''}</p>
-      <p class="acc-note">Seu progresso (coleção, moedas, baralhos, foto e missões) é salvo na nuvem e volta em qualquer aparelho em que você entrar com esta conta.</p>
-      ${msg ? `<p class="acc-msg">${esc(msg)}</p>` : ''}
-      <div class="mod-foot"><button class="pill" data-act="accSync">Salvar agora</button><button class="pill" style="background:#ff5a7a;color:#fff" data-act="accSignOut">Sair da conta</button></div></div>`);
-    return;
-  }
-  modal(`${head}
-    <p class="acc-note">Entre para salvar o seu progresso na nuvem e jogar em qualquer aparelho.</p>
+/* ---------------- entrar / criar conta (obrigatório para jogar) ---------------- */
+const loginFormHTML = (msg = '') => `
     <input class="inp" id="accmail" type="email" autocomplete="email" placeholder="E-mail">
     <input class="inp" id="accpass" type="password" autocomplete="current-password" placeholder="Senha (mínimo 6 caracteres)" style="margin-top:8px">
+    <p class="acc-msg" id="accmsg" ${msg ? '' : 'hidden'}>${esc(msg)}</p>
+    <div class="login-btns"><button class="btn-next" data-act="accSignIn">Entrar</button><button class="pill" data-act="accSignUp">Criar conta</button></div>`;
+SCREENS.login = { nonav: true, render(p = {}) {
+  return `<div class="login-scr">
+    ${logoHTML()}
+    <div class="login-box">
+      ${SB ? `<h3>Entrar</h3><p class="acc-note">Entre ou crie uma conta para jogar. Seu progresso fica salvo e volta em qualquer aparelho.</p>${loginFormHTML(p.msg || '')}`
+        : `<h3>Sem conexão</h3><p class="acc-note">Não foi possível falar com o servidor. Verifique a internet e tente de novo.</p>
+           <div class="login-btns"><button class="btn-next" onclick="location.reload()">Tentar de novo</button></div>`}
+    </div>
+    <div class="copy">© Jabuticaba</div>
+  </div>`;
+}};
+// mensagem de erro/aviso no lugar certo (tela de entrar ou janela da conta)
+function accSay(msg) {
+  const m = $('#accmsg');
+  if (m) { m.textContent = msg; m.hidden = !msg; } else accountModal(msg);
+}
+
+/* ---------------- janela da conta (no Menu) ---------------- */
+function accountModal(msg = '') {
+  const head = `<div class="mod acc"><button class="mod-close" data-act="closeModal" aria-label="Fechar">${icon('close')}</button><h3>Conta</h3>`;
+  modal(`${head}
+    <p class="acc-mail">${esc(accEmail())}</p>
+    <p class="acc-st">${accountLine().split(' · ').slice(1).join(' · ')}${ONLINE.at ? ` · ${new Date(ONLINE.at).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}` : ''}</p>
+    <p class="acc-note">Seu progresso (coleção, moedas, baralhos, foto e missões) é salvo na nuvem e volta em qualquer aparelho em que você entrar com esta conta.</p>
     ${msg ? `<p class="acc-msg">${esc(msg)}</p>` : ''}
-    <p class="acc-note small">Criar conta: o progresso deste navegador vai junto. Entrar numa conta que já tem progresso: o da conta é carregado (o deste navegador fica guardado como cópia).</p>
-    <div class="mod-foot"><button class="pill" data-act="accSignUp">Criar conta</button><button class="btn-next" style="min-width:130px" data-act="accSignIn">Entrar</button></div></div>`);
+    <div class="mod-foot"><button class="pill" data-act="accSync">Salvar agora</button><button class="pill" style="background:#ff5a7a;color:#fff" data-act="accSignOut">Sair da conta</button></div></div>`);
 }
 const accFields = () => ({ email: (($('#accmail') || {}).value || '').trim(), password: ($('#accpass') || {}).value || '' });
 async function afterLogin(user, isNew) {
   ONLINE.user = user;
-  const dir = await pullSave();
-  closeModal(); rerender();
-  toast(dir === 'up' ? (isNew ? 'Conta criada! Seu progresso foi salvo na nuvem.' : 'Conectado! Seu progresso foi enviado para a nuvem.') : 'Conectado! Progresso da conta carregado.');
+  await pullSave();
+  await econLoad();
+  closeModal(); go('home');
+  toast(isNew ? 'Conta criada! Bem-vindo ao Open TCG.' : 'Bem-vindo de volta!');
 }
 Object.assign(ACT, {
   account: () => accountModal(),
   accSignIn: async () => {
-    const f = accFields(); if (!f.email || !f.password) { accountModal('Preencha o e-mail e a senha.'); return; }
-    toast('Entrando…');
+    const f = accFields(); if (!f.email || !f.password) { accSay('Preencha o e-mail e a senha.'); return; }
+    accSay('Entrando…');
     try {
       const { data, error } = await withTimeout(SB.auth.signInWithPassword(f));
       if (error) throw error;
       await afterLogin(data.user, false);
-    } catch (e) { accountModal(errText(e)); }
+    } catch (e) { accSay(errText(e)); }
   },
   accSignUp: async () => {
-    const f = accFields(); if (!f.email || !f.password) { accountModal('Preencha o e-mail e a senha.'); return; }
-    toast('Criando conta…');
+    const f = accFields(); if (!f.email || !f.password) { accSay('Preencha o e-mail e a senha.'); return; }
+    accSay('Criando conta…');
     try {
       const { data, error } = await withTimeout(SB.auth.signUp(f));
       if (error) throw error;
-      if (!data.session) { accountModal('Conta criada! Confirme o seu e-mail (veja a caixa de entrada) e depois toque em “Entrar”.'); return; }
+      if (!data.session) { accSay('Conta criada! Confirme o seu e-mail (veja a caixa de entrada) e depois toque em “Entrar”.'); return; }
       await afterLogin(data.user, true);
-    } catch (e) { accountModal(errText(e)); }
+    } catch (e) { accSay(errText(e)); }
   },
   accSync: async () => {
     try { ONLINE.last = ''; await pushSave(); accountModal(ONLINE.state === 'ok' ? 'Progresso salvo na nuvem.' : ''); } catch (e) { accountModal(errText(e)); }
@@ -172,6 +240,7 @@ Object.assign(ACT, {
   accSignOut: async () => {
     try { if (ONLINE.pending) await pushSave(); } catch (e) {}
     try { await SB.auth.signOut(); } catch (e) {}
-    ONLINE.user = null; ONLINE.state = 'off'; ONLINE.cloudAt = undefined; ONLINE.last = ''; closeModal(); rerender(); toast('Você saiu da conta. O jogo continua neste navegador.');
+    ONLINE.user = null; ONLINE.state = 'off'; ONLINE.econ = false; ONLINE.cloudAt = undefined; ONLINE.last = '';
+    closeModal(); go('login'); toast('Você saiu da conta.');
   },
 });

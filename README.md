@@ -80,3 +80,17 @@ Corpo a corpo só acerta a linha de frente; à distância acerta qualquer um.
 A vida das cartas de teste fica em torno de 10 (8 a 13).
 
 O progresso fica salvo no `localStorage` do navegador (Menu → Redefinir dados para apagar).
+
+## Online (Supabase)
+
+`js/online.js` liga o jogo ao projeto Supabase. Para jogar é preciso entrar com uma conta (e-mail e senha): a tela de entrar aparece logo depois do título.
+Para configurar o banco, rode no **SQL Editor** do Supabase, nesta ordem:
+
+1. `supabase/schema.sql` — tabela `saves` (baralhos, foto, nome… de cada jogador).
+2. `supabase/economy.sql` — economia no servidor: tabela `player` (moedas, EXP, energia, coleção, missões…) e as funções
+   `open_pack`, `wonder_start`/`wonder_pick`, `claim_mission`, `claim_gift`, `battle_start`/`battle_finish`.
+   O jogo só lê `player`; para mudar qualquer coisa ele chama essas funções.
+3. `supabase/catalog.sql` — cartas de teste, pacotes e missões. É gerado de `js/data.js` com `node supabase/gen-catalog.js`;
+   gere e rode de novo sempre que mudar cartas, pacotes ou missões.
+
+Cartas criadas no Editor ainda ficam só no navegador (não saem nos pacotes do servidor).

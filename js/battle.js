@@ -123,6 +123,7 @@ function startBattle(opp) {
   B.st = { me, op, opp, turn: 0, cur: null, mode: 'setup', sel: null, fx: {}, pops: null,
     banner: 'Coloque seus personagens nos espaços', bannerPersist: true, busy: false, over: false, auto: false };
   aiPlaceBasics('op');
+  if (online()) econ('battle_start', { p_opp: opp.id }).catch(() => {}); // o servidor marca o começo (recompensa só se durar 20 s)
   go('battleScr');
 }
 function finishSetup() {
@@ -228,6 +229,12 @@ function finish(w) {
   const st = B.st; if (st.over) return;
   st.over = true; st.busy = false; st.sel = null;
   const win = w === 'me';
+  if (online()) { // com conta, quem dá EXP e moedas é o servidor
+    showBanner(win ? 'Vitória!' : 'Derrota…', 3000); renderBattle();
+    const t0 = Date.now(), toResult = (exp, first) => setTimeout(() => go('result', { win, opp: st.opp, exp, first }), Math.max(0, 1900 - (Date.now() - t0)));
+    econ('battle_finish', { p_opp: st.opp.id, p_win: win }).then(r => toResult(r.exp, r.first)).catch(e => { toast(econErr(e)); toResult(0, false); });
+    return;
+  }
   S.stats.battles++; if (win) S.stats.wins++;
   const first = win && st.opp.id !== 'rand' && !S.progress[st.opp.id];
   if (win && st.opp.id !== 'rand') S.progress[st.opp.id] = true;

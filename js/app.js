@@ -45,7 +45,9 @@ save();
 
 const owned = id => S.collection[id] || 0;
 const addCard = id => { S.collection[id] = owned(id) + 1; };
-const uniqueCount = () => Object.values(S.collection).filter(n => n > 0).length;
+// economia no servidor ligada? (js/online.js)
+const online = () => typeof econOn === 'function' && econOn();
+const uniqueCount = () => Object.entries(S.collection).filter(([k, n]) => n > 0 && !(online() && k.startsWith('u_'))).length;
 const totalCount = () => Object.values(S.collection).reduce((a, b) => a + b, 0);
 const statVal = k => k === 'unique' ? uniqueCount() : (S.stats[k] || 0);
 function gainExp(n) { S.exp += n; while (S.exp >= 100) { S.exp -= 100; S.level++; toast(`Subiu para o Nv. ${S.level}!`); } }
@@ -168,6 +170,14 @@ function packHTML(p, cls = '') {
     <div class="pk-gloss"></div><div class="pk-shine"></div>
   </div></div>`;
 }
+/* ID de Suporte (para o jogador informar ao pedir ajuda): com conta vem do id da conta (igual em qualquer aparelho);
+   sem conta, é um número sorteado uma vez e guardado no save. Formato 123-456-789. */
+function supportId() {
+  const u = typeof ONLINE !== 'undefined' && ONLINE.user;
+  let n = u ? parseInt(String(u.id).replace(/-/g, '').slice(0, 12), 16) % 1e9 : S.supportId;
+  if (!u && !n) { n = S.supportId = 100000000 + Math.floor(Math.random() * 9e8); save(); }
+  return String(n).padStart(9, '0').replace(/(\d{3})(\d{3})(\d{3})/, '$1-$2-$3');
+}
 const logoHTML = () => `<div class="logo"><div class="logo-word">OPEN TCG</div><div class="logo-ribbon">TRADING CARD GAME</div></div>`;
 const counterHTML = () => `<div class="counter"><div class="hg">${icon('ticket')} ${S.stamina}/2</div><div class="hg">${icon('coin', 'gold')} ${S.gold}</div></div>`;
 
@@ -272,10 +282,15 @@ function showSummary() {
 
 /* ---------------- escolha misteriosa ---------------- */
 async function wonderStart(el) {
-  if (S.wonder <= 0) { S.wonder = 5; toast('Protótipo: energia da Escolha Misteriosa recarregada'); }
-  S.wonder--;
-  const ids = [];
-  for (let i = 0; i < 5; i++) { const r = Math.random() * 100; const rar = r < 45 ? 1 : r < 75 ? 2 : r < 92 ? 3 : 4; ids.push(rnd(CARDS.filter(c => c.rarity === rar)).id); }
+  let ids = [];
+  if (online()) { // com conta, o servidor sorteia as 5 cartas
+    try { const r = await econ('wonder_start'); ids = (r.ids || []).map(id => CARD[id] ? id : rnd(CARDS).id); if (r.refill) toast('Protótipo: energia da Escolha Misteriosa recarregada'); }
+    catch (e) { toast(econErr(e)); go('home'); return; }
+  } else {
+    if (S.wonder <= 0) { S.wonder = 5; toast('Protótipo: energia da Escolha Misteriosa recarregada'); }
+    S.wonder--;
+    for (let i = 0; i < 5; i++) { const r = Math.random() * 100; const rar = r < 45 ? 1 : r < 75 ? 2 : r < 92 ? 3 : 4; ids.push(rnd(CARDS.filter(c => c.rarity === rar)).id); }
+  }
   const SLOTS = [[20, 26], [50, 26], [80, 26], [35, 72], [65, 72]];
   const board = $('#wpb', el), sub = $('#wps', el);
   board.innerHTML = ids.map((id, i) => `<div class="wpc" data-k="${i}" style="left:${SLOTS[i][0]}%;top:${SLOTS[i][1]}%"><div class="in"><div class="fr">${cardHTML(CARD[id])}</div><div class="bk"><div class="cback"></div></div></div></div>`).join('');
@@ -300,7 +315,8 @@ async function wonderStart(el) {
     els.forEach(x => { x.classList.remove('pickable'); if (x !== e) x.classList.add('fadeout'); });
     e.classList.add('chosen'); e.style.left = '50%'; e.style.top = '48%'; e.style.width = '46%';
     setTimeout(() => e.classList.remove('flip'), 450);
-    addCard(id); S.stats.wonder++; save();
+    if (online()) econ('wonder_pick', { p_index: +e.dataset.k }).catch(err => toast(econErr(err)));
+    else { addCard(id); S.stats.wonder++; save(); }
     sub.textContent = isNew ? `NOVA carta: ${CARD[id].name}!` : `Você obteve: ${CARD[id].name}`;
     setTimeout(() => {
       els.forEach(x => { if (x !== e) x.classList.remove('flip'); });
@@ -381,13 +397,13 @@ const SCREENS = {
     const spots = [[6,6,58,.5,2,6],[78,3,46,.6,0,7],[30,14,48,.4,1.5,5],[-6,30,70,.75,0,8],[88,44,62,.7,0,6],[-8,50,58,.55,1,7],[44,64,50,.35,1.5,5],[86,70,56,.6,1,6],[12,80,50,.45,2,7],[60,86,46,.5,1,8],[40,93,44,.3,2,6],[55,2,40,.3,2,5]];
     const feat = [[16,20,25,-4,'fenix'],[64,18,22,3,'espectro'],[6,60,24,-3,'grifo'],[64,58,25,3,'lich']];
     return `<div class="title-scr" data-act="start">
-      <div class="ver">Ver. 0.1.0<br>ID de Suporte: PROTÓTIPO</div>
+      <div class="ver">Ver. 0.1.0<br>ID de Suporte: ${supportId()}</div>
       ${spots.map(([l,t,w,o,b,d]) => `<div class="fc" style="left:${l}%;top:${t}%;--w:${w}px;--o:${o};--b:${b}px;--d:${d}s">${cardHTML(rnd(CARDS))}</div>`).join('')}
       ${feat.map(([l,t,w,r,id]) => `<div class="feat" style="left:${l}%;top:${t}%;--w:${w}%;--r:${r}deg">${cardHTML(CARD[id], 'foil')}</div>`).join('')}
       ${logoHTML()}
       <div class="tap">Toque para iniciar</div>
-      <div class="acc-tag">${accountLine()}</div>
-      <div class="copy">© Seu Estúdio · Protótipo</div>
+      ${typeof ONLINE !== 'undefined' && ONLINE.user ? `<div class="acc-tag">${esc(accEmail())}</div>` : ''}
+      <div class="copy">© Jabuticaba</div>
     </div>`;
   }},
 
@@ -454,22 +470,26 @@ const SCREENS = {
     const scr = $('.open-scr', el), ow = $('.ow', el), hit = $('.cut-hit', el), prog = $('.cut-prog', el), hand = $('.cut-hand', el);
     let active = false, maxp = 0, done = false;
     const pos = e => { const r = $('.cut-line', el).getBoundingClientRect(); return (e.clientX - r.left) / r.width; };
-    hit.addEventListener('pointerdown', e => { if (done) return; if (pos(e) > .3) { toast('Comece pela esquerda da linha'); return; } active = true; hand.style.display = 'none'; hit.setPointerCapture(e.pointerId); });
+    hit.addEventListener('pointerdown', e => { if (done) return; if (pos(e) > .3) { toast('Comece pela esquerda da linha'); return; }
+      if (online() && S.stamina <= 0 && S.gold < 12) { toast('Sem energia de pacote e sem 12 moedas de ouro'); return; } active = true; hand.style.display = 'none'; hit.setPointerCapture(e.pointerId); });
     hit.addEventListener('pointermove', e => {
       if (!active || done) return;
       maxp = Math.max(maxp, Math.min(1, pos(e))); prog.style.width = (maxp * 100) + '%'; scr.style.setProperty('--p', maxp);
       if (maxp > .94) {
         done = true; active = false;
-        const pk = PACKS[p.i]; const msg = consumePack();
-        const ids = rollPack(pk.id); const seen = new Set(); const news = ids.map(id => { const n = !owned(id) && !seen.has(id); seen.add(id); return n; });
-        ids.forEach(addCard); S.stats.packs++; save(); toast(msg);
+        const pk = PACKS[p.i], before = { ...S.collection };
+        // com conta, quem sorteia é o servidor; sem conta, o próprio jogo
+        const job = online() ? econ('open_pack', { p_pack: pk.id }).then(r => ({ ids: (r.ids || []).filter(id => CARD[id]), msg: r.msg }))
+          : Promise.resolve((() => { const msg = consumePack(), ids = rollPack(pk.id); ids.forEach(addCard); S.stats.packs++; return { ids, msg }; })());
+        const newsOf = ids => { const seen = new Set(); return ids.map(id => { const n = !before[id] && !seen.has(id); seen.add(id); return n; }); };
         // efeito de luz: fenda brilha, feixe sobe da abertura, raios giram, faíscas voam e a tela clareia
         $('.ow-sparks', el).innerHTML = Array.from({ length: 26 }, () => {
           const a = Math.random() * Math.PI * 2, d = 60 + Math.random() * 170;
           return `<i style="--x:${(Math.cos(a) * d).toFixed(0)}px;--y:${(Math.sin(a) * d * .8 - 40).toFixed(0)}px;--s:${(3 + Math.random() * 6).toFixed(1)}px;--d:${(Math.random() * .25).toFixed(2)}s"></i>`; }).join('');
         ow.classList.add('cut');
         scr.classList.add('cut'); setTimeout(() => scr.classList.add('flash'), 1150);
-        setTimeout(() => startReveal(el, p.i, ids, news), 1450);
+        setTimeout(() => job.then(({ ids, msg }) => { save(); toast(msg); startReveal(el, p.i, ids, newsOf(ids)); })
+          .catch(err => { toast(econErr(err)); go('packs', { i: p.i }); }), 1450);
       }
     });
     const up = () => { if (!done) { active = false; maxp = 0; prog.style.width = '0'; scr.style.setProperty('--p', 0); hand.style.display = ''; } };
@@ -644,7 +664,7 @@ const ACT = {
   go: d => go(d.to, { i: d.i, tab: d.tab }),
   back: () => go('home'),
   closeModal,
-  start: () => go('home'),
+  start: () => go(typeof ONLINE !== 'undefined' && ONLINE.user ? 'home' : 'login'), // só joga quem entrou na conta
   soon: () => toast('Disponível em uma versão futura do protótipo'),
   news: showNews,
   rules: showRules,
@@ -658,8 +678,22 @@ const ACT = {
       <table class="rates"><tr><td><b>Cartas 1–3</b></td><td>◆ 100%</td></tr><tr><td><b>Carta 4</b></td><td>◆ 70% · ◆◆ 22% · ◆◆◆ 8%</td></tr><tr><td><b>Carta 5</b></td><td>◆◆ 55% · ◆◆◆ 31% · ◆◆◆◆ 14%</td></tr></table>
       <div class="mod-foot"><button class="btn-next" data-act="closeModal" style="min-width:140px">OK</button></div></div>`);
   },
-  claim: d => { const m = MISSIONS.find(x => x.id === d.id); const r = claimMission(m); save(); toast(r); rerender(); },
-  claimAll: () => { const r = MISSIONS.filter(missionReady).map(claimMission); save(); toast(`${r.length} missão(ões) completada(s)!`); rerender(); },
+  claim: async d => {
+    const m = MISSIONS.find(x => x.id === d.id);
+    if (online()) {
+      try { const r = await econ('claim_mission', { p_id: m.id }); toast(r.gold ? `+${r.gold} moedas de ouro` : `+${r.exp} EXP`); } catch (e) { toast(econErr(e)); }
+      rerender(); return;
+    }
+    const r = claimMission(m); save(); toast(r); rerender();
+  },
+  claimAll: async () => {
+    const list = MISSIONS.filter(missionReady);
+    if (online()) {
+      let n = 0; for (const m of list) { try { await econ('claim_mission', { p_id: m.id }); n++; } catch (e) {} }
+      toast(`${n} missão(ões) completada(s)!`); rerender(); return;
+    }
+    const r = list.map(claimMission); save(); toast(`${r.length} missão(ões) completada(s)!`); rerender();
+  },
   colAll: () => go('collection', { ...currentParams, all: !currentParams.all }),
   colView: d => go('collection', { view: d.v }),
   colClear: () => { const i = $('#colq'); i.value = ''; i.dispatchEvent(new Event('input')); i.focus(); },
@@ -708,7 +742,11 @@ const ACT = {
     curDeck().ids = out; S.deck = d.t; save(); closeModal(); deckRefresh(); toast(`Baralho montado: ${out.length} cartas`);
   },
   deckClear: () => { curDeck().ids = []; save(); closeModal(); deckRefresh(); },
-  gift: () => { if (S.giftDay === today()) { toast('Presente diário já resgatado hoje'); return; } S.giftDay = today(); S.gold += 6; save(); toast('+6 moedas de ouro!'); rerender(); },
+  gift: async () => {
+    if (S.giftDay === today()) { toast('Presente diário já resgatado hoje'); return; }
+    if (online()) { try { await econ('claim_gift'); toast('+6 moedas de ouro!'); } catch (e) { toast(econErr(e)); } rerender(); return; }
+    S.giftDay = today(); S.gold += 6; save(); toast('+6 moedas de ouro!'); rerender();
+  },
   profile: () => profileModal(),
   avPick: d => { S.avatar = +d.i; save(); rerender(); profileModal(); },
   saveName: () => { const v = $('#pname').value.trim(); if (v) { S.name = v; save(); } closeModal(); rerender(); },

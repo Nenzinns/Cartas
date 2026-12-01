@@ -812,3 +812,13 @@ select.fi{padding:8px 6px}
 .acc-note.small{font-size:11.5px;color:#9aa5b5}
 .acc-msg{background:#fff4e5;color:#b45309;border-radius:12px;padding:8px 12px;font-size:13px;font-weight:700;text-align:center}
 .acc-tag{position:absolute;left:0;right:0;bottom:44px;text-align:center;font-size:12px;font-weight:700;color:#7d889a;pointer-events:none}
+
+/* tela de entrar / criar conta */
+.login-scr{min-height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px;padding:30px 18px 50px;position:relative;background:radial-gradient(ellipse at 50% 30%,#fff 0,#e7eef8 70%)}
+.login-scr .logo{position:relative;top:auto;left:auto;transform:scale(.78);margin:-10px 0 -18px}
+.login-box{width:100%;max-width:360px;background:#f8fafc;border-radius:24px;padding:20px;box-shadow:var(--shadow)}
+.login-box h3{margin:0 0 6px;text-align:center;font-size:22px;font-weight:900}
+.login-box .inp{display:block}
+.login-btns{display:flex;flex-direction:column;gap:10px;margin-top:14px;align-items:stretch}
+.login-btns .btn-next,.login-btns .pill{width:100%;justify-content:center;margin:0}
+.login-scr .copy{position:absolute;bottom:16px}
