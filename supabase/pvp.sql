@@ -21,6 +21,8 @@ create table if not exists public.matches (
   p1_deck    jsonb not null,
   p2_deck    jsonb,
   winner     text check (winner in ('me', 'op')),
+  turn_started timestamptz,                         -- quando o turno atual (ou a preparação) começou: relógio do turno
+  waiting_for  text[] not null default '{me,op}',   -- quem precisa agir agora (para o aviso de "sua vez")
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
@@ -90,7 +92,8 @@ begin
   if not found then raise exception 'codigo_nao_encontrado'; end if;
   if m.p1 = uid then raise exception 'propria_partida'; end if;
   if m.status <> 'waiting' then raise exception 'partida_indisponivel'; end if;
-  update public.matches set p2 = uid, p2_name = left(coalesce(p_name, ''), 20), p2_deck = p_deck, status = 'playing', updated_at = now()
+  update public.matches set p2 = uid, p2_name = left(coalesce(p_name, ''), 20), p2_deck = p_deck, status = 'playing', updated_at = now(),
+    turn_started = now(), waiting_for = '{me,op}'   -- a preparação também tem relógio
   where id = m.id;
   return jsonb_build_object('id', m.id);
 end $$;

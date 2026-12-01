@@ -6,7 +6,7 @@
      as do adversário chegam pelo tempo real e são animadas na ordem.
    - Lados no motor: quem cria a partida = 'me', quem entra = 'op'. Na tela, cada um se vê embaixo.
    ========================================================= */
-const PVP = { id: null, side: null, next: 0, buf: {}, chan: null, waitChan: null, sendQ: Promise.resolve(), gapT: null };
+const PVP = { id: null, side: null, next: 0, buf: {}, chan: null, waitChan: null, sendQ: Promise.resolve(), gapT: null, tick: null, claimAt: 0 };
 
 function pvpErr(e) {
   const m = String((e && (e.message || e.code)) || e || '');
@@ -54,10 +54,12 @@ async function pvpEnter(id) {
     pvpStop();
     Object.assign(PVP, { id, side: row.p1 === myUid() ? 'me' : 'op', next: moves.length, buf: {}, sendQ: Promise.resolve() });
     const g = pvpBuild(row, moves);
-    openBattle({ g, lk: PVP.side, opp: { id: 'pvp', name: (PVP.side === 'me' ? row.p2_name : row.p1_name) || 'Adversário' }, pvp: { id } });
+    openBattle({ g, lk: PVP.side, opp: { id: 'pvp', name: (PVP.side === 'me' ? row.p2_name : row.p1_name) || 'Adversário' }, pvp: { id },
+      turnT0: row.turn_started ? Date.parse(row.turn_started) : Date.now() });
     go('battleScr');
     if (g.phase === 'over') { finish(g.winner); return; }
     pvpListen(id);
+    pvpClock();
   } catch (e) { toast(pvpErr(e)); }
 }
 // tempo real: novas jogadas e mudanças na partida
@@ -69,15 +71,36 @@ function pvpListen(id) {
 function pvpStop() {
   if (PVP.chan) { try { SB.removeChannel(PVP.chan); } catch (e) {} PVP.chan = null; }
   if (PVP.waitChan) { try { SB.removeChannel(PVP.waitChan); } catch (e) {} PVP.waitChan = null; }
-  clearTimeout(PVP.gapT); clearInterval(PVP.poll);
+  clearTimeout(PVP.gapT); clearInterval(PVP.poll); clearInterval(PVP.tick);
 }
-// jogadas chegam numeradas; aplica em ordem (as deste aparelho já foram aplicadas quando foram feitas)
+// relógio: atualiza a contagem e, quando o tempo acaba, avisa o servidor (que confere a hora de verdade)
+function pvpClock() {
+  clearInterval(PVP.tick);
+  PVP.tick = setInterval(() => {
+    if (current !== 'battleScr' || !B.st || !isPvp()) { clearInterval(PVP.tick); return; }
+    const el = $('#btclock'); if (el) el.innerHTML = clockHTML();
+    if (turnLeft() <= 0 && Date.now() - PVP.claimAt > 5000) pvpClaimTimeout();
+  }, 500);
+}
+async function pvpClaimTimeout() {
+  PVP.claimAt = Date.now();
+  const st = B.st;
+  try {
+    const { data, error } = await withTimeout(SB.functions.invoke('pvp-move', { body: { match_id: PVP.id, timeout: true } }), 12000);
+    if (!error) return data;   // as jogadas de "tempo esgotado" chegam pelo tempo real
+    let body = null; try { body = error.context && typeof error.context.json === 'function' ? await error.context.json() : null; } catch (e) {}
+    // ainda não deu o tempo no relógio do servidor: acerta o relógio daqui
+    if (body && body.error === 'cedo' && B.st === st) st.turnT0 = Date.now() - ((RULES.turnSeconds || 60) - (body.wait || 1)) * 1000;
+  } catch (e) {}
+}
+// jogadas chegam numeradas; aplica em ordem (as deste aparelho já foram aplicadas quando foram feitas;
+// "tempo esgotado" vem sempre do servidor, mesmo quando foi este aparelho que avisou)
 function pvpOnMove(r) {
   if (!r || r.n < PVP.next || !B.st || !isPvp() || B.st.pvp.id !== r.match_id) return;
   PVP.buf[r.n] = r;
   while (PVP.buf[PVP.next]) {
     const m = PVP.buf[PVP.next]; delete PVP.buf[PVP.next]; PVP.next++;
-    if (m.by !== myUid()) remoteMove(m.move);
+    if (m.by !== myUid() || m.move.a === 'timeout') remoteMove(m.move);
   }
   clearTimeout(PVP.gapT);
   if (Object.keys(PVP.buf).length) PVP.gapT = setTimeout(pvpCatchUp, 1500);   // faltou alguma: busca no servidor
@@ -124,6 +147,7 @@ async function pvpResync() {
     const { row, moves } = await pvpLoad(PVP.id);
     if (B.st !== st) return;
     st.g = pvpBuild(row, moves); PVP.next = moves.length; PVP.buf = {};
+    if (row.turn_started) st.turnT0 = Date.parse(row.turn_started);
     st.busy = false; st.sel = null; st.ghosts = {}; st.q = Promise.resolve();
     renderBattle(); toast('Partida sincronizada de novo.');
     if (st.g.phase === 'over') finish(st.g.winner);
@@ -141,8 +165,9 @@ function pvpListHTML(list) {
   if (!list.length) return '<p class="empty-msg">Nenhuma partida em andamento.</p>';
   return list.map(m => {
     const mine = m.p1 === myUid(), other = mine ? m.p2_name : m.p1_name;
-    const sub = m.status === 'waiting' ? `Esperando adversário · código <b>${esc(m.code)}</b>` : `Contra ${esc(other || 'Adversário')} · em andamento`;
-    return `<div class="li" data-act="pvpOpen" data-id="${m.id}">${icon(m.status === 'waiting' ? 'people' : 'sword')}<div class="grow"><b>${m.status === 'waiting' ? 'Sua partida' : 'Continuar partida'}</b><small>${sub}</small></div>${icon('chev')}</div>`;
+    const myTurn = m.status === 'playing' && (m.waiting_for || []).includes(mine ? 'me' : 'op');
+    const sub = m.status === 'waiting' ? `Esperando adversário · código <b>${esc(m.code)}</b>` : `Contra ${esc(other || 'Adversário')} · ${myTurn ? '<b class="pvp-yours">sua vez</b>' : `vez de ${esc(other || 'Adversário')}`}`;
+    return `<div class="li ${myTurn ? 'on' : ''}" data-act="pvpOpen" data-id="${m.id}">${icon(m.status === 'waiting' ? 'people' : 'sword')}<div class="grow"><b>${m.status === 'waiting' ? 'Sua partida' : 'Continuar partida'}</b><small>${sub}</small></div>${icon('chev')}</div>`;
   }).join('');
 }
 Object.assign(SCREENS, {
@@ -161,7 +186,7 @@ Object.assign(SCREENS, {
   }, async bind(el) {
     if (!SB || !ONLINE.user) return;
     try {
-      const { data, error } = await withTimeout(SB.from('matches').select('id, code, status, p1, p2, p1_name, p2_name, updated_at')
+      const { data, error } = await withTimeout(SB.from('matches').select('id, code, status, p1, p2, p1_name, p2_name, waiting_for, updated_at')
         .in('status', ['waiting', 'playing']).order('updated_at', { ascending: false }).limit(10));
       if (error) throw error;
       const box = $('#pvplist', el); if (box) box.innerHTML = pvpListHTML(data || []);
@@ -225,3 +250,25 @@ Object.assign(ACT, {
   },
   pvpLeave: () => { closeModal(); pvpStop(); PVP.id = null; go('pvp'); },
 });
+
+/* ---------------- aviso de "sua vez" na tela inicial ---------------- */
+async function pvpMyTurns() {
+  if (typeof SB === 'undefined' || !SB || !ONLINE.user) return 0;
+  try {
+    const { data } = await withTimeout(SB.from('matches').select('p1, p2, waiting_for').eq('status', 'playing'), 8000);
+    return (data || []).filter(m => (m.waiting_for || []).includes(m.p1 === myUid() ? 'me' : 'op')).length;
+  } catch (e) { return 0; }
+}
+{
+  const homeBind = SCREENS.home.bind;
+  SCREENS.home.bind = (el, p) => {
+    if (homeBind) homeBind(el, p);
+    pvpMyTurns().then(n => {
+      if (!n || current !== 'home' || !el.isConnected) return;
+      const b = document.createElement('div');
+      b.className = 'pvp-turn'; b.dataset.act = 'go'; b.dataset.to = 'pvp';
+      b.innerHTML = `${icon('sword')}<span>${n > 1 ? `É a sua vez em ${n} partidas online` : 'É a sua vez numa partida online'}</span>${icon('chev')}`;
+      const home = $('.home', el); if (home) home.prepend(b);
+    });
+  };
+}

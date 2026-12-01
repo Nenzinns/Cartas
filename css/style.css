@@ -847,3 +847,14 @@ select.fi{padding:8px 6px}
 
 .miss-renew{font-size:12px;font-weight:800;color:#7d889a;margin-top:4px}
 .miss-bar .tabs button{padding:9px 2px;font-size:12px;white-space:nowrap}
+
+/* relógio do turno (partidas online) e aviso de "sua vez" */
+.bt-clock{position:absolute;right:10px;top:calc(50% + 22px);z-index:4;display:flex;flex-direction:column;align-items:flex-end;gap:1px;pointer-events:none}
+.bt-clock span{font:900 15px/1 ui-monospace,Consolas,monospace;background:rgba(255,255,255,.92);color:#556073;padding:5px 10px;border-radius:999px;box-shadow:var(--shadow-s)}
+.bt-clock span.mine{color:#1ea4b8}
+.bt-clock span.low{background:#ff5a7a;color:#fff;animation:clockPulse 1s ease-in-out infinite}
+.bt-clock small{font-size:10px;font-weight:800;color:#7d889a;background:rgba(255,255,255,.75);padding:1px 6px;border-radius:999px}
+@keyframes clockPulse{50%{transform:scale(1.08)}}
+.pvp-turn{display:flex;align-items:center;gap:10px;margin:10px 14px 0;padding:10px 14px;border-radius:16px;background:linear-gradient(90deg,#1ea4b8,#4fd0c1);color:#fff;font-weight:800;font-size:14px;cursor:pointer;box-shadow:var(--shadow)}
+.pvp-turn span{flex:1}.pvp-turn .i{width:20px;height:20px}
+.pvp-yours{color:#1fb96b}

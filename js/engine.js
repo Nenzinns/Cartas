@@ -269,9 +269,34 @@ const E = (() => {
   // encerrar o turno: efeitos negativos de quem jogou diminuem; vez do outro
   function endTurn(g, who) {
     if (g.phase !== 'main' || g.cur !== who) return fail('Não é o seu turno');
-    g[who].field.forEach(x => { if (x) for (const k in x.st) if (STATUS[k].neg && --x.st[k] <= 0) delete x.st[k]; });
-    return ok(beginTurn(g, other(who)));
+    if (g.strikes) g.strikes[who] = 0;   // encerrou o turno a tempo: zera os tempos esgotados seguidos
+    return ok(passTurn(g, who));
   }
+  // passa a vez: efeitos negativos de quem jogou diminuem; começa o turno do outro
+  function passTurn(g, who) {
+    g[who].field.forEach(x => { if (x) for (const k in x.st) if (STATUS[k].neg && --x.st[k] <= 0) delete x.st[k]; });
+    return beginTurn(g, other(who));
+  }
+  // tempo esgotado (partidas online; o servidor confere o relógio antes de aceitar).
+  // No turno: passa a vez; quem deixar o tempo acabar RULES.strikesToLose vezes seguidas perde.
+  // Na preparação: coloca os personagens da mão e fica pronto (sem nenhum personagem, perde).
+  function timeout(g, who) {
+    if (g.phase === 'setup') {
+      if (g.ready && g.ready[who]) return fail('Já está pronto');
+      const s = g[who];
+      for (let i = s.hand.length - 1; i >= 0; i--) if (isChar(s.hand[i]) && s.field.includes(null)) place(g, who, i, s.field.indexOf(null));
+      if (!occupied(s).length) { g.phase = 'over'; g.winner = other(who); return ok([{ t: 'timeout', who }, { t: 'over', winner: g.winner, abandoned: who }]); }
+      const r = ready(g, who);
+      return ok([{ t: 'timeout', who }, ...r.events]);
+    }
+    if (g.phase !== 'main' || g.cur !== who) return fail('Não é o turno dele');
+    g.strikes = g.strikes || { me: 0, op: 0 };
+    const n = ++g.strikes[who], max = RULES.strikesToLose || 3;
+    if (n >= max) { g.phase = 'over'; g.winner = other(who); return ok([{ t: 'timeout', who, n, max }, { t: 'over', winner: g.winner, abandoned: who }]); }
+    return ok([{ t: 'timeout', who, n, max }, ...passTurn(g, who)]);
+  }
+  // quem precisa agir agora (para o relógio e o aviso de "sua vez")
+  const waitingFor = g => (g.phase === 'setup' ? ['me', 'op'].filter(w => !(g.ready && g.ready[w])) : g.phase === 'main' ? [g.cur] : []);
   // desistir
   function concede(g, who) {
     if (g.phase === 'over') return fail('A partida acabou');
@@ -283,7 +308,7 @@ const E = (() => {
     setCards, card: C, rand, shuffle, newSeed,
     other, side, occupied, frontRow, hpLeft, paFor, actsOf, actsLeft, hasSt, negOf, isChar, atkOf, aimSide,
     clickTargets, hitsFor, calcDmg, previewDmg, whyNot, canAttack, canAnyAttack, itemTargets, itemOk, canPlay,
-    create, place, unplace, ready, start, useItem, attack, endTurn, concede,
+    create, place, unplace, ready, start, useItem, attack, endTurn, timeout, concede, waitingFor,
   };
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = E;

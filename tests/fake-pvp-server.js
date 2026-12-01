@@ -19,7 +19,7 @@ window.__fake = (uid, name) => {
     if (fn === 'pvp_join') {
       const m = Object.values(d.matches).find(x => x.code === a.p_code);
       if (!m) return err('codigo_nao_encontrado'); if (m.p1 === uid) return err('propria_partida'); if (m.status !== 'waiting') return err('partida_indisponivel');
-      Object.assign(m, { p2: uid, p2_name: a.p_name, p2_deck: a.p_deck, status: 'playing', updated_at: Date.now() }); put(d);
+      Object.assign(m, { p2: uid, p2_name: a.p_name, p2_deck: a.p_deck, status: 'playing', updated_at: Date.now(), turn_started: new Date().toISOString(), waiting_for: ['me', 'op'] }); put(d);
       emit({ table: 'matches', event: 'UPDATE', row: m }); return { data: { id: m.id }, error: null };
     }
     if (fn === 'pvp_move') {
@@ -61,11 +61,33 @@ window.__fake = (uid, name) => {
     return ch;
   };
   const removeChannel = ch => { (ch._subs || []).forEach(s => { const i = listeners.indexOf(s); if (i >= 0) listeners.splice(i, 1); }); };
-  // função pvp-move: aqui só repassa (a conferência de verdade é testada em tests/function-test.mjs)
+  // função pvp-move: imita a do servidor (refaz a partida com o motor desta página, confere a jogada e o relógio)
+  const fnErr = (error, status, extra) => ({ data: null, error: Object.assign(new Error(error), { context: { status, json: async () => ({ error, ...extra }) } }) });
   const functions = { invoke: async (name, { body }) => {
-    const r = await rpc('pvp_move', { p_id: body.match_id, p_move: body.move });
-    if (!r.error) return { data: r.data, error: null };
-    return { data: null, error: Object.assign(new Error(r.error.message), { context: { status: 409, json: async () => ({ error: r.error.message }) } }) };
+    const d = db(), m = d.matches[body.match_id];
+    if (!m || ![m.p1, m.p2].includes(uid)) return fnErr('sem_partida', 403);
+    if (m.status !== 'playing') return fnErr('partida_encerrada', 409);
+    const side = uid === m.p1 ? 'me' : 'op';
+    const g = E.create({ seed: m.seed, me: { name: m.p1_name, ids: m.p1_deck }, op: { name: m.p2_name, ids: m.p2_deck } });
+    d.moves[m.id].forEach(r => E[r.move.a](g, r.move.who, ...(r.move.args || [])));
+    const toSave = []; let turnChanged = false;
+    if (body.timeout) {
+      const limit = (RULES.turnSeconds || 60) * 1000, since = Date.now() - Date.parse(m.turn_started);
+      if (since < limit) return fnErr('cedo', 409, { wait: Math.ceil((limit - since) / 1000) });
+      for (const w of E.waitingFor(g)) { const r = E.timeout(g, w); if (!r.ok) continue; toSave.push({ who: w, a: 'timeout', args: [] });
+        if (r.events.some(e => e.t === 'turn' || e.t === 'first')) turnChanged = true; if (g.phase !== 'setup') break; }
+      if (!toSave.length) return fnErr('cedo', 409, { wait: 1 });
+    } else {
+      if (body.move.who !== side) return fnErr('lado_errado', 403);
+      const r = E[body.move.a](g, side, ...(body.move.args || []));
+      if (!r.ok) return fnErr('jogada_invalida', 422, { why: r.why });
+      toSave.push({ who: side, a: body.move.a, args: body.move.args || [] }); turnChanged = r.events.some(e => e.t === 'turn' || e.t === 'first');
+    }
+    const rows = toSave.map(mv => { const row = { match_id: m.id, n: d.moves[m.id].length, by: uid, move: mv }; d.moves[m.id].push(row); return row; });
+    m.waiting_for = E.waitingFor(g); if (turnChanged) m.turn_started = new Date().toISOString();
+    if (g.phase === 'over') { m.status = 'over'; m.winner = g.winner; }
+    put(d); rows.forEach(row => emit({ table: 'match_moves', event: 'INSERT', row })); emit({ table: 'matches', event: 'UPDATE', row: m });
+    return { data: { ok: true }, error: null };
   } };
   SB.rpc = rpc; SB.from = from; SB.channel = channel; SB.removeChannel = removeChannel;
   Object.defineProperty(SB, 'functions', { value: functions, configurable: true });

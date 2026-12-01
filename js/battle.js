@@ -26,8 +26,8 @@ function startBattle(opp) {
   go('battleScr');
 }
 // abre a tela com um estado do motor (contra a IA ou numa partida online)
-function openBattle({ g, lk, opp, pvp = null }) {
-  B.st = { g, lk, opp, pvp, sel: null, fx: {}, pops: null, ghosts: {}, banner: g.phase === 'setup' ? 'Coloque seus personagens nos espaços' : null,
+function openBattle({ g, lk, opp, pvp = null, turnT0 = Date.now() }) {
+  B.st = { g, lk, opp, pvp, turnT0, sel: null, fx: {}, pops: null, ghosts: {}, banner: g.phase === 'setup' ? 'Coloque seus personagens nos espaços' : null,
     bannerPersist: g.phase === 'setup', busy: false, auto: false, ended: false, q: Promise.resolve() };
 }
 // "Pronto" na preparação. Contra a IA, ela fica pronta junto.
@@ -72,8 +72,12 @@ async function play(events) {
     switch (e.t) {
       case 'place': st.fx = { [e.uid]: 'evo' }; renderBattle(); break;
       case 'ready': if (mine && isPvp()) { st.banner = `Esperando ${oppName()} ficar pronto…`; st.bannerPersist = true; } renderBattle(); break;
-      case 'first': st.bannerPersist = false; showBanner(mine ? 'Você joga primeiro.' : `${oppName()} joga primeiro.`, 1700); renderBattle(); await sleep(1800); break;
-      case 'turn': st.sel = null; showBanner(mine ? 'Seu turno' : (isPvp() ? `Vez de ${oppName()}` : 'Turno do oponente'), 1100); renderBattle(); break;
+      case 'first': st.turnT0 = Date.now(); st.bannerPersist = false; showBanner(mine ? 'Você joga primeiro.' : `${oppName()} joga primeiro.`, 1700); renderBattle(); await sleep(1800); break;
+      case 'timeout':
+        if (G().phase === 'setup' || e.n == null) showBanner(mine ? 'O tempo da preparação acabou: seus personagens foram colocados.' : `O tempo de ${oppName()} na preparação acabou.`, 1800);
+        else showBanner(mine ? `Seu tempo acabou! (${e.n} de ${e.max})` : `O tempo de ${oppName()} acabou (${e.n} de ${e.max})`, 1800);
+        st.sel = null; closeModal(); renderBattle(); await sleep(1200); break;
+      case 'turn': st.turnT0 = Date.now(); st.sel = null; showBanner(mine ? 'Seu turno' : (isPvp() ? `Vez de ${oppName()}` : 'Turno do oponente'), 1100); renderBattle(); break;
       case 'ticks': st.pops = e.pops; renderBattle(); await sleep(1000); st.pops = null; break;
       case 'item': showBanner(`${mine ? 'Você usou' : `${oppName()} usou`} ${e.name}`); st.pops = Object.keys(e.pops).length ? e.pops : null; renderBattle();
         if (st.pops) { await sleep(900); st.pops = null; } break;
@@ -86,7 +90,10 @@ async function play(events) {
         showBanner(e.names.length > 1 ? `${e.names.length} personagens nocauteados!` : `${e.names[0]} foi nocauteado!`, 1300);
         renderBattle(); await sleep(1100); break;
       case 'empty': showBanner(`${e.side === myK() ? 'Você ficou' : `${oppName()} ficou`} sem cartas na mesa!`, 1500); renderBattle(); await sleep(1200); break;
-      case 'over': if (e.conceded && e.conceded !== myK()) { showBanner(`${oppName()} desistiu.`, 1500); renderBattle(); await sleep(1300); } finish(e.winner); return;
+      case 'over':
+        if (e.conceded && e.conceded !== myK()) { showBanner(`${oppName()} desistiu.`, 1500); renderBattle(); await sleep(1300); }
+        if (e.abandoned) { showBanner(e.abandoned === myK() ? `Você deixou o tempo acabar ${RULES.strikesToLose} vezes seguidas.` : `${oppName()} deixou o tempo acabar ${RULES.strikesToLose} vezes seguidas.`, 1800); renderBattle(); await sleep(1600); }
+        finish(e.winner); return;
     }
   }
 }
@@ -352,6 +359,16 @@ function battleMenu() {
     </div></div>`);
 }
 
+/* ---------------- relógio do turno (partidas online) ----------------
+   Cada turno (e a preparação) tem RULES.turnSeconds. O relógio aqui é só para mostrar; quem confere é o servidor. */
+const turnLeft = () => Math.max(0, Math.ceil(((RULES.turnSeconds || 60) * 1000 - (Date.now() - (B.st.turnT0 || Date.now()))) / 1000));
+function clockHTML() {
+  const g = G(), s = turnLeft(), mine = g.phase === 'setup' ? !(g.ready && g.ready[myK()]) : g.cur === myK();
+  const who = g.phase === 'setup' ? (mine ? 'Preparação' : `Esperando ${oppName()}`) : mine ? 'Seu tempo' : `Tempo de ${oppName()}`;
+  const st = g.strikes && g.strikes[g.cur], warn = g.phase === 'main' && st ? ` · ${st}/${RULES.strikesToLose}` : '';
+  return `<span class="${s <= 10 ? 'low' : ''} ${mine ? 'mine' : ''}">⏱ ${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}</span><small>${esc(who)}${warn}</small>`;
+}
+
 /* ---------------- render ---------------- */
 function slotHTML(view, pos, tg) {
   const st = B.st, g = st.g, k = eng(view), inst = g[k].field[pos] || (st.ghosts[k] || {})[pos];
@@ -408,5 +425,6 @@ function renderBattle() {
       return `<div class="hc ${playable ? 'playable' : ''} ${picked ? 'picked' : ''}" data-b="hand" data-i="${i}" style="--r:${off * 3}deg;--y:${Math.abs(off) * 3}px">${cardHTML(C(h))}</div>`; }).join('')}</div>
     <div class="bt-mybar"><span>${esc(S.name)}</span>${paBar(me, g.cur === myK())}</div>
     ${g.cur && g.phase === 'main' ? `<div class="turnflag ${g.cur === myK() ? 'me' : 'op'}">${g.cur === myK() ? 'Seu turno' : (isPvp() ? esc(op.name || 'Adversário') : 'Oponente')}</div>` : ''}
+    ${isPvp() && (g.phase === 'main' || g.phase === 'setup') ? `<div class="bt-clock" id="btclock">${clockHTML()}</div>` : ''}
     ${st.banner ? `<div class="bt-banner ${st.bannerPersist ? 'persist' : ''}">${esc(st.banner)}${st.sel ? '<button data-b="cancel">✕</button>' : ''}</div>` : ''}`;
 }

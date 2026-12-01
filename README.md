@@ -125,7 +125,12 @@ refeita pelas jogadas do servidor). Lados no motor: quem cria = `me`, quem entra
 
 Testes: `node tests/engine-test.js` (motor), `node supabase/build-function.js && node tests/function-test.mjs`
 (a função do servidor com um banco simulado, incluindo jogadas trapaceadas) e `tests/fake-pvp-server.js`
-(simula o servidor e o tempo real para testar com duas abas). Ainda não há limite de tempo por turno.
+(simula o servidor e o tempo real para testar com duas abas).
+8. `supabase/pvp-timer.sql` (antes de publicar a função de novo) — **tempo por turno**: cada turno, e a preparação,
+   tem 1 minuto (`RULES.turnSeconds`). Quando o tempo acaba, qualquer um dos dois aparelhos avisa a função, que confere
+   o relógio e registra "tempo esgotado" (jogada `timeout` do motor): passa a vez; na preparação, coloca os personagens
+   e fica pronto. Quem deixar o tempo acabar 3 vezes seguidas (`RULES.strikesToLose`) perde; encerrar o turno a tempo
+   zera a contagem. A partida guarda quem precisa jogar (`waiting_for`), e a tela inicial avisa "É a sua vez".
 As regras das cartas ficam em `js/cards-core.js` (sem navegador, roda também no servidor); `js/custom.js` guarda as
 cartas do Editor no navegador.
 

@@ -1,8 +1,10 @@
 /* ---------------- servidor: conferir e registrar uma jogada de partida online ----------------
-   Recebe { match_id, move: { who, a, args } } de um jogador logado.
+   Recebe de um jogador logado:
+   - { match_id, move: { who, a, args } }: uma jogada dele; ou
+   - { match_id, timeout: true }: "o tempo acabou" (qualquer um dos dois pode avisar; o servidor confere o relógio).
    Refaz a partida inteira com o mesmo motor do jogo (mesma semente e jogadas já registradas),
-   confere se a nova jogada é válida para esse jogador e só então grava. Quando a partida acaba,
-   marca o vencedor e dá a EXP dos dois (moedas de ouro ficam só para as missões). */
+   confere se a jogada é válida e só então grava. Guarda também quem precisa agir agora e quando o turno
+   começou (relógio de RULES.turnSeconds). Quando a partida acaba, marca o vencedor e dá a EXP dos dois. */
 const MOVES_OK = ['place', 'unplace', 'ready', 'useItem', 'attack', 'endTurn', 'concede'];
 const CORS = {
   'Access-Control-Allow-Origin': '*',
@@ -25,15 +27,15 @@ async function handle(req) {
 
   let body;
   try { body = await req.json(); } catch (e) { return reply({ error: 'jogada_invalida' }, 400); }
-  const { match_id, move } = body || {};
-  if (!match_id || !move || !MOVES_OK.includes(move.a) || !Array.isArray(move.args || []) || JSON.stringify(move).length > 2000)
+  const { match_id, move, timeout } = body || {};
+  if (!match_id || (!timeout && (!move || !MOVES_OK.includes(move.a) || !Array.isArray(move.args || []) || JSON.stringify(move).length > 2000)))
     return reply({ error: 'jogada_invalida', why: 'Jogada desconhecida' }, 400);
 
   const { data: m } = await admin.from('matches').select('*').eq('id', match_id).maybeSingle();
   if (!m || (uid !== m.p1 && uid !== m.p2)) return reply({ error: 'sem_partida' }, 403);
   if (m.status !== 'playing') return reply({ error: 'partida_encerrada' }, 409);
   const side = uid === m.p1 ? 'me' : 'op';
-  if (move.who !== side) return reply({ error: 'lado_errado' }, 403);
+  if (!timeout && move.who !== side) return reply({ error: 'lado_errado' }, 403);
 
   // cartas: as de teste + as publicadas que estão nos baralhos desta partida
   CARD = { ...BASE_CARDS };
@@ -52,24 +54,44 @@ async function handle(req) {
     if (!x.ok) return reply({ error: 'historico_invalido', n: r.n }, 500);
   }
 
-  // confere a jogada nova
-  const args = move.args || [];
-  const res = E[move.a](g, side, ...args);
-  if (!res.ok) return reply({ error: 'jogada_invalida', why: res.why }, 422);
+  // jogadas a gravar: a do jogador, ou "tempo esgotado" de quem estava devendo
+  const toSave = [];
+  let turnChanged = false;
+  if (timeout) {
+    const limit = (RULES.turnSeconds || 60) * 1000, since = Date.now() - new Date(m.turn_started || m.updated_at).getTime();
+    if (since < limit) return reply({ error: 'cedo', wait: Math.ceil((limit - since) / 1000) }, 409);
+    for (const w of E.waitingFor(g)) {
+      const res = E.timeout(g, w);
+      if (!res.ok) continue;
+      toSave.push({ who: w, a: 'timeout', args: [] });
+      if (res.events.some(e => e.t === 'turn' || e.t === 'first')) turnChanged = true;
+      if (g.phase !== 'setup') break;          // no turno, só quem está na vez
+    }
+    if (!toSave.length) return reply({ error: 'cedo', wait: 1 }, 409);
+  } else {
+    const res = E[move.a](g, side, ...(move.args || []));
+    if (!res.ok) return reply({ error: 'jogada_invalida', why: res.why }, 422);
+    toSave.push({ who: side, a: move.a, args: move.args || [] });
+    turnChanged = res.events.some(e => e.t === 'turn' || e.t === 'first');
+  }
 
   // grava (se outra jogada entrou antes, o número já existe e o aparelho tenta de novo)
-  const n = (done || []).length;
-  const { error: insErr } = await admin.from('match_moves').insert({ match_id, n, by: uid, move: { who: side, a: move.a, args } });
-  if (insErr) return reply({ error: 'fora_de_ordem' }, 409);
+  let n = (done || []).length;
+  for (const mv of toSave) {
+    const { error: insErr } = await admin.from('match_moves').insert({ match_id, n, by: uid, move: mv });
+    if (insErr) return reply({ error: 'fora_de_ordem' }, 409);
+    n++;
+  }
 
-  const now = new Date().toISOString();
+  const now = new Date().toISOString(), upd = { updated_at: now, waiting_for: E.waitingFor(g) };
+  if (turnChanged) upd.turn_started = now;       // o relógio recomeça quando o turno muda
   if (g.phase === 'over') {
-    await admin.from('matches').update({ status: 'over', winner: g.winner, updated_at: now }).eq('id', match_id).eq('status', 'playing');
+    await admin.from('matches').update({ ...upd, status: 'over', winner: g.winner }).eq('id', match_id).eq('status', 'playing');
     await admin.rpc('pvp_reward', { p_match: match_id });
   } else {
-    await admin.from('matches').update({ updated_at: now }).eq('id', match_id);
+    await admin.from('matches').update(upd).eq('id', match_id);
   }
-  return reply({ n, over: g.phase === 'over', winner: g.winner });
+  return reply({ n: n - 1, over: g.phase === 'over', winner: g.winner, turn_started: turnChanged ? now : m.turn_started });
 }
 
 Deno.serve(req => handle(req).catch(e => reply({ error: 'servidor', why: String((e && e.message) || e) }, 500)));

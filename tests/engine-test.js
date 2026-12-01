@@ -80,6 +80,21 @@ const lockedOk = (ci < 0 || !E.place(gc, 'me', ci, 2).ok) && !E.unplace(gc, 'me'
 const readyOk = r1a.ok && r1b.ok && r2a.ok && r2b.ok && ga.phase === 'main' && JSON.stringify(ga) === JSON.stringify(gb) && lockedOk;
 console.log(`"Pronto" dos dois em qualquer ordem dá a mesma partida: ${readyOk}`);
 if (!readyOk) process.exit(1);
+// tempo esgotado: passa a vez; 3 seguidos perde; encerrar o turno a tempo zera a contagem
+const gt = mk(); E.ready(gt, 'me'); E.ready(gt, 'op');
+const first = gt.cur, second = E.other(first);
+const t1 = E.timeout(gt, first), wrongSide = E.timeout(gt, first);           // não é mais o turno dele
+E.endTurn(gt, second); E.timeout(gt, first); E.endTurn(gt, second);           // 2 seguidos
+E.endTurn(gt, first);                                                         // jogou a tempo: zera
+E.endTurn(gt, second); E.timeout(gt, first); E.endTurn(gt, second); E.timeout(gt, first); E.endTurn(gt, second);
+const t3 = E.timeout(gt, first);                                              // 3º seguido: perde
+const timeoutOk = t1.ok && gt.cur !== undefined && !wrongSide.ok && t3.ok && gt.phase === 'over' && gt.winner === second
+  && t3.events.some(e => e.t === 'over' && e.abandoned === first);
+// na preparação: coloca os personagens e fica pronto
+const gs = E.create({ seed: 9, me: { ids: buildDeck('fogo') }, op: { ids: buildDeck('agua') } });
+const ts = E.timeout(gs, 'me'), setupOk = ts.ok && gs.ready.me && E.occupied(gs.me).length > 0 && JSON.stringify(E.waitingFor(gs)) === '["op"]';
+console.log(`tempo esgotado (passa a vez, 3 seguidos perde, zera ao jogar, preparação): ${timeoutOk && setupOk}`);
+if (!timeoutOk || !setupOk) process.exit(1);
 console.log(`partidas: ${total} · terminaram: ${ended} · maior duração: ${maxTurns} turnos · falhas: ${fails}`);
 console.log(`sementes diferentes dão partidas diferentes: ${differs} · jogadas inválidas recusadas sem mudar o estado: ${unchanged}`);
 if (fails || !differs || !unchanged || ended < total) process.exit(1);

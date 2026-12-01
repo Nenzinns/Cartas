@@ -75,6 +75,8 @@ const RULES = {
   paBase: 0,        // Pontos de Ação do jogador no início de cada turno…
   paPerCard: 1,     // …mais este tanto por personagem dele em campo (colocar um personagem no turno também dá +1)
   hand: 5,          // cartas na mão inicial
+  turnSeconds: 60,  // partidas online: tempo de cada turno (e da preparação)
+  strikesToLose: 3, // partidas online: quem deixar o tempo acabar tantas vezes seguidas perde
 };
 
 /* Efeitos de status. `t` = turnos. Negativos acabam no fim do turno de quem sofre;

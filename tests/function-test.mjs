@@ -100,8 +100,33 @@ for (let turn = 0; turn < 400; turn++) {
   if (!acted) await send(w, 'endTurn', []);
 }
 const fin = replica();
+
+// ---------- relógio: tempo esgotado ----------
+db.matches.push({ id: 'M2', code: 'XYZ789', status: 'playing', seed: 777, p1: 'U1', p2: 'U2', p1_name: 'Ana', p2_name: 'Beto',
+  p1_deck: buildDeck('agua'), p2_deck: buildDeck('planta'), winner: null, rewarded: false, turn_started: new Date().toISOString(), waiting_for: ['me', 'op'] });
+const m2 = db.matches[1], ago = s => new Date(Date.now() - s * 1000).toISOString();
+const claim = tk => call(tk, { match_id: 'M2', timeout: true });
+const early = await claim('tok-ana');                                            // cedo demais: recusado
+m2.turn_started = ago(61);
+const setupTo = await claim('tok-beto');                                         // preparação: os dois ficam prontos sozinhos
+const moves2 = () => db.match_moves.filter(r => r.match_id === 'M2');
+const rep2 = () => { const g = E.create({ seed: m2.seed, me: { ids: m2.p1_deck }, op: { ids: m2.p2_deck } }); moves2().forEach(r => E[r.move.a](g, r.move.who, ...(r.move.args || []))); return g; };
+let g2 = rep2(); const loser = g2.cur, winner = E.other(loser), tokOf = { me: 'tok-ana', op: 'tok-beto' };
+const clockOk = [early.status === 409 && early.body.error === 'cedo', setupTo.status === 200 && g2.phase === 'main'];
+for (let k = 1; k <= 3; k++) {
+  m2.turn_started = ago(61);
+  const r = await claim(tokOf[winner]);                                            // o adversário avisa que o tempo de quem joga acabou
+  clockOk.push(r.status === 200);
+  const again = await claim(tokOf[winner]);                                        // logo depois: o turno recomeçou, é cedo
+  clockOk.push(k === 3 ? again.status === 409 : again.status === 409 && again.body.error === 'cedo');
+  g2 = rep2();
+  if (k < 3) { clockOk.push(g2.cur === winner && g2.strikes[loser] === k); await send2(winner); }
+}
+async function send2(w) { const r = await call(tokOf[w], { match_id: 'M2', move: { who: w, a: 'endTurn', args: [] } }); clockOk.push(r.status === 200); }
+console.log(`relógio: ${clockOk.every(Boolean) ? 'ok' : JSON.stringify(clockOk)} · partida 2: ${m2.status}, vencedor ${m2.winner} (esperado ${winner}) · quem precisa jogar agora: ${JSON.stringify(m2.waiting_for)}`);
+if (!clockOk.every(Boolean) || m2.status !== 'over' || m2.winner !== winner) { console.log('relógio errado'); process.exit(1); }
 console.log(`jogadas aceitas: ${ok} · trapaças recusadas: ${rejectedCheats} · partida: ${m.status}, vencedor ${m.winner} (réplica: ${fin.winner}) · EXP dada: ${db.rewards}x`);
 await send('me', 'endTurn', [], 409);                                                         // jogar depois do fim
 if (problems.length) { console.log('PROBLEMAS:\n' + problems.slice(0, 10).join('\n')); process.exit(1); }
-if (m.status !== 'over' || m.winner !== fin.winner || db.rewards !== 1) { console.log('fim da partida errado'); process.exit(1); }
+if (m.status !== 'over' || m.winner !== fin.winner || db.rewards !== 2) { console.log('fim da partida errado'); process.exit(1); }
 console.log('OK');
