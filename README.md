@@ -1,4 +1,6 @@
-# Arcanum — protótipo de jogo de cartas
+# TCG Novos Mundos — protótipo de jogo de cartas
+
+Uma mecânica simples para uma vastidão de personagens: Elemento, Raça e Classe, Vida, Ações, ✊ Ação e ✋ Reação.
 
 Protótipo para navegador (HTML/CSS/JS puro, sem dependências).
 
@@ -21,21 +23,29 @@ Nomes, PV, ataques, custos e raridades também ficam nesse arquivo.
 Menu → **Desenvolvedor** → digite o código (`DEV_CODE` em `js/data.js`). Isso libera o **Editor de Cartas**
 (Menu e "＋ Editor" na Coleção). É um protótipo local: o código fica no navegador, não é proteção de verdade.
 
-Tudo num só lugar, dentro do jogo (sem programas à parte):
+Tudo num só lugar, dentro do jogo (sem programas à parte). O formulário segue esta ordem:
 
-- **Desenho** no layout do CardStudio: tintas, layout, borda/efeito, nome, subtítulo, Raça • Classe • Elemento,
-  ❤ Pontos de Vida (hexágono), ✦ Pontos de Ação, ✊ Ação e ✋ Reação (punhos/dados), movimento, grade, regras,
-  texto de ambientação, arte (enviar imagem, zoom, posição; arraste na prévia e use a rodinha para dar zoom),
-  artista, numeração, símbolo de raridade e coleção. Desfazer (Ctrl+Z), ampliar, baixar **PNG** e **.json**, duplicar.
-- **No jogo**: os números saem do próprio desenho. Cada linha das regras no formato `[{área tinta}Nome] texto` vira uma
-  habilidade: **nível** pela tinta (Emerald 1, Amber 2, Ruby 3) = custo em PA, **área** (`alvo`, `coluna`, `fileira`,
-  `todos`) e o dano escrito ("6 de dano"). Os efeitos são lidos do texto (Em Chamas = Queimado, Recupera PV = cura,
-  Bloqueia = Escudo…) e podem ser ajustados habilidade por habilidade. Também: categoria, elemento (automático
-  pela classificação ou escolhido), alcance, estágio/evolução, raridade no jogo e pacote.
-- **Importar .json** aceita os arquivos do CardStudio e os backups do jogo; importar de novo a mesma carta atualiza o
-  desenho e mantém os efeitos ajustados. **Salvar backup** baixa tudo com as artes.
-- As cartas ficam no navegador (`localStorage['arcanum-custom-v1']`) e as artes no IndexedDB (banco `arcanum`).
-  Cartas das versões anteriores (Oficina + CardStudio separado) são convertidas sozinhas ao abrir o jogo.
+1. **Tipo de carta**: Personagem ou Item (carta utilizável). Numa carta nova dá para **começar de um modelo** (uma carta de teste).
+2. **Carta**: nome, subtítulo, Raça • Classe • Elemento (botões, na ordem do ciclo), tintas (cor), borda/efeito e carta ex.
+3. **Números** (personagem): ❤ Pontos de Vida (hexágono, em torno de 10), ✦ Ações por turno (estrelas), ✊ Ação e
+   ✋ Reação (punhos) e alcance. "Usar sugestão" preenche ✊, ✋ e alcance pela classe (`CLASS_FISTS`, `CLASS_RANGE`).
+4. **Habilidades** (personagem): montadas em campos — nome, nível (Emerald 1, Amber 2, Ruby 3 = custo em PA), área
+   (alvo único, fila, linha de frente ou todos), mira (**Ataque** nos inimigos ou **Suporte** nos seus personagens),
+   dano (fixo ou somando o ✊) e efeito no alvo, ou cura e efeito positivo nos aliados, moeda e um texto extra opcional. **O texto da carta é gerado a partir disso**, então o que está
+   escrito é sempre o que acontece no jogo.
+5. **Efeito do item** (item): efeito + quantidade (`ITEM_FX` em `js/data.js`); o texto também é gerado.
+6. **Teste em batalha**: escolha uma carta e veja o dano de cada ataque contra ela (afinidade e ✋ já contados), o
+   dano que ela causa em você e um medidor de **força** comparado com a média das cartas de teste da mesma raridade.
+7. **Avisos**: falta de nome, raça/classe/elemento, habilidade sem efeito, nomes repetidos, vida fora do normal…
+8. **Arte** (enviar imagem, zoom, posição; arraste na prévia e use a rodinha) e texto de ambientação.
+9. **Coleção**: raridade (define o símbolo do rodapé), pacote, coleção e artista. A numeração é automática.
+
+A prévia fica fixa no topo enquanto você rola. Desfazer (Ctrl+Z) e Refazer (Ctrl+Y), ampliar, baixar **PNG** e
+**.json**, duplicar. Uma carta nova não salva fica guardada como **rascunho** e volta ao abrir "Nova carta".
+
+- **Importar .json** aceita os arquivos do CardStudio e os backups do jogo. **Salvar backup** baixa tudo com as artes.
+- As cartas ficam no navegador (`localStorage['arcanum-custom-v1']`) e as artes no IndexedDB (banco `arcanum`). Os nomes internos `arcanum-*` vêm do nome antigo do projeto e foram mantidos para não perder os saves.
+  Cartas das versões anteriores são convertidas sozinhas ao abrir o jogo (as habilidades escritas à mão viram campos).
 - O desenho da carta é feito por `js/studio-card.js` + `css/studio-card.css`; o editor fica em `js/forge.js` e os
   dados/artes em `js/custom.js`. A exportação em PNG usa `js/vendor/html-to-image.js` (licença MIT, ao lado).
 
@@ -43,18 +53,30 @@ Tudo num só lugar, dentro do jogo (sem programas à parte):
 
 Título · Início (pacotes, Escolha Misteriosa, Loja, Missões) · Abertura de pacote
 (arraste pela linha) · Revelação e resumo · Minhas Cartas (abas Coleção, Baralhos e Favoritas;
-busca instantânea; o baralho do jogador tem até 30 cartas e é o usado na batalha) · Espaço Social ·
+busca instantânea; até 10 baralhos de até 30 cartas, e você escolhe qual usar antes de cada batalha) · Espaço Social ·
 Batalha (Solo / Contra) · Progressão · Tabuleiro de batalha com IA · Resultado · Menu.
 
 ## Batalha
 
-Cada lado tem 2 linhas de 3 espaços. O jogador tem **5 PA por turno** (`RULES.pa`) para todas as cartas:
-cada habilidade custa PA igual ao seu **nível**. Cada carta tem o **seu PA** = quantas habilidades ela pode usar
+Cada lado tem 2 linhas de 3 espaços. O jogador recebe **1 PA por personagem em campo** a cada turno
+(`RULES.paPerCard`, mais `RULES.paBase` = 0; colocar um personagem durante o turno dá +1 na hora) para todas as cartas:
+cada habilidade custa PA igual ao seu **nível**. Cada carta tem as suas **Ações** = quantas vezes ela pode agir
 no turno, e cada habilidade só pode ser usada 1 vez por turno.
-**✊ Ação** soma no dano e **✋ Reação** reduz o dano recebido, só quando a carta tem **vantagem** de elemento,
-raça ou classe sobre a outra (tabelas `ADV`, `RACE_ADV` e `CLASS_ADV` em `js/data.js`; ex.: Fogo vence Planta).
+**Elemento, Raça e Classe** — todo personagem tem um de cada (`ELEMENTS`, `RACES`, `CLASSES` em `js/data.js`):
+
+- Elementos: Fogo → Ar → Eletricidade → Água → Planta → Terra → Vazio
+- Raças: Arcanos → Abissais → Elementares → Titânicos → Bestiais → Fauna → Terrenos
+- Classes: Vanguarda → Furtivos → Atiradores → Conjuradores → Elementais → Suporte → Artífices
+
+Quem vem antes vence os 3 seguintes (o ciclo fecha: Vazio vence Fogo). Contra quem está 1 posição depois: **+3** de
+dano; 2 posições: **+2**; 3 posições: **+1** (`AFFINITY`). Ao contrário vira penalidade (Suporte atacando
+Conjuradores: −2). Os três eixos somam no dano de quem ataca.
+**✊ Ação** (punho esquerdo): todo personagem pode atacar um alvo causando ✊ de dano (0 PA, gasta 1 das Ações da
+carta, pode repetir). Habilidades marcadas com "somar o ✊" causam ✊ + n; as outras têm dano fixo.
+**✋ Reação** (punho direito): o personagem sempre recebe ✋ de dano a menos. As cartas de teste tiram os punhos da
+classe (`CLASS_FISTS`). Na escolha do alvo, cada inimigo mostra o bônus (+/−) contra ele.
 Corpo a corpo só acerta a linha de frente; à distância acerta qualquer um.
 Áreas: alvo único, fila, linha de frente, todos. Efeitos em `STATUS`, níveis em `LEVELS`, números em `RULES`.
-Os números do jogo estão na mesma escala das suas cartas (PV de um dígito; as cartas de teste foram divididas por 10).
+A vida das cartas de teste fica em torno de 10 (8 a 13).
 
 O progresso fica salvo no `localStorage` do navegador (Menu → Redefinir dados para apagar).

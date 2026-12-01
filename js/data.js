@@ -5,18 +5,68 @@
    Quando `img` está vazio, a carta aparece como retângulo preto.
    ========================================================= */
 
+/* Elementos (a ordem é a do ciclo de afinidades, ver AFFINITY abaixo).
+   `neutro` fica fora do ciclo: só aparece em cartas do editor cujo elemento não foi reconhecido. */
 const TYPES = {
-  fogo:     { n:'Fogo',     c:'#f0643a', p:'M12 2c1 4 6 6 6 12a6 6 0 0 1-12 0c0-3 2-5 3-6 0 2 1 3 2 3 0-3-1-6 1-9z' },
-  agua:     { n:'Água',     c:'#3a9bef', p:'M12 2C9 7 5 11 5 15a7 7 0 0 0 14 0c0-4-4-8-7-13z' },
-  planta:   { n:'Planta',   c:'#4cbf5a', p:'M5 20C4 10 10 4 20 4c0 10-6 16-15 16z' },
-  raio:     { n:'Raio',     c:'#f2c230', p:'M13 2L4 14h7l-1 8 9-12h-7z' },
-  psiquico: { n:'Psíquico', c:'#a65fd6', p:'M2 12c3-5 7-7 10-7s7 2 10 7c-3 5-7 7-10 7S5 17 2 12zm10 4a4 4 0 1 0 0-8 4 4 0 0 0 0 8z' },
-  luta:     { n:'Luta',     c:'#c9773a', p:'M6 10h12v6a5 5 0 0 1-5 5h-2a5 5 0 0 1-5-5zM6 5h3v4H6zm4-1h3v5h-3zm4 1h3v4h-3z' },
-  sombra:   { n:'Sombra',   c:'#3b4f63', p:'M15 3a9 9 0 1 0 6 15A8 8 0 0 1 15 3z' },
-  neutro:   { n:'Neutro',   c:'#d9dce2', p:'M12 2l2.9 6.6 7.1.6-5.4 4.7 1.6 7L12 17.3 5.8 21l1.6-7L2 9.2l7.1-.6z' },
+  fogo:         { n:'Fogo',         c:'#f0643a', p:'M12 2c1 4 6 6 6 12a6 6 0 0 1-12 0c0-3 2-5 3-6 0 2 1 3 2 3 0-3-1-6 1-9z' },
+  ar:           { n:'Ar',           c:'#7fcfe0', p:'M3 4h18v2.6H3zM5 9h14v2.6H5zM8 14h10v2.6H8zM10 19h6v2.6h-6z' },
+  eletricidade: { n:'Eletricidade', c:'#f2c230', p:'M13 2L4 14h7l-1 8 9-12h-7z' },
+  agua:         { n:'Água',         c:'#3a9bef', p:'M12 2C9 7 5 11 5 15a7 7 0 0 0 14 0c0-4-4-8-7-13z' },
+  planta:       { n:'Planta',       c:'#4cbf5a', p:'M5 20C4 10 10 4 20 4c0 10-6 16-15 16z' },
+  terra:        { n:'Terra',        c:'#b27a40', p:'M2 20L9 7l4 6 3-4 6 11z' },
+  vazio:        { n:'Vazio',        c:'#6a4fa3', p:'M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm0 5a5 5 0 1 1 0 10 5 5 0 0 1 0-10z' },
+  neutro:       { n:'Neutro',       c:'#d9dce2', p:'M12 2l2.9 6.6 7.1.6-5.4 4.7 1.6 7L12 17.3 5.8 21l1.6-7L2 9.2l7.1-.6z' },
 };
+// nomes dos tipos antigos (saves e cartas do editor feitas antes) -> elemento novo
+const TYPE_ALIAS = { raio:'eletricidade', psiquico:'ar', luta:'terra', sombra:'vazio' };
+const typeKey = t => TYPES[t] ? t : TYPE_ALIAS[t] || 'neutro';
 
-const WEAK = { fogo:'agua', agua:'raio', planta:'fogo', raio:'luta', psiquico:'sombra', luta:'psiquico', sombra:'luta', neutro:'luta' };
+/* ---------------- Elemento, Raça e Classe ----------------
+   Cada personagem tem um de cada. Nas três listas, quem vem antes é mais forte que os próximos:
+   1 posição à frente = ±3, 2 posições = ±2, 3 posições = ±1 (o ciclo fecha: o último vence o primeiro).
+   Ex.: Fogo contra Ar: +3 no dano · Suporte contra Conjuradores: -2 no dano.
+   Quem ataca soma Elemento + Raça + Classe no dano (pode ficar negativo). */
+const ELEMENTS = ['fogo', 'ar', 'eletricidade', 'agua', 'planta', 'terra', 'vazio'];
+const RACES = {
+  arcanos:'Arcanos', abissais:'Abissais', elementares:'Elementares', titanicos:'Titânicos',
+  bestiais:'Bestiais', fauna:'Fauna', terrenos:'Terrenos',
+};
+const CLASSES = {
+  vanguarda:'Vanguarda', furtivos:'Furtivos', atiradores:'Atiradores', conjuradores:'Conjuradores',
+  elementais:'Elementais', suporte:'Suporte', artifices:'Artífices',
+};
+const AFFINITY = [0, 3, 2, 1]; // bônus por distância no ciclo (1, 2 e 3 posições)
+const AXES = [
+  { k:'type', n:'Elemento', list: ELEMENTS,             name: k => TYPES[k].n },
+  { k:'race', n:'Raça',     list: Object.keys(RACES),   name: k => RACES[k] },
+  { k:'cls',  n:'Classe',   list: Object.keys(CLASSES), name: k => CLASSES[k] },
+];
+// +3..-3: quanto `a` ganha contra `b` numa lista em ciclo
+function affinity(list, a, b) {
+  const i = list.indexOf(a), j = list.indexOf(b), n = list.length;
+  if (i < 0 || j < 0 || i === j) return 0;
+  const f = (j - i + n) % n;
+  return f <= 3 ? AFFINITY[f] || 0 : -(AFFINITY[n - f] || 0);
+}
+// bônus total de dano de `a` atacando `d` (e o detalhe de cada eixo)
+function matchup(a, d) {
+  const parts = AXES.map(x => ({ n: x.n, v: affinity(x.list, a[x.k], d[x.k]) }));
+  return { parts, total: parts.reduce((s, p) => s + p.v, 0) };
+}
+// quem cada valor vence/perde (para dicas na tela)
+function beatsOf(list, k) {
+  const i = list.indexOf(k), n = list.length; if (i < 0) return { win: [], lose: [] };
+  const at = f => list[(i + f + n) % n];
+  return { win: [1, 2, 3].map(at), lose: [-1, -2, -3].map(at) };
+}
+// texto livre ("Arcano", "Suportes", "artifice") -> chave da lista
+function axisKey(map, txt) {
+  const t = String(txt || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').trim();
+  if (!t) return '';
+  if (map[t]) return t;
+  const stem = w => w.replace(/ais$/, 'al').replace(/(es|s)$/, '').replace(/e$/, ''); // Elementais = Elemental
+  return Object.keys(map).find(k => stem(k) === stem(t)) || '';
+}
 
 /* Código das contas de desenvolvedor (libera a Oficina de Cartas e o CardStudio no Menu).
    Protótipo local: o código fica no navegador, então não é uma proteção de verdade. */
@@ -24,9 +74,9 @@ const DEV_CODE = 'nenzin';
 
 /* ---------------- regras da batalha (números para balancear) ---------------- */
 const RULES = {
-  pa: 5,            // Pontos de Ação por rodada (fixo)
+  paBase: 0,        // Pontos de Ação do jogador no início de cada turno…
+  paPerCard: 1,     // …mais este tanto por personagem dele em campo (colocar um personagem no turno também dá +1)
   hand: 5,          // cartas na mão inicial
-  weak: 2,          // dano extra contra a fraqueza (cartas de teste)
 };
 
 /* Efeitos de status. `t` = turnos. Negativos acabam no fim do turno de quem sofre;
@@ -42,8 +92,9 @@ const STATUS = {
   regen:     { n:'Regeneração', ic:'✚', neg:false, tick:+2, d:'recupera 2 PV no início de cada turno seu' },
 };
 
-/* Áreas dos ataques: single = alvo único, line = fila (o alvo e quem está atrás/à frente dele),
-   front = todos da linha de frente, all = todos do oponente, none = sem alvo (suporte). */
+/* Áreas das habilidades: single = alvo único, line = fila (o alvo e quem está atrás/à frente dele),
+   front = todos da linha de frente, all = todos. Ataque mira o oponente; Suporte mira os seus personagens.
+   none = sem alvo (só cartas antigas). */
 const AREAS = {
   single: { n:'Alvo único',  cells:[1] },
   line:   { n:'Fila',        cells:[1,4] },
@@ -54,20 +105,18 @@ const AREAS = {
 /* Níveis das habilidades (cor dos quadrinhos na grade). O nível é o custo em PA do jogador. */
 const LEVELS = { 1:{ n:'Emerald', c:'#2fbf71' }, 2:{ n:'Amber', c:'#f2b51c' }, 3:{ n:'Ruby', c:'#e0435f' } };
 
-/* Vantagens: quem está na lista "vence" o outro. Com vantagem, o Bônus de Ação (punho esquerdo) soma no dano
-   de quem ataca; quando é quem defende que tem vantagem, a Reação (punho direito) reduz o dano recebido.
-   Ex.: Fogo vence Planta (bônus vale); Fogo contra Água não tem efeito.
-   Raça e Classe usam o nome escrito na carta (sem diferenciar maiúsculas), ex.: RACE_ADV = { human:['beast'] }. */
-const ADV = { fogo:['planta'], agua:['fogo'], planta:['agua'], raio:['agua'], psiquico:['luta'], luta:['sombra'], sombra:['psiquico'], neutro:[] };
-const RACE_ADV = {};
-const CLASS_ADV = {};
-
 const turns = n => n === 1 ? '1 turno' : n + ' turnos';
-function fxText(area, fx) {
+/* Texto dos efeitos. A área não é escrita: a grade antes do nome já mostra os alvos (e a cor, o custo em PA). */
+function fxText(area, fx, support) {
   const t = [];
-  if (area === 'line') t.push('Atinge o alvo e quem está na mesma fila.');
-  if (area === 'front') t.push('Atinge todos da linha de frente.');
-  if (area === 'all') t.push('Atinge todos os personagens do oponente.');
+  if (support) {
+    const one = area === 'single', to = one ? 'ao aliado' : 'aos aliados', of = one ? 'do aliado' : 'dos aliados';
+    if (fx.coin) t.push('Jogue uma moeda: se sair coroa, não faz efeito.');
+    if (fx.mend && fx.aid) t.push(`Cura ${fx.mend} e dá ${STATUS[fx.aid[0]].n} (${turns(fx.aid[1])}) ${to}.`);
+    else if (fx.mend) t.push(`Cura ${fx.mend} ${of}.`);
+    else if (fx.aid) t.push(`Dá ${STATUS[fx.aid[0]].n} (${turns(fx.aid[1])}) ${to}.`);
+    return t.join(' ');
+  }
   if (fx.coin) t.push('Jogue uma moeda: se sair coroa, não causa dano.');
   if (fx.hit) t.push(`Deixa ${area === 'single' ? 'o alvo' : 'os atingidos'} ${STATUS[fx.hit[0]].n} (${turns(fx.hit[1])}).`);
   if (fx.self) t.push(`Este personagem fica com ${STATUS[fx.self[0]].n} (${turns(fx.self[1])}).`);
@@ -76,95 +125,123 @@ function fxText(area, fx) {
   if (fx.healAll) t.push(`Cura ${fx.healAll} de todos os seus personagens.`);
   return t.join(' ');
 }
-/* A(nome, custo em PA, dano, área, efeitos) — nas cartas da Oficina o custo é o nível da habilidade */
-const A  = (name, pa, dmg, area, fx) => ({ name, pa, dmg, area, fx: fx || {}, text: fxText(area, fx || {}) });
-/* cr(id, nome, tipo, estágio, evolui de, PV, alcance 'melee'|'ranged', ataques, raridade, pacote, ex)
-   acts = PA da carta (quantas ações ela faz por turno); act/react = punhos de Ação e Reação */
-const cr = (id, name, type, stage, from, hp, range, attacks, rarity, pack, ex) =>
-  ({ id, name, kind:'criatura', type, stage, evolvesFrom: from, hp, range, attacks, weak: WEAK[type], rarity, pack, ex: !!ex, img: null, acts: 1, act: 0, react: 0 });
-const tr = (id, name, kind, effect, text, rarity) =>
-  ({ id, name, kind, effect, text, rarity, pack:'todos', img: null });
+/* A(nome, custo em PA, dano, área, efeitos) = ataque · Sp(nome, custo, área, efeitos) = suporte nos seus personagens
+   (efeitos de suporte: mend = cura, aid = [efeito positivo, turnos]). Nas cartas do Editor o custo é o nível. */
+const A  = (name, pa, dmg, area, fx, support) => ({ name, pa, dmg: support ? 0 : dmg, area, fx: fx || {}, support: !!support, text: fxText(area, fx || {}, support) });
+const Sp = (name, pa, area, fx) => A(name, pa, 0, area, fx, true);
+/* Dois tipos de carta: Personagens (cr) e Itens, as cartas utilizáveis (it). Ainda não existem evoluções.
+   cr(id, nome, 'elemento/raça/classe', PV, alcance 'melee'|'ranged', ataques, raridade, pacote, ex)
+   acts = Ações da carta (quantas vezes ela age por turno); act/react = punhos ✊ Ação e ✋ Reação */
+/* punhos sugeridos pela classe [✊ Ação, ✋ Reação] e alcance sugerido (usados nas cartas de teste e no Editor) */
+const CLASS_FISTS = { vanguarda:[2,2], furtivos:[3,0], atiradores:[2,1], conjuradores:[1,1], elementais:[2,1], suporte:[1,1], artifices:[1,2] };
+const CLASS_RANGE = { vanguarda:'melee', furtivos:'melee', atiradores:'ranged', conjuradores:'ranged', elementais:'ranged', suporte:'ranged', artifices:'melee' };
+const cr = (id, name, erc, hp, range, attacks, rarity, pack, ex) => {
+  const [type, race, cls] = erc.split('/'), [act, react] = CLASS_FISTS[cls] || [1, 0];
+  return { id, name, kind:'criatura', type, race, cls, hp, range, attacks, rarity, pack, ex: !!ex, img: null, acts: 1, act, react };
+};
+/* ✊ Ação: toda carta com ✊ > 0 pode atacar causando ✊ de dano. Custa 0 PA do jogador, gasta 1 das Ações da carta e
+   pode repetir no turno (as habilidades escritas só 1 vez). Habilidades com "+n de dano" causam ✊ + n.
+   ✋ Reação: o personagem sempre recebe ✋ de dano a menos. */
+const BASIC_ATK = new WeakMap();
+const basicAtk = c => { let b = BASIC_ATK.get(c);
+  if (!b || b.dmg !== c.act) BASIC_ATK.set(c, b = { name:'Ação', pa:0, dmg:c.act, area:'single', fx:{}, text:'', basic:true });
+  return b; };
+const atksOf = c => c.kind !== 'criatura' ? [] : c.act > 0 ? [basicAtk(c), ...c.attacks] : c.attacks;
+/* Itens (cartas utilizáveis): efeito + quantidade. O texto da carta sai do efeito. */
+const ITEM_FX = {
+  draw:    { n:'Comprar cartas',            def:2, text: n => `Compre ${n} ${n === 1 ? 'carta' : 'cartas'}.` },
+  heal:    { n:'Curar um personagem',       def:3, text: n => `Cure ${n} de dano de um dos seus personagens.` },
+  cleanse: { n:'Remover efeitos negativos',        text: () => 'Remova todos os efeitos negativos de um dos seus personagens.' },
+  buff:    { n:'Mais dano neste turno',     def:2, text: n => `Durante este turno, os ataques dos seus personagens causam +${n} de dano.` },
+  pa:      { n:'Ganhar PA',                 def:2, text: n => `Ganhe ${n} PA neste turno.` },
+  seek:    { n:'Buscar personagem',                text: () => 'Coloque 1 personagem aleatório do seu baralho na sua mão.' },
+};
+const ITEM_LEGACY = { draw2:['draw', 2], heal50:['heal', 5], heal20:['heal', 2], buff20:['buff', 2], pa2:['pa', 2], cleanse:['cleanse', 0], seekBasic:['seek', 0] };
+const itemText = (e, n) => (ITEM_FX[e] || ITEM_FX.draw).text(+n || 0);
+const it = (id, name, effect, n, rarity) =>
+  ({ id, name, kind:'item', effect, n, text: itemText(effect, n), rarity, pack:'todos', img: null });
 const M = 'melee', R = 'ranged';
 
 const CARDS = [
   // ---------- FOGO ----------
-  cr('brasinho','Brasinho','fogo',0,null,6,R,[A('Brasa',1,2,'single')],1,'dragao'),
-  cr('salamandra','Salamandra Ígnea','fogo',1,'brasinho',9,R,[A('Labareda',2,3,'single',{hit:['queimado',2]})],2,'dragao'),
-  cr('dragao_rubro','Dragão Rubro','fogo',2,'salamandra',15,R,[A('Mordida Ardente',2,5,'single'),A('Sopro Infernal',4,5,'front',{hit:['queimado',1]})],3,'dragao'),
-  cr('fenix','Fênix Cinzenta','fogo',0,null,14,R,[A('Asa Flamejante',2,4,'single'),A('Renascer',3,0,'none',{healAll:3})],4,'dragao',true),
-  // ---------- LUTA ----------
-  cr('recruta','Recruta','luta',0,null,7,M,[A('Golpe',1,2,'single')],1,'dragao'),
-  cr('gladiador','Gladiador','luta',1,'recruta',11,M,[A('Investida',2,5,'single'),A('Grito de Guerra',1,0,'none',{allies:['furia',2]})],2,'dragao'),
-  cr('golem','Golem de Pedra','luta',0,null,10,M,[A('Punho Rochoso',2,4,'single'),A('Muralha',1,0,'none',{self:['escudo',2]})],2,'dragao'),
-  // ---------- SOMBRA ----------
-  cr('ladino','Ladino','sombra',0,null,6,M,[A('Punhalada',1,2,'single')],1,'pacto'),
-  cr('assassino','Assassino Noturno','sombra',1,'ladino',10,R,[A('Lâmina Envenenada',2,3,'single',{hit:['veneno',3]})],2,'pacto'),
-  cr('morcego','Morcego Vampiro','sombra',0,null,5,R,[A('Sugar Vida',1,2,'single',{heal:1})],1,'pacto'),
-  cr('lich','Lich','sombra',0,null,15,R,[A('Toque Gélido',2,3,'single',{hit:['fraco',2]}),A('Ceifar Almas',4,3,'all')],4,'pacto',true),
-  // ---------- PSÍQUICO ----------
-  cr('vidente','Vidente','psiquico',0,null,6,R,[A('Visão Turva',1,1,'single',{hit:['exposto',2]})],1,'pacto'),
-  cr('oraculo','Oráculo','psiquico',1,'vidente',9,R,[A('Pulso Mental',2,3,'line')],2,'pacto'),
-  cr('arquimaga','Arquimaga','psiquico',2,'oraculo',13,R,[A('Tempestade Astral',4,4,'all'),A('Barreira Arcana',2,0,'none',{allies:['escudo',1]})],3,'pacto'),
-  cr('espectro','Espectro Astral','psiquico',0,null,14,R,[A('Esfera Etérea',2,4,'single'),A('Controle Mental',3,3,'single',{hit:['atordoado',1]})],4,'pacto',true),
-  // ---------- RAIO ----------
-  cr('faisca','Faísca','raio',0,null,5,R,[A('Choque',1,2,'single')],1,'tempestade'),
-  cr('lobo_tempestade','Lobo Tempestade','raio',1,'faisca',10,M,[A('Presa Elétrica',2,4,'single'),A('Corrente',3,3,'line',{hit:['atordoado',1]})],2,'tempestade'),
-  cr('grifo','Grifo Trovão','raio',0,null,13,R,[A('Garra',1,3,'single'),A('Trovão',4,5,'front')],4,'tempestade',true),
+  cr('brasinho','Brasinho','fogo/elementares/elementais',9,R,[A('Brasa',1,2,'single')],1,'dragao'),
+  cr('salamandra','Salamandra Ígnea','fogo/bestiais/elementais',10,R,[A('Labareda',2,3,'single',{hit:['queimado',2]})],2,'dragao'),
+  cr('dragao_rubro','Dragão Rubro','fogo/titanicos/vanguarda',13,R,[A('Mordida Ardente',2,5,'single'),A('Sopro Infernal',4,5,'front',{hit:['queimado',1]})],3,'dragao'),
+  cr('fenix','Fênix Cinzenta','fogo/arcanos/suporte',12,R,[A('Asa Flamejante',2,4,'single'),Sp('Renascer',3,'all',{mend:3})],4,'dragao',true),
+  // ---------- TERRA ----------
+  cr('recruta','Recruta','terra/terrenos/vanguarda',9,M,[A('Golpe',1,2,'single')],1,'dragao'),
+  cr('gladiador','Gladiador','terra/terrenos/vanguarda',11,M,[A('Investida',2,5,'single'),Sp('Grito de Guerra',1,'all',{aid:['furia',2]})],2,'dragao'),
+  cr('golem','Golem de Pedra','terra/elementares/artifices',10,M,[A('Punho Rochoso',2,4,'single'),Sp('Muralha',1,'single',{aid:['escudo',2]})],2,'dragao'),
+  // ---------- VAZIO ----------
+  cr('ladino','Ladino','vazio/terrenos/furtivos',9,M,[A('Punhalada',1,2,'single')],1,'pacto'),
+  cr('assassino','Assassino Noturno','vazio/abissais/furtivos',10,R,[A('Lâmina Envenenada',2,3,'single',{hit:['veneno',3]})],2,'pacto'),
+  cr('morcego','Morcego Vampiro','vazio/fauna/furtivos',8,R,[A('Sugar Vida',1,2,'single',{heal:1})],1,'pacto'),
+  cr('lich','Lich','vazio/abissais/conjuradores',13,R,[A('Toque Gélido',2,3,'single',{hit:['fraco',2]}),A('Ceifar Almas',4,3,'all')],4,'pacto',true),
+  // ---------- AR ----------
+  cr('vidente','Vidente','ar/arcanos/suporte',9,R,[A('Visão Turva',1,1,'single',{hit:['exposto',2]})],1,'pacto'),
+  cr('oraculo','Oráculo','ar/arcanos/conjuradores',10,R,[A('Pulso Mental',2,3,'line')],2,'pacto'),
+  cr('arquimaga','Arquimaga','ar/arcanos/conjuradores',12,R,[A('Tempestade Astral',4,4,'all'),Sp('Barreira Arcana',2,'all',{aid:['escudo',1]})],3,'pacto'),
+  cr('espectro','Espectro Astral','ar/abissais/conjuradores',12,R,[A('Esfera Etérea',2,4,'single'),A('Controle Mental',3,3,'single',{hit:['atordoado',1]})],4,'pacto',true),
+  // ---------- ELETRICIDADE ----------
+  cr('faisca','Faísca','eletricidade/elementares/elementais',8,R,[A('Choque',1,2,'single')],1,'tempestade'),
+  cr('lobo_tempestade','Lobo Tempestade','eletricidade/bestiais/vanguarda',10,M,[A('Presa Elétrica',2,4,'single'),A('Corrente',3,3,'line',{hit:['atordoado',1]})],2,'tempestade'),
+  cr('grifo','Grifo Trovão','eletricidade/bestiais/atiradores',12,R,[A('Garra',1,3,'single'),A('Trovão',4,5,'front')],4,'tempestade',true),
   // ---------- ÁGUA ----------
-  cr('gota','Gota-Viva','agua',0,null,5,R,[A('Jato',1,2,'single')],1,'tempestade'),
-  cr('serpe','Serpe das Marés','agua',1,'gota',9,M,[A('Onda',2,3,'front')],2,'tempestade'),
-  cr('leviata','Leviatã','agua',2,'serpe',15,M,[A('Mordida Abissal',2,6,'single'),A('Maremoto',4,4,'all')],3,'tempestade'),
+  cr('gota','Gota-Viva','agua/elementares/elementais',8,R,[A('Jato',1,2,'single')],1,'tempestade'),
+  cr('serpe','Serpe das Marés','agua/fauna/vanguarda',10,M,[A('Onda',2,3,'front')],2,'tempestade'),
+  cr('leviata','Leviatã','agua/titanicos/vanguarda',13,M,[A('Mordida Abissal',2,6,'single'),A('Maremoto',4,4,'all')],3,'tempestade'),
   // ---------- PLANTA ----------
-  cr('broto','Broto Errante','planta',0,null,6,M,[A('Chicote',1,2,'single'),A('Esporos',1,0,'single',{hit:['veneno',2]})],1,'tempestade'),
-  cr('ent','Ent Jovem','planta',1,'broto',10,M,[A('Raiz Profunda',2,3,'single',{heal:2})],2,'tempestade'),
-  cr('guardiao','Guardião Ancestral','planta',2,'ent',16,M,[A('Fúria da Floresta',3,6,'line'),A('Bênção da Mata',2,0,'none',{allies:['regen',2]})],3,'tempestade'),
-  // ---------- NEUTRO ----------
-  cr('corvo','Corvo Mensageiro','neutro',0,null,5,R,[A('Bicada',1,2,'single')],1,'todos'),
-  cr('javali','Javali','neutro',0,null,7,M,[A('Arremetida',2,4,'single')],1,'todos'),
-  cr('mimico','Mímico','neutro',0,null,6,M,[A('Mordida Falsa',1,5,'single',{coin:true})],2,'todos'),
-  // ---------- TREINADORES (não custam PA) ----------
-  tr('estrategista','Estrategista','apoiador','draw2','Compre 2 cartas.',2),
-  tr('curandeira','Curandeira','apoiador','heal50','Cure 5 de dano de um dos seus personagens.',2),
-  tr('mestre_armas','Mestre de Armas','apoiador','buff20','Durante este turno, os ataques dos seus personagens causam +2 de dano.',2),
-  tr('batedora','Batedora','apoiador','pa2','Ganhe 2 PA neste turno.',2),
-  tr('pocao','Poção','item','heal20','Cure 2 de dano de um dos seus personagens.',1),
-  tr('antidoto','Antídoto','item','cleanse','Remova todos os efeitos negativos de um dos seus personagens.',1),
-  tr('pergaminho','Pergaminho de Busca','item','seekBasic','Coloque 1 personagem Básico aleatório do seu baralho na sua mão.',1),
+  cr('broto','Broto Errante','planta/elementares/suporte',9,M,[A('Chicote',1,2,'single'),A('Esporos',1,0,'single',{hit:['veneno',2]})],1,'tempestade'),
+  cr('ent','Ent Jovem','planta/titanicos/suporte',10,M,[A('Raiz Profunda',2,3,'single',{heal:2})],2,'tempestade'),
+  cr('guardiao','Guardião Ancestral','planta/titanicos/vanguarda',13,M,[A('Fúria da Floresta',3,6,'line'),Sp('Bênção da Mata',2,'all',{aid:['regen',2]})],3,'tempestade'),
+  // ---------- VÁRIOS ELEMENTOS ----------
+  cr('corvo','Corvo Mensageiro','ar/fauna/atiradores',8,R,[A('Bicada',1,2,'single')],1,'todos'),
+  cr('javali','Javali','terra/fauna/vanguarda',9,M,[A('Arremetida',2,4,'single')],1,'todos'),
+  cr('mimico','Mímico','vazio/abissais/artifices',9,M,[A('Mordida Falsa',1,5,'single',{coin:true})],2,'todos'),
+  // ---------- ITENS (cartas utilizáveis: não custam PA) ----------
+  it('estrategista','Estrategista','draw',2,2),
+  it('curandeira','Curandeira','heal',5,2),
+  it('mestre_armas','Mestre de Armas','buff',2,2),
+  it('batedora','Batedora','pa',2,2),
+  it('pocao','Poção','heal',2,1),
+  it('antidoto','Antídoto','cleanse',0,1),
+  it('pergaminho','Pergaminho de Busca','seek',0,1),
 ];
 
 const PACKS = [
   { id:'dragao',     name:'Fúria do Dragão',   lines:['FÚRIA DO','DRAGÃO'],      mascot:'Dragão Rubro',    type:'fogo',     code:'A1', c1:'#ff8a3d', c2:'#b8231f', c3:'#ffd36b' },
-  { id:'pacto',      name:'Pacto Sombrio',     lines:['PACTO','SOMBRIO'],        mascot:'Espectro Astral', type:'psiquico', code:'A1', c1:'#9a6bff', c2:'#33238a', c3:'#f0a6ff' },
-  { id:'tempestade', name:'Tempestade Arcana', lines:['TEMPESTADE','ARCANA'],    mascot:'Grifo Trovão',    type:'raio',     code:'A1', c1:'#33c9dc', c2:'#2051c4', c3:'#ffe45c' },
+  { id:'pacto',      name:'Pacto Sombrio',     lines:['PACTO','SOMBRIO'],        mascot:'Espectro Astral', type:'vazio',    code:'A1', c1:'#9a6bff', c2:'#33238a', c3:'#f0a6ff' },
+  { id:'tempestade', name:'Tempestade Arcana', lines:['TEMPESTADE','ARCANA'],    mascot:'Grifo Trovão',    type:'eletricidade', code:'A1', c1:'#33c9dc', c2:'#2051c4', c3:'#ffe45c' },
 ];
 
-const DECK_TYPES = ['psiquico','fogo','sombra','raio','agua','planta','luta'];
-const DECK_NAMES = { psiquico:'Baralho Arcano', fogo:'Baralho Chamas', sombra:'Baralho Sombras', raio:'Baralho Trovão', agua:'Baralho Marés', planta:'Baralho Floresta', luta:'Baralho Arena' };
+const DECK_TYPES = ELEMENTS;
+const DECK_NAMES = { fogo:'Baralho Chamas', ar:'Baralho Ventos', eletricidade:'Baralho Trovão', agua:'Baralho Marés', planta:'Baralho Floresta', terra:'Baralho Rocha', vazio:'Baralho Vazio' };
 
 const OPPONENTS = [
   { id:'o1', name:'Baralho Serpe',           type:'agua',     diff:'Iniciante',     boss:'serpe' },
-  { id:'o2', name:'Baralho Lobo Tempestade', type:'raio',     diff:'Iniciante',     boss:'lobo_tempestade' },
-  { id:'o3', name:'Baralho Gladiador',       type:'luta',     diff:'Intermediário', boss:'gladiador' },
+  { id:'o2', name:'Baralho Lobo Tempestade', type:'eletricidade', diff:'Iniciante',     boss:'lobo_tempestade' },
+  { id:'o3', name:'Baralho Gladiador',       type:'terra',    diff:'Intermediário', boss:'gladiador' },
   { id:'o4', name:'Baralho Guardião',        type:'planta',   diff:'Intermediário', boss:'guardiao' },
   { id:'o5', name:'Baralho Fênix ex',        type:'fogo',     diff:'Avançado',      boss:'fenix' },
-  { id:'o6', name:'Baralho Lich ex',         type:'sombra',   diff:'Avançado',      boss:'lich' },
-  { id:'o7', name:'Baralho Espectro ex',     type:'psiquico', diff:'Especialista',  boss:'espectro' },
+  { id:'o6', name:'Baralho Lich ex',         type:'vazio',    diff:'Avançado',      boss:'lich' },
+  { id:'o7', name:'Baralho Espectro ex',     type:'ar',       diff:'Especialista',  boss:'espectro' },
 ];
 
 const MISSIONS = [
-  { id:'d_pack',   tab:'diaria',  title:'Abrir 1 Pacote',                         stat:'packs',   goal:1,  reward:{ hourglass:6 } },
-  { id:'d_wonder', tab:'diaria',  title:'Realizar uma Escolha Misteriosa 1 vez',  stat:'wonder',  goal:1,  reward:{ hourglass:3 } },
+  { id:'d_pack',   tab:'diaria',  title:'Abrir 1 Pacote',                         stat:'packs',   goal:1,  reward:{ gold:6 } },
+  { id:'d_wonder', tab:'diaria',  title:'Realizar uma Escolha Misteriosa 1 vez',  stat:'wonder',  goal:1,  reward:{ gold:3 } },
   { id:'d_battle', tab:'diaria',  title:'Participar de 1 Batalha',                stat:'battles', goal:1,  reward:{ exp:20 } },
-  { id:'r_pack3',  tab:'retorno', title:'Abrir 3 Pacotes',                        stat:'packs',   goal:3,  reward:{ hourglass:12 } },
-  { id:'r_win1',   tab:'retorno', title:'Vencer 1 Batalha',                       stat:'wins',    goal:1,  reward:{ hourglass:12 } },
-  { id:'r_win3',   tab:'retorno', title:'Vencer 3 Batalhas',                      stat:'wins',    goal:3,  reward:{ hourglass:24 } },
-  { id:'l_col10',  tab:'lista',   title:'Colecionar 10 cartas diferentes',        stat:'unique',  goal:10, reward:{ hourglass:12 } },
-  { id:'l_col25',  tab:'lista',   title:'Colecionar 25 cartas diferentes',        stat:'unique',  goal:25, reward:{ hourglass:30 } },
-  { id:'l_pack10', tab:'lista',   title:'Abrir 10 Pacotes',                       stat:'packs',   goal:10, reward:{ hourglass:30 } },
+  { id:'r_pack3',  tab:'retorno', title:'Abrir 3 Pacotes',                        stat:'packs',   goal:3,  reward:{ gold:12 } },
+  { id:'r_win1',   tab:'retorno', title:'Vencer 1 Batalha',                       stat:'wins',    goal:1,  reward:{ gold:12 } },
+  { id:'r_win3',   tab:'retorno', title:'Vencer 3 Batalhas',                      stat:'wins',    goal:3,  reward:{ gold:24 } },
+  { id:'l_col10',  tab:'lista',   title:'Colecionar 10 cartas diferentes',        stat:'unique',  goal:10, reward:{ gold:12 } },
+  { id:'l_col25',  tab:'lista',   title:'Colecionar 25 cartas diferentes',        stat:'unique',  goal:25, reward:{ gold:30 } },
+  { id:'l_pack10', tab:'lista',   title:'Abrir 10 Pacotes',                       stat:'packs',   goal:10, reward:{ gold:30 } },
 ];
 
 /* Monta um baralho de 20 cartas a partir de um tipo */
 function buildDeck(type) {
+  type = typeKey(type);
   const ids = [];
   CARDS.filter(c => c.kind === 'criatura' && c.type === type).forEach(c => ids.push(c.id, c.id));
   ['estrategista','pergaminho','pocao','curandeira','javali','corvo','mestre_armas','mimico','antidoto','batedora']

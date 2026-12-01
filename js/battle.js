@@ -7,36 +7,37 @@ const B = { st: null };
 let UID = 1;
 
 const mkInst = id => ({ uid: UID++, id, card: CARD[id], dmg: 0, st: {}, used: [], played: 0 });
-const actsOf = x => Math.max(1, x.card.acts || 1);           // PA da carta: ações por turno
+const actsOf = x => Math.max(1, x.card.acts || 1);           // Ações da carta: quantas vezes age por turno
 const actsLeft = x => actsOf(x) - x.used.length;
-const lc = v => String(v || '').trim().toLowerCase();
-// `a` tem vantagem sobre `d` pelo elemento, raça ou classe (tabelas ADV, RACE_ADV e CLASS_ADV em data.js)
-const hasAdv = (a, d) => (ADV[a.type] || []).includes(d.type)
-  || (RACE_ADV[lc(a.race)] || []).map(lc).includes(lc(d.race)) || (CLASS_ADV[lc(a.cls)] || []).map(lc).includes(lc(d.cls));
-const isBasic = x => x.card.kind === 'criatura' && x.card.stage === 0;
+// `a` tem vantagem sobre `d` quando a soma de Elemento + Raça + Classe é positiva (matchup em data.js)
+const hasAdv = (a, d) => matchup(a, d).total > 0;
+const isChar = x => x.card.kind === 'criatura';
 const other = w => w === 'me' ? 'op' : 'me';
 const occupied = s => s.field.map((x, i) => x ? i : -1).filter(i => i >= 0);
 const frontRow = s => [0, 1, 2].some(i => s.field[i]) ? [0, 1, 2] : [3, 4, 5];
 const hpLeft = x => x.card.hp - x.dmg;
+const paFor = s => RULES.paBase + occupied(s).length * RULES.paPerCard; // PA do jogador: base + 1 por carta em campo
 const hasSt = (x, k) => !!(x.st[k] > 0);
 const negOf = x => Object.keys(x.st).filter(k => STATUS[k].neg);
 
 function newSide(type, name, ids) {
   return { type, name, deck: shuffle((ids || buildDeck(type)).map(mkInst)), hand: [], field: Array(6).fill(null), discard: [],
-    turns: 0, pa: 0, buff: 0, supporterUsed: false };
+    turns: 0, pa: 0, buff: 0 };
 }
 function drawN(s, n) { for (let i = 0; i < n && s.deck.length; i++) s.hand.push(s.deck.shift()); }
 function drawOpening(s) {
-  const bi = s.deck.findIndex(isBasic);
+  const bi = s.deck.findIndex(isChar);
   if (bi >= 0) s.hand.push(s.deck.splice(bi, 1)[0]);
   shuffle(s.deck); drawN(s, RULES.hand - s.hand.length);
 }
 
 /* ---------------- alvos e dano ---------------- */
-// espaços que o jogador pode TOCAR como alvo do ataque (null = ataque sem escolha)
+// lado que a habilidade mira: ataque = oponente, suporte = os seus personagens
+const aimSide = (s, o, atk) => atk.support ? s : o;
+// espaços que o jogador pode TOCAR como alvo (null = sem escolha). `o` = lado mirado (ver aimSide)
 function clickTargets(a, atk, o) {
   if (atk.area !== 'single' && atk.area !== 'line') return null;
-  const pool = a.card.range === 'melee' ? frontRow(o) : [0, 1, 2, 3, 4, 5];
+  const pool = a.card.range === 'melee' && !atk.support ? frontRow(o) : [0, 1, 2, 3, 4, 5];
   return pool.filter(i => o.field[i]);
 }
 // quem é atingido de fato
@@ -52,77 +53,63 @@ function calcDmg(s, a, atk, d) {
   let v = atk.dmg + s.buff;
   for (const k in a.st) if (a.st[k] > 0 && STATUS[k].out) v += STATUS[k].out;
   for (const k in d.st) if (d.st[k] > 0 && STATUS[k].inc) v += STATUS[k].inc;
-  if (d.card.weak && d.card.weak === a.card.type) v += RULES.weak;
-  if (a.card.act && hasAdv(a.card, d.card)) v += a.card.act;     // punho esquerdo: Bônus de Ação
-  if (d.card.react && hasAdv(d.card, a.card)) v -= d.card.react; // punho direito: Reação
+  v += matchup(a.card, d.card).total;                            // Elemento + Raça + Classe
+  v -= d.card.react || 0;                                        // ✋ Reação: sempre reduz
   return Math.max(0, v);
 }
 function whyNot(s, idx, ai) {
-  const a = s.field[idx], atk = a.card.attacks[ai], o = B.st[s === B.st.me ? 'op' : 'me'];
-  if (a.used.includes(ai)) return 'Já usada neste turno';
+  const a = s.field[idx], atk = atksOf(a.card)[ai], o = B.st[s === B.st.me ? 'op' : 'me'];
+  if (!atk.basic && a.used.includes(ai)) return 'Já usada neste turno';
   if (actsLeft(a) <= 0) return actsOf(a) > 1 ? `Já fez ${actsOf(a)} ações` : 'Já agiu neste turno';
   if (hasSt(a, 'atordoado')) return 'Atordoado';
   if (s.pa < atk.pa) return `Faltam ${atk.pa - s.pa} PA`;
-  if (atk.area !== 'none' && !occupied(o).length) return 'Sem alvos';
-  const ct = clickTargets(a, atk, o);
+  if (atk.area !== 'none' && !atk.support && !occupied(o).length) return 'Sem alvos';
+  const ct = clickTargets(a, atk, aimSide(s, o, atk));
   if (ct && !ct.length) return 'Sem alvos ao alcance';
   return '';
 }
 const canAttack = (s, idx, ai) => !whyNot(s, idx, ai);
-const canAnyAttack = (s, idx) => s.field[idx] && s.field[idx].card.attacks.some((_, ai) => canAttack(s, idx, ai));
+const canAnyAttack = (s, idx) => s.field[idx] && atksOf(s.field[idx].card).some((_, ai) => canAttack(s, idx, ai));
 
 function addStatus(x, k, t) { x.st[k] = Math.max(x.st[k] || 0, t); }
 
 /* ---------------- jogar cartas da mão (grátis) ---------------- */
-function evoTargets(s, inst) {
-  if (inst.card.kind !== 'criatura' || !inst.card.stage || s.turns < 2) return [];
-  return s.field.map((x, i) => x && x.id === inst.card.evolvesFrom && x.played < B.st.turn ? i : -1).filter(i => i >= 0);
-}
 function trainerTargets(s, c) {
-  if (c.effect === 'heal50' || c.effect === 'heal20') return occupied(s).filter(i => s.field[i].dmg > 0);
+  if (c.effect === 'heal') return occupied(s).filter(i => s.field[i].dmg > 0);
   if (c.effect === 'cleanse') return occupied(s).filter(i => negOf(s.field[i]).length);
   return null;
 }
 function trainerOk(s, c) {
-  if (c.kind === 'apoiador' && s.supporterUsed) return false;
   const t = trainerTargets(s, c); if (t) return t.length > 0;
-  if (c.effect === 'draw2') return s.deck.length > 0;
-  if (c.effect === 'seekBasic') return s.deck.some(isBasic);
-  if (c.effect === 'buff20') return occupied(s).length > 0;
+  if (c.effect === 'draw') return s.deck.length > 0;
+  if (c.effect === 'seek') return s.deck.some(isChar);
+  if (c.effect === 'buff') return occupied(s).length > 0;
   return true;
 }
 function canPlay(s, inst) {
   const c = inst.card;
-  if (c.kind === 'criatura') return c.stage === 0 ? s.field.includes(null) : evoTargets(s, inst).length > 0;
+  if (c.kind === 'criatura') return s.field.includes(null);
   return trainerOk(s, c);
 }
 function placeAt(who, hi, idx) {
   const st = B.st, s = st[who], inst = s.hand[hi];
-  if (!inst || s.field[idx] || !isBasic(inst)) return false;
+  if (!inst || s.field[idx] || !isChar(inst)) return false;
   s.hand.splice(hi, 1); s.field[idx] = inst; inst.played = st.turn; inst.used = [];
+  if (st.mode === 'main' && st.cur === who) s.pa += RULES.paPerCard; // mais uma carta em campo = mais PA
   st.fx = { [inst.uid]: 'evo' };
   return true;
-}
-function evolveAt(who, hi, idx) {
-  const st = B.st, s = st[who], inst = s.hand[hi], old = s.field[idx];
-  inst.dmg = old.dmg; inst.used = old.used.slice(); inst.played = st.turn;
-  inst.st = {}; for (const k in old.st) if (!STATUS[k].neg) inst.st[k] = old.st[k]; // evoluir cura os efeitos negativos
-  s.discard.push(old); s.hand.splice(hi, 1); s.field[idx] = inst;
-  st.fx = { [inst.uid]: 'evo' };
-  showBanner(`${old.card.name} evoluiu para ${inst.card.name}!`);
 }
 function applyTrainer(who, hi, idx) {
   const st = B.st, s = st[who], inst = s.hand[hi], c = inst.card;
   s.hand.splice(hi, 1); s.discard.push(inst);
-  if (c.kind === 'apoiador') s.supporterUsed = true;
   const t = idx != null ? s.field[idx] : null;
   switch (c.effect) {
-    case 'draw2': drawN(s, 2); break;
-    case 'heal50': case 'heal20': { const v = Math.min(t.dmg, c.effect === 'heal50' ? 5 : 2); t.dmg -= v; st.pops = { [t.uid]: { txt: `+${v}`, heal: true } }; break; }
+    case 'draw': drawN(s, c.n); break;
+    case 'heal': { const v = Math.min(t.dmg, c.n); t.dmg -= v; st.pops = { [t.uid]: { txt: `+${v}`, heal: true } }; break; }
     case 'cleanse': negOf(t).forEach(k => delete t.st[k]); st.pops = { [t.uid]: { txt: 'Curado', heal: true } }; break;
-    case 'buff20': s.buff += 2; break;
-    case 'pa2': s.pa += 2; break;
-    case 'seekBasic': { const pick = rnd(s.deck.filter(isBasic)); s.deck.splice(s.deck.indexOf(pick), 1); s.hand.push(pick); shuffle(s.deck); break; }
+    case 'buff': s.buff += c.n; break;
+    case 'pa': s.pa += c.n; break;
+    case 'seek': { const pick = rnd(s.deck.filter(isChar)); s.deck.splice(s.deck.indexOf(pick), 1); s.hand.push(pick); shuffle(s.deck); break; }
   }
   showBanner(`${who === 'me' ? 'Você usou' : 'Oponente usou'} ${c.name}`);
   setTimeout(() => { if (B.st === st && st.pops) { st.pops = null; renderBattle(); } }, 900);
@@ -134,7 +121,7 @@ function startBattle(opp) {
   const me = newSide(S.deck, S.name, [...deckIds()]), op = newSide(opp.type, 'Oponente');
   drawOpening(me); drawOpening(op);
   B.st = { me, op, opp, turn: 0, cur: null, mode: 'setup', sel: null, fx: {}, pops: null,
-    banner: 'Coloque seus personagens Básicos nos espaços', bannerPersist: true, busy: false, over: false, auto: false };
+    banner: 'Coloque seus personagens nos espaços', bannerPersist: true, busy: false, over: false, auto: false };
   aiPlaceBasics('op');
   go('battleScr');
 }
@@ -152,7 +139,7 @@ async function beginTurn(who) {
   const st = B.st; if (!st || st.over || current !== 'battleScr') return;
   const s = st[who];
   st.cur = who; st.turn++; s.turns++; st.mode = 'main'; st.sel = null;
-  s.pa = RULES.pa; s.buff = 0; s.supporterUsed = false;
+  s.buff = 0;
   s.field.forEach(x => { if (x) x.used = []; });
   // efeitos que agem no início do turno (veneno, queimadura, regeneração); positivos terminam aqui
   const pops = {};
@@ -168,6 +155,7 @@ async function beginTurn(who) {
   showBanner(who === 'me' ? 'Seu turno' : 'Turno do oponente', 1100);
   if (Object.keys(pops).length) { st.pops = pops; renderBattle(); await sleep(1000); st.pops = null; }
   await removeKOs(who, other(who)); if (st.over) return;
+  s.pa = paFor(s);
   drawN(s, 1);
   renderBattle();
   if (who === 'op' || st.auto) { await sleep(900); await aiTurn(who); }
@@ -183,7 +171,7 @@ function endTurn(who) {
 async function doAttack(who, idx, ai, t) {
   const st = B.st, s = st[who], ow = other(who), o = st[ow], a = s.field[idx];
   if (!a || st.over || !canAttack(s, idx, ai)) return;
-  const atk = a.card.attacks[ai];
+  const atk = atksOf(a.card)[ai];
   st.busy = true; st.sel = null;
   s.pa -= atk.pa; a.used.push(ai);
   let land = true;
@@ -191,21 +179,29 @@ async function doAttack(who, idx, ai, t) {
     land = Math.random() < .5;
     showBanner(land ? 'Moeda: CARA!' : 'Moeda: COROA…', 1000); renderBattle(); await sleep(1000);
   }
-  const hits = atk.area === 'none' ? [] : hitsFor(atk, o, t != null ? t : (clickTargets(a, atk, o) || [])[0]);
+  const aim = aimSide(s, o, atk);
+  const hits = atk.area === 'none' ? [] : hitsFor(atk, aim, t != null ? t : (clickTargets(a, atk, aim) || [])[0]);
   showBanner(`${a.card.name} usou ${atk.name}!`, 1300);
   st.fx = { [a.uid]: who === 'me' ? 'lunge-up' : 'lunge-down' }; renderBattle();
   await sleep(380);
   const fx = {}, pops = {};
-  hits.forEach(i => {
+  const heal = (x, n) => { const v = Math.min(x.dmg, n); if (v) { x.dmg -= v; pops[x.uid] = { txt: `+${v}`, heal: true }; } };
+  if (atk.support) hits.forEach(i => {   // suporte: cura e efeitos positivos nos seus personagens
+    const x = s.field[i]; if (!x) return;
+    if (!land) { pops[x.uid] = { txt: 'Errou' }; return; }
+    if (atk.fx.aid) { addStatus(x, ...atk.fx.aid); pops[x.uid] = { txt: STATUS[atk.fx.aid[0]].ic, heal: true }; }
+    if (atk.fx.mend) heal(x, atk.fx.mend);
+  });
+  else hits.forEach(i => {
     const d = o.field[i], dmg = land ? calcDmg(s, a, atk, d) : 0;
     d.dmg += dmg;
     if (land && atk.fx.hit) addStatus(d, ...atk.fx.hit);
     fx[d.uid] = dmg ? 'shake' : '';
-    pops[d.uid] = { txt: dmg ? `-${dmg}${d.card.weak === a.card.type || (a.card.act && hasAdv(a.card, d.card)) ? '!' : ''}` : (atk.fx.hit && land ? STATUS[atk.fx.hit[0]].ic : 'Errou') };
+    const mu = matchup(a.card, d.card).total;
+    pops[d.uid] = { txt: dmg ? `-${dmg}${mu > 0 ? '!' : ''}` : (atk.fx.hit && land ? STATUS[atk.fx.hit[0]].ic : 'Errou') };
   });
   if (atk.fx.self) addStatus(a, ...atk.fx.self);
   if (atk.fx.allies) s.field.forEach(x => { if (x) { addStatus(x, ...atk.fx.allies); pops[x.uid] = { txt: STATUS[atk.fx.allies[0]].ic, heal: true }; } });
-  const heal = (x, n) => { const v = Math.min(x.dmg, n); if (v) { x.dmg -= v; pops[x.uid] = { txt: `+${v}`, heal: true }; } };
   if (atk.fx.heal) heal(a, atk.fx.heal);
   if (atk.fx.healAll) s.field.forEach(x => x && heal(x, atk.fx.healAll));
   if (atk.fx.self) pops[a.uid] = pops[a.uid] || { txt: STATUS[atk.fx.self[0]].ic, heal: true };
@@ -235,7 +231,7 @@ function finish(w) {
   S.stats.battles++; if (win) S.stats.wins++;
   const first = win && st.opp.id !== 'rand' && !S.progress[st.opp.id];
   if (win && st.opp.id !== 'rand') S.progress[st.opp.id] = true;
-  const exp = win ? 25 : 10; gainExp(exp); if (first) S.hourglass += 12; save();
+  const exp = win ? 25 : 10; gainExp(exp); if (first) S.gold += 12; save();
   showBanner(win ? 'Vitória!' : 'Derrota…', 3000); renderBattle();
   setTimeout(() => go('result', { win, opp: st.opp, exp, first }), 1900);
 }
@@ -250,14 +246,20 @@ function aiSlotFor(s, inst) {
 function aiPlaceBasics(who) {
   const s = B.st[who];
   for (let i = s.hand.length - 1; i >= 0; i--) {
-    if (!isBasic(s.hand[i]) || !s.field.includes(null)) continue;
+    if (!isChar(s.hand[i]) || !s.field.includes(null)) continue;
     placeAt(who, i, aiSlotFor(s, s.hand[i]));
   }
 }
 function scoreAttack(s, o, a, atk, t) {
   let v = 0;
-  const hits = atk.area === 'none' ? [] : hitsFor(atk, o, t);
   const p = atk.fx.coin ? .5 : 1;
+  if (atk.support) {
+    hitsFor(atk, s, t).forEach(i => { const x = s.field[i]; if (!x) return;
+      if (atk.fx.mend) v += Math.min(x.dmg, atk.fx.mend) * p;
+      if (atk.fx.aid && !hasSt(x, atk.fx.aid[0])) v += 1.5 * p; });
+    return v;
+  }
+  const hits = atk.area === 'none' ? [] : hitsFor(atk, o, t);
   hits.forEach(i => {
     const d = o.field[i], dmg = calcDmg(s, a, atk, d), left = hpLeft(d);
     v += Math.min(dmg, left) * p;
@@ -275,9 +277,9 @@ function bestMove(who) {
   let best = null;
   occupied(s).forEach(idx => {
     const a = s.field[idx];
-    a.card.attacks.forEach((atk, ai) => {
+    atksOf(a.card).forEach((atk, ai) => {
       if (!canAttack(s, idx, ai)) return;
-      const ts = clickTargets(a, atk, o) || [null];
+      const ts = clickTargets(a, atk, aimSide(s, o, atk)) || [null];
       ts.forEach(t => {
         const v = scoreAttack(s, o, a, atk, t);
         const key = v / Math.max(1, atk.pa) + v * .01;
@@ -293,14 +295,9 @@ async function aiTurn(who) {
   st.busy = true;
   const step = async () => { renderBattle(); await sleep(550); };
   const stillAuto = () => !st.over && (who === 'op' || st.auto);
-  // 1. Básicos
-  if (stillAuto() && s.hand.some(isBasic) && s.field.includes(null)) { aiPlaceBasics(who); await step(); }
-  // 2. Evoluções
-  for (let i = s.hand.length - 1; i >= 0 && stillAuto(); i--) {
-    const h = s.hand[i]; if (!h || h.card.kind !== 'criatura' || !h.card.stage) continue;
-    const t = evoTargets(s, h); if (t.length) { evolveAt(who, i, t[0]); await step(); }
-  }
-  // 3. Treinadores e itens
+  // 1. Personagens
+  if (stillAuto() && s.hand.some(isChar) && s.field.includes(null)) { aiPlaceBasics(who); await step(); }
+  // 2. Itens
   for (let i = s.hand.length - 1; i >= 0 && stillAuto(); i--) {
     const h = s.hand[i]; if (!h) continue; const c = h.card;
     if (c.kind === 'criatura' || !canPlay(s, h)) continue;
@@ -308,15 +305,15 @@ async function aiTurn(who) {
     const tt = trainerTargets(s, c);
     if (tt) {
       if (c.effect === 'cleanse') idx = tt[0];
-      else { idx = tt.sort((a, b) => s.field[b].dmg - s.field[a].dmg)[0]; if (s.field[idx].dmg < (c.effect === 'heal50' ? 4 : 2)) continue; }
+      else { idx = tt.sort((a, b) => s.field[b].dmg - s.field[a].dmg)[0]; if (s.field[idx].dmg < Math.max(2, Math.min(4, c.n - 1))) continue; }
     }
-    if (c.effect === 'buff20' && !bestMove(who)) continue;
-    if (c.effect === 'seekBasic' && !s.field.includes(null)) continue;
+    if (c.effect === 'buff' && !bestMove(who)) continue;
+    if (c.effect === 'seek' && !s.field.includes(null)) continue;
     applyTrainer(who, i, idx); await step();
     i = s.hand.length;
   }
-  if (stillAuto() && s.hand.some(isBasic) && s.field.includes(null)) { aiPlaceBasics(who); await step(); }
-  // 4. Ataques enquanto houver PA
+  if (stillAuto() && s.hand.some(isChar) && s.field.includes(null)) { aiPlaceBasics(who); await step(); }
+  // 3. Ataques enquanto houver PA
   st.busy = false;
   for (let guard = 0; guard < 12 && stillAuto() && st.cur === who; guard++) {
     const m = bestMove(who); if (!m) break;
@@ -338,7 +335,7 @@ function showBanner(msg, ms = 1500) {
   bannerTimer = setTimeout(() => { if (B.st === st && !st.bannerPersist) { st.banner = null; renderBattle(); } }, ms);
 }
 function setSel(sel, msg) { const st = B.st; st.sel = sel; st.banner = msg; st.bannerPersist = true; renderBattle(); }
-function clearSel() { const st = B.st; st.sel = null; st.banner = st.mode === 'setup' ? 'Coloque seus personagens Básicos nos espaços' : null; st.bannerPersist = st.mode === 'setup'; }
+function clearSel() { const st = B.st; st.sel = null; st.banner = st.mode === 'setup' ? 'Coloque seus personagens nos espaços' : null; st.bannerPersist = st.mode === 'setup'; }
 
 function onBattle(el) {
   const st = B.st; if (!st) return;
@@ -359,16 +356,16 @@ function onBattle(el) {
   if (k === 'end') { if (myMain()) { clearSel(); endTurn('me'); } return; }
   if (k === 'atk') {
     closeModal(); if (!myMain()) return;
-    const idx = +el.dataset.idx, ai = +el.dataset.ai, a = st.me.field[idx], atk = a.card.attacks[ai];
-    const ct = clickTargets(a, atk, st.op);
-    if (ct && ct.length > 1) return setSel({ kind: 'attack', idx, ai }, atk.area === 'line' ? 'Escolha a fila (toque num alvo)' : 'Escolha o alvo');
+    const idx = +el.dataset.idx, ai = +el.dataset.ai, a = st.me.field[idx], atk = atksOf(a.card)[ai];
+    const ct = clickTargets(a, atk, aimSide(st.me, st.op, atk));
+    if (ct && ct.length > 1) return setSel({ kind: 'attack', idx, ai }, atk.support ? (atk.area === 'line' ? 'Escolha a fila (toque num aliado)' : 'Escolha o aliado')
+      : atk.area === 'line' ? 'Escolha a fila (toque num alvo)' : 'Escolha o alvo');
     doAttack('me', idx, ai, ct ? ct[0] : null); return;
   }
   if (k === 'play') {
     closeModal(); if (!myMain() && st.mode !== 'setup') return;
     const hi = +el.dataset.i, h = st.me.hand[hi], c = h.card;
-    if (c.kind === 'criatura' && !c.stage) return setSel({ kind: 'place', hi }, 'Escolha um espaço vazio');
-    if (c.kind === 'criatura') { const t = evoTargets(st.me, h); if (t.length === 1) { evolveAt('me', hi, t[0]); renderBattle(); return; } return setSel({ kind: 'evolve', hi }, `Escolha quem evolui para ${c.name}`); }
+    if (c.kind === 'criatura') return setSel({ kind: 'place', hi }, 'Escolha um espaço vazio');
     const tt = trainerTargets(st.me, c);
     if (tt) { if (tt.length === 1) { applyTrainer('me', hi, tt[0]); renderBattle(); return; } return setSel({ kind: 'trainer', hi }, `Escolha quem recebe ${c.name}`); }
     applyTrainer('me', hi); renderBattle(); return;
@@ -378,17 +375,15 @@ function onHand(i) {
   const st = B.st, me = st.me, h = me.hand[i]; if (!h) return;
   const c = h.card;
   if (st.mode === 'setup') {
-    if (!isBasic(h)) { toast('Na preparação, coloque apenas personagens Básicos'); return; }
+    if (!isChar(h)) { toast('Na preparação, coloque apenas personagens'); return; }
     if (!me.field.includes(null)) { toast('Todos os espaços estão ocupados'); return; }
     return setSel({ kind: 'place', hi: i }, 'Escolha um espaço vazio');
   }
   const ok = myMain() && canPlay(me, h);
-  const label = c.kind === 'criatura' ? (c.stage ? 'Evoluir' : 'Colocar em campo') : 'Usar';
+  const label = c.kind === 'criatura' ? 'Colocar em campo' : 'Usar';
   let why = '';
   if (myMain() && !ok) {
-    if (c.kind === 'criatura' && c.stage) why = me.turns < 2 ? 'Não é possível evoluir no seu primeiro turno.' : `Precisa de ${CARD[c.evolvesFrom].name} em campo desde o turno anterior.`;
-    else if (c.kind === 'criatura') why = 'Todos os espaços estão ocupados.';
-    else if (c.kind === 'apoiador' && me.supporterUsed) why = 'Você já usou um Apoiador neste turno.';
+    if (c.kind === 'criatura') why = 'Todos os espaços estão ocupados.';
     else why = 'Não há efeito para usar agora.';
   }
   modal(`<div style="width:78%;margin:0 auto">${cardHTML(c)}</div>
@@ -398,9 +393,9 @@ function onHand(i) {
 function selTargets() {
   const st = B.st, sel = st.sel, me = st.me; if (!sel) return { me: [], op: [] };
   if (sel.kind === 'place') return { me: [0, 1, 2, 3, 4, 5].filter(i => !me.field[i]), op: [] };
-  if (sel.kind === 'evolve') return { me: evoTargets(me, me.hand[sel.hi]), op: [] };
   if (sel.kind === 'trainer') return { me: trainerTargets(me, me.hand[sel.hi].card) || [], op: [] };
-  if (sel.kind === 'attack') { const a = me.field[sel.idx]; return { me: [], op: clickTargets(a, a.card.attacks[sel.ai], st.op) || [] }; }
+  if (sel.kind === 'attack') { const a = me.field[sel.idx], atk = atksOf(a.card)[sel.ai];
+    return atk.support ? { me: clickTargets(a, atk, me) || [], op: [] } : { me: [], op: clickTargets(a, atk, st.op) || [] }; }
   return { me: [], op: [] };
 }
 function onSlot(side, pos) {
@@ -410,7 +405,6 @@ function onSlot(side, pos) {
     if (!ok) return;
     clearSel();
     if (sel.kind === 'place') placeAt('me', sel.hi, pos);
-    else if (sel.kind === 'evolve') evolveAt('me', sel.hi, pos);
     else if (sel.kind === 'trainer') applyTrainer('me', sel.hi, pos);
     else if (sel.kind === 'attack') { doAttack('me', sel.idx, sel.ai, pos); return; }
     renderBattle(); return;
@@ -425,17 +419,21 @@ function onSlot(side, pos) {
 }
 function statusLine(x) {
   const sts = Object.keys(x.st).map(k => `${STATUS[k].ic} ${STATUS[k].n} (${x.st[k]})`).join(' · ');
-  const acts = B.st && B.st.mode === 'main' ? ` · Ações ${Math.max(0, actsLeft(x))}/${actsOf(x)}` : ` · PA ${actsOf(x)}`;
+  const acts = B.st && B.st.mode === 'main' ? ` · Ações ${Math.max(0, actsLeft(x))}/${actsOf(x)}` : ` · Ações ${actsOf(x)}`;
   return `<div class="prev-stat">PV ${Math.max(0, hpLeft(x))}/${x.card.hp}${acts}${sts ? ' · ' + sts : ''}</div>`;
 }
 function attackMenu(idx) {
   const st = B.st, me = st.me, a = me.field[idx];
-  const atks = a.card.attacks.map((x, ai) => {
+  // a ✊ Ação não vira uma linha de habilidade: é um botão de punho, como a Vida e as Ações
+  const all = atksOf(a.card), bi = all.findIndex(x => x.basic), bwhy = bi >= 0 ? whyNot(me, idx, bi) : '';
+  const basic = bi < 0 ? '' : `<div class="atk-fists"><button class="atk-fist" data-b="atk" data-idx="${idx}" data-ai="${bi}" ${bwhy ? 'disabled' : ''} title="✊ Ação: 0 PA, gasta 1 das Ações da carta${bwhy ? ' · ' + bwhy : ''}">✊ <b>${Math.max(0, a.card.act + me.buff + (hasSt(a, 'furia') ? STATUS.furia.out : 0) + (hasSt(a, 'fraco') ? STATUS.fraco.out : 0))}</b></button><span class="atk-def" title="✋ Reação: recebe menos dano">✋ <b>${a.card.react}</b></span></div>`;
+  const atks = all.map((x, ai) => {
+    if (x.basic) return '';
     const why = whyNot(me, idx, ai);
-    const dmg = x.dmg ? Math.max(0, x.dmg + me.buff + (hasSt(a, 'furia') ? STATUS.furia.out : 0) + (hasSt(a, 'fraco') ? STATUS.fraco.out : 0)) : '';
-    return `<button class="atk-btn" data-b="atk" data-idx="${idx}" data-ai="${ai}" ${why ? 'disabled' : ''}>${paHTML(x.pa, x.lvl)}<b>${esc(x.name)}</b>${areaHTML(x.area, x.lvl)}<span class="d">${dmg}</span><small>${AREAS[x.area].n}${x.text ? ' · ' + esc(x.text) : ''}${why ? ` <em>(${why})</em>` : ''}</small></button>`;
+    const dmg = x.support ? (x.fx.mend ? '+' + x.fx.mend : '') : x.dmg ? Math.max(0, x.dmg + me.buff + (hasSt(a, 'furia') ? STATUS.furia.out : 0) + (hasSt(a, 'fraco') ? STATUS.fraco.out : 0)) : '';
+    return `<button class="atk-btn" data-b="atk" data-idx="${idx}" data-ai="${ai}" ${why ? 'disabled' : ''}>${paHTML(x.pa, x.lvl)}<b>${esc(x.name)}</b>${areaHTML(x.area, x.lvl)}<span class="d">${dmg}</span><small>${x.support ? 'Suporte · ' : ''}${AREAS[x.area].n}${x.text ? ' · ' + esc(x.text) : ''}${why ? ` <em>(${why})</em>` : ''}</small></button>`;
   }).join('');
-  modal(`<div class="atk-menu">${cardHTML(a.card)}${statusLine(a)}<div class="atk-list">${atks}</div></div>`, 'clear');
+  modal(`<div class="atk-menu">${cardHTML(a.card)}${statusLine(a)}<div class="atk-list">${basic}${atks}</div></div>`, 'clear');
 }
 function battleMenu() {
   modal(`<div class="mod"><h3>Menu da batalha</h3>
@@ -450,7 +448,7 @@ function battleMenu() {
 function slotHTML(side, pos, tg) {
   const st = B.st, inst = st[side].field[pos];
   const can = side === 'me' && inst && myMain() && !st.sel && canAnyAttack(st.me, pos);
-  const done = side === st.cur && inst && st.mode === 'main' && (actsLeft(inst) <= 0 || inst.card.attacks.every((_, ai) => inst.used.includes(ai)));
+  const done = side === st.cur && inst && st.mode === 'main' && (actsLeft(inst) <= 0 || atksOf(inst.card).every((x, ai) => !x.basic && inst.used.includes(ai)));
   const cls = `sl ${tg.includes(pos) ? 'tgt' : ''} ${can ? 'can' : ''} ${done ? 'done' : ''} ${inst && st.fx[inst.uid] ? st.fx[inst.uid] : ''}`;
   if (!inst) return `<div class="${cls}" data-b="slot" data-side="${side}" data-pos="${pos}"><div class="ph"></div></div>`;
   const c = inst.card, hp = Math.max(0, hpLeft(inst)), pct = hp / c.hp * 100, pop = st.pops && st.pops[inst.uid];
@@ -459,11 +457,19 @@ function slotHTML(side, pos, tg) {
     ${cardHTML(c)}
     <div class="sts">${Object.keys(inst.st).map(k => `<i class="${STATUS[k].neg ? 'neg' : 'pos'}" title="${STATUS[k].n}">${STATUS[k].ic}<b>${inst.st[k]}</b></i>`).join('')}</div>
     ${pop ? `<div class="pop" ${pop.heal ? 'style="color:#2fd08a"' : ''}>${pop.txt}</div>` : ''}
+    ${muBadge(st, side, inst)}
   </div>`;
+}
+// durante a escolha do alvo: quanto o atacante ganha/perde contra este personagem
+function muBadge(st, side, inst) {
+  const sel = st.sel; if (!sel || sel.kind !== 'attack' || side !== 'op') return '';
+  const a = st.me.field[sel.idx]; if (!a) return '';
+  const m = matchup(a.card, inst.card); if (!m.total) return '';
+  return `<div class="mu ${m.total > 0 ? 'up' : 'down'}" title="${m.parts.map(p => `${p.n} ${p.v > 0 ? '+' : ''}${p.v}`).join(' · ')}">${m.total > 0 ? '+' : ''}${m.total}</div>`;
 }
 // barra de PA (fica na placa do jogador, onde antes ficavam os pontos)
 function paBar(s, on) {
-  const tot = Math.max(RULES.pa, s.pa), v = B.st.mode === 'main' ? s.pa : RULES.pa;
+  const v = B.st.mode === 'main' ? s.pa : paFor(s), tot = Math.max(paFor(s), v);
   return `<span class="pabar ${on ? 'on' : ''}" title="Pontos de Ação: ${v}">${Array.from({ length: tot }, (_, i) => `<i class="${i < v ? 'on' : ''}"></i>`).join('')}</span>`;
 }
 function renderBattle() {
@@ -488,7 +494,7 @@ function renderBattle() {
     <button class="bt-menu" data-b="menu">${icon('menu')}</button>
     <div class="pile m"><div class="cback"></div><span>${me.deck.length}</span></div>
     <div class="bt-hand" style="--ov:${ov}px">${me.hand.map((h, i) => {
-      const off = i - (n - 1) / 2, play = st.mode === 'setup' ? isBasic(h) && me.field.includes(null) : (myMain() && canPlay(me, h));
+      const off = i - (n - 1) / 2, play = st.mode === 'setup' ? isChar(h) && me.field.includes(null) : (myMain() && canPlay(me, h));
       const picked = st.sel && st.sel.hi === i && st.sel.kind !== 'attack';
       return `<div class="hc ${play ? 'playable' : ''} ${picked ? 'picked' : ''}" data-b="hand" data-i="${i}" style="--r:${off * 3}deg;--y:${Math.abs(off) * 3}px">${cardHTML(h.card)}</div>`; }).join('')}</div>
     <div class="bt-mybar"><span>${esc(S.name)}</span>${paBar(me, st.cur === 'me')}</div>

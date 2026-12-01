@@ -26,11 +26,6 @@
   --ink-subbar-gradient: var(--ink-subbar);
 }
 
-.lorcana-card.is-location {
-  width: 630px;
-  height: 450px;
-}
-
 /* BORDAS E MOLDURAS */
 .lorcana-card .card-outer-frame {
   position: absolute;
@@ -97,7 +92,7 @@
   border-width: 12px 12px 54px 28px;
 }
 
-.lorcana-card.is-enchanted.border-default .card-outer-frame,
+
 .lorcana-card.border-extended .card-outer-frame,
 .lorcana-card.border-gallery .card-outer-frame,
 .lorcana-card.border-none .card-outer-frame {
@@ -311,16 +306,7 @@
   cursor: default;
 }
 
-.lorcana-card.is-enchanted:not(.border-default) .art-layer,
-.lorcana-card.is-location .art-layer {
-  top: 12px;
-  left: 12px;
-  right: 12px;
-  bottom: 42px;
-  height: auto;
-}
 
-.lorcana-card.is-enchanted.border-default .art-layer,
 .lorcana-card.border-extended .art-layer,
 .lorcana-card.border-gallery .art-layer,
 .lorcana-card.border-none .art-layer {
@@ -339,22 +325,6 @@
   pointer-events: none;
   max-width: none;
   user-select: none;
-}
-
-/* GRADE '+' */
-.lorcana-card .location-plus-grid {
-  position: absolute;
-  z-index: 12;
-  display: none;
-  justify-content: space-evenly;
-  align-content: space-evenly;
-  align-items: center;
-  justify-items: center;
-  pointer-events: none;
-}
-
-.lorcana-card .location-plus-grid.is-full-card-grid {
-  z-index: 39;
 }
 
 .lorcana-card .plus-grid-symbol {
@@ -376,13 +346,7 @@
   pointer-events: none;
 }
 
-.lorcana-card.is-location .cost-and-lore-stack {
-  left: auto;
-  right: 8px;
-  top: 8px;
-}
-
-.lorcana-card .ink-cost-wrapper {
+.lorcana-card .hp-wrapper {
   width: 76px;
   height: 76px;
   filter: drop-shadow(0 4px 6px rgba(0, 0, 0, 0.95)) drop-shadow(0 1px 3px rgba(0, 0, 0, 0.9));
@@ -414,13 +378,6 @@
   pointer-events: none;
 }
 
-.lorcana-card.border-extended:not(.is-enchanted) .card-lower-section,
-.lorcana-card.border-gallery:not(.is-enchanted) .card-lower-section,
-.lorcana-card.border-none:not(.is-enchanted) .card-lower-section {
-  left: 0;
-  right: 0;
-}
-
 .lorcana-card .middle-assembly {
   position: relative;
   width: 100%;
@@ -440,22 +397,6 @@
   transition: background 0.2s ease;
 }
 
-.lorcana-card.has-move-badge .name-bar {
-  padding-left: 86px;
-}
-
-.lorcana-card.is-location .name-bar {
-  padding: 6px 135px 6px 86px;
-  text-align: center;
-  align-items: center;
-}
-
-.lorcana-card.is-enchanted .name-bar {
-  background: transparent !important;
-  border-top: none;
-  padding-bottom: 2px;
-}
-
 .lorcana-card .name-bar.is-empty-name {
   background: transparent !important;
   border-top: none !important;
@@ -470,14 +411,6 @@
   text-transform: uppercase;
   letter-spacing: 0.6px;
   text-shadow: 0 2px 4px rgba(0, 0, 0, 0.65);
-}
-
-.lorcana-card.is-enchanted .card-title-text {
-  color: #ffffff;
-  -webkit-text-fill-color: #ffffff;
-  -webkit-text-stroke: 5px var(--ink-primary);
-  paint-order: stroke fill;
-  filter: drop-shadow(0 3px 4px rgba(0, 0, 0, 0.95));
 }
 
 .lorcana-card .card-subtitle-text {
@@ -546,17 +479,6 @@
   filter: drop-shadow(0 4px 6px rgba(0, 0, 0, 0.95)) drop-shadow(0 1px 3px rgba(0, 0, 0, 0.9));
 }
 
-.lorcana-card .move-cost-box {
-  position: absolute;
-  left: 8px;
-  top: -6px;
-  width: 68px;
-  height: 68px;
-  z-index: 35;
-  display: none;
-  filter: drop-shadow(0 4px 6px rgba(0, 0, 0, 0.95)) drop-shadow(0 1px 3px rgba(0, 0, 0, 0.9));
-}
-
 /* PERGAMINHO / CAIXA DE REGRAS */
 .lorcana-card .parchment-box {
   width: 100%;
@@ -569,18 +491,6 @@
   flex-direction: column;
   justify-content: center;
   overflow: hidden;
-}
-
-.lorcana-card.is-enchanted .parchment-box {
-  height: auto;
-  min-height: 36px;
-  max-height: 173px;
-  background: linear-gradient(180deg, rgba(16, 20, 29, 0.45) 0%, rgba(10, 12, 18, 0.78) 100%);
-  backdrop-filter: blur(3px);
-  border-left: 2px solid rgba(243, 201, 105, 0.7);
-  border-bottom: 2px solid rgba(243, 201, 105, 0.7);
-  width: calc(100% - 12px);
-  margin: 0 auto;
 }
 
 .lorcana-card .text-fit-wrapper {
@@ -596,11 +506,6 @@
   line-height: 1.18;
   color: #141416;
   font-weight: 500;
-}
-
-.lorcana-card.is-enchanted .rules-content {
-  color: #ffffff;
-  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.95);
 }
 
 .lorcana-card .ability-badge {
@@ -646,11 +551,6 @@
   font-size: 19px;
   line-height: 1.12;
   color: #1c1917;
-}
-
-.lorcana-card.is-enchanted .flavor-content {
-  color: #f1f5f9;
-  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.95);
 }
 
 /* RODAPÉ */
@@ -712,3 +612,10 @@
 .lorcana-card svg, .lorcana-card img { display: block; vertical-align: middle; }
 .lorcana-card .inline-symbol svg { display: block; }
 .lorcana-card p, .lorcana-card div { margin: 0; }
+
+.lorcana-card.border-extended .card-lower-section,
+.lorcana-card.border-gallery .card-lower-section,
+.lorcana-card.border-none .card-lower-section {
+  left: 0;
+  right: 0;
+}
