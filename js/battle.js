@@ -19,7 +19,7 @@ const isPvp = () => !!(B.st && B.st.pvp);
 function startBattle(opp) {
   const g = E.create({ seed: E.newSeed(),
     me: { name: S.name, type: S.deck, ids: knownIds(deckIds()) },
-    op: { name: 'Oponente', type: opp.type, ids: buildDeck(opp.type) } });
+    op: { name: 'Oponente', type: opp.type, ids: oppDeck(opp) } });
   openBattle({ g, lk: 'me', opp });
   aiPlace('op');
   if (online()) econ('battle_start', { p_opp: opp.id }).catch(() => {}); // o servidor marca o começo (recompensa só se durar 20 s)
@@ -139,21 +139,22 @@ function finish(winnerSide) {
   if (isPvp()) { // partida online: o servidor confere o fim e dá a EXP (vencer +25, perder +10; moedas só nas missões)
     pvpFinish();
     showBanner(win ? 'Vitória!' : 'Derrota…', 3000); renderBattle();
-    setTimeout(() => go('result', { win, opp: { id: 'pvp', name: oppName() }, exp: win ? 25 : 10, first: false, pvp: true }), 1900);
+    setTimeout(() => go('result', { win, opp: { id: 'pvp', name: oppName() }, exp: win ? ECONOMY.pvpWinExp : ECONOMY.pvpLoseExp, first: false, pvp: true }), 1900);
     return;
   }
   if (online()) { // com conta, quem dá a EXP é o servidor
     showBanner(win ? 'Vitória!' : 'Derrota…', 3000); renderBattle();
-    const t0 = Date.now(), toResult = (exp, first) => setTimeout(() => go('result', { win, opp: st.opp, exp, first }), Math.max(0, 1900 - (Date.now() - t0)));
-    econ('battle_finish', { p_opp: st.opp.id, p_win: win }).then(r => toResult(r.exp, r.first)).catch(e => { toast(econErr(e)); toResult(0, false); });
+    const t0 = Date.now(), toResult = (exp, first, gold) => setTimeout(() => go('result', { win, opp: st.opp, exp, first, gold }), Math.max(0, 1900 - (Date.now() - t0)));
+    econ('battle_finish', { p_opp: st.opp.id, p_win: win }).then(r => toResult(r.exp, r.first, r.gold)).catch(e => { toast(econErr(e)); toResult(0, false); });
     return;
   }
   bumpStat('battles'); if (win) bumpStat('wins');
   const first = win && st.opp.id !== 'rand' && !S.progress[st.opp.id];
   if (win && st.opp.id !== 'rand') S.progress[st.opp.id] = true;
-  const exp = win ? 25 : 10; gainExp(exp); save();   // só EXP: moedas de ouro vêm das missões
+  const o = st.opp || {}, exp = win ? (o.expWin ?? ECONOMY.winExp) : (o.expLose ?? ECONOMY.loseExp); gainExp(exp);
+  const gold = first ? (o.firstGold || 0) : 0; S.gold += gold; save();   // EXP; moedas só se o oponente der na 1ª vitória
   showBanner(win ? 'Vitória!' : 'Derrota…', 3000); renderBattle();
-  setTimeout(() => go('result', { win, opp: st.opp, exp, first }), 1900);
+  setTimeout(() => go('result', { win, opp: st.opp, exp, first, gold }), 1900);
 }
 
 /* ---------------- IA ---------------- */

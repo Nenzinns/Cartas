@@ -1,6 +1,6 @@
 // @ts-nocheck
 // GERADO por supabase/build-function.js a partir de js/data.js, js/cards-core.js, js/engine.js e supabase/function-handler.js.
-// Não edite à mão: mude os arquivos do jogo e gere de novo. (tamanho das regras: 52632)
+// Não edite à mão: mude os arquivos do jogo e gere de novo. (tamanho das regras: 54705)
 import { createClient } from 'npm:@supabase/supabase-js@2.45.4';
 
 // ===== js/data.js =====
@@ -215,23 +215,32 @@ const CARDS = [
   it('pergaminho','Pergaminho de Busca','seek',0,1),
 ];
 
+/* Pacotes, Batalha de Progressão, missões e economia: estes são os PADRÕES. Quando um desenvolvedor publica
+   pela Área do desenvolvedor, o jogo baixa a versão do servidor (tabela `content`) e troca estas listas (applyContent).
+   Pacote: price = moedas quando não há energia; cards = cartas que podem sair (vazio = as marcadas com o pacote no Editor
+   + "Todos os pacotes"); active = false tira da loja sem apagar as cartas de ninguém. */
 const PACKS = [
-  { id:'dragao',     name:'Fúria do Dragão',   lines:['FÚRIA DO','DRAGÃO'],      mascot:'Dragão Rubro',    type:'fogo',     code:'A1', c1:'#ff8a3d', c2:'#b8231f', c3:'#ffd36b' },
-  { id:'pacto',      name:'Pacto Sombrio',     lines:['PACTO','SOMBRIO'],        mascot:'Espectro Astral', type:'vazio',    code:'A1', c1:'#9a6bff', c2:'#33238a', c3:'#f0a6ff' },
-  { id:'tempestade', name:'Tempestade Arcana', lines:['TEMPESTADE','ARCANA'],    mascot:'Grifo Trovão',    type:'eletricidade', code:'A1', c1:'#33c9dc', c2:'#2051c4', c3:'#ffe45c' },
+  { id:'dragao',     name:'Fúria do Dragão',   lines:['FÚRIA DO','DRAGÃO'],      mascot:'Dragão Rubro',    type:'fogo',     code:'A1', c1:'#ff8a3d', c2:'#b8231f', c3:'#ffd36b', price:12, cards:[], active:true },
+  { id:'pacto',      name:'Pacto Sombrio',     lines:['PACTO','SOMBRIO'],        mascot:'Espectro Astral', type:'vazio',    code:'A1', c1:'#9a6bff', c2:'#33238a', c3:'#f0a6ff', price:12, cards:[], active:true },
+  { id:'tempestade', name:'Tempestade Arcana', lines:['TEMPESTADE','ARCANA'],    mascot:'Grifo Trovão',    type:'eletricidade', code:'A1', c1:'#33c9dc', c2:'#2051c4', c3:'#ffe45c', price:12, cards:[], active:true },
 ];
+// valores gerais (o servidor usa os mesmos quando nada foi publicado)
+const ECONOMY = { giftGold: 6, packGold: 12, winExp: 25, loseExp: 10, pvpWinExp: 25, pvpLoseExp: 10 };
 
 const DECK_TYPES = ELEMENTS;
 const DECK_NAMES = { fogo:'Baralho Chamas', ar:'Baralho Ventos', eletricidade:'Baralho Trovão', agua:'Baralho Marés', planta:'Baralho Floresta', terra:'Baralho Rocha', vazio:'Baralho Vazio' };
 
+/* Batalha de Progressão, em ordem (cada um libera o próximo). level = nível mínimo do jogador;
+   deck = cartas do oponente (vazio = baralho automático do elemento); expWin/expLose = EXP; firstGold = moedas na 1ª vitória. */
+const OPP = (id, name, type, diff, boss, level = 1) => ({ id, name, type, diff, boss, level, deck: [], expWin: 25, expLose: 10, firstGold: 0 });
 const OPPONENTS = [
-  { id:'o1', name:'Baralho Serpe',           type:'agua',     diff:'Iniciante',     boss:'serpe' },
-  { id:'o2', name:'Baralho Lobo Tempestade', type:'eletricidade', diff:'Iniciante',     boss:'lobo_tempestade' },
-  { id:'o3', name:'Baralho Gladiador',       type:'terra',    diff:'Intermediário', boss:'gladiador' },
-  { id:'o4', name:'Baralho Guardião',        type:'planta',   diff:'Intermediário', boss:'guardiao' },
-  { id:'o5', name:'Baralho Fênix ex',        type:'fogo',     diff:'Avançado',      boss:'fenix' },
-  { id:'o6', name:'Baralho Lich ex',         type:'vazio',    diff:'Avançado',      boss:'lich' },
-  { id:'o7', name:'Baralho Espectro ex',     type:'ar',       diff:'Especialista',  boss:'espectro' },
+  OPP('o1', 'Baralho Serpe',           'agua',         'Iniciante',     'serpe'),
+  OPP('o2', 'Baralho Lobo Tempestade', 'eletricidade', 'Iniciante',     'lobo_tempestade'),
+  OPP('o3', 'Baralho Gladiador',       'terra',        'Intermediário', 'gladiador'),
+  OPP('o4', 'Baralho Guardião',        'planta',       'Intermediário', 'guardiao'),
+  OPP('o5', 'Baralho Fênix ex',        'fogo',         'Avançado',      'fenix'),
+  OPP('o6', 'Baralho Lich ex',         'vazio',        'Avançado',      'lich'),
+  OPP('o7', 'Baralho Espectro ex',     'ar',           'Especialista',  'espectro'),
 ];
 
 /* Missões. As diárias, semanais e mensais se renovam sozinhas (dia/semana/mês em UTC; a semana começa na segunda)
@@ -276,6 +285,24 @@ function buildDeck(type) {
     .forEach(id => ids.push(id, id));
   return ids.slice(0, 20);
 }
+
+/* Conteúdo publicado pela Área do desenvolvedor: troca as listas acima mantendo os mesmos objetos */
+const CONTENT_LISTS = { packs: PACKS, opponents: OPPONENTS, missions: MISSIONS };
+function applyContent(key, value) {
+  if (key === 'economy') { if (value && typeof value === 'object') Object.assign(ECONOMY, value); return; }
+  const list = CONTENT_LISTS[key];
+  if (list && Array.isArray(value)) list.splice(0, list.length, ...value);
+}
+// pacotes à venda (os desativados saem da loja)
+const shopPacks = () => PACKS.filter(p => p.active !== false);
+const packPrice = pk => (pk && pk.price != null ? +pk.price : ECONOMY.packGold);
+// cartas que podem sair num pacote
+function packPool(pk) {
+  if (pk && pk.cards && pk.cards.length) return CARDS.filter(c => pk.cards.includes(c.id) && c.active !== false);
+  return CARDS.filter(c => (c.pack === (pk && pk.id) || c.pack === 'todos') && c.active !== false);
+}
+// baralho do oponente da Batalha de Progressão
+const oppDeck = o => (o.deck && o.deck.length ? o.deck.filter(id => typeof CARD === 'undefined' || CARD[id]) : buildDeck(o.type));
 
 
 // ===== js/cards-core.js =====

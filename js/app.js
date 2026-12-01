@@ -256,16 +256,18 @@ function rollPack(packId) {
   const res = [];
   for (let i = 0; i < 5; i++) {
     const r = rollRarity(i);
-    let pool = CARDS.filter(c => c.rarity === r && (c.pack === packId || c.pack === 'todos'));
-    if (!pool.length) pool = CARDS.filter(c => c.rarity === r);
+    const all = packPool(PACKS.find(p => p.id === packId));
+    let pool = all.filter(c => c.rarity === r);
+    if (!pool.length) pool = all.length ? all : CARDS.filter(c => c.rarity === r);
     res.push(rnd(pool).id);
   }
   return res;
 }
-function consumePack() {
+function consumePack(pk) {
   tickStamina();
+  const price = packPrice(pk);
   if (S.stamina > 0) { if (S.stamina === 2) S.staminaTs = Date.now(); S.stamina--; return 'Energia de pacote usada'; }
-  if (S.gold >= 12) { S.gold -= 12; return '12 moedas de ouro usadas'; }
+  if (S.gold >= price) { S.gold -= price; return `${price} moedas de ouro usadas`; }
   return 'Protótipo: pacote liberado gratuitamente';
 }
 
@@ -284,7 +286,7 @@ function claimMission(m) {
 let REV = null;
 function startReveal(el, packIdx, ids, news) {
   REV = { el, packIdx, ids, news, k: 0 };
-  const pk = PACKS[packIdx];
+  const pk = shopPacks()[packIdx] || PACKS[0];
   el.innerHTML = `<div class="rv-scr" style="--c3:${pk.c3}"><div class="rv-rays"></div><div class="rv-flash"></div><div class="rv-stack" data-act="rvNext">${ids.map((id, j) => `
       <div class="rv-card ${j === 0 ? 'top' : ''} ${CARD[id].rarity >= 3 ? 'shiny' : ''}" style="z-index:${10 - j};--o:${j}">
         ${news[j] ? '<span class="nova">NOVA</span>' : ''}${cardHTML(CARD[id], CARD[id].rarity >= 3 ? 'foil' : '')}
@@ -454,7 +456,7 @@ const SCREENS = {
       <div class="divider"></div>
       <div class="pack-panel">
         <button class="pp-go" data-act="go" data-to="packs" data-i="0">${icon('cards')}${icon('chev')}</button>
-        <div class="pp-row">${PACKS.map((p, i) => `<div data-act="go" data-to="packs" data-i="${i}">${packHTML(p)}</div>`).join('')}</div>
+        <div class="pp-row">${shopPacks().map((p, i) => `<div data-act="go" data-to="packs" data-i="${i}">${packHTML(p)}</div>`).join('')}</div>
         <div class="stam">
           <div class="stam-bar"><div class="bars"><i class="${S.stamina >= 1 ? 'on' : ''}"></i><i class="${S.stamina >= 2 ? 'on' : ''}"></i></div>${S.stamina >= 2 ? 'Pacotes prontos' : '⏱ ' + staminaLeft()}</div>
           <div class="hg">${icon('coin', 'gold')} ${S.gold}</div>
@@ -471,8 +473,10 @@ const SCREENS = {
   }},
 
   packs: { tab: 'home', render(p) {
-    const i = +(p.i || 0) % PACKS.length, pk = PACKS[i], nx = PACKS[(i + 1) % PACKS.length];
-    const feat = CARDS.filter(c => c.pack === pk.id).sort((a, b) => b.rarity - a.rarity).slice(0, 5);
+    const list = shopPacks();
+    if (!list.length) return `<div class="col"><div class="top-back"><button class="round" data-act="go" data-to="home">${icon('back')}</button></div><h1 class="sec-title">Pacotes</h1><div class="col-panel"><p class="ff-intro">Nenhum pacote à venda no momento.</p></div></div>`;
+    const i = +(p.i || 0) % list.length, pk = list[i], nx = list[(i + 1) % list.length];
+    const feat = packPool(pk).sort((a, b) => b.rarity - a.rarity).slice(0, 5);
     return `<div class="psel"><div class="psel-bg" style="background:linear-gradient(162deg,${pk.c3} 0%,${pk.c1} 38%,#f2f5f9 38.3%,#e9eef5)"></div>
       ${counterHTML()}
       <div class="feat-strip">${feat.map(c => `<div class="fs-card" data-act="zoom" data-id="${c.id}">${cardHTML(c)}</div>`).join('')}</div>
@@ -480,7 +484,7 @@ const SCREENS = {
         <div class="psel-next" data-act="go" data-to="packs" data-i="${i + 1}">${packHTML(nx)}</div>
         <div class="psel-main" data-act="openPack" data-i="${i}">${packHTML(pk)}</div>
       </div>
-      <div class="psel-info">${esc(pk.name)} · ${S.stamina > 0 ? 'usa 1 energia de pacote' : 'usa 12 moedas de ouro'}</div>
+      <div class="psel-info">${esc(pk.name)} · ${S.stamina > 0 ? 'usa 1 energia de pacote' : `usa ${packPrice(pk)} moedas de ouro`}</div>
       <button class="btn-main" data-act="openPack" data-i="${i}">Abrir</button>
       <div class="bar-bottom">
         <button class="pill" data-act="rates" data-i="${i}">Taxa de Aparição</button>
@@ -491,7 +495,7 @@ const SCREENS = {
   }},
 
   open: { nonav: true, render(p) {
-    const pk = PACKS[p.i];
+    const pk = shopPacks()[p.i] || PACKS[0];
     return `<div class="open-scr" style="--c1:${pk.c1};--c3:${pk.c3}"><div class="open-dim"></div><div class="open-hint">Siga a linha para abrir</div>
       <div class="ow"><div class="ow-rays"></div><div class="ow-halo"></div><div class="half top">${packHTML(pk)}</div><div class="half bot">${packHTML(pk)}</div>
         <div class="cut-line"><div class="cut-prog"></div><div class="cut-hand"></div></div><div class="ow-seam"></div><div class="ow-beam"></div><div class="ow-sparks"></div><div class="cut-hit"></div></div>
@@ -502,18 +506,18 @@ const SCREENS = {
     let active = false, maxp = 0, done = false;
     const pos = e => { const r = $('.cut-line', el).getBoundingClientRect(); return (e.clientX - r.left) / r.width; };
     hit.addEventListener('pointerdown', e => { if (done) return; if (pos(e) > .3) { toast('Comece pela esquerda da linha'); return; }
-      if (online() && S.stamina <= 0 && S.gold < 12) { toast('Sem energia de pacote e sem 12 moedas de ouro'); return; } active = true; hand.style.display = 'none'; hit.setPointerCapture(e.pointerId); });
+      if (online() && S.stamina <= 0 && S.gold < packPrice(shopPacks()[p.i])) { toast(`Sem energia de pacote e sem ${packPrice(shopPacks()[p.i])} moedas de ouro`); return; } active = true; hand.style.display = 'none'; hit.setPointerCapture(e.pointerId); });
     hit.addEventListener('pointermove', e => {
       if (!active || done) return;
       maxp = Math.max(maxp, Math.min(1, pos(e))); prog.style.width = (maxp * 100) + '%'; scr.style.setProperty('--p', maxp);
       if (maxp > .94) {
         done = true; active = false;
-        const pk = PACKS[p.i], before = { ...S.collection };
+        const pk = shopPacks()[p.i] || PACKS[0], before = { ...S.collection };
         // com conta, quem sorteia é o servidor; sem conta, o próprio jogo
         const job = online() ? econ('open_pack', { p_pack: pk.id }).then(async r => {
             if ((r.ids || []).some(id => !CARD[id])) await loadOfficial();
             return { ids: (r.ids || []).filter(id => CARD[id]), msg: r.msg }; })
-          : Promise.resolve((() => { const msg = consumePack(), ids = rollPack(pk.id); ids.forEach(addCard); bumpStat('packs'); return { ids, msg }; })());
+          : Promise.resolve((() => { const msg = consumePack(pk), ids = rollPack(pk.id); ids.forEach(addCard); bumpStat('packs'); return { ids, msg }; })());
         const newsOf = ids => { const seen = new Set(); return ids.map(id => { const n = !before[id] && !seen.has(id); seen.add(id); return n; }); };
         // efeito de luz: fenda brilha, feixe sobe da abertura, raios giram, faíscas voam e a tela clareia
         $('.ow-sparks', el).innerHTML = Array.from({ length: 26 }, () => {
@@ -617,11 +621,12 @@ const SCREENS = {
     return `<div class="prog"><div class="prog-head"><h2>Batalha de Progressão</h2>
       <div class="arena"><div class="stage"></div><div class="scr">${icon('sword')}</div></div>
       <div class="prog-badge">Temporada 1 · Open TCG</div></div>
-      ${OPPONENTS.map((o, i) => { const un = i === 0 || S.progress[OPPONENTS[i - 1].id], dn = S.progress[o.id];
-        return `<div class="po ${un ? '' : 'locked'}" style="--tc:${TYPES[o.type].c}" data-act="${un ? 'fight' : 'locked'}" data-i="${i}">
-          <div class="po-l"><span class="po-ic">${typeIcon(o.type)}</span><div class="po-card">${cardHTML(CARD[o.boss])}</div><span class="ia">IA</span></div>
-          <div class="po-r"><span class="diff">${o.diff}</span><b>${esc(o.name)}</b>
-            <div class="po-rw">${dn ? '<span class="ok">✓ Vencido</span>' : ''}<span class="rw">${icon('coin', 'gold')}</span><span class="rw">EXP</span></div></div>
+      ${OPPONENTS.map((o, i) => { const prevOk = i === 0 || S.progress[OPPONENTS[i - 1].id], lvOk = S.level >= (o.level || 1), un = prevOk && lvOk, dn = S.progress[o.id];
+        const boss = CARD[o.boss] || CARD[oppDeck(o).find(id => CARD[id] && CARD[id].kind === 'criatura')] || CARDS[0];
+        return `<div class="po ${un ? '' : 'locked'}" style="--tc:${(TYPES[o.type] || TYPES.fogo).c}" data-act="${un ? 'fight' : 'locked'}" data-i="${i}">
+          <div class="po-l"><span class="po-ic">${typeIcon(o.type)}</span><div class="po-card">${cardHTML(boss)}</div><span class="ia">IA</span></div>
+          <div class="po-r"><span class="diff">${esc(o.diff || '')}${(o.level || 1) > 1 ? ` · Nv. ${o.level}` : ''}</span><b>${esc(o.name)}</b>
+            <div class="po-rw">${dn ? '<span class="ok">✓ Vencido</span>' : ''}${o.firstGold && !dn ? `<span class="rw">${icon('coin', 'gold')} ${o.firstGold}</span>` : ''}<span class="rw">${o.expWin ?? ECONOMY.winExp} EXP</span></div></div>
           ${un ? '' : `<div class="po-lock">${icon('lock')}</div>`}</div>`; }).join('')}
       <div class="bar-bottom" style="position:sticky;bottom:10px;justify-content:center;gap:14px">
         <button class="pill" data-act="go" data-to="decks">${icon('box')} Baralhos</button>
@@ -632,7 +637,7 @@ const SCREENS = {
   result: { nonav: true, render(p) {
     return `<div class="res"><div class="res-top"><div class="avatar"><div class="av-ring" style="--p:${S.exp}"></div><div class="av-img">${avatarHTML()}</div></div>
       <small>vs. ${esc(p.opp.name)}</small><h1>${p.win ? 'Vitória!' : 'Derrota'}</h1></div>
-      <div class="res-box"><div class="lbl">${p.pvp ? 'Partida online · EXP' : 'EXP de jogador'}</div><div class="res-item"><div class="orbx">EXP</div><b>${p.exp}</b></div></div>
+      <div class="res-box"><div class="lbl">${p.pvp ? 'Partida online · EXP' : 'EXP de jogador'}</div><div class="res-item"><div class="orbx">EXP</div><b>${p.exp}</b></div>${p.gold ? `<div class="res-item"><div class="orbx">${icon('coin', 'gold')}</div><b>+${p.gold}</b></div>` : ''}</div>
       <div style="margin-top:auto;padding:24px 0 34px"><button class="btn-next" data-act="go" data-to="${p.pvp ? 'pvp' : 'prog'}">Próximo</button></div></div>`;
   }},
 
@@ -646,7 +651,7 @@ const SCREENS = {
     return `<div class="col"><div class="top-back"><button class="round" data-act="go" data-to="home">${icon('back')}</button></div>
       <h1 class="sec-title">Loja</h1><div class="rainbow" style="margin-bottom:16px"></div>
       <div class="shop-grid">
-        <div class="shop-it ${got ? 'done' : ''}" data-act="gift">${icon('gift')}<b>Presente diário</b><small>${got ? 'Já resgatado hoje' : '+6 moedas de ouro'}</small></div>
+        <div class="shop-it ${got ? 'done' : ''}" data-act="gift">${icon('gift')}<b>Presente diário</b><small>${got ? 'Já resgatado hoje' : `+${ECONOMY.giftGold} moedas de ouro`}</small></div>
         <div class="shop-it" data-act="soon">${icon('coin', 'gold')}<b>Moedas de ouro</b><small>Em breve</small></div>
         <div class="shop-it" data-act="soon">${icon('star')}<b>Passe Premium</b><small>Em breve</small></div>
         <div class="shop-it" data-act="soon">${icon('frame')}<b>Adornos</b><small>Em breve</small></div>
@@ -654,7 +659,7 @@ const SCREENS = {
   }},
 
   menu: { tab: 'menu', render() {
-    const items = [['account','user','Conta',accountLine()],['profile','user','Perfil',`${esc(S.name)} · Nv. ${S.level}`],['go:missions','list','Missões',''],['news','info','Novidades',''],['rules','help','Regras de batalha',''],['go:decks','box','Baralhos',`${S.decks.length} baralho(s) · na batalha: ${esc(curDeck().name)}`],...(isDev() ? [['go:forge','frame','Editor de Cartas',`Crie e publique cartas · ${CUSTOM.length} carta(s)`]] : []),['reset','reset','Redefinir dados','Apaga a coleção e o progresso']];
+    const items = [['account','user','Conta',accountLine()],['profile','user','Perfil',`${esc(S.name)} · Nv. ${S.level}`],['go:missions','list','Missões',''],['news','info','Novidades',''],['rules','help','Regras de batalha',''],['go:decks','box','Baralhos',`${S.decks.length} baralho(s) · na batalha: ${esc(curDeck().name)}`],...(isDev() ? [['go:forge','frame','Área do desenvolvedor','Cartas, pacotes, progressão, missões e economia']] : []),['reset','reset','Redefinir dados','Apaga a coleção e o progresso']];
     return `<div class="col"><h1 class="sec-title">Menu</h1><div class="rainbow" style="margin-bottom:16px"></div>
       <div class="list">${items.map(([a, ic, t, s]) => { const [act, to] = a.split(':'); return `<div class="li" data-act="${act}" ${to ? `data-to="${to}"` : ''}>${icon(ic)}<div class="grow"><b>${t}</b>${s ? `<small>${s}</small>` : ''}</div>${icon('chev')}</div>`; }).join('')}</div></div>`;
   }},
@@ -707,7 +712,7 @@ const ACT = {
   rvNext: revealNext,
   rvSkip: () => { if (REV) showSummary(); },
   rates: d => {
-    const pk = PACKS[d.i];
+    const pk = shopPacks()[d.i] || PACKS[0];
     modal(`<div class="mod"><h3>Taxa de Aparição</h3><p style="text-align:center;color:#7d889a">${esc(pk.name)}</p>
       <table class="rates"><tr><td><b>Cartas 1–3</b></td><td>◆ 100%</td></tr><tr><td><b>Carta 4</b></td><td>◆ 70% · ◆◆ 22% · ◆◆◆ 8%</td></tr><tr><td><b>Carta 5</b></td><td>◆◆ 55% · ◆◆◆ 31% · ◆◆◆◆ 14%</td></tr></table>
       <div class="mod-foot"><button class="btn-next" data-act="closeModal" style="min-width:140px">OK</button></div></div>`);
@@ -778,8 +783,8 @@ const ACT = {
   deckClear: () => { curDeck().ids = []; save(); closeModal(); deckRefresh(); },
   gift: async () => {
     if (S.giftDay === today()) { toast('Presente diário já resgatado hoje'); return; }
-    if (online()) { try { await econ('claim_gift'); toast('+6 moedas de ouro!'); } catch (e) { toast(econErr(e)); } rerender(); return; }
-    S.giftDay = today(); S.gold += 6; save(); toast('+6 moedas de ouro!'); rerender();
+    if (online()) { try { const r = await econ('claim_gift'); toast(`+${r.gold ?? ECONOMY.giftGold} moedas de ouro!`); } catch (e) { toast(econErr(e)); } rerender(); return; }
+    S.giftDay = today(); S.gold += ECONOMY.giftGold; save(); toast(`+${ECONOMY.giftGold} moedas de ouro!`); rerender();
   },
   profile: () => profileModal(),
   avPick: d => { S.avatar = +d.i; save(); rerender(); profileModal(); },
@@ -787,7 +792,7 @@ const ACT = {
   reset: () => modal(`<div class="mod"><h3>Redefinir dados?</h3><p style="text-align:center">Isso apaga sua coleção, missões e progresso neste navegador.</p>
       <div class="mod-foot"><button class="pill" data-act="closeModal">Cancelar</button><button class="pill" style="background:#ff5a7a;color:#fff" data-act="doReset">Redefinir</button></div></div>`),
   doReset: () => { try { localStorage.removeItem(SAVE_KEY); } catch (e) {} location.reload(); },
-  locked: () => toast('Vença o baralho anterior para desbloquear'),
+  locked: d => { const o = OPPONENTS[d.i]; toast(o && S.level < (o.level || 1) ? `Precisa do Nv. ${o.level} para enfrentar este baralho` : 'Vença o baralho anterior para desbloquear'); },
   fight: d => confirmBattle(OPPONENTS[d.i]),
   versus: () => go('pvp'),   // Contra: partida online com um amigo (js/pvp.js)
   battleDeck: d => { S.deckSel = d.id; save(); confirmBattle(PENDING_OPP); },
@@ -829,7 +834,7 @@ document.addEventListener('change', e => {
 function confirmBattle(o) {
   PENDING_OPP = o;
   modal(`<div class="mod"><button class="mod-close" data-act="closeModal" title="Voltar" aria-label="Fechar">${icon('close')}</button><h3>vs. ${esc(o.name)}</h3>
-    <p style="text-align:center">${o.diff} · ${typeIcon(o.type)} ${TYPES[o.type].n}</p>
+    <p style="text-align:center">${esc(o.diff || '')} · ${typeIcon(o.type)} ${(TYPES[o.type] || { n: '' }).n}</p>
     <p style="text-align:center;color:#7d889a;margin:14px 0 6px">Escolha o baralho:</p>
     <div class="list dk-pickb" style="padding:0">${S.decks.map(d => `<div class="li ${d.id === S.deckSel ? 'on' : ''}" data-act="battleDeck" data-id="${d.id}">${icon('box')}<div class="grow"><b>${esc(d.name)}</b><small>${d.ids.length} cartas · ${deckPersonagens(d)} personagens</small></div>${d.id === S.deckSel ? '✓' : ''}</div>`).join('')}</div>
     <div class="mod-foot"><button class="pill" data-act="go" data-to="decks">Editar baralho</button><button class="btn-main" style="min-width:150px;padding:12px 28px;font-size:17px" data-act="startFight">Batalhar</button></div></div>`);

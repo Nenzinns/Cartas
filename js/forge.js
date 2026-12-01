@@ -312,7 +312,7 @@ function openEditor(id) {
 /* ---------------- telas ---------------- */
 function devLockedHTML() {
   return `<div class="col forge"><div class="top-back"><button class="round" data-act="go" data-to="menu">${icon('back')}</button></div>
-    <h1 class="sec-title">Editor de Cartas</h1><div class="rainbow"></div>
+    <h1 class="sec-title">Área do desenvolvedor</h1><div class="rainbow"></div>
     <div class="col-panel"><p class="ff-intro">${icon('lock')} Só para contas de desenvolvedor. A permissão é dada no servidor (tabela <b>devs</b>).</p></div></div>`;
 }
 
@@ -396,7 +396,8 @@ Object.assign(SCREENS, {
     const cols = [...new Set(CUSTOM.map(d => d.collection).filter(Boolean))];
     return `<div class="col forge">
       <div class="top-back"><button class="round" data-act="go" data-to="menu">${icon('back')}</button></div>
-      <h1 class="sec-title">Editor de Cartas</h1><div class="rainbow"></div>
+      <h1 class="sec-title">Área do desenvolvedor</h1><div class="rainbow"></div>
+      ${devTabsHTML('forge')}
       <div class="col-panel">
         <p class="ff-intro">Monte a carta e diga o que ela faz. <b>Salvar</b> guarda só neste aparelho (rascunho); <b>Publicar</b> manda para o servidor e ela passa a sair nos pacotes de todos os jogadores.</p>
         <div class="ff-actions">

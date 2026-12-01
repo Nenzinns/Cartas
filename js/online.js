@@ -154,7 +154,12 @@ async function econ(fn, args) {
 }
 function econErr(e) {
   const m = String((e && (e.message || e.code)) || e || '');
-  if (/sem_energia/.test(m)) return 'Sem energia de pacote e sem 12 moedas de ouro.';
+  if (/sem_energia/.test(m)) return 'Sem energia de pacote e sem moedas de ouro suficientes.';
+  if (/pacote_indisponivel/.test(m)) return 'Este pacote não está mais à venda.';
+  if (/nivel_baixo/.test(m)) return 'Seu nível ainda é baixo para este baralho.';
+  if (/sem_permissao/.test(m)) return 'Só contas de desenvolvedor podem fazer isso.';
+  if (/missao_invalida/.test(m)) return 'Alguma missão está incompleta (tipo, contagem ou meta).';
+  if (/conteudo_/.test(m)) return 'O servidor recusou o conteúdo (dados inválidos ou grandes demais).';
   if (/ja_resgatado/.test(m)) return 'Presente diário já resgatado hoje.';
   if (/ja_resgatada/.test(m)) return 'Esta missão já foi resgatada.';
   if (/missao_incompleta/.test(m)) return 'Esta missão ainda não está completa.';
@@ -190,6 +195,15 @@ async function loadOfficial() {
     });
   } catch (e) { console.warn('cartas oficiais indisponíveis:', e && e.message); }
 }
+// pacotes, progressão, missões e economia publicados pela Área do desenvolvedor (supabase/dev-content.sql)
+async function loadContent() {
+  if (!SB || !ONLINE.user) return;
+  try {
+    const { data, error } = await withTimeout(SB.from('content').select('key, value'), 8000);
+    if (error) throw error;
+    (data || []).forEach(r => applyContent(r.key, r.value));
+  } catch (e) { console.warn('conteúdo do servidor indisponível:', e && e.message); }
+}
 async function loadDev() {
   ONLINE.dev = false;
   if (!SB || !ONLINE.user) return;
@@ -202,7 +216,7 @@ async function onlineReady() {
   try {
     const { data } = await withTimeout(SB.auth.getSession(), 4000);
     ONLINE.user = data && data.session ? data.session.user : null;
-    if (ONLINE.user) { await loadOfficial(); await pullSave(); await econLoad(); await loadDev(); }
+    if (ONLINE.user) { await loadOfficial(); await loadContent(); await pullSave(); await econLoad(); await loadDev(); }
   } catch (e) { ONLINE.state = 'err'; console.warn('online:', e); }
 }
 
@@ -243,6 +257,7 @@ const accFields = () => ({ email: (($('#accmail') || {}).value || '').trim(), pa
 async function afterLogin(user, isNew) {
   ONLINE.user = user;
   await loadOfficial();
+  await loadContent();
   await pullSave();
   await econLoad();
   await loadDev();

@@ -127,7 +127,6 @@ refeita pelas jogadas do servidor). Lados no motor: quem cria = `me`, quem entra
    **Sempre que mudar regras, cartas de teste ou o motor, gere e publique de novo.**
    Se a função responder "permission denied for table matches", rode `supabase/pvp-grants.sql` (dá à chave de
    serviço acesso às tabelas das partidas; bancos novos já recebem isso pelo `pvp.sql` e `economy.sql`).
-
 Testes: `node tests/engine-test.js` (motor), `node supabase/build-function.js && node tests/function-test.mjs`
 (a função do servidor com um banco simulado, incluindo jogadas trapaceadas) e `tests/fake-pvp-server.js`
 (simula o servidor e o tempo real para testar com duas abas).
@@ -136,6 +135,15 @@ Testes: `node tests/engine-test.js` (motor), `node supabase/build-function.js &&
    o relógio e registra "tempo esgotado" (jogada `timeout` do motor): passa a vez; na preparação, coloca os personagens
    e fica pronto. Quem deixar o tempo acabar 3 vezes seguidas (`RULES.strikesToLose`) perde; encerrar o turno a tempo
    zera a contagem. A partida guarda quem precisa jogar (`waiting_for`), e a tela inicial avisa "É a sua vez".
+9. `supabase/dev-content.sql` — **Área do desenvolvedor** (Menu → Área do desenvolvedor, só para contas na tabela `devs`):
+   abas **Cartas** (o Editor), **Pacotes** (criar, editar aparência e preço, escolher as cartas que saem, ativar/desativar,
+   excluir), **Progressão** (ordem dos oponentes, nível mínimo, baralho, EXP da vitória/derrota e moedas na 1ª vitória),
+   **Missões** e **Economia** (presente diário, preço padrão do pacote, EXP padrão e das partidas online).
+   Cada aba edita um rascunho e **Publicar** grava na tabela `content` (função `save_content`); os jogadores recebem
+   ao abrir o jogo, e o servidor passa a usar esses valores em `open_pack`, `claim_gift`, `battle_start/finish`,
+   `claim_mission` e `pvp_reward`. Sem nada publicado, valem os padrões de `js/data.js` (`PACKS`, `OPPONENTS`,
+   `MISSIONS`, `ECONOMY`).
+
 As regras das cartas ficam em `js/cards-core.js` (sem navegador, roda também no servidor); `js/custom.js` guarda as
 cartas do Editor no navegador.
 
