@@ -23,7 +23,6 @@ function socialErr(e) {
     missao_incompleta: 'A missão da guilda ainda não foi completada.', ja_resgatada: 'Você já resgatou esta semana.',
     mesma_carta: 'Escolha cartas diferentes.', carta_invalida: 'Carta desconhecida.', raridade_diferente: 'As duas cartas precisam ter a mesma raridade.',
     sem_repetida: 'Você precisa ter essa carta repetida (fica com pelo menos 1).', amigo_sem_repetida: 'A outra pessoa não tem mais essa carta repetida.',
-    limite_trocas: 'Você chegou ao limite de trocas de hoje.', limite_trocas_amigo: 'A outra pessoa chegou ao limite de trocas de hoje.',
     muitas_ofertas: 'Você já tem 5 ofertas esperando resposta.', troca_indisponivel: 'Essa troca não está mais disponível.',
   };
   const k = Object.keys(T).find(x => m.includes(x)); if (k) return T[k];
@@ -179,7 +178,6 @@ async function tradeLoad() {
     const ST = { done: 'feita', declined: 'recusada', canceled: 'cancelada' };
     box.innerHTML = `<div class="col-panel pvp">
         <p class="pvp-intro">Troque cartas <b>repetidas</b> com amigos ou membros da sua guilda. As duas cartas precisam ter a <b>mesma raridade</b>, e cada um fica com pelo menos 1 cópia.</p>
-        <p class="pvp-intro"><b>Trocas hoje:</b> restam ${d.left}.</p>
         <button class="btn-main" style="width:100%" data-act="socTradeNew">Nova troca</button></div>
       <div class="list">
         ${d.incoming.length ? `<h3 class="pvp-h">Ofertas para você</h3>${d.incoming.map(t => offer(t, true)).join('')}` : ''}
@@ -213,14 +211,14 @@ function tradeBuilderRender() {
   const theirs = P.d.theirs.filter(x => rar == null || x.rarity === rar);
   const grid = (list, k, sel) => list.map(x => `<div class="soc-pick ${sel === x.id ? 'on' : ''}" data-act="socTrPick" data-k="${k}" data-id="${x.id}">${miniCard(x.id)}<span>${x.n}×</span></div>`).join('');
   modal(`<div class="mod dev-pick"><button class="mod-close" data-act="closeModal" aria-label="Fechar">${icon('close')}</button>
-    <h3>Troca com ${esc(P.who.name)}</h3><p class="dev-note" style="text-align:center">Restam ${P.d.left} troca(s) hoje.</p>
+    <h3>Troca com ${esc(P.who.name)}</h3><p class="dev-note" style="text-align:center">Escolha uma repetida sua e uma repetida da outra pessoa, da mesma raridade.</p>
     <div class="dev-pl">
       <h4 class="dev-h">1. Você dá (suas repetidas)</h4>
       <div class="soc-grid">${grid(P.d.mine, 'give', P.give) || '<p class="empty-msg">Você não tem cartas repetidas.</p>'}</div>
       <h4 class="dev-h">2. Você recebe ${rar ? `(${'◆'.repeat(rar)})` : ''}</h4>
       ${P.give ? `<div class="soc-grid">${grid(theirs, 'want', P.want) || `<p class="empty-msg">${esc(P.who.name)} não tem repetidas dessa raridade.</p>`}</div>` : '<p class="dev-note">Escolha primeiro a carta que você dá.</p>'}
     </div>
-    <div class="mod-foot"><button class="btn-main" data-act="socTrSend" ${P.give && P.want && P.d.left > 0 ? '' : 'disabled'}>Enviar oferta</button></div></div>`);
+    <div class="mod-foot"><button class="btn-main" data-act="socTrSend" ${P.give && P.want ? '' : 'disabled'}>Enviar oferta</button></div></div>`);
 }
 
 /* ---------------- telas ---------------- */

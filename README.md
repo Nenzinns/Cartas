@@ -154,7 +154,7 @@ SQL do servidor num Postgres de verdade, sem o Supabase: `npm install --no-save 
 12. `supabase/social.sql` — **Espaço Social** (aba Social): **Amigos** (adicionar pelo ID de Suporte, aceitar, ver quem está
    online, desafiar para uma partida por convite), **Guilda** (criar ou entrar, aberta ou por pedido ao líder, até 20
    membros, Líder e Membros, mural de recados, missão semanal coletiva que dá moedas a cada membro e ranking de guildas pela
-   soma dos pontos) e **Troca** (entre amigos ou da mesma guilda; só cartas repetidas, da mesma raridade, até 3 por dia; o
+   soma dos pontos) e **Troca** (entre amigos ou da mesma guilda; só cartas repetidas, da mesma raridade, sem limite por dia; o
    servidor faz a troca conferindo tudo). Limites e prêmios na Área do desenvolvedor → Economia.
 
 As regras das cartas ficam em `js/cards-core.js` (sem navegador, roda também no servidor); `js/custom.js` guarda as

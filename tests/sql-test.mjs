@@ -66,7 +66,7 @@ const call = async (u, sql, args = []) => { await as(u); try { const r = await d
   const rar = Object.fromEntries((await db.query(`select id, rarity from public.cards where id in ('serpe','lich','javali','fenix','gladiador')`)).rows.map(x => [x.id, x.rarity]));
   console.log('raridades', JSON.stringify(rar));
   const same = ['lich', 'javali', 'gladiador'].find(k => rar[k] === rar.serpe), diff = ['lich', 'javali', 'gladiador'].find(k => rar[k] !== rar.serpe);
-  r = await call(A, `select public.trade_cards($1)`, [B]); ok('repetidas', r.mine.length === 1 && r.theirs.length === 3 && r.left === 3, r);
+  r = await call(A, `select public.trade_cards($1)`, [B]); ok('repetidas', r.mine.length === 1 && r.theirs.length === 3, r);
   if (diff) { r = await call(A, `select public.trade_offer($1, 'serpe', $2)`, [B, diff]); ok('raridade diferente recusada', r.ERR && /raridade/.test(r.ERR), r); }
   r = await call(A, `select public.trade_offer($1, 'fenix', $2)`, [B, same || 'lich']); ok('sem repetida', r.ERR, r);
   if (same) {
@@ -76,7 +76,7 @@ const call = async (u, sql, args = []) => { await as(u); try { const r = await d
     const ca = (await db.query(`select collection from public.player where user_id = $1`, [A])).rows[0].collection;
     const cb = (await db.query(`select collection from public.player where user_id = $1`, [B])).rows[0].collection;
     ok('cartas trocadas', ca.serpe === 2 && ca[same] === 1 && cb.serpe === 1, { ca, cb });
-    const l2 = await call(A, `select public.trade_list()`); ok('historico', l2.recent.length === 1 && l2.left === 2, l2);
+    const l2 = await call(A, `select public.trade_list()`); ok('historico', l2.recent.length === 1, l2);
   } else console.log('sem carta de mesma raridade para testar a troca');
   r = await call(C, `select public.trade_cards($1)`, [A]); ok('troca sem amizade (C saiu da guilda)', r.ERR && /nao_e_amigo/.test(r.ERR), r);
   await call(A, `select public.friend_remove($1)`, [B]); r = await call(B, `select public.friends_list()`); ok('remover', r.friends.length === 0, r);

@@ -8,8 +8,8 @@
 --   recados; missão semanal coletiva (vitórias de todos os membros, Solo e online) que dá moedas a cada membro;
 --   ranking de guildas (soma dos pontos dos membros).
 -- Troca: entre amigos ou membros da mesma guilda; só cartas repetidas (cada um fica com pelo menos 1), da mesma
---   raridade, e até 3 trocas por dia por jogador. Quem troca as cartas é o servidor, de uma vez, conferindo tudo.
--- Valores ajustáveis na Área do desenvolvedor → Economia: guildGoal, guildGold, guildMax, tradePerDay.
+--   raridade, sem limite por dia. Quem troca as cartas é o servidor, de uma vez, conferindo tudo.
+-- Valores ajustáveis na Área do desenvolvedor → Economia: guildGoal, guildGold, guildMax.
 -- Ninguém lê nem grava estas tabelas direto: tudo passa pelas funções abaixo.
 -- =========================================================
 
@@ -393,11 +393,6 @@ language sql security definer set search_path = public, pg_temp as $$
 $$;
 
 -- ---------- troca de cartas ----------
-create or replace function game.trades_today(u uuid) returns int
-language sql stable security definer set search_path = public, pg_temp as $$
-  select count(*)::int from public.trades where status = 'done' and u in (from_id, to_id)
-    and (done_at at time zone 'utc')::date = (now() at time zone 'utc')::date;
-$$;
 create or replace function game.dupes(u uuid) returns jsonb
 language sql stable security definer set search_path = public, pg_temp as $$
   select coalesce(jsonb_agg(jsonb_build_object('id', e.key, 'n', e.value::int, 'rarity', c.rarity) order by c.rarity desc, e.key), '[]'::jsonb)
@@ -411,8 +406,7 @@ language plpgsql security definer set search_path = public, pg_temp as $$
 declare uid uuid := auth.uid();
 begin
   if not game.close(uid, p_other) then raise exception 'nao_e_amigo'; end if;
-  return jsonb_build_object('mine', game.dupes(uid), 'theirs', game.dupes(p_other),
-    'left', greatest(0, game.econ('tradePerDay', 3) - game.trades_today(uid)));
+  return jsonb_build_object('mine', game.dupes(uid), 'theirs', game.dupes(p_other));
 end $$;
 
 create or replace function public.trade_offer(p_to uuid, p_give text, p_want text) returns jsonb
@@ -427,7 +421,6 @@ begin
   if rg <> rw then raise exception 'raridade_diferente'; end if;
   if coalesce((select (collection->>p_give)::int from public.player where user_id = uid), 0) < 2 then raise exception 'sem_repetida'; end if;
   if coalesce((select (collection->>p_want)::int from public.player where user_id = p_to), 0) < 2 then raise exception 'amigo_sem_repetida'; end if;
-  if game.trades_today(uid) >= game.econ('tradePerDay', 3) then raise exception 'limite_trocas'; end if;
   if (select count(*) from public.trades where from_id = uid and status = 'pending') >= 5 then raise exception 'muitas_ofertas'; end if;
   insert into public.trades (from_id, to_id, give, want) values (uid, p_to, p_give, p_want) returning trades.id into tid;
   return jsonb_build_object('id', tid);
@@ -435,7 +428,7 @@ end $$;
 
 create or replace function public.trade_respond(p_id uuid, p_accept boolean) returns jsonb
 language plpgsql security definer set search_path = public, pg_temp as $$
-declare uid uuid := auth.uid(); t public.trades; a public.player; b public.player; lim int := game.econ('tradePerDay', 3);
+declare uid uuid := auth.uid(); t public.trades; a public.player; b public.player;
 begin
   select * into t from public.trades where id = p_id and to_id = uid and status = 'pending' for update;
   if not found then raise exception 'troca_indisponivel'; end if;
@@ -444,8 +437,6 @@ begin
     return jsonb_build_object('ok', true);
   end if;
   if not game.close(t.from_id, uid) then raise exception 'nao_e_amigo'; end if;
-  if game.trades_today(uid) >= lim then raise exception 'limite_trocas'; end if;
-  if game.trades_today(t.from_id) >= lim then raise exception 'limite_trocas_amigo'; end if;
   -- trava as duas contas na mesma ordem (evita impasse) e confere de novo as cartas
   if t.from_id < uid then a := game.load(t.from_id); b := game.load(uid); else b := game.load(uid); a := game.load(t.from_id); end if;
   if coalesce((a.collection->>t.give)::int, 0) < 2 then update public.trades set status = 'canceled', done_at = now() where id = p_id; raise exception 'amigo_sem_repetida'; end if;
@@ -469,7 +460,6 @@ declare uid uuid := auth.uid();
 begin
   if uid is null then raise exception 'precisa_entrar'; end if;
   return jsonb_build_object(
-    'left', greatest(0, game.econ('tradePerDay', 3) - game.trades_today(uid)),
     'incoming', coalesce((select jsonb_agg(jsonb_build_object('id', t.id, 'who', game.person(t.from_id), 'give', t.give, 'want', t.want, 'at', t.created_at) order by t.created_at desc)
        from public.trades t where t.to_id = uid and t.status = 'pending'), '[]'::jsonb),
     'outgoing', coalesce((select jsonb_agg(jsonb_build_object('id', t.id, 'who', game.person(t.to_id), 'give', t.give, 'want', t.want, 'at', t.created_at) order by t.created_at desc)

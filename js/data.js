@@ -220,7 +220,7 @@ const PACKS = [
 ];
 // valores gerais (o servidor usa os mesmos quando nada foi publicado)
 const ECONOMY = { giftGold: 6, packGold: 12, winExp: 25, loseExp: 10, pvpWinExp: 25, pvpLoseExp: 10,
-  guildGoal: 50, guildGold: 20, guildMax: 20, tradePerDay: 3 };
+  guildGoal: 50, guildGold: 20, guildMax: 20 };
 
 const DECK_TYPES = ELEMENTS;
 const DECK_NAMES = { fogo:'Baralho Chamas', ar:'Baralho Ventos', eletricidade:'Baralho Trovão', agua:'Baralho Marés', planta:'Baralho Floresta', terra:'Baralho Rocha', vazio:'Baralho Vazio' };
