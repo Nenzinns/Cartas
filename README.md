@@ -130,6 +130,8 @@ refeita pelas jogadas do servidor). Lados no motor: quem cria = `me`, quem entra
 Testes: `node tests/engine-test.js` (motor), `node supabase/build-function.js && node tests/function-test.mjs`
 (a função do servidor com um banco simulado, incluindo jogadas trapaceadas) e `tests/fake-pvp-server.js`
 (simula o servidor e o tempo real para testar com duas abas).
+SQL do servidor num Postgres de verdade, sem o Supabase: `npm install --no-save @electric-sql/pglite@0.2.17` e
+`node tests/sql-test.mjs`. No navegador, `tests/local-db.js` liga o jogo nesse banco local (veja o comentário no arquivo).
 8. `supabase/pvp-timer.sql` (antes de publicar a função de novo) — **tempo por turno**: cada turno, e a preparação,
    tem 1 minuto (`RULES.turnSeconds`). Quando o tempo acaba, qualquer um dos dois aparelhos avisa a função, que confere
    o relógio e registra "tempo esgotado" (jogada `timeout` do motor): passa a vez; na preparação, coloca os personagens
@@ -149,6 +151,11 @@ Testes: `node tests/engine-test.js` (motor), `node supabase/build-function.js &&
 11. `supabase/ranking.sql` — **Ranking** (Batalha → Contra → Ranking): só partidas da fila valem pontos (as por código,
    com amigos, não). Todos começam com 1000; o vencedor ganha e o perdedor perde a mesma quantidade (Elo, entre 4 e 28).
    Faixas: Bronze, Prata 1100, Ouro 1250, Diamante 1400, Mestre 1600. O resultado da partida mostra os pontos.
+12. `supabase/social.sql` — **Espaço Social** (aba Social): **Amigos** (adicionar pelo ID de Suporte, aceitar, ver quem está
+   online, desafiar para uma partida por convite), **Guilda** (criar ou entrar, aberta ou por pedido ao líder, até 20
+   membros, Líder e Membros, mural de recados, missão semanal coletiva que dá moedas a cada membro e ranking de guildas pela
+   soma dos pontos) e **Troca** (entre amigos ou da mesma guilda; só cartas repetidas, da mesma raridade, até 3 por dia; o
+   servidor faz a troca conferindo tudo). Limites e prêmios na Área do desenvolvedor → Economia.
 
 As regras das cartas ficam em `js/cards-core.js` (sem navegador, roda também no servidor); `js/custom.js` guarda as
 cartas do Editor no navegador.

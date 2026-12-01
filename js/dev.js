@@ -12,7 +12,9 @@ const DIFFS = ['Iniciante', 'Intermediário', 'Avançado', 'Especialista'];
 const MISS_TABS = [['dia', 'Diária'], ['semana', 'Semanal'], ['mes', 'Mensal'], ['conquista', 'Conquista']];
 const MISS_STATS = [['packs', 'Pacotes abertos'], ['wonder', 'Escolhas Misteriosas'], ['battles', 'Batalhas jogadas'], ['wins', 'Vitórias'], ['unique', 'Cartas diferentes na coleção']];
 const ECON_FIELDS = [['giftGold', 'Presente diário (moedas)'], ['packGold', 'Preço padrão do pacote (moedas)'], ['winExp', 'EXP padrão por vitória'], ['loseExp', 'EXP padrão por derrota'],
-  ['pvpWinExp', 'EXP da vitória online'], ['pvpLoseExp', 'EXP da derrota online']];
+  ['pvpWinExp', 'EXP da vitória online'], ['pvpLoseExp', 'EXP da derrota online'],
+  ['guildGoal', 'Guilda: vitórias da missão semanal'], ['guildGold', 'Guilda: moedas da missão (cada membro)'], ['guildMax', 'Guilda: limite de membros'],
+  ['tradePerDay', 'Trocas por dia (cada jogador)']];
 const elOpts = () => ELEMENTS.map(t => [t, TYPES[t].n]);
 const cardName = id => (CARD[id] ? CARD[id].name : id);
 

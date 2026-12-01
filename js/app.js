@@ -104,6 +104,7 @@ const ICONS = {
   social:'<circle cx="8" cy="8" r="3"/><circle cx="16" cy="8" r="3"/><path d="M3 20c0-3 2-5 5-5s5 2 5 5M11 20c0-3 2-5 5-5s5 2 5 5"/>',
   battle:'<path d="M12 2l2 5 5-2-2 5 5 2-5 2 2 5-5-2-2 5-2-5-5 2 2-5-5-2 5-2-2-5 5 2z"/>',
   menu:'<path d="M4 7h16M4 12h16M4 17h16"/>',
+  guild:'<path d="M12 3l8 3v6c0 4.5-3.4 8-8 9-4.6-1-8-4.5-8-9V6z"/><path d="M12 8l1.5 3 3.2.4-2.3 2.2.6 3.2-3-1.6-3 1.6.6-3.2-2.3-2.2 3.2-.4z"/>',
   mail:'<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/>',
   gift:'<rect x="3" y="9" width="18" height="12" rx="1"/><path d="M3 13h18M12 9v12M12 9c-2-4-6-4-6-1s6 1 6 1zm0 0c2-4 6-4 6-1s-6 1-6 1z"/>',
   ticket:'<path d="M3 7h18v3a2 2 0 0 0 0 4v3H3v-3a2 2 0 0 0 0-4z"/><path d="M14 7v10" stroke-dasharray="2 2"/>',
@@ -596,11 +597,10 @@ const SCREENS = {
       <div class="blob" style="left:80%;top:40%;width:80px;height:80px;background:#5fb6ff"></div>
     </div>
     <div class="hub-btns">
-      <button class="hub-btn green center" data-act="soon">${icon('frame')}Vitrines da Comunidade</button>
-      <button class="hub-btn green" data-act="soon">${icon('box')}Compartilhamento</button>
-      <button class="hub-btn green" data-act="soon">${icon('trade')}Troca</button>
-    </div>
-    <div class="hub-small"><button data-act="soon">${icon('people')}Amigos</button></div>`;
+      <button class="hub-btn green center" data-act="socGuild">${icon('guild')}Guilda</button>
+      <button class="hub-btn green" data-act="socFriends">${icon('people')}Amigos</button>
+      <button class="hub-btn green" data-act="socTrade">${icon('trade')}Troca</button>
+    </div>`;
   }},
 
   battle: { tab: 'battle', render() {
