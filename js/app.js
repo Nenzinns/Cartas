@@ -18,19 +18,30 @@ function defState() {
     seenNews:false, giftDay:'', name:'Aventureiro', started:false };
 }
 let S;
-try { S = Object.assign(defState(), JSON.parse(localStorage.getItem(SAVE_KEY) || '{}')); } catch (e) { S = defState(); }
-function save() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(S)); } catch (e) {} }
-S.deck = typeKey(S.deck); if (!ELEMENTS.includes(S.deck)) S.deck = 'ar'; // saves com os tipos antigos
-if (S.gold == null) S.gold = S.hourglass ?? 24;   // as Ampulhetas viraram Moedas de ouro
-delete S.hourglass;
-/* vários baralhos: S.decks = [{ id, name, ids }], S.deckSel = o baralho usado na batalha.
-   Saves antigos tinham um só (S.myDeck). */
-if (!Array.isArray(S.decks) || !S.decks.length) {
-  S.decks = [{ id: 'd1', name: 'Meu Baralho', ids: Array.isArray(S.myDeck) ? S.myDeck.filter(id => CARD[id]) : buildDeck(S.deck).filter(id => CARD[id]) }];
+// deixa um save (do navegador ou da nuvem) no formato atual
+function fixState(raw) {
+  const st = Object.assign(defState(), raw || {});
+  st.deck = typeKey(st.deck); if (!ELEMENTS.includes(st.deck)) st.deck = 'ar'; // saves com os tipos antigos
+  if (st.gold == null) st.gold = st.hourglass ?? 24;   // as Ampulhetas viraram Moedas de ouro
+  delete st.hourglass;
+  /* vários baralhos: st.decks = [{ id, name, ids }], st.deckSel = o baralho usado na batalha.
+     Saves antigos tinham um só (myDeck). */
+  if (!Array.isArray(st.decks) || !st.decks.length) {
+    st.decks = [{ id: 'd1', name: 'Meu Baralho', ids: Array.isArray(st.myDeck) ? st.myDeck.filter(id => CARD[id]) : buildDeck(st.deck).filter(id => CARD[id]) }];
+  }
+  delete st.myDeck;
+  if (!st.decks.some(d => d.id === st.deckSel)) st.deckSel = st.decks[0].id;
+  if (!st.started) { buildDeck('ar').forEach(id => st.collection[id] = Math.min(2, (st.collection[id] || 0) + 1)); st.started = true; }
+  return st;
 }
-delete S.myDeck;
-if (!S.decks.some(d => d.id === S.deckSel)) S.deckSel = S.decks[0].id;
-if (!S.started) { buildDeck('ar').forEach(id => S.collection[id] = Math.min(2, (S.collection[id] || 0) + 1)); S.started = true; save(); }
+try { S = fixState(JSON.parse(localStorage.getItem(SAVE_KEY) || '{}')); } catch (e) { S = fixState({}); }
+// guarda no navegador e, com conta conectada, também na nuvem (js/online.js)
+function save() {
+  S.savedAt = Date.now();
+  try { localStorage.setItem(SAVE_KEY, JSON.stringify(S)); } catch (e) {}
+  if (typeof cloudQueue === 'function') cloudQueue();
+}
+save();
 
 const owned = id => S.collection[id] || 0;
 const addCard = id => { S.collection[id] = owned(id) + 1; };
@@ -373,7 +384,8 @@ const SCREENS = {
       ${feat.map(([l,t,w,r,id]) => `<div class="feat" style="left:${l}%;top:${t}%;--w:${w}%;--r:${r}deg">${cardHTML(CARD[id], 'foil')}</div>`).join('')}
       ${logoHTML()}
       <div class="tap">Toque para iniciar</div>
-      <div class="copy">© Seu Estúdio · Protótipo local</div>
+      <div class="acc-tag">${accountLine()}</div>
+      <div class="copy">© Seu Estúdio · Protótipo</div>
     </div>`;
   }},
 
@@ -587,7 +599,7 @@ const SCREENS = {
   }},
 
   menu: { tab: 'menu', render() {
-    const items = [['profile','user','Perfil',`${esc(S.name)} · Nv. ${S.level}`],['go:missions','list','Missões',''],['news','info','Novidades',''],['rules','help','Regras de batalha',''],['go:decks','box','Baralhos',`${S.decks.length} baralho(s) · na batalha: ${esc(curDeck().name)}`],...(S.dev ? [['go:forge','frame','Editor de Cartas',`Desenhe as cartas e diga o que cada uma faz · ${CUSTOM.length} carta(s)`],['devLogout','lock','Sair do modo desenvolvedor','']] : [['devLogin','lock','Desenvolvedor','Entrar com o código de desenvolvedor']]),['reset','reset','Redefinir dados','Apaga a coleção e o progresso']];
+    const items = [['account','user','Conta',accountLine()],['profile','user','Perfil',`${esc(S.name)} · Nv. ${S.level}`],['go:missions','list','Missões',''],['news','info','Novidades',''],['rules','help','Regras de batalha',''],['go:decks','box','Baralhos',`${S.decks.length} baralho(s) · na batalha: ${esc(curDeck().name)}`],...(S.dev ? [['go:forge','frame','Editor de Cartas',`Desenhe as cartas e diga o que cada uma faz · ${CUSTOM.length} carta(s)`],['devLogout','lock','Sair do modo desenvolvedor','']] : [['devLogin','lock','Desenvolvedor','Entrar com o código de desenvolvedor']]),['reset','reset','Redefinir dados','Apaga a coleção e o progresso']];
     return `<div class="col"><h1 class="sec-title">Menu</h1><div class="rainbow" style="margin-bottom:16px"></div>
       <div class="list">${items.map(([a, ic, t, s]) => { const [act, to] = a.split(':'); return `<div class="li" data-act="${act}" ${to ? `data-to="${to}"` : ''}>${icon(ic)}<div class="grow"><b>${t}</b>${s ? `<small>${s}</small>` : ''}</div>${icon('chev')}</div>`; }).join('')}</div></div>`;
   }},
