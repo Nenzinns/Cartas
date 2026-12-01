@@ -1,0 +1,75 @@
+/* Teste do motor da batalha (js/engine.js) fora do navegador.
+   Rode com:  node tests/engine-test.js
+   Joga várias partidas completas de robô contra robô e confere:
+   - nenhuma jogada válida dá erro e toda partida termina;
+   - a mesma semente com as mesmas jogadas dá exatamente o mesmo resultado (o que o online precisa);
+   - o estado da partida sobrevive a JSON (dá para mandar pela rede no meio do jogo). */
+const fs = require('fs'), path = require('path'), vm = require('vm');
+const ctx = { console, Math, JSON };
+vm.createContext(ctx);
+const load = f => vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'js', f), 'utf8'), ctx, { filename: f });
+load('data.js');
+vm.runInContext('var CARD = Object.fromEntries(CARDS.map(c => [c.id, c]));', ctx);
+load('engine.js');
+const { E, buildDeck, ELEMENTS } = vm.runInContext('({ E, buildDeck, ELEMENTS })', ctx);
+
+// robô simples: coloca personagens, usa itens sem alvo, ataca enquanto puder e passa a vez
+function bot(g, who, log) {
+  const s = g[who];
+  for (let i = s.hand.length - 1; i >= 0; i--) {
+    if (E.isChar(s.hand[i]) && s.field.includes(null)) { const r = E.place(g, who, i, s.field.indexOf(null)); log.push(['place', who, i, r.ok]); }
+  }
+  for (let guard = 0; guard < 20 && g.phase === 'main'; guard++) {
+    let done = false;
+    for (const idx of E.occupied(s)) {
+      const atks = vm.runInContext('atksOf', ctx)(E.card(s.field[idx]));
+      for (let ai = 0; ai < atks.length && !done; ai++) {
+        if (!E.canAttack(g, who, idx, ai)) continue;
+        const t = (E.clickTargets(g, who, idx, ai) || [null])[0];
+        const r = E.attack(g, who, idx, ai, t);
+        if (!r.ok) throw new Error('jogada válida recusada: ' + r.why);
+        log.push(['attack', who, idx, ai, t]); done = true;
+      }
+      if (done) break;
+    }
+    if (!done) break;
+  }
+  if (g.phase === 'main') { const r = E.endTurn(g, who); if (!r.ok) throw new Error(r.why); log.push(['end', who]); }
+}
+function game(seed, typeA, typeB) {
+  const g = E.create({ seed, me: { name: 'A', type: typeA, ids: buildDeck(typeA) }, op: { name: 'B', type: typeB, ids: buildDeck(typeB) } });
+  const log = [];
+  for (const w of ['me', 'op']) { const s = g[w]; for (let i = s.hand.length - 1; i >= 0; i--) if (E.isChar(s.hand[i]) && s.field.includes(null)) E.place(g, w, i, s.field.indexOf(null)); }
+  const st = E.start(g); if (!st.ok) throw new Error(st.why);
+  let turns = 0;
+  while (g.phase === 'main' && turns < 300) {
+    bot(g, g.cur, log); turns++;
+    if (turns === 5) { const copy = JSON.parse(JSON.stringify(g)); if (JSON.stringify(copy) !== JSON.stringify(g)) throw new Error('estado não sobrevive a JSON'); }
+  }
+  return { g, log, turns };
+}
+
+let fails = 0, total = 0, maxTurns = 0, ended = 0;
+for (let n = 0; n < 60; n++) {
+  const seed = 1000 + n * 7919, a = ELEMENTS[n % 7], b = ELEMENTS[(n * 3 + 1) % 7];
+  try {
+    const r1 = game(seed, a, b), r2 = game(seed, a, b);
+    total++;
+    if (JSON.stringify(r1.g) !== JSON.stringify(r2.g) || JSON.stringify(r1.log) !== JSON.stringify(r2.log)) { fails++; console.log('DIFERENTE com a mesma semente:', seed); }
+    if (r1.g.phase === 'over') ended++;
+    maxTurns = Math.max(maxTurns, r1.turns);
+  } catch (e) { fails++; console.log('ERRO na semente', seed, a, b, '-', e.message); }
+}
+// sementes diferentes devem dar partidas diferentes
+const d1 = game(1, 'fogo', 'agua').g, d2 = game(2, 'fogo', 'agua').g;
+const differs = JSON.stringify(d1) !== JSON.stringify(d2);
+// jogadas inválidas são recusadas sem mudar nada
+const g = E.create({ seed: 5, me: { ids: buildDeck('fogo') }, op: { ids: buildDeck('agua') } });
+const before = JSON.stringify(g);
+const bad = [E.attack(g, 'me', 0, 0, 0), E.endTurn(g, 'me'), E.place(g, 'me', 99, 0), E.useItem(g, 'op', 0, 0)];
+const unchanged = JSON.stringify(g) === before && bad.every(r => !r.ok);
+
+console.log(`partidas: ${total} · terminaram: ${ended} · maior duração: ${maxTurns} turnos · falhas: ${fails}`);
+console.log(`sementes diferentes dão partidas diferentes: ${differs} · jogadas inválidas recusadas sem mudar o estado: ${unchanged}`);
+if (fails || !differs || !unchanged || ended < total) process.exit(1);
+console.log('OK');

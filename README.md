@@ -58,6 +58,13 @@ Batalha (Solo / Contra) · Progressão · Tabuleiro de batalha com IA · Resulta
 
 ## Batalha
 
+As regras ficam no **motor** `js/engine.js`: só regras, sem tela. O estado da partida é um objeto simples (cabe em JSON),
+cada jogada é uma função (`E.place`, `E.useItem`, `E.attack`, `E.endTurn`, `E.start`, `E.concede`) que confere se é
+válida e devolve os acontecimentos para a tela animar, e os sorteios usam uma semente: a mesma partida com as mesmas
+jogadas dá sempre o mesmo resultado (base para a batalha online). `js/battle.js` é só a tela e a IA.
+Teste do motor: `node tests/engine-test.js` (60 partidas de robô contra robô, mesma semente = mesmo resultado).
+
+
 Cada lado tem 2 linhas de 3 espaços. O jogador recebe **1 PA por personagem em campo** a cada turno
 (`RULES.paPerCard`, mais `RULES.paBase` = 0; colocar um personagem durante o turno dá +1 na hora) para todas as cartas:
 cada habilidade custa PA igual ao seu **nível**. Cada carta tem as suas **Ações** = quantas vezes ela pode agir

@@ -1,0 +1,277 @@
+/* =========================================================
+   MOTOR DA BATALHA — só as regras, sem tela
+   - O estado da partida (`g`) é um objeto simples (dá para guardar em JSON e mandar pela rede).
+   - Cada jogada é uma função E.xxx(g, …) que confere se é válida, muda o estado e devolve uma
+     lista de acontecimentos (events) para a tela animar. Jogada inválida: { ok: false, why }.
+   - Os sorteios usam uma semente guardada no estado: a mesma partida com as mesmas jogadas dá
+     sempre o mesmo resultado (no seu aparelho, no do oponente e no servidor).
+   Depende só de js/data.js (RULES, STATUS, matchup, atksOf, basicAtk…). Funciona no navegador e no Node.
+   Campo de cada lado: índices 0-2 = linha de frente, 3-5 = linha de trás (índice % 3 = a fila).
+   ========================================================= */
+const E = (() => {
+  /* ---------------- cartas ---------------- */
+  // de onde vêm as cartas pelo id (no navegador, o mapa CARD de js/app.js)
+  let cardOf = id => (typeof CARD !== 'undefined' ? CARD[id] : null);
+  const setCards = fn => { cardOf = fn; };
+  const C = x => cardOf(x.id);
+
+  /* ---------------- sorteio com semente (mulberry32) ---------------- */
+  function rand(g) {
+    let t = (g.rng = (g.rng + 0x6D2B79F5) >>> 0);
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  }
+  function shuffle(g, a) {
+    for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rand(g) * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
+    return a;
+  }
+  const newSeed = () => (Math.random() * 4294967296) >>> 0;
+
+  /* ---------------- consultas ---------------- */
+  const other = w => (w === 'me' ? 'op' : 'me');
+  const side = (g, w) => g[w];
+  const occupied = s => s.field.map((x, i) => (x ? i : -1)).filter(i => i >= 0);
+  const frontRow = s => ([0, 1, 2].some(i => s.field[i]) ? [0, 1, 2] : [3, 4, 5]);
+  const hpLeft = x => C(x).hp - x.dmg;
+  const paFor = s => RULES.paBase + occupied(s).length * RULES.paPerCard;   // PA do jogador: 1 por personagem em campo
+  const actsOf = x => Math.max(1, C(x).acts || 1);                          // Ações da carta por turno
+  const actsLeft = x => actsOf(x) - x.used.length;
+  const hasSt = (x, k) => !!(x.st[k] > 0);
+  const negOf = x => Object.keys(x.st).filter(k => STATUS[k].neg);
+  const isChar = x => !!C(x) && C(x).kind === 'criatura';
+  const atkOf = (x, ai) => atksOf(C(x))[ai];
+  // lado que a habilidade mira: ataque = oponente, suporte = os seus personagens
+  const aimSide = (g, who, atk) => (atk.support ? g[who] : g[other(who)]);
+  // espaços que o jogador pode tocar como alvo (null = sem escolha)
+  function clickTargets(g, who, idx, ai) {
+    const a = g[who].field[idx]; if (!a) return [];
+    const atk = atkOf(a, ai), o = aimSide(g, who, atk);
+    if (atk.area !== 'single' && atk.area !== 'line') return null;
+    const pool = C(a).range === 'melee' && !atk.support ? frontRow(o) : [0, 1, 2, 3, 4, 5];
+    return pool.filter(i => o.field[i]);
+  }
+  // quem é atingido de fato (no lado `o`, a partir do alvo t)
+  function hitsFor(atk, o, t) {
+    if (atk.area === 'single') return t == null ? [] : [t];
+    if (atk.area === 'line') return t == null ? [] : [t % 3, (t % 3) + 3].filter(i => o.field[i]);
+    if (atk.area === 'front') return frontRow(o).filter(i => o.field[i]);
+    if (atk.area === 'all') return occupied(o);
+    return [];
+  }
+  function calcDmg(g, who, a, atk, d) {
+    if (!atk.dmg) return 0;
+    let v = atk.dmg + g[who].buff;
+    for (const k in a.st) if (a.st[k] > 0 && STATUS[k].out) v += STATUS[k].out;
+    for (const k in d.st) if (d.st[k] > 0 && STATUS[k].inc) v += STATUS[k].inc;
+    v += matchup(C(a), C(d)).total;     // Elemento + Raça + Classe
+    v -= C(d).react || 0;                // ✋ Reação: sempre reduz
+    return Math.max(0, v);
+  }
+  // por que essa habilidade não pode ser usada agora ('' = pode)
+  function whyNot(g, who, idx, ai) {
+    const s = g[who], a = s.field[idx]; if (!a) return 'Sem personagem';
+    const atk = atkOf(a, ai); if (!atk) return 'Habilidade inexistente';
+    if (g.phase !== 'main' || g.cur !== who) return 'Não é o seu turno';
+    if (!atk.basic && a.used.includes(ai)) return 'Já usada neste turno';
+    if (actsLeft(a) <= 0) return actsOf(a) > 1 ? `Já fez ${actsOf(a)} ações` : 'Já agiu neste turno';
+    if (hasSt(a, 'atordoado')) return 'Atordoado';
+    if (s.pa < atk.pa) return `Faltam ${atk.pa - s.pa} PA`;
+    if (atk.area !== 'none' && !atk.support && !occupied(g[other(who)]).length) return 'Sem alvos';
+    const ct = clickTargets(g, who, idx, ai);
+    if (ct && !ct.length) return 'Sem alvos ao alcance';
+    return '';
+  }
+  const canAttack = (g, who, idx, ai) => !whyNot(g, who, idx, ai);
+  // dano de uma carta em outra, sem partida (para o Editor): habilidade + afinidade − ✋ Reação
+  const previewDmg = (aCard, atk, dCard) => (atk.dmg ? Math.max(0, atk.dmg + matchup(aCard, dCard).total - (dCard.react || 0)) : 0);
+  const canAnyAttack = (g, who, idx) => !!g[who].field[idx] && atksOf(C(g[who].field[idx])).some((_, ai) => canAttack(g, who, idx, ai));
+  // itens: em quem dá para usar (null = sem alvo)
+  function itemTargets(s, c) {
+    if (c.effect === 'heal') return occupied(s).filter(i => s.field[i].dmg > 0);
+    if (c.effect === 'cleanse') return occupied(s).filter(i => negOf(s.field[i]).length);
+    return null;
+  }
+  function itemOk(s, c) {
+    const t = itemTargets(s, c); if (t) return t.length > 0;
+    if (c.effect === 'draw') return s.deck.length > 0;
+    if (c.effect === 'seek') return s.deck.some(isChar);
+    if (c.effect === 'buff') return occupied(s).length > 0;
+    return true;
+  }
+  function canPlay(g, who, hi) {
+    const s = g[who], h = s.hand[hi]; if (!h) return false;
+    if (g.phase === 'setup') return isChar(h) && s.field.includes(null);
+    if (g.phase !== 'main' || g.cur !== who) return false;
+    return isChar(h) ? s.field.includes(null) : itemOk(s, C(h));
+  }
+
+  /* ---------------- criação da partida ---------------- */
+  const mkInst = (g, id) => ({ uid: g.uid++, id, dmg: 0, st: {}, used: [], played: 0 });
+  function newSide(g, p) {
+    return { name: p.name || '', type: p.type || '', deck: shuffle(g, (p.ids || []).filter(id => cardOf(id)).map(id => mkInst(g, id))),
+      hand: [], field: Array(6).fill(null), discard: [], turns: 0, pa: 0, buff: 0 };
+  }
+  const drawN = (s, n) => { let k = 0; for (; k < n && s.deck.length; k++) s.hand.push(s.deck.shift()); return k; };
+  // mão inicial: garante pelo menos 1 personagem
+  function drawOpening(g, s) {
+    const bi = s.deck.findIndex(isChar);
+    if (bi >= 0) s.hand.push(s.deck.splice(bi, 1)[0]);
+    shuffle(g, s.deck); drawN(s, RULES.hand - s.hand.length);
+  }
+  // { seed, me: { name, type, ids }, op: { name, type, ids } }
+  function create(opt) {
+    const g = { v: 1, seed: opt.seed >>> 0 || newSeed(), rng: 0, uid: 1, turn: 0, cur: null, phase: 'setup', winner: null };
+    g.rng = g.seed;
+    g.me = newSide(g, opt.me); g.op = newSide(g, opt.op);
+    drawOpening(g, g.me); drawOpening(g, g.op);
+    return g;
+  }
+
+  /* ---------------- jogadas ---------------- */
+  const fail = why => ({ ok: false, why, events: [] });
+  const ok = events => ({ ok: true, events });
+  function addStatus(x, k, t) { x.st[k] = Math.max(x.st[k] || 0, t); }
+
+  // colocar personagem da mão num espaço vazio (na preparação ou no seu turno: +1 PA)
+  function place(g, who, hi, slot) {
+    const s = g[who], h = s.hand[hi];
+    if (!h || !isChar(h)) return fail('Só personagens vão para o campo');
+    if (!(slot >= 0 && slot < 6) || s.field[slot]) return fail('Espaço ocupado');
+    if (g.phase === 'main' && g.cur !== who) return fail('Não é o seu turno');
+    if (g.phase !== 'setup' && g.phase !== 'main') return fail('A partida acabou');
+    s.hand.splice(hi, 1); s.field[slot] = h; h.played = g.turn; h.used = [];
+    if (g.phase === 'main') s.pa += RULES.paPerCard;   // mais uma carta em campo = mais PA
+    return ok([{ t: 'place', who, uid: h.uid }]);
+  }
+  // durante a preparação: devolver à mão
+  function unplace(g, who, slot) {
+    const s = g[who], x = s.field[slot];
+    if (g.phase !== 'setup' || !x) return fail('Só na preparação');
+    s.field[slot] = null; s.hand.push(x);
+    return ok([]);
+  }
+  // fim da preparação: sorteia quem começa e abre o primeiro turno
+  function start(g) {
+    if (g.phase !== 'setup') return fail('Já começou');
+    if (!occupied(g.me).length || !occupied(g.op).length) return fail('Coloque pelo menos 1 personagem');
+    const first = rand(g) < 0.5 ? 'me' : 'op';
+    g.phase = 'main';
+    return ok([{ t: 'first', who: first }, ...beginTurn(g, first)]);
+  }
+  // usar item (cartas utilizáveis: não custam PA)
+  function useItem(g, who, hi, slot) {
+    const s = g[who], h = s.hand[hi]; if (!h) return fail('Carta inexistente');
+    const c = C(h);
+    if (g.phase !== 'main' || g.cur !== who) return fail('Não é o seu turno');
+    if (isChar(h) || !itemOk(s, c)) return fail('Não há efeito para usar agora');
+    const tt = itemTargets(s, c);
+    if (tt && !tt.includes(slot)) return fail('Alvo inválido');
+    s.hand.splice(hi, 1); s.discard.push(h);
+    const t = tt ? s.field[slot] : null, pops = {};
+    switch (c.effect) {
+      case 'draw': drawN(s, c.n); break;
+      case 'heal': { const v = Math.min(t.dmg, c.n); t.dmg -= v; pops[t.uid] = { txt: `+${v}`, heal: true }; break; }
+      case 'cleanse': negOf(t).forEach(k => delete t.st[k]); pops[t.uid] = { txt: 'Curado', heal: true }; break;
+      case 'buff': s.buff += c.n; break;
+      case 'pa': s.pa += c.n; break;
+      case 'seek': {
+        const pool = s.deck.filter(isChar);
+        if (pool.length) { const pick = pool[Math.floor(rand(g) * pool.length)]; s.deck.splice(s.deck.indexOf(pick), 1); s.hand.push(pick); shuffle(g, s.deck); }
+        break;
+      }
+    }
+    return ok([{ t: 'item', who, name: c.name, pops }]);
+  }
+  // usar uma habilidade (ou a ✊ Ação). t = espaço escolhido como alvo (quando há escolha)
+  function attack(g, who, idx, ai, t) {
+    const why = whyNot(g, who, idx, ai); if (why) return fail(why);
+    const s = g[who], ow = other(who), o = g[ow], a = s.field[idx], atk = atkOf(a, ai);
+    const aim = aimSide(g, who, atk), ct = clickTargets(g, who, idx, ai);
+    if (ct) { if (t == null) t = ct[0]; if (!ct.includes(t)) return fail('Alvo fora de alcance'); }
+    s.pa -= atk.pa; a.used.push(ai);
+    const ev = [];
+    let land = true;
+    if (atk.fx.coin) { land = rand(g) < 0.5; ev.push({ t: 'coin', land }); }
+    const hits = atk.area === 'none' ? [] : hitsFor(atk, aim, t);
+    ev.push({ t: 'use', who, uid: a.uid, name: atk.name, card: C(a).name });
+    const fx = {}, pops = {};
+    const heal = (x, n) => { const v = Math.min(x.dmg, n); if (v) { x.dmg -= v; pops[x.uid] = { txt: `+${v}`, heal: true }; } };
+    if (atk.support) hits.forEach(i => {   // suporte: cura e efeitos positivos nos seus personagens
+      const x = s.field[i]; if (!x) return;
+      if (!land) { pops[x.uid] = { txt: 'Errou' }; return; }
+      if (atk.fx.aid) { addStatus(x, ...atk.fx.aid); pops[x.uid] = { txt: STATUS[atk.fx.aid[0]].ic, heal: true }; }
+      if (atk.fx.mend) heal(x, atk.fx.mend);
+    });
+    else hits.forEach(i => {
+      const d = o.field[i]; if (!d) return;
+      const dmg = land ? calcDmg(g, who, a, atk, d) : 0;
+      d.dmg += dmg;
+      if (land && atk.fx.hit) addStatus(d, ...atk.fx.hit);
+      fx[d.uid] = dmg ? 'shake' : '';
+      const mu = matchup(C(a), C(d)).total;
+      pops[d.uid] = { txt: dmg ? `-${dmg}${mu > 0 ? '!' : ''}` : (atk.fx.hit && land ? STATUS[atk.fx.hit[0]].ic : 'Errou') };
+    });
+    if (atk.fx.self) addStatus(a, ...atk.fx.self);
+    if (atk.fx.allies) s.field.forEach(x => { if (x) { addStatus(x, ...atk.fx.allies); pops[x.uid] = { txt: STATUS[atk.fx.allies[0]].ic, heal: true }; } });
+    if (atk.fx.heal) heal(a, atk.fx.heal);
+    if (atk.fx.healAll) s.field.forEach(x => x && heal(x, atk.fx.healAll));
+    if (atk.fx.self) pops[a.uid] = pops[a.uid] || { txt: STATUS[atk.fx.self[0]].ic, heal: true };
+    ev.push({ t: 'hits', fx, pops });
+    ev.push(...removeKOs(g, ow, who));
+    return ok(ev);
+  }
+  // tira do campo quem chegou a 0 PV; perde quem ficar sem cartas na mesa
+  function removeKOs(g, w, killer) {
+    const s = g[w], dead = occupied(s).filter(i => hpLeft(s.field[i]) <= 0);
+    if (!dead.length) return [];
+    // ghosts: cópia de quem caiu, para a tela mostrar o nocaute antes de tirar do campo
+    const ev = [{ t: 'ko', side: w, uids: dead.map(i => s.field[i].uid), names: dead.map(i => C(s.field[i]).name),
+      ghosts: dead.map(i => [i, JSON.parse(JSON.stringify(s.field[i]))]) }];
+    dead.forEach(i => { s.discard.push(s.field[i]); s.field[i] = null; });
+    if (!occupied(s).length) { g.phase = 'over'; g.winner = killer; ev.push({ t: 'empty', side: w }, { t: 'over', winner: killer }); }
+    return ev;
+  }
+  // começo do turno: veneno/queimadura/regeneração, efeitos positivos acabam, PA novos e compra 1 carta
+  function beginTurn(g, who) {
+    const s = g[who];
+    g.cur = who; g.turn++; s.turns++; s.buff = 0;
+    s.field.forEach(x => { if (x) x.used = []; });
+    const ev = [{ t: 'turn', who }], pops = {};
+    s.field.forEach(x => {
+      if (!x) return;
+      for (const k in x.st) {
+        const S2 = STATUS[k];
+        if (S2.tick < 0) { x.dmg += -S2.tick; pops[x.uid] = { txt: `${S2.ic} ${S2.tick}` }; }
+        if (S2.tick > 0 && x.dmg > 0) { const v = Math.min(x.dmg, S2.tick); x.dmg -= v; pops[x.uid] = { txt: `+${v}`, heal: true }; }
+        if (!S2.neg && --x.st[k] <= 0) delete x.st[k];
+      }
+    });
+    if (Object.keys(pops).length) ev.push({ t: 'ticks', pops });
+    ev.push(...removeKOs(g, who, other(who)));
+    if (g.phase === 'over') return ev;
+    s.pa = paFor(s);
+    drawN(s, 1);
+    return ev;
+  }
+  // encerrar o turno: efeitos negativos de quem jogou diminuem; vez do outro
+  function endTurn(g, who) {
+    if (g.phase !== 'main' || g.cur !== who) return fail('Não é o seu turno');
+    g[who].field.forEach(x => { if (x) for (const k in x.st) if (STATUS[k].neg && --x.st[k] <= 0) delete x.st[k]; });
+    return ok(beginTurn(g, other(who)));
+  }
+  // desistir
+  function concede(g, who) {
+    if (g.phase === 'over') return fail('A partida acabou');
+    g.phase = 'over'; g.winner = other(who);
+    return ok([{ t: 'over', winner: g.winner, conceded: who }]);
+  }
+
+  return {
+    setCards, card: C, rand, shuffle, newSeed,
+    other, side, occupied, frontRow, hpLeft, paFor, actsOf, actsLeft, hasSt, negOf, isChar, atkOf, aimSide,
+    clickTargets, hitsFor, calcDmg, previewDmg, whyNot, canAttack, canAnyAttack, itemTargets, itemOk, canPlay,
+    create, place, unplace, start, useItem, attack, endTurn, concede,
+  };
+})();
+if (typeof module !== 'undefined' && module.exports) module.exports = E;

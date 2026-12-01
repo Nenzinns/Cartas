@@ -180,10 +180,10 @@ function testHTML() {
   const me = previewCard(), pool = CARDS.filter(c => c.kind === 'criatura' && c.id !== d.id).sort((a, b) => a.name.localeCompare(b.name));
   const vs = pool.find(c => c.id === ED.vs) || pool.find(c => c.id === 'golem') || pool[0];
   if (!vs) return '';
-  const side = { buff: 0 }, A = { card: me, st: {} }, D = { card: vs, st: {} }, m = matchup(me, vs);
+  const m = matchup(me, vs);
   const sg = v => `${v > 0 ? '+' : ''}${v}`;
-  const rows = atksOf(me).map(a => `<tr><td>${a.basic ? '✊ Ação' : esc(a.name)}</td><td>${a.pa} PA</td><td><b>${a.support ? (a.fx.mend ? `cura ${a.fx.mend}` : 'suporte') : calcDmg(side, A, a, D)}</b></td></tr>`).join('');
-  const back = vs.act > 0 ? calcDmg(side, D, basicAtk(vs), A) : 0;
+  const rows = atksOf(me).map(a => `<tr><td>${a.basic ? '✊ Ação' : esc(a.name)}</td><td>${a.pa} PA</td><td><b>${a.support ? (a.fx.mend ? `cura ${a.fx.mend}` : 'suporte') : E.previewDmg(me, a, vs)}</b></td></tr>`).join('');
+  const back = vs.act > 0 ? E.previewDmg(vs, basicAtk(vs), me) : 0;
   return `<div class="ff-row">${fld('Contra', sel('id="edvs"', vs.id, pool.map(c => [c.id, `${c.name}${c.custom ? ' ★' : ''} — ${lineage(c)}`])), { w: 'w3' })}</div>
     <table class="ff-tbl"><tr><th>Ataque</th><th>Custo</th><th>Dano em ${esc(vs.name)}</th></tr>${rows || '<tr><td colspan="3">Sem ataques.</td></tr>'}</table>
     <p class="ff-hint">Afinidade: ${m.parts.map(p => `${p.n} <b>${sg(p.v)}</b>`).join(' · ')} = <b>${sg(m.total)}</b> · ✋ Reação de ${esc(vs.name)}: <b>${vs.react}</b><br>
