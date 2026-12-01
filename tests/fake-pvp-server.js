@@ -41,6 +41,11 @@ window.__fake = (uid, name) => {
       d.matches[id] = { id, code, status: 'waiting', public_queue: true, created: Date.now(), seed: Math.floor(Math.random() * 4294967295), p1: uid, p2: null, p1_name: a.p_name, p2_name: null, p1_deck: a.p_deck, p2_deck: null, winner: null, updated_at: Date.now() };
       d.moves[id] = []; put(d); return { data: { id, matched: false }, error: null };
     }
+    if (fn === 'ranking') {   // exemplo fixo (o de verdade está em supabase/ranking.sql)
+      const top = [['Lia', 1420, 30, 9], ['Caio', 1261, 21, 12], [name, 1116, 9, 5], ['Rui', 1003, 4, 4], ['Bia', 951, 2, 6]]
+        .map(([n, r, w, l], i) => ({ pos: i + 1, name: n, rating: r, w, l, me: n === name }));
+      return { data: { top, me: { rating: 1116, w: 9, l: 5, pos: 3, total: 5 } }, error: null };
+    }
     if (fn === 'pvp_queue_ping') {
       const m = d.matches[a.p_id]; if (m && m.p1 === uid && m.status === 'waiting') { m.updated_at = Date.now(); put(d); }
       return { data: { status: m && [m.p1, m.p2].includes(uid) ? m.status : null }, error: null };

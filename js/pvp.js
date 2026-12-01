@@ -183,11 +183,13 @@ Object.assign(SCREENS, {
         <div class="li on" style="cursor:default">${icon('box')}<div class="grow"><b>${esc(curDeck().name)}</b><small>${n} cartas · ${chars} personagens</small></div><button class="pill" data-act="go" data-to="decks">Trocar</button></div>
         <div class="pvp-btns"><button class="btn-main" data-act="pvpQueue">Procurar adversário</button>
           <div class="pvp-btns2"><button class="pill" data-act="pvpCreate">Criar com código</button><button class="pill" data-act="pvpJoinAsk">Entrar com código</button></div></div>
+        <div class="li rk-li" data-act="go" data-to="ranking">${icon('star')}<div class="grow"><b>Ranking</b><small id="rkmine">Partidas de "Procurar adversário" valem pontos</small></div>${icon('chev')}</div>
         <h3 class="pvp-h">Suas partidas</h3>
         <div class="list" id="pvplist" style="padding:0"><p class="empty-msg">Carregando…</p></div>
       </div></div>`;
   }, async bind(el) {
     if (!SB || !ONLINE.user) return;
+    rankLoad().then(r => { const m = r && r.me, box = $('#rkmine', el); if (box && m && m.pos) box.innerHTML = `${tierHTML(m.rating)} ${m.rating} pontos · ${m.pos}º de ${m.total}`; });
     try {
       const { data, error } = await withTimeout(SB.from('matches').select('*')
         .in('status', ['waiting', 'playing']).order('updated_at', { ascending: false }).limit(10));
@@ -323,5 +325,56 @@ async function pvpMyTurns() {
       b.innerHTML = `${icon('sword')}<span>${n > 1 ? `É a sua vez em ${n} partidas online` : 'É a sua vez numa partida online'}</span>${icon('chev')}`;
       const home = $('.home', el); if (home) home.prepend(b);
     });
+  };
+}
+
+/* ---------------- Ranking (supabase/ranking.sql) ----------------
+   Só partidas da fila valem pontos (Elo, começa em 1000). Faixas pela pontuação. */
+const TIERS = [['Mestre', 1600, '#b14dff'], ['Diamante', 1400, '#21b5c9'], ['Ouro', 1250, '#e9a91f'], ['Prata', 1100, '#8f9bab'], ['Bronze', 0, '#c9824a']];
+const tierOf = r => TIERS.find(t => r >= t[1]);
+const tierHTML = r => { const t = tierOf(r || 0); return `<span class="rk-tier" style="--tc:${t[2]}">${t[0]}</span>`; };
+async function rankLoad() {
+  try { const { data, error } = await withTimeout(SB.rpc('ranking'), 8000); if (error) throw error; return data; } catch (e) { return { error: e }; }
+}
+Object.assign(SCREENS, {
+  ranking: { tab: 'battle', render() {
+    return `<div class="col">
+      <div class="top-back"><button class="round" data-act="go" data-to="pvp">${icon('back')}</button></div>
+      <h1 class="sec-title">Ranking</h1><div class="rainbow"></div>
+      <div class="col-panel pvp" id="rkme"><p class="empty-msg">Carregando…</p></div>
+      <div class="list" id="rklist"></div></div>`;
+  }, async bind(el) {
+    const r = await rankLoad(); if (current !== 'ranking') return;
+    const me = $('#rkme', el), list = $('#rklist', el);
+    if (!r || r.error) { me.innerHTML = `<p class="empty-msg">${/ranking/.test(String(r && r.error && r.error.message)) ? 'O servidor ainda não tem o ranking (rode o supabase/ranking.sql).' : esc(pvpErr(r && r.error))}</p>`; return; }
+    const m = r.me || { rating: 1000, w: 0, l: 0 };
+    me.innerHTML = `<div class="rk-me"><div class="rk-pos">${m.pos ? `${m.pos}º` : '—'}</div>
+        <div class="grow"><b>${esc(S.name)}</b><small>${tierHTML(m.rating)} ${m.rating} pontos · ${m.w} vitória(s), ${m.l} derrota(s)</small></div></div>
+      <p class="pvp-intro small">Só as partidas de <b>Procurar adversário</b> valem pontos. Vencer quem tem mais pontos dá mais.
+        Faixas: ${TIERS.slice().reverse().map(t => `${t[0]}${t[1] ? ` ${t[1]}` : ''}`).join(' · ')}.</p>`;
+    list.innerHTML = (r.top || []).map(x => `<div class="li rk-row ${x.me ? 'on' : ''}"><div class="rk-n">${x.pos}</div>
+        <div class="grow"><b>${esc(x.name)}</b><small>${tierHTML(x.rating)} ${x.w}V · ${x.l}D</small></div><b class="rk-pts">${x.rating}</b></div>`).join('')
+      || '<p class="empty-msg">Ninguém jogou partidas ranqueadas ainda.</p>';
+  }},
+});
+// resultado de partida online: mostra os pontos do ranking (o servidor grava logo depois do fim)
+{
+  const resBind = SCREENS.result.bind;
+  SCREENS.result.bind = (el, p) => {
+    if (resBind) resBind(el, p);
+    if (!p.pvp || !p.mid || !SB) return;
+    let tries = 0;
+    const look = async () => {
+      if (current !== 'result') return;
+      try {
+        const { data } = await SB.from('matches').select('p1_delta, p2_delta, public_queue').eq('id', p.mid).maybeSingle();
+        const d = data && (p.side === 'me' ? data.p1_delta : data.p2_delta);
+        if (data && !data.public_queue) return;                   // partida com amigo: não vale pontos
+        if (d == null) { if (++tries < 5) setTimeout(look, 1500); return; }
+        const box = $('.res-box', el); if (!box) return;
+        box.insertAdjacentHTML('beforeend', `<div class="res-item rk-delta ${d >= 0 ? 'up' : 'down'}"><div class="orbx">${icon('star')}</div><b>${d >= 0 ? '+' : ''}${d} pontos</b></div>`);
+      } catch (e) {}
+    };
+    setTimeout(look, 1200);
   };
 }

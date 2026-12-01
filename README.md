@@ -146,6 +146,9 @@ Testes: `node tests/engine-test.js` (motor), `node supabase/build-function.js &&
 10. `supabase/matchmaking.sql` — **fila "Contra"**: "Procurar adversário" (`pvp_queue`) entra na partida de quem já está
    procurando ou entra na fila e espera; a tela avisa a cada 15 s que continua ali (`pvp_queue_ping`) e quem parou de
    avisar há mais de 45 s não é escolhido. Sair da tela tira da fila. O código de convite continua para jogar com amigos.
+11. `supabase/ranking.sql` — **Ranking** (Batalha → Contra → Ranking): só partidas da fila valem pontos (as por código,
+   com amigos, não). Todos começam com 1000; o vencedor ganha e o perdedor perde a mesma quantidade (Elo, entre 4 e 28).
+   Faixas: Bronze, Prata 1100, Ouro 1250, Diamante 1400, Mestre 1600. O resultado da partida mostra os pontos.
 
 As regras das cartas ficam em `js/cards-core.js` (sem navegador, roda também no servidor); `js/custom.js` guarda as
 cartas do Editor no navegador.

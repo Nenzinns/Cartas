@@ -904,3 +904,15 @@ select.fi{padding:8px 6px}
 .pvp-radar i{position:absolute;inset:0;border-radius:50%;border:3px solid #4fd0c1;opacity:0;animation:radar 2.4s ease-out infinite}
 .pvp-radar i:nth-child(2){animation-delay:.8s}.pvp-radar i:nth-child(3){animation-delay:1.6s}
 @keyframes radar{0%{transform:scale(.3);opacity:.9}100%{transform:scale(1);opacity:0}}
+/* Ranking */
+.rk-tier{display:inline-block;font-size:10.5px;font-weight:900;color:#fff;background:var(--tc);border-radius:999px;padding:1px 8px;margin-right:2px;vertical-align:1px}
+.rk-li{margin-top:12px}
+.rk-me{display:flex;align-items:center;gap:12px;background:#fff;border-radius:18px;padding:12px;box-shadow:var(--shadow-s)}
+.rk-pos{font-weight:900;font-size:26px;line-height:1;color:#1ea4b8;min-width:52px;text-align:center}
+.rk-row{cursor:default;margin-bottom:8px}
+.rk-row.on{outline:3px solid #4fd0c1}
+.rk-n{width:30px;text-align:center;font-weight:900;color:#7d889a}
+.rk-row:nth-child(1) .rk-n{color:#e9a91f}.rk-row:nth-child(2) .rk-n{color:#8f9bab}.rk-row:nth-child(3) .rk-n{color:#c9824a}
+.rk-pts{font-size:16px;color:#3a4558}
+.rk-delta.up b{color:#1f9a62}.rk-delta.down b{color:#d2385a}
+.rk-me .grow b,.rk-me .grow small{display:block}.rk-me .grow b{font-size:16px;margin-bottom:3px}

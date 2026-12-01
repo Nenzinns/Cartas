@@ -139,7 +139,8 @@ function finish(winnerSide) {
   if (isPvp()) { // partida online: o servidor confere o fim e dá a EXP (vencer +25, perder +10; moedas só nas missões)
     pvpFinish();
     showBanner(win ? 'Vitória!' : 'Derrota…', 3000); renderBattle();
-    setTimeout(() => go('result', { win, opp: { id: 'pvp', name: oppName() }, exp: win ? ECONOMY.pvpWinExp : ECONOMY.pvpLoseExp, first: false, pvp: true }), 1900);
+    const mid = st.pvp.id, side = myK();
+    setTimeout(() => go('result', { win, opp: { id: 'pvp', name: oppName() }, exp: win ? ECONOMY.pvpWinExp : ECONOMY.pvpLoseExp, first: false, pvp: true, mid, side }), 1900);
     return;
   }
   if (online()) { // com conta, quem dá a EXP é o servidor
