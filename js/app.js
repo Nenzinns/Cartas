@@ -51,11 +51,13 @@ const statVal = k => k === 'unique' ? uniqueCount() : (S.stats[k] || 0);
 function gainExp(n) { S.exp += n; while (S.exp >= 100) { S.exp -= 100; S.level++; toast(`Subiu para o Nv. ${S.level}!`); } }
 
 const PACK_CD = 12 * 3600e3;
+// recarrega a energia de pacotes com o tempo. Só salva quando a energia muda de verdade
+// (salvar a cada tela fazia um aparelho parado mandar progresso velho para a nuvem).
 function tickStamina() {
-  if (S.stamina >= 2) { S.staminaTs = Date.now(); return; }
-  while (S.stamina < 2 && Date.now() - S.staminaTs >= PACK_CD) { S.stamina++; S.staminaTs += PACK_CD; }
-  if (S.stamina >= 2) S.staminaTs = Date.now();
-  save();
+  if (S.stamina >= 2) return;
+  let changed = false;
+  while (S.stamina < 2 && Date.now() - S.staminaTs >= PACK_CD) { S.stamina++; S.staminaTs += PACK_CD; changed = true; }
+  if (changed) save();
 }
 function staminaLeft() {
   if (S.stamina >= 2) return 'Cheio';

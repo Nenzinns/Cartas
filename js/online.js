@@ -9,7 +9,7 @@
 const SB_URL = 'https://xpxfylnvhvcqciopupdp.supabase.co';
 const SB_KEY = 'sb_publishable_yY7KTxCps7jxI1V_l5W5Jw_xTWCPru8';
 const SB = window.supabase && window.supabase.createClient ? window.supabase.createClient(SB_URL, SB_KEY) : null;
-const ONLINE = { user: null, state: 'off', at: 0, timer: null, pending: false };
+const ONLINE = { user: null, state: 'off', at: 0, timer: null, pending: false, cloudAt: undefined, last: '', busy: false };
 const BACKUP_KEY = SAVE_KEY + '-antes-da-conta';
 
 const accEmail = () => (ONLINE.user && ONLINE.user.email) || '';
@@ -34,33 +34,78 @@ function errText(e) {
 }
 const withTimeout = (p, ms = 6000) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error('network timeout')), ms))]);
 
-/* ---------------- save na nuvem ---------------- */
+/* ---------------- save na nuvem ----------------
+   Cada aparelho lembra a versão da nuvem que conhece (cloudAt). Antes de enviar, confere se outro
+   aparelho salvou depois: se sim, carrega o mais novo em vez de sobrescrever. Ao voltar para o jogo
+   (trocar de aba/app), também busca o mais novo. E só envia quando algo mudou de verdade. */
+const snap = () => JSON.stringify({ ...S, savedAt: 0 });
+function useCloud(row) {
+  S = fixState(row.data);
+  try { localStorage.setItem(SAVE_KEY, JSON.stringify(S)); } catch (e) {}
+  ONLINE.cloudAt = row.updated_at; ONLINE.last = snap(); ONLINE.state = 'ok'; ONLINE.at = Date.now();
+}
+const cloudRow = cols => withTimeout(SB.from('saves').select(cols).eq('user_id', ONLINE.user.id).maybeSingle());
 // traz o save da conta. Se a conta ainda não tem save, envia o deste navegador.
 async function pullSave() {
-  const { data, error } = await withTimeout(SB.from('saves').select('data, updated_at').eq('user_id', ONLINE.user.id).maybeSingle());
+  const { data, error } = await cloudRow('data, updated_at');
   if (error) throw error;
-  if (!data) { await pushSave(); return 'up'; }
+  if (!data) { ONLINE.cloudAt = null; await pushSave(); return 'up'; }
   try { localStorage.setItem(BACKUP_KEY, localStorage.getItem(SAVE_KEY) || ''); } catch (e) {} // guarda o progresso local, por segurança
-  S = fixState(data.data);
-  try { localStorage.setItem(SAVE_KEY, JSON.stringify(S)); } catch (e) {}
-  ONLINE.state = 'ok'; ONLINE.at = Date.now();
+  useCloud(data);
   return 'down';
+}
+// a tela atual mostra o progresso novo (sem atrapalhar uma batalha ou o Editor)
+function showCloud(msg) {
+  if (typeof current !== 'undefined' && current !== 'battleScr' && current !== 'forgeEdit') rerender();
+  if (msg) toast(msg);
 }
 async function pushSave() {
   if (!SB || !ONLINE.user) return;
-  clearTimeout(ONLINE.timer); ONLINE.pending = false; ONLINE.state = 'sync';
-  const { error } = await withTimeout(SB.from('saves').upsert({ user_id: ONLINE.user.id, data: S, updated_at: new Date().toISOString() }));
-  if (error) { ONLINE.state = 'err'; ONLINE.timer = setTimeout(pushSave, 15000); throw error; }
-  ONLINE.state = 'ok'; ONLINE.at = Date.now();
+  clearTimeout(ONLINE.timer); ONLINE.pending = false;
+  if (ONLINE.cloudAt !== undefined && snap() === ONLINE.last) { ONLINE.state = 'ok'; return; } // nada mudou
+  ONLINE.state = 'sync';
+  try {
+    // outro aparelho salvou depois da versão que este conhece? então o de lá é o mais novo
+    const { data: cur, error: e1 } = await cloudRow('data, updated_at');
+    if (e1) throw e1;
+    if (cur && ONLINE.cloudAt !== undefined && cur.updated_at !== ONLINE.cloudAt) {
+      useCloud(cur); showCloud('Progresso atualizado com o de outro aparelho.');
+      return;
+    }
+    const { data, error } = await withTimeout(SB.from('saves')
+      .upsert({ user_id: ONLINE.user.id, data: S, updated_at: new Date().toISOString() }).select('updated_at').single());
+    if (error) throw error;
+    ONLINE.cloudAt = data.updated_at; ONLINE.last = snap(); ONLINE.state = 'ok'; ONLINE.at = Date.now();
+  } catch (e) {
+    ONLINE.state = 'err'; ONLINE.pending = true; ONLINE.timer = setTimeout(() => pushSave().catch(() => {}), 15000);
+    throw e;
+  }
 }
 // chamado pelo save(): junta várias mudanças seguidas num envio só
 function cloudQueue() {
   if (!SB || !ONLINE.user) return;
+  if (snap() === ONLINE.last) return; // nada mudou
   ONLINE.pending = true; clearTimeout(ONLINE.timer);
   ONLINE.timer = setTimeout(() => pushSave().catch(() => {}), 1500);
 }
-// ao sair da aba / fechar o app, envia o que estiver pendente
-document.addEventListener('visibilitychange', () => { if (document.hidden && ONLINE.pending) pushSave().catch(() => {}); });
+// voltou para o jogo: envia o pendente ou busca o mais novo da nuvem
+async function cloudRefresh() {
+  if (!SB || !ONLINE.user || ONLINE.busy) return;
+  ONLINE.busy = true;
+  try {
+    if (ONLINE.pending) { await pushSave(); return; }
+    const { data, error } = await cloudRow('updated_at');
+    if (error || !data || data.updated_at === ONLINE.cloudAt) return;
+    const full = await cloudRow('data, updated_at');
+    if (full.data) { useCloud(full.data); showCloud('Progresso atualizado com o de outro aparelho.'); }
+  } catch (e) { /* sem internet: tenta de novo na próxima vez */ }
+  finally { ONLINE.busy = false; }
+}
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) { if (ONLINE.pending) pushSave().catch(() => {}); }   // saindo: envia o que falta
+  else cloudRefresh();                                                         // voltando: pega o mais novo
+});
+window.addEventListener('focus', () => cloudRefresh());
 
 /* ---------------- início ---------------- */
 async function onlineReady() {
@@ -122,11 +167,11 @@ Object.assign(ACT, {
     } catch (e) { accountModal(errText(e)); }
   },
   accSync: async () => {
-    try { await pushSave(); accountModal('Progresso salvo na nuvem.'); } catch (e) { accountModal(errText(e)); }
+    try { ONLINE.last = ''; await pushSave(); accountModal(ONLINE.state === 'ok' ? 'Progresso salvo na nuvem.' : ''); } catch (e) { accountModal(errText(e)); }
   },
   accSignOut: async () => {
     try { if (ONLINE.pending) await pushSave(); } catch (e) {}
     try { await SB.auth.signOut(); } catch (e) {}
-    ONLINE.user = null; ONLINE.state = 'off'; closeModal(); rerender(); toast('Você saiu da conta. O jogo continua neste navegador.');
+    ONLINE.user = null; ONLINE.state = 'off'; ONLINE.cloudAt = undefined; ONLINE.last = ''; closeModal(); rerender(); toast('Você saiu da conta. O jogo continua neste navegador.');
   },
 });
