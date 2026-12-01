@@ -1,6 +1,6 @@
 // @ts-nocheck
 // GERADO por supabase/build-function.js a partir de js/data.js, js/cards-core.js, js/engine.js e supabase/function-handler.js.
-// Não edite à mão: mude os arquivos do jogo e gere de novo. (tamanho das regras: 52318)
+// Não edite à mão: mude os arquivos do jogo e gere de novo. (tamanho das regras: 52632)
 import { createClient } from 'npm:@supabase/supabase-js@2.45.4';
 
 // ===== js/data.js =====
@@ -601,6 +601,9 @@ const E = (() => {
     if (c.effect === 'buff') return occupied(s).length > 0;
     return true;
   }
+  // ainda dá para fazer alguma coisa no turno? (colocar personagem, usar item ou alguma habilidade/Ação)
+  const canDoAnything = (g, who) => g.phase === 'main' && g.cur === who &&
+    (g[who].hand.some((_, hi) => canPlay(g, who, hi)) || occupied(g[who]).some(idx => canAnyAttack(g, who, idx)));
   function canPlay(g, who, hi) {
     const s = g[who], h = s.hand[hi]; if (!h) return false;
     if (g.phase === 'setup') return isChar(h) && canPlaceMore(g, who) && !(g.ready && g.ready[who]);
@@ -810,7 +813,7 @@ const E = (() => {
   return {
     setCards, card: C, rand, shuffle, newSeed,
     other, side, occupied, frontRow, hpLeft, paFor, actsOf, actsLeft, hasSt, negOf, isChar, atkOf, aimSide, fieldLimit, canPlaceMore,
-    clickTargets, hitsFor, calcDmg, previewDmg, whyNot, canAttack, canAnyAttack, itemTargets, itemOk, canPlay,
+    clickTargets, hitsFor, calcDmg, previewDmg, whyNot, canAttack, canAnyAttack, canDoAnything, itemTargets, itemOk, canPlay,
     create, place, unplace, ready, start, useItem, attack, endTurn, timeout, concede, waitingFor,
   };
 })();

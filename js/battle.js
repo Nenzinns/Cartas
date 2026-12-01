@@ -116,7 +116,21 @@ async function run(res, { chain = true } = {}) {
     if (!isPvp() && g.cur === opK()) { await sleep(900); aiTurn(opK()); }
     else if (st.auto && g.cur === myK()) { await sleep(900); aiTurn(myK()); }
   }
+  autoEndCheck(st);
   return true;
+}
+// sem nada mais para fazer no turno: passa a vez sozinho (avisa antes e confere de novo)
+async function autoEndCheck(st) {
+  const g = st.g;
+  if (st.ended || st.auto || st.autoEnding || g.phase !== 'main' || g.cur !== myK() || E.canDoAnything(g, myK())) return;
+  st.autoEnding = true;
+  await sleep(700);
+  if (B.st === st && myMain() && !E.canDoAnything(st.g, myK())) {
+    showBanner('Sem ações possíveis · passando o turno', 1200); clearSel();
+    await sleep(1100);
+    if (B.st === st && myMain() && !E.canDoAnything(st.g, myK())) doMove('endTurn', []);
+  }
+  st.autoEnding = false;
 }
 function finish(winnerSide) {
   const st = B.st; if (st.ended) return;
