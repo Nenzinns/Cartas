@@ -50,6 +50,7 @@ create policy "moves: jogadores leem" on public.match_moves for select to authen
 revoke all on public.matches, public.match_moves from anon;
 revoke insert, update, delete on public.matches, public.match_moves from authenticated;
 grant select on public.matches, public.match_moves to authenticated;
+grant select, insert, update, delete on public.matches, public.match_moves to service_role;   -- a função pvp-move
 
 -- tempo real: avisa os aparelhos quando chega uma jogada ou a partida muda
 do $$ begin

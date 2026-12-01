@@ -851,8 +851,15 @@ async function handle(req) {
   if (!match_id || (!timeout && (!move || !MOVES_OK.includes(move.a) || !Array.isArray(move.args || []) || JSON.stringify(move).length > 2000)))
     return reply({ error: 'jogada_invalida', why: 'Jogada desconhecida' }, 400);
 
-  const { data: m } = await admin.from('matches').select('*').eq('id', match_id).maybeSingle();
-  if (!m || (uid !== m.p1 && uid !== m.p2)) return reply({ error: 'sem_partida' }, 403);
+  const { data: m, error: mErr } = await admin.from('matches').select('*').eq('id', match_id).maybeSingle();
+  if (mErr) return reply({ error: 'servidor', why: 'A função não conseguiu ler a partida: ' + mErr.message }, 500);
+  if (!m) {
+    // a partida existe para o jogador mas não para a função? então a função não está com a chave de serviço
+    const asUser = createClient(Deno.env.get('SUPABASE_URL'), Deno.env.get('SUPABASE_ANON_KEY'), { auth: { persistSession: false }, global: { headers: { Authorization: 'Bearer ' + jwt } } });
+    const { data: seen } = await asUser.from('matches').select('id').eq('id', match_id).maybeSingle();
+    return reply({ error: 'sem_partida', why: seen ? 'A função não tem acesso de serviço ao banco (SUPABASE_SERVICE_ROLE_KEY).' : 'Partida não encontrada.' }, 403);
+  }
+  if (uid !== m.p1 && uid !== m.p2) return reply({ error: 'sem_partida', why: 'Você não está nesta partida.' }, 403);
   if (m.status !== 'playing') return reply({ error: 'partida_encerrada' }, 409);
   const side = uid === m.p1 ? 'me' : 'op';
   if (!timeout && move.who !== side) return reply({ error: 'lado_errado' }, 403);
@@ -909,7 +916,9 @@ async function handle(req) {
   let n = (done || []).length;
   for (const mv of toSave) {
     const { error: insErr } = await admin.from('match_moves').insert({ match_id, n, by: uid, move: mv });
-    if (insErr) return reply({ error: 'fora_de_ordem' }, 409);
+    if (insErr) return /duplicate|23505/.test(String(insErr.code) + insErr.message)
+      ? reply({ error: 'fora_de_ordem' }, 409)
+      : reply({ error: 'servidor', why: 'A função não conseguiu gravar a jogada: ' + insErr.message }, 500);
     n++;
   }
 

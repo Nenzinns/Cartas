@@ -34,6 +34,7 @@ alter table public.config   enable row level security;
 drop policy if exists "cards: todos leem"    on public.cards;
 drop policy if exists "missions: todos leem" on public.missions;
 create policy "cards: todos leem"    on public.cards    for select using (true);
+grant select on public.cards to service_role;   -- a função pvp-move lê as cartas publicadas
 create policy "missions: todos leem" on public.missions for select using (true);
 -- config não tem política: só as funções do servidor leem
 

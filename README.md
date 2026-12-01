@@ -125,6 +125,8 @@ refeita pelas jogadas do servidor). Lados no motor: quem cria = `me`, quem entra
    Gere o arquivo com `node supabase/build-function.js` (junta `js/data.js`, `js/cards-core.js`, `js/engine.js` e
    `supabase/function-handler.js` em `supabase/functions/pvp-move/index.ts`) e publique no painel (Edge Functions).
    **Sempre que mudar regras, cartas de teste ou o motor, gere e publique de novo.**
+   Se a função responder "permission denied for table matches", rode `supabase/pvp-grants.sql` (dá à chave de
+   serviço acesso às tabelas das partidas; bancos novos já recebem isso pelo `pvp.sql` e `economy.sql`).
 
 Testes: `node tests/engine-test.js` (motor), `node supabase/build-function.js && node tests/function-test.mjs`
 (a função do servidor com um banco simulado, incluindo jogadas trapaceadas) e `tests/fake-pvp-server.js`
