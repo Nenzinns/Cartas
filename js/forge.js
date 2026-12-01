@@ -51,13 +51,13 @@ const readDraft = () => { try { const d = JSON.parse(localStorage.getItem(DRAFT_
 async function exportDefs(defs, name) {
   const cards = [];
   for (const d of defs) cards.push({ ...clone(d), look: { ...d.look, artSrc: await artAsDataURL(d.look.artSrc) } });
-  download(name, new Blob([JSON.stringify({ app: 'NovosMundos', exportType: 'cards', version: 3, cards }, null, 2)], { type: 'application/json' }));
+  download(name, new Blob([JSON.stringify({ app: 'OpenTCG', exportType: 'cards', version: 3, cards }, null, 2)], { type: 'application/json' }));
 }
 async function importFile(file) {
   let j;
   try { j = JSON.parse(await readFile(file, 'readAsText')); } catch (e) { toast('Não consegui ler esse arquivo .json'); return; }
   let items = [];
-  if (j && (j.app === 'NovosMundos' || j.app === 'Arcanum') && Array.isArray(j.cards)) items = j.cards.map(c => c.v >= 2 ? { def: c } : { old: c });     // backup do jogo
+  if (j && ['OpenTCG', 'NovosMundos', 'Arcanum'].includes(j.app) && Array.isArray(j.cards)) items = j.cards.map(c => c.v >= 2 ? { def: c } : { old: c });     // backup do jogo
   else if (j && j.exportType === 'single_card' && j.card) items = [{ look: j.card.data || j.card, id: j.card.id, col: j.card.collection }]; // CardStudio
   else if (j && Array.isArray(j.cards)) items = j.cards.map(c => ({ look: c.data || c, id: c.id, col: c.collection }));
   else if (Array.isArray(j)) items = j.map(c => ({ look: c.data || c, id: c.id, col: c.collection }));
@@ -458,7 +458,7 @@ const abilAt = i => ED.def.abil[+i];
 Object.assign(ACT, {
   forgeNew: () => openEditor(null),
   forgeEdit: d => openEditor(d.id),
-  forgeExport: () => exportDefs(CUSTOM, 'novos_mundos_cartas.json'),
+  forgeExport: () => exportDefs(CUSTOM, 'open_tcg_cartas.json'),
   edCol: d => { ED.col = d.c; go('forge'); },
   forgeBack: () => {
     if (!edDirty()) { if (ED.isNew) clearDraft(); go('forge'); return; }

@@ -154,7 +154,7 @@ button:disabled{cursor:default}
 @keyframes twinkle{to{opacity:.35}}
 /* logo e textos */
 .pk-brand{position:absolute;top:9%;left:0;right:0;display:flex;flex-direction:column;align-items:center}
-.pk-logo{text-align:center;font-size:12.5cqw;font-weight:900;line-height:1;color:#ffd21f;-webkit-text-stroke:2.6cqw #1f3f94;paint-order:stroke fill;letter-spacing:.3cqw;text-shadow:0 1.2cqw 0 #12275f;transform:perspective(60cqw) rotateX(8deg)}
+.pk-logo{text-align:center;font-size:14cqw;white-space:nowrap;font-weight:900;line-height:1;color:#ffd21f;-webkit-text-stroke:2.6cqw #1f3f94;paint-order:stroke fill;letter-spacing:.3cqw;text-shadow:0 1.2cqw 0 #12275f;transform:perspective(60cqw) rotateX(8deg)}
 .pk-rib{margin-top:1.4cqw;background:linear-gradient(#e8323a,#b31620);color:#fff;font-size:4.4cqw;font-weight:900;padding:.6cqw 4cqw;border:.7cqw solid #fff;border-radius:1cqw;box-shadow:0 .8cqw 0 rgba(0,0,0,.3);white-space:nowrap}
 .pk-set{position:absolute;left:5%;right:5%;bottom:15%;padding:2.4cqw 2cqw 2.8cqw;text-align:center;background:linear-gradient(#253064,#121a3e);clip-path:polygon(0 50%,7% 0,93% 0,100% 50%,93% 100%,7% 100%);filter:drop-shadow(0 0 0 #fff)}
 .pk-set::before{content:'';position:absolute;inset:.9cqw;clip-path:inherit;border:.6cqw solid var(--c3);border-radius:1cqw;pointer-events:none;box-shadow:inset 0 0 3cqw var(--c3)}

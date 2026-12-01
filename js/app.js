@@ -1,5 +1,5 @@
 /* =========================================================
-   TCG NOVOS MUNDOS — protótipo de jogo de cartas (navegador)
+   OPEN TCG — protótipo de jogo de cartas (navegador)
    ========================================================= */
 const $  = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -161,14 +161,14 @@ function packHTML(p, cls = '') {
   return `<div class="pack ${cls}" style="--c1:${p.c1};--c2:${p.c2};--c3:${p.c3}"><div class="pk" style="clip-path:${PACK_CLIP}">
     <div class="pk-art"><div class="pk-swirl"></div><div class="pk-emblem">${typeIcon(p.type)}</div>
       <div class="pk-card c2"></div><div class="pk-card">${typeIcon(p.type)}</div><div class="pk-sparks"></div></div>
-    <div class="pk-brand"><span class="pk-logo">NOVOS<br>MUNDOS</span><span class="pk-rib">TRADING CARD GAME</span></div>
+    <div class="pk-brand"><span class="pk-logo">OPEN TCG</span><span class="pk-rib">TRADING CARD GAME</span></div>
     <div class="pk-set"><span class="pk-code">${p.code}</span><b>${p.lines.join('<br>')}</b></div>
     <div class="pk-count">5 CARTAS DE JOGO</div>
     <div class="pk-seal top"></div><div class="pk-seal bot"></div>
     <div class="pk-gloss"></div><div class="pk-shine"></div>
   </div></div>`;
 }
-const logoHTML = () => `<div class="logo"><div class="logo-word">NOVOS<br>MUNDOS</div><div class="logo-ribbon">TRADING CARD GAME</div></div>`;
+const logoHTML = () => `<div class="logo"><div class="logo-word">OPEN TCG</div><div class="logo-ribbon">TRADING CARD GAME</div></div>`;
 const counterHTML = () => `<div class="counter"><div class="hg">${icon('ticket')} ${S.stamina}/2</div><div class="hg">${icon('coin', 'gold')} ${S.gold}</div></div>`;
 
 /* ---------------- infraestrutura de UI ---------------- */
@@ -562,7 +562,7 @@ const SCREENS = {
   prog: { tab: 'battle', render() {
     return `<div class="prog"><div class="prog-head"><h2>Batalha de Progressão</h2>
       <div class="arena"><div class="stage"></div><div class="scr">${icon('sword')}</div></div>
-      <div class="prog-badge">Temporada 1 · Novos Mundos</div></div>
+      <div class="prog-badge">Temporada 1 · Open TCG</div></div>
       ${OPPONENTS.map((o, i) => { const un = i === 0 || S.progress[OPPONENTS[i - 1].id], dn = S.progress[o.id];
         return `<div class="po ${un ? '' : 'locked'}" style="--tc:${TYPES[o.type].c}" data-act="${un ? 'fight' : 'locked'}" data-i="${i}">
           <div class="po-l"><span class="po-ic">${typeIcon(o.type)}</span><div class="po-card">${cardHTML(CARD[o.boss])}</div><span class="ia">IA</span></div>
@@ -613,7 +613,7 @@ const today = () => new Date().toISOString().slice(0, 10);
 
 function showNews() {
   modal(`<div class="mod news"><h3>Novidades</h3><div class="body">
-    <h4>Bem-vindo ao protótipo de TCG Novos Mundos</h4>
+    <h4>Bem-vindo ao protótipo do Open TCG</h4>
     <p>Este é um protótipo local de jogo de cartas colecionáveis. As cartas aparecem como retângulos pretos — substitua pela sua arte preenchendo o campo <b>img</b> em <code>js/data.js</code>.</p>
     <h4>Como jogar</h4>
     <p>• <b>Abra pacotes</b> na tela inicial e siga a linha para rasgar o pacote.<br>• Faça uma <b>Escolha Misteriosa</b> para tentar a sorte.<br>• Complete <b>Missões</b> para ganhar Moedas de ouro.<br>• Em <b>Batalha → Solo</b>, enfrente baralhos controlados pela IA. Perde quem ficar sem cartas na mesa.</p>

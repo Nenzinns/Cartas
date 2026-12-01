@@ -1,4 +1,4 @@
-# TCG Novos Mundos — protótipo de jogo de cartas
+# Open TCG — protótipo de jogo de cartas
 
 Uma mecânica simples para uma vastidão de personagens: Elemento, Raça e Classe, Vida, Ações, ✊ Ação e ✋ Reação.
 

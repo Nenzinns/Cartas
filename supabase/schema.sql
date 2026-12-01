@@ -1,5 +1,5 @@
 -- =========================================================
--- TCG Novos Mundos — banco de dados (Supabase)
+-- Open TCG — banco de dados (Supabase)
 -- Rode tudo isto uma vez em: Supabase → SQL Editor → New query → Run.
 -- Pode rodar de novo sem problema (não apaga nada).
 -- =========================================================
