@@ -145,10 +145,10 @@ SQL do servidor num Postgres de verdade, sem o Supabase: `npm install --no-save 
    ao abrir o jogo, e o servidor passa a usar esses valores em `open_pack`, `claim_gift`, `battle_start/finish`,
    `claim_mission` e `pvp_reward`. Sem nada publicado, valem os padrões de `js/data.js` (`PACKS`, `OPPONENTS`,
    `MISSIONS`, `ECONOMY`).
-10. `supabase/matchmaking.sql` — **fila "Contra"**: "Procurar adversário" (`pvp_queue`) entra na partida de quem já está
+10. `supabase/matchmaking.sql` — **Fila** (Batalha → Fila): "Procurar adversário" (`pvp_queue`) entra na partida de quem já está
    procurando ou entra na fila e espera; a tela avisa a cada 15 s que continua ali (`pvp_queue_ping`) e quem parou de
    avisar há mais de 45 s não é escolhido. Sair da tela tira da fila. O código de convite continua para jogar com amigos.
-11. `supabase/ranking.sql` — **Ranking** (Batalha → Contra → Ranking): só partidas da fila valem pontos (as por código,
+11. `supabase/ranking.sql` — **Ranking** (Batalha → Ranking): só partidas da fila valem pontos (as por código,
    com amigos, não). Todos começam com 1000; o vencedor ganha e o perdedor perde a mesma quantidade (Elo, entre 4 e 28).
    Faixas: Bronze, Prata 1100, Ouro 1250, Diamante 1400, Mestre 1600. O resultado da partida mostra os pontos.
 12. `supabase/social.sql` — **Espaço Social** (aba Social): **Amigos** (adicionar pelo ID de Suporte, aceitar, ver quem está

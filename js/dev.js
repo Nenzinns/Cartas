@@ -110,7 +110,7 @@ Object.assign(SCREENS, {
     if (devGuard()) return devGuard();
     const list = devGet('opponents');
     return `<div class="col forge">${devHead('devProg')}
-      <div class="col-panel"><p class="ff-intro">A <b>Batalha de Progressão</b>, em ordem: vencer um baralho libera o próximo.
+      <div class="col-panel"><p class="ff-intro">A <b>Progressão</b>, em ordem: vencer um baralho libera o próximo.
         Cada um tem nível mínimo, baralho e recompensas.</p><div id="devpub">${devPubHTML('opponents')}</div></div>
       <div class="list">${list.map((o, i) => `<div class="li dev-li">
           <span class="dev-ord"><button class="round sm" data-act="devMove" data-k="opponents" data-i="${i}" data-d="-1" ${i ? '' : 'disabled'}>▲</button><b>${i + 1}</b>

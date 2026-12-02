@@ -139,8 +139,8 @@ function finish(winnerSide) {
   if (isPvp()) { // partida online: o servidor confere o fim e dá a EXP (vencer +25, perder +10; moedas só nas missões)
     pvpFinish();
     showBanner(win ? 'Vitória!' : 'Derrota…', 3000); renderBattle();
-    const mid = st.pvp.id, side = myK();
-    setTimeout(() => go('result', { win, opp: { id: 'pvp', name: oppName() }, exp: win ? ECONOMY.pvpWinExp : ECONOMY.pvpLoseExp, first: false, pvp: true, mid, side }), 1900);
+    const mid = st.pvp.id, side = myK(), ranked = !!PVP.ranked;
+    setTimeout(() => go('result', { win, opp: { id: 'pvp', name: oppName() }, exp: win ? ECONOMY.pvpWinExp : ECONOMY.pvpLoseExp, first: false, pvp: true, mid, side, ranked }), 1900);
     return;
   }
   if (online()) { // com conta, quem dá a EXP é o servidor
@@ -381,7 +381,7 @@ function battleMenu() {
     <div class="list" style="padding:0">
       <div class="li" data-b="close">${icon('back')}<div class="grow"><b>Continuar</b></div></div>
       <div class="li" data-act="rules">${icon('help')}<div class="grow"><b>Regras</b></div></div>
-      ${isPvp() ? `<div class="li" data-act="pvpLeave">${icon('back')}<div class="grow"><b>Sair por enquanto</b><small>A partida continua; volte por Batalha → Contra</small></div></div>` : ''}
+      ${isPvp() ? `<div class="li" data-act="pvpLeave">${icon('back')}<div class="grow"><b>Sair por enquanto</b><small>A partida continua; volte por Batalha → Contra ou Fila</small></div></div>` : ''}
       <div class="li" data-b="quit">${icon('close')}<div class="grow"><b>Desistir</b><small>Conta como derrota</small></div></div>
     </div></div>`);
 }

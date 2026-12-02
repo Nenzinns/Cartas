@@ -612,13 +612,15 @@ const SCREENS = {
     </div>
     <div class="guide"><button class="round" data-act="rules">${icon('help')}</button>Guia</div>
     <div class="hub-btns">
-      <button class="hub-btn blue" data-act="versus">${icon('people')}Contra${!S.stats.battles ? '<span class="red-dot"></span>' : ''}</button>
-      <button class="hub-btn blue" data-act="go" data-to="prog">${icon('sword')}Solo</button>
+      <button class="hub-btn blue" data-act="versus">${icon('people')}Contra</button>
+      <button class="hub-btn blue" data-act="go" data-to="prog">${icon('sword')}Progressão${!S.stats.battles ? '<span class="red-dot"></span>' : ''}</button>
+      <button class="hub-btn blue" data-act="go" data-to="fila">${icon('bolt')}Fila</button>
+      <button class="hub-btn blue" data-act="go" data-to="ranking">${icon('star')}Ranking</button>
     </div>`;
   }},
 
   prog: { tab: 'battle', render() {
-    return `<div class="prog"><div class="prog-head"><h2>Batalha de Progressão</h2>
+    return `<div class="prog"><div class="prog-head"><h2>Progressão</h2>
       <div class="arena"><div class="stage"></div><div class="scr">${icon('sword')}</div></div>
       <div class="prog-badge">Temporada 1 · Open TCG</div></div>
       ${OPPONENTS.map((o, i) => { const prevOk = i === 0 || S.progress[OPPONENTS[i - 1].id], lvOk = S.level >= (o.level || 1), un = prevOk && lvOk, dn = S.progress[o.id];
@@ -629,8 +631,7 @@ const SCREENS = {
             <div class="po-rw">${dn ? '<span class="ok">✓ Vencido</span>' : ''}${o.firstGold && !dn ? `<span class="rw">${icon('coin', 'gold')} ${o.firstGold}</span>` : ''}<span class="rw">${o.expWin ?? ECONOMY.winExp} EXP</span></div></div>
           ${un ? '' : `<div class="po-lock">${icon('lock')}</div>`}</div>`; }).join('')}
       <div class="bar-bottom" style="position:sticky;bottom:10px;justify-content:center;gap:14px">
-        <button class="pill" data-act="go" data-to="decks">${icon('box')} Baralhos</button>
-        <button class="round" data-act="go" data-to="battle">${icon('back')}</button></div>
+        <button class="pill" data-act="go" data-to="decks">${icon('box')} Baralhos</button></div>
     </div>`;
   }},
 
@@ -638,7 +639,7 @@ const SCREENS = {
     return `<div class="res"><div class="res-top"><div class="avatar"><div class="av-ring" style="--p:${S.exp}"></div><div class="av-img">${avatarHTML()}</div></div>
       <small>vs. ${esc(p.opp.name)}</small><h1>${p.win ? 'Vitória!' : 'Derrota'}</h1></div>
       <div class="res-box"><div class="lbl">${p.pvp ? 'Partida online · EXP' : 'EXP de jogador'}</div><div class="res-item"><div class="orbx">EXP</div><b>${p.exp}</b></div>${p.gold ? `<div class="res-item"><div class="orbx">${icon('coin', 'gold')}</div><b>+${p.gold}</b></div>` : ''}</div>
-      <div style="margin-top:auto;padding:24px 0 34px"><button class="btn-next" data-act="go" data-to="${p.pvp ? 'pvp' : 'prog'}">Próximo</button></div></div>`;
+      <div style="margin-top:auto;padding:24px 0 34px"><button class="btn-next" data-act="go" data-to="${p.pvp ? (p.ranked ? 'fila' : 'pvp') : 'prog'}">Próximo</button></div></div>`;
   }},
 
   wonder: { nonav: true, render() {

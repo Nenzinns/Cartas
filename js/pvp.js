@@ -49,11 +49,11 @@ function pvpBuild(row, moves) {
 async function pvpEnter(id) {
   try {
     const { row, moves } = await pvpLoad(id);
-    if (row.status === 'waiting') { go('pvpWait', { id, code: row.code }); return; }
+    if (row.status === 'waiting') { if (row.public_queue) go('pvpSearch', { i: id }); else go('pvpWait', { id, code: row.code }); return; }
     if (row.status === 'canceled') { toast('Essa partida foi cancelada.'); go('pvp'); return; }
     await pvpEnsureCards([...(row.p1_deck || []), ...(row.p2_deck || [])]);
     pvpStop();
-    Object.assign(PVP, { id, side: row.p1 === myUid() ? 'me' : 'op', next: moves.length, buf: {}, sendQ: Promise.resolve() });
+    Object.assign(PVP, { id, side: row.p1 === myUid() ? 'me' : 'op', next: moves.length, buf: {}, sendQ: Promise.resolve(), ranked: !!row.public_queue });
     const g = pvpBuild(row, moves);
     openBattle({ g, lk: PVP.side, opp: { id: 'pvp', name: (PVP.side === 'me' ? row.p2_name : row.p1_name) || 'Adversário' }, pvp: { id },
       turnT0: row.turn_started ? Date.parse(row.turn_started) : Date.now() });
@@ -162,8 +162,23 @@ function pvpFinish() {
 }
 
 /* ---------------- telas ---------------- */
-function pvpListHTML(list) {
-  if (!list.length) return '<p class="empty-msg">Nenhuma partida em andamento.</p>';
+// baralho que vai para a partida online
+function pvpDeckRow() {
+  const ids = pvpDeck(), chars = ids.filter(id => CARD[id].kind === 'criatura').length;
+  return `<div class="li on" style="cursor:default">${icon('box')}<div class="grow"><b>${esc(curDeck().name)}</b><small>${ids.length} cartas · ${chars} personagens</small></div><button class="pill" data-act="go" data-to="decks">Trocar</button></div>`;
+}
+// partidas em andamento: as da fila (ranked) ou as com amigos
+async function pvpListLoad(el, ranked) {
+  if (!SB || !ONLINE.user) return;
+  try {
+    const { data, error } = await withTimeout(SB.from('matches').select('*')
+      .in('status', ['waiting', 'playing']).order('updated_at', { ascending: false }).limit(20));
+    if (error) throw error;
+    const box = $('#pvplist', el); if (box) box.innerHTML = pvpListHTML((data || []).filter(m => !!m.public_queue === ranked).slice(0, 10), ranked);
+  } catch (e) { const box = $('#pvplist', el); if (box) box.innerHTML = `<p class="empty-msg">${esc(pvpErr(e))}</p>`; }
+}
+function pvpListHTML(list, ranked) {
+  if (!list.length) return `<p class="empty-msg">${ranked ? 'Nenhuma partida da fila em andamento.' : 'Nenhuma partida com amigos em andamento.'}</p>`;
   return list.map(m => {
     const mine = m.p1 === myUid(), other = mine ? m.p2_name : m.p1_name;
     const myTurn = m.status === 'playing' && (m.waiting_for || []).includes(mine ? 'me' : 'op');
@@ -173,29 +188,37 @@ function pvpListHTML(list) {
   }).join('');
 }
 Object.assign(SCREENS, {
+  // Contra: partida com um amigo, por código de convite (não vale pontos)
   pvp: { tab: 'battle', render() {
-    const n = pvpDeck().length, chars = pvpDeck().filter(id => CARD[id].kind === 'criatura').length;
     return `<div class="col">
       <div class="top-back"><button class="round" data-act="go" data-to="battle">${icon('back')}</button></div>
       <h1 class="sec-title">Contra</h1><div class="rainbow"></div>
       <div class="col-panel pvp">
-        <p class="pvp-intro">Jogue contra outra pessoa, por turnos: cada um joga quando for a sua vez. <b>Procurar adversário</b> acha alguém que também está procurando; com um amigo, use o código de convite.</p>
-        <div class="li on" style="cursor:default">${icon('box')}<div class="grow"><b>${esc(curDeck().name)}</b><small>${n} cartas · ${chars} personagens</small></div><button class="pill" data-act="go" data-to="decks">Trocar</button></div>
-        <div class="pvp-btns"><button class="btn-main" data-act="pvpQueue">Procurar adversário</button>
-          <div class="pvp-btns2"><button class="pill" data-act="pvpCreate">Criar com código</button><button class="pill" data-act="pvpJoinAsk">Entrar com código</button></div></div>
-        <div class="li rk-li" data-act="go" data-to="ranking">${icon('star')}<div class="grow"><b>Ranking</b><small id="rkmine">Partidas de "Procurar adversário" valem pontos</small></div>${icon('chev')}</div>
-        <h3 class="pvp-h">Suas partidas</h3>
+        <p class="pvp-intro">Jogue com um amigo, por turnos: um cria a partida e envia o código; o outro entra com o código. Partidas por convite não valem pontos de ranking.</p>
+        ${pvpDeckRow()}
+        <div class="pvp-btns"><button class="btn-main" data-act="pvpCreate">Criar partida</button><button class="pill" data-act="pvpJoinAsk">Entrar com código</button></div>
+        <h3 class="pvp-h">Suas partidas com amigos</h3>
         <div class="list" id="pvplist" style="padding:0"><p class="empty-msg">Carregando…</p></div>
       </div></div>`;
-  }, async bind(el) {
+  }, bind(el) { pvpListLoad(el, false); }},
+
+  // Fila: jogadores aleatórios, vale pontos de ranking
+  fila: { tab: 'battle', render() {
+    return `<div class="col">
+      <div class="top-back"><button class="round" data-act="go" data-to="battle">${icon('back')}</button></div>
+      <h1 class="sec-title">Fila</h1><div class="rainbow"></div>
+      <div class="col-panel pvp">
+        <p class="pvp-intro">Jogue contra alguém que também está procurando partida. <b>Vale pontos de ranking:</b> vencer dá pontos, perder tira.</p>
+        <div class="li rk-li" data-act="go" data-to="ranking" style="margin-top:0">${icon('star')}<div class="grow"><b>Sua pontuação</b><small id="rkmine">Todos começam com 1000 pontos</small></div>${icon('chev')}</div>
+        ${pvpDeckRow()}
+        <div class="pvp-btns"><button class="btn-main" data-act="pvpQueue">Procurar adversário</button></div>
+        <h3 class="pvp-h">Partidas da fila em andamento</h3>
+        <div class="list" id="pvplist" style="padding:0"><p class="empty-msg">Carregando…</p></div>
+      </div></div>`;
+  }, bind(el) {
     if (!SB || !ONLINE.user) return;
-    rankLoad().then(r => { const m = r && r.me, box = $('#rkmine', el); if (box && m && m.pos) box.innerHTML = `${tierHTML(m.rating)} ${m.rating} pontos · ${m.pos}º de ${m.total}`; });
-    try {
-      const { data, error } = await withTimeout(SB.from('matches').select('*')
-        .in('status', ['waiting', 'playing']).order('updated_at', { ascending: false }).limit(10));
-      if (error) throw error;
-      const box = $('#pvplist', el); if (box) box.innerHTML = pvpListHTML(data || []);
-    } catch (e) { const box = $('#pvplist', el); if (box) box.innerHTML = `<p class="empty-msg">${esc(pvpErr(e))}</p>`; }
+    rankLoad().then(r => { const m = r && r.me, box = $('#rkmine', el); if (box && m) box.innerHTML = m.pos ? `${tierHTML(m.rating)} ${m.rating} pontos · ${m.pos}º de ${m.total}` : `${tierHTML(m.rating)} ${m.rating} pontos · jogue para entrar no ranking`; });
+    pvpListLoad(el, true);
   }},
 
   pvpWait: { tab: 'battle', render(p) {
@@ -242,7 +265,7 @@ Object.assign(SCREENS, {
     const check = async () => {
       try { const { data } = await SB.rpc('pvp_queue_ping', { p_id: id });
         if (data && data.status === 'playing') found();
-        else if (data && data.status !== 'waiting' && current === 'pvpSearch') { PVP.queueId = null; pvpStop(); toast('A busca foi cancelada.'); go('pvp'); } } catch (e) {}
+        else if (data && data.status !== 'waiting' && current === 'pvpSearch') { PVP.queueId = null; pvpStop(); toast('A busca foi cancelada.'); go('fila'); } } catch (e) {}
     };
     PVP.waitChan = SB.channel('queue-' + id)
       .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'matches', filter: `id=eq.${id}` }, r => { if (r.new && r.new.status === 'playing') found(); })
@@ -272,7 +295,7 @@ Object.assign(ACT, {
       if (data.matched) { toast('Adversário encontrado!'); pvpEnter(data.id); } else go('pvpSearch', { i: data.id });
     } catch (e) { toast(pvpErr(e)); }
   },
-  pvpQueueCancel: () => { const id = PVP.queueId; if (id) pvpQueueLeave(id); toast('Você saiu da fila'); go('pvp'); },
+  pvpQueueCancel: () => { const id = PVP.queueId; if (id) pvpQueueLeave(id); toast('Você saiu da fila'); go('fila'); },
   pvpCreate: async () => {
     const ids = pvpDeck();
     if (!ids.some(id => CARD[id].kind === 'criatura')) { toast('Seu baralho precisa de pelo menos 1 personagem'); return; }
@@ -303,25 +326,26 @@ Object.assign(ACT, {
     try { await SB.rpc('pvp_cancel', { p_id: d.id }); } catch (e) {}
     pvpStop(); toast('Partida cancelada'); go('pvp');
   },
-  pvpLeave: () => { closeModal(); pvpStop(); PVP.id = null; go('pvp'); },
+  pvpLeave: () => { closeModal(); pvpStop(); PVP.id = null; go(PVP.ranked ? 'fila' : 'pvp'); },
 });
 
 /* ---------------- aviso de "sua vez" na tela inicial ---------------- */
 async function pvpMyTurns() {
   if (typeof SB === 'undefined' || !SB || !ONLINE.user) return 0;
   try {
-    const { data } = await withTimeout(SB.from('matches').select('p1, p2, waiting_for').eq('status', 'playing'), 8000);
-    return (data || []).filter(m => (m.waiting_for || []).includes(m.p1 === myUid() ? 'me' : 'op')).length;
-  } catch (e) { return 0; }
+    const { data } = await withTimeout(SB.from('matches').select('*').eq('status', 'playing'), 8000);
+    return (data || []).filter(m => (m.waiting_for || []).includes(m.p1 === myUid() ? 'me' : 'op'));
+  } catch (e) { return []; }
 }
 {
   const homeBind = SCREENS.home.bind;
   SCREENS.home.bind = (el, p) => {
     if (homeBind) homeBind(el, p);
-    pvpMyTurns().then(n => {
+    pvpMyTurns().then(list => {
+      const n = list.length;
       if (!n || current !== 'home' || !el.isConnected) return;
       const b = document.createElement('div');
-      b.className = 'pvp-turn'; b.dataset.act = 'go'; b.dataset.to = 'pvp';
+      b.className = 'pvp-turn'; b.dataset.act = 'go'; b.dataset.to = list.some(m => !m.public_queue) ? 'pvp' : 'fila';
       b.innerHTML = `${icon('sword')}<span>${n > 1 ? `É a sua vez em ${n} partidas online` : 'É a sua vez numa partida online'}</span>${icon('chev')}`;
       const home = $('.home', el); if (home) home.prepend(b);
     });
@@ -339,7 +363,7 @@ async function rankLoad() {
 Object.assign(SCREENS, {
   ranking: { tab: 'battle', render() {
     return `<div class="col">
-      <div class="top-back"><button class="round" data-act="go" data-to="pvp">${icon('back')}</button></div>
+      <div class="top-back"><button class="round" data-act="go" data-to="battle">${icon('back')}</button></div>
       <h1 class="sec-title">Ranking</h1><div class="rainbow"></div>
       <div class="col-panel pvp" id="rkme"><p class="empty-msg">Carregando…</p></div>
       <div class="list" id="rklist"></div></div>`;
@@ -350,7 +374,7 @@ Object.assign(SCREENS, {
     const m = r.me || { rating: 1000, w: 0, l: 0 };
     me.innerHTML = `<div class="rk-me"><div class="rk-pos">${m.pos ? `${m.pos}º` : '—'}</div>
         <div class="grow"><b>${esc(S.name)}</b><small>${tierHTML(m.rating)} ${m.rating} pontos · ${m.w} vitória(s), ${m.l} derrota(s)</small></div></div>
-      <p class="pvp-intro small">Só as partidas de <b>Procurar adversário</b> valem pontos. Vencer quem tem mais pontos dá mais.
+      <p class="pvp-intro small">Só as partidas da <b>Fila</b> valem pontos. Vencer quem tem mais pontos dá mais.
         Faixas: ${TIERS.slice().reverse().map(t => `${t[0]}${t[1] ? ` ${t[1]}` : ''}`).join(' · ')}.</p>`;
     list.innerHTML = (r.top || []).map(x => `<div class="li rk-row ${x.me ? 'on' : ''}"><div class="rk-n">${x.pos}</div>
         <div class="grow"><b>${esc(x.name)}</b><small>${tierHTML(x.rating)} ${x.w}V · ${x.l}D</small></div><b class="rk-pts">${x.rating}</b></div>`).join('')
