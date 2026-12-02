@@ -1091,3 +1091,11 @@ select.fi{padding:8px 6px}
 .li-open{margin-bottom:6px}
 .blue-lvl{margin:0 0 12px 46px}
 #bluef{position:fixed;inset:0;pointer-events:none;z-index:9999;background:#ff9a3c;mix-blend-mode:multiply;opacity:0;transition:opacity .4s}
+/* fim da revelação: a tela clareia e some; a dos pacotes entra suave */
+.rv-scr.leaving{opacity:0;transform:scale(1.04);transition:opacity .42s ease,transform .42s ease;will-change:opacity,transform}
+.psel.enter{animation:pselIn .5s cubic-bezier(.2,.8,.3,1) both}
+.psel.enter .psel-main{animation:pselPack .6s .05s cubic-bezier(.2,.8,.3,1) both,bob 3s .7s ease-in-out infinite}
+.psel.enter .psel-next{animation:pselNext .6s .15s cubic-bezier(.2,.8,.3,1) both}
+@keyframes pselIn{from{opacity:0}}
+@keyframes pselPack{from{opacity:0;transform:translateX(-58%) translateY(24px) scale(.94)}to{transform:translateX(-58%)}}
+@keyframes pselNext{from{opacity:0;transform:translateX(30px)}}

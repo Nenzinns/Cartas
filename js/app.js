@@ -387,7 +387,7 @@ function revealNext(nx = 0, ny = -1) {
   top.classList.add('gone'); top.classList.remove('top');
   setTimeout(() => top.remove(), 500);
   REV.k++;
-  if (REV.k >= REV.ids.length) { setTimeout(revealDone, 350); return; }
+  if (REV.k >= REV.ids.length) { setTimeout(revealDone, 220); return; }
   const next = REV.k + REV_AHEAD - 1;
   if (next < REV.ids.length) $('.rv-stack', REV.el).insertAdjacentHTML('beforeend', revCardHTML(next));
   const rn = $('#rvn', REV.el); if (rn) rn.textContent = REV.k + 1;
@@ -395,12 +395,19 @@ function revealNext(nx = 0, ny = -1) {
 }
 // fim da revelação: volta para os pacotes com um aviso (sem a tela "Olha o que saiu!")
 function revealDone() {
-  if (!REV) return;
-  const { ids, news, packIdx } = REV; REV = null;
+  if (!REV || REV.ending) return;
+  REV.ending = true;
+  const { ids, news, packIdx, el } = REV;
   const nNew = news.filter(Boolean).length;
-  go('packs', { i: packIdx });
-  toast(`${ids.length} cartas · ${nNew ? `${nNew} ${nNew === 1 ? 'nova' : 'novas'} na coleção` : 'nenhuma nova'}`);
-  if (anyMissionReady()) setTimeout(() => toast('Há missões para completar!'), 2400);
+  // a tela da revelação some devagar e a dos pacotes aparece por cima (sem corte seco)
+  const scr = $('.rv-scr', el); if (scr) scr.classList.add('leaving');
+  setTimeout(() => {
+    REV = null;
+    go('packs', { i: packIdx });
+    const ps = $('.psel'); if (ps) ps.classList.add('enter');
+    toast(`${ids.length} cartas · ${nNew ? `${nNew} ${nNew === 1 ? 'nova' : 'novas'} na coleção` : 'nenhuma nova'}`);
+    if (anyMissionReady()) setTimeout(() => toast('Há missões para completar!'), 2400);
+  }, 420);
 }
 
 /* ---------------- escolha misteriosa ---------------- */
