@@ -156,6 +156,10 @@ SQL do servidor num Postgres de verdade, sem o Supabase: `npm install --no-save 
    membros, Líder e Membros, mural de recados, missão semanal coletiva que dá moedas a cada membro e ranking de guildas pela
    soma dos pontos) e **Troca** (entre amigos ou da mesma guilda; só cartas repetidas, da mesma raridade, sem limite por dia; o
    servidor faz a troca conferindo tudo). Limites e prêmios na Área do desenvolvedor → Economia.
+   Ícone da guilda: emblema pronto ou imagem (Ajustes, só o líder). Mural como uma rede social: curtir / não curtir,
+   comentários e respostas, minimizados até tocar em "Ver". Tocar num membro ou amigo abre o perfil dele (foto, nível,
+   faixa, cartas de destaque = as de maior raridade) com Adicionar aos amigos, Trocar e Desafiar. A foto do perfil vai
+   para o servidor quando muda (`social_avatar`). Para atualizar um banco que já tinha o Social, rode o `social.sql` de novo.
 
 As regras das cartas ficam em `js/cards-core.js` (sem navegador, roda também no servidor); `js/custom.js` guarda as
 cartas do Editor no navegador.

@@ -23,7 +23,8 @@ function socialErr(e) {
     missao_incompleta: 'A missão da guilda ainda não foi completada.', ja_resgatada: 'Você já resgatou esta semana.',
     mesma_carta: 'Escolha cartas diferentes.', carta_invalida: 'Carta desconhecida.', raridade_diferente: 'As duas cartas precisam ter a mesma raridade.',
     sem_repetida: 'Você precisa ter essa carta repetida (fica com pelo menos 1).', amigo_sem_repetida: 'A outra pessoa não tem mais essa carta repetida.',
-    muitas_ofertas: 'Você já tem 5 ofertas esperando resposta.', troca_indisponivel: 'Essa troca não está mais disponível.',
+    muitas_ofertas: 'Você já tem 5 ofertas esperando resposta.', imagem_invalida: 'Imagem inválida ou grande demais.',
+    recado_sumiu: 'Esse recado foi apagado.', troca_indisponivel: 'Essa troca não está mais disponível.',
   };
   const k = Object.keys(T).find(x => m.includes(x)); if (k) return T[k];
   if (/PGRST202|could not find the function|schema cache/i.test(m)) return 'O servidor ainda não tem o Espaço Social (rode o supabase/social.sql).';
@@ -39,13 +40,36 @@ function socialTouch() {
   sRpc('social_touch', { p_name: S.name }).catch(() => {});
 }
 setInterval(socialTouch, 60000);
+// foto do perfil para os outros verem: manda quando muda (desenho = número; imagem = grande + pequena de 48 px)
+const shrinkImg = (src, n) => new Promise(res => {
+  const im = new Image();
+  im.onload = () => { const c = document.createElement('canvas'); c.width = c.height = n; const side = Math.min(im.width, im.height);
+    c.getContext('2d').drawImage(im, (im.width - side) / 2, (im.height - side) / 2, side, side, 0, 0, n, n); res(c.toDataURL('image/jpeg', .8)); };
+  im.onerror = () => res(null); im.src = src;
+});
+async function socialAvatarSync() {
+  if (!sOn()) return;
+  const a = S.avatar == null ? 0 : S.avatar, key = typeof a === 'string' ? a.length + ':' + a.slice(-40) : String(+a || 0);
+  if (SOC.avSent === key) return;
+  SOC.avSent = key;
+  try {
+    if (typeof a === 'string' && a.startsWith('data:image/')) {
+      const full = a.length > 90000 ? await shrinkImg(a, 128) : a, small = await shrinkImg(a, 48);
+      if (full && small) await sRpc('social_avatar', { p_full: full, p_small: small });
+    } else await sRpc('social_avatar', { p_full: String(+a || 0), p_small: null });
+  } catch (e) { SOC.avSent = null; }
+}
+setInterval(socialAvatarSync, 5000);
 setTimeout(socialTouch, 4000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) socialTouch(); });
 
 /* ---------------- pedaços de tela ---------------- */
+// foto de outro jogador: número do desenho pronto ou imagem
+const avatarOf = a => (typeof a === 'string' && a.startsWith('data:image/') ? `<img src="${a}" alt="" draggable="false">`
+  : avatarSVG(AVATAR_LOOKS[+a || 0] || AVATAR_LOOKS[0]));
 const seenTxt = p => (p.online ? 'online agora' : p.seen ? `visto ${new Date(p.seen).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })}` : 'offline');
 function personHTML(p, right = '', act = '') {
-  return `<div class="li soc-p" ${act}><span class="soc-dot ${p.online ? 'on' : ''}"></span>
+  return `<div class="li soc-p" ${act}><span class="soc-av">${avatarOf(p.avatar)}<i class="soc-dot ${p.online ? 'on' : ''}"></i></span>
     <div class="grow"><b>${esc(p.name)}${p.role === 'leader' ? ' <span class="soc-lead">Líder</span>' : ''}</b>
       <small>Nv. ${p.level}${p.ranked ? ` · ${tierHTML(p.rating)} ${p.rating}` : ''}${p.guild && !p.role ? ` · ${esc(p.guild)}` : ''} · ${seenTxt(p)}</small></div>${right}</div>`;
 }
@@ -53,7 +77,8 @@ const sHead = (title, back = 'social') => `<div class="top-back"><button class="
   <h1 class="sec-title">${title}</h1><div class="rainbow"></div>`;
 const sLoading = '<p class="empty-msg">Carregando…</p>';
 const offlineHTML = '<p class="empty-msg">Entre na sua conta para usar o Espaço Social.</p>';
-const emblemHTML = g => `<span class="soc-emb" style="--gc:${esc(g.color || '#4fd0c1')}">${typeIcon(g.type || 'fogo')}</span>`;
+const emblemHTML = g => (g.icon ? `<span class="soc-emb img"><img src="${g.icon}" alt=""></span>`
+  : `<span class="soc-emb" style="--gc:${esc(g.color || '#4fd0c1')}">${typeIcon(g.type || 'fogo')}</span>`);
 const miniCard = (id, extra = '') => `<div class="soc-card ${extra}">${CARD[id] ? cardHTML(CARD[id]) : `<div class="soc-unk">${esc(id)}</div>`}</div>`;
 async function needCards(ids) { if (ids.some(id => !CARD[id]) && typeof loadOfficial === 'function') await loadOfficial(); }
 
@@ -77,16 +102,33 @@ async function friendsLoad() {
   try { SOC.friends = await sRpc('friends_list'); if (current === 'friends') box.innerHTML = friendsBody(SOC.friends); }
   catch (e) { box.innerHTML = `<p class="empty-msg">${esc(socialErr(e))}</p>`; }
 }
-// janela com as ações sobre uma pessoa (amigo ou membro da guilda)
-function personModal(p, { guild } = {}) {
-  const lead = SOC.guild && SOC.guild.role === 'leader' && guild && p.id !== myUid();
-  const me = p.id === myUid();
-  modal(`<div class="mod"><button class="mod-close" data-act="closeModal" aria-label="Fechar">${icon('close')}</button><h3>${esc(p.name)}</h3>
-    <p style="text-align:center;color:#7d889a">Nv. ${p.level}${p.ranked ? ` · ${tierHTML(p.rating)} ${p.rating} pontos` : ''} · ${seenTxt(p)}${p.guild ? `<br>Guilda: ${esc(p.guild)}` : ''}</p>
-    ${me ? '' : `<div class="pvp-btns"><button class="btn-main" data-act="socChallenge" data-id="${p.id}">Desafiar</button>
-      <button class="pill" data-act="socTradeWith" data-id="${p.id}">Propor troca</button>
-      ${lead ? `<button class="pill" data-act="socGTransfer" data-id="${p.id}">Tornar líder</button><button class="pill soc-red" data-act="socGKick" data-id="${p.id}">Remover da guilda</button>` : ''}
-      ${!guild ? `<button class="pill soc-red" data-act="socFrRemove" data-id="${p.id}">Desfazer amizade</button>` : ''}</div>`}</div>`);
+// perfil de outro jogador (amigo ou membro da guilda): como o perfil da tela inicial, mas no lugar das fotos
+// aparecem as cartas de destaque e as ações (adicionar aos amigos, trocar, desafiar)
+async function personModal(p, { guild } = {}) {
+  modal(`<div class="mod prof"><button class="mod-close" data-act="closeModal" aria-label="Fechar">${icon('close')}</button>
+    <div class="avatar" style="margin:0 auto 12px"><div class="av-ring" style="--p:0"></div><div class="av-img">${avatarOf(p.avatar)}</div></div>
+    <h3>${esc(p.name)}</h3>${sLoading}</div>`);
+  let d;
+  try { d = await sRpc('player_profile', { p_user: p.id }); } catch (e) { closeModal(); sFail(e); return; }
+  await needCards(d.highlights || []);
+  if (!$('.mod.prof')) return;   // fechou enquanto carregava
+  const lead = SOC.guild && SOC.guild.role === 'leader' && d.role && d.id !== myUid();
+  const friendBtn = { none: `<button class="btn-main" data-act="socFrAdd" data-code="${esc(d.code)}">Adicionar aos amigos</button>`,
+    outgoing: '<button class="pill" disabled>Pedido de amizade enviado</button>',
+    incoming: `<button class="btn-main" data-act="socFrYes" data-id="${d.id}">Aceitar amizade</button>`,
+    friend: '<div class="prof-ok">✓ Vocês são amigos</div>', me: '' }[d.rel] || '';
+  modal(`<div class="mod prof"><button class="mod-close" data-act="closeModal" aria-label="Fechar">${icon('close')}</button>
+    <div class="avatar" style="margin:0 auto 12px"><div class="av-ring" style="--p:${d.exp || 0}"></div><div class="av-img">${avatarOf(d.avatar_full)}</div></div>
+    <h3>${esc(d.name)}</h3>
+    <p style="text-align:center">Nv. ${d.level}${d.ranked ? ` · ${tierHTML(d.rating)} ${d.rating}` : ''} · ${seenTxt(d)}<br>
+      Vitórias: ${d.wins} · Pacotes: ${d.packs} · Cartas: ${d.unique}${d.guild ? `<br>Guilda: ${esc(d.guild)}${d.role === 'leader' ? ' (líder)' : ''}` : ''}</p>
+    <p class="av-lbl">Cartas de destaque</p>
+    <div class="prof-hl">${(d.highlights || []).map(id => `<div data-act="zoom" data-id="${id}">${miniCard(id)}</div>`).join('') || '<p class="empty-msg">Nenhuma carta ainda.</p>'}</div>
+    ${d.rel === 'me' ? '' : `<div class="pvp-btns">${friendBtn}
+      ${d.close ? `<div class="pvp-btns2"><button class="pill" data-act="socTradeWith" data-id="${d.id}">${icon('trade')} Trocar</button><button class="pill" data-act="socChallenge" data-id="${d.id}">${icon('sword')} Desafiar</button></div>`
+        : '<p class="dev-note" style="text-align:center">Para trocar e desafiar, vocês precisam ser amigos ou da mesma guilda.</p>'}
+      ${lead ? `<div class="pvp-btns2"><button class="pill" data-act="socGTransfer" data-id="${d.id}">Tornar líder</button><button class="pill soc-red" data-act="socGKick" data-id="${d.id}">Remover da guilda</button></div>` : ''}
+      ${d.rel === 'friend' && !guild ? `<button class="pill soc-red sm" style="align-self:center" data-act="socFrRemove" data-id="${d.id}">Desfazer amizade</button>` : ''}</div>`}</div>`);
 }
 const personById = id => [...((SOC.friends && SOC.friends.friends) || []), ...((SOC.guild && SOC.guild.members) || [])].find(p => p.id === id);
 
@@ -117,14 +159,10 @@ function guildHTML(g) {
   const tabs = [['members', `Membros (${g.members.length})`], ['board', 'Mural'], ['rank', 'Ranking'], ...(lead ? [['req', `Pedidos${g.requests.length ? ` (${g.requests.length})` : ''}`], ['set', 'Ajustes']] : [])];
   let body = '';
   if (SOC.gtab === 'members') body = g.members.map(p => personHTML(p, p.id === myUid() ? '<small>você</small>' : icon('chev'), p.id === myUid() ? '' : `data-act="socGPerson" data-id="${p.id}"`)).join('');
-  if (SOC.gtab === 'board') body = `<div class="dk-ren"><input class="inp" id="gpost" maxlength="200" placeholder="Escreva um recado para a guilda…" autocomplete="off"><button class="btn-main" data-act="socGPost">Enviar</button></div>
-    ${g.posts.map(x => `<div class="soc-post ${x.mine ? 'mine' : ''}"><b>${esc(x.name || 'Jogador')}</b><small>${new Date(x.at).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}</small><p>${esc(x.body)}</p></div>`).join('') || '<p class="empty-msg">Nenhum recado ainda.</p>'}`;
+  if (SOC.gtab === 'board') body = boardHTML(g);
   if (SOC.gtab === 'rank') body = '<div id="grank">' + sLoading + '</div>';
   if (SOC.gtab === 'req') body = g.requests.map(p => personHTML(p, `<button class="pill" data-act="socGReq" data-id="${p.id}" data-ok="0">Recusar</button><button class="btn-main sm" data-act="socGReq" data-id="${p.id}" data-ok="1">Aceitar</button>`)).join('') || '<p class="empty-msg">Nenhum pedido.</p>';
-  if (SOC.gtab === 'set') body = `<div class="col-panel" style="margin:0">
-      <div class="ff-row"><div class="ff-f"><span>Emblema</span>${sel('id="gtype"', g.type, ELEMENTS.map(t => [t, TYPES[t].n]))}</div><div class="ff-f"><span>Cor</span><input class="fi dev-color" type="color" id="gcolor" value="${esc(g.color)}"></div></div>
-      <label class="ff-f ff-chk"><input type="checkbox" id="gopen" ${g.open ? 'checked' : ''}><span>Qualquer um pode entrar (sem pedido)</span></label>
-      <button class="btn-main" style="width:100%" data-act="socGSave">Salvar</button></div>`;
+  if (SOC.gtab === 'set') body = guildSetHTML(g);
   return `<div class="col-panel pvp soc-g">
       <div class="soc-gh">${emblemHTML(g)}<div class="grow"><b>${esc(g.name)}</b><small>${g.members.length}/${g.max} membros · ${g.open ? 'aberta' : 'por pedido'} · você é ${lead ? 'líder' : 'membro'}</small></div></div>
       <div class="soc-mis"><div class="soc-mis-t"><b>Missão da semana</b><span>${icon('coin', 'gold')} ${m.gold} para cada membro</span></div>
@@ -135,6 +173,62 @@ function guildHTML(g) {
     <div class="dev-tabs">${tabs.map(([k, n]) => `<button class="${SOC.gtab === k ? 'on' : ''}" data-act="socGTab" data-t="${k}">${n}${k === 'req' && g.requests.length ? '<i></i>' : ''}</button>`).join('')}</div>
     <div class="list" style="margin-top:12px">${body}</div>
     <button class="pill soc-red" style="display:block;margin:10px auto 30px" data-act="socGLeave">Sair da guilda</button>`;
+}
+// Ajustes: ícone como a foto de perfil (emblemas prontos ou uma imagem enviada), cor e entrada
+function guildSetHTML(g) {
+  const st = SOC.gset || (SOC.gset = { type: g.type, color: g.color, icon: g.icon || '' });
+  return `<div class="col-panel" style="margin:0">
+      <div class="soc-gprev">${emblemHTML({ type: st.type, color: st.color, icon: st.icon })}<small>Ícone da guilda</small></div>
+      <div class="av-grid">${ELEMENTS.map(t => `<button class="${!st.icon && st.type === t ? 'on' : ''}" data-act="socGIcon" data-t="${t}">${emblemHTML({ type: t, color: st.color })}</button>`).join('')}
+        <label class="av-up ${st.icon ? 'on' : ''}" title="Enviar uma imagem">${st.icon ? `<img src="${st.icon}" alt="">` : icon('frame')}<input type="file" accept="image/*" id="gicon" hidden></label></div>
+      <p class="av-tip">Escolha um emblema ou toque no último círculo para usar uma imagem.</p>
+      <div class="ff-row" style="margin-top:10px"><div class="ff-f"><span>Cor do emblema</span><input class="fi dev-color" type="color" id="gcolor" value="${esc(st.color)}"></div></div>
+      <label class="ff-f ff-chk"><input type="checkbox" id="gopen" ${g.open ? 'checked' : ''}><span>Qualquer um pode entrar (sem pedido)</span></label>
+      <button class="btn-main" style="width:100%" data-act="socGSave">Salvar</button></div>`;
+}
+document.addEventListener('change', async e => {
+  if (e.target.id === 'gcolor' && SOC.gset && current === 'guild' && SOC.gtab === 'set') { SOC.gset.color = e.target.value; guildSet(SOC.guild); return; }
+  const f = e.target.id === 'gicon' && e.target.files[0]; if (!f) return;
+  const url = await new Promise(res => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = () => res(null); r.readAsDataURL(f); });
+  const small = url && await shrinkImg(url, 96);
+  if (!small) { toast('Não consegui abrir essa imagem'); return; }
+  SOC.gset.icon = small; guildSet(SOC.guild);
+});
+/* Mural: recados com curtir / não curtir, comentários e respostas (minimizados até tocar em "Ver") */
+const when = t => { const s = (Date.now() - Date.parse(t)) / 1000;
+  return s < 60 ? 'agora' : s < 3600 ? `${Math.floor(s / 60)} min` : s < 86400 ? `${Math.floor(s / 3600)} h` : new Date(t).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' }); };
+SOC.open = SOC.open || {};
+function boardHTML(g) {
+  const all = g.posts || [], kids = id => all.filter(x => x.parent === id);
+  const roots = all.filter(x => x.parent == null).sort((a, b) => b.id - a.id);
+  const lead = g.role === 'leader';
+  const reacts = (x, small) => `<button class="soc-rb ${x.my === 1 ? 'on' : ''}" data-act="socReact" data-id="${x.id}" data-v="1">👍 ${small ? '' : 'Curtir'}${x.up ? `<i>${x.up}</i>` : ''}</button>
+    <button class="soc-rb ${x.my === -1 ? 'on down' : ''}" data-act="socReact" data-id="${x.id}" data-v="-1">👎 ${small ? '' : 'Não curtir'}${x.down ? `<i>${x.down}</i>` : ''}</button>`;
+  const del = x => (x.mine || lead ? `<button class="soc-del" data-act="socPostDel" data-id="${x.id}" title="Apagar">${icon('close')}</button>` : '');
+  const box = (id, ph) => `<div class="soc-reply"><input class="inp" id="rp${id}" maxlength="200" placeholder="${ph}" autocomplete="off"><button class="btn-main sm" data-act="socGPost" data-p="${id}">Enviar</button></div>`;
+  const comment = c => {
+    const reps = kids(c.id), open = SOC.open['c' + c.id];
+    return `<div class="soc-cm"><span class="soc-av sm">${avatarOf(c.avatar)}</span><div class="grow">
+        <div class="soc-bub"><b>${esc(c.name || 'Jogador')}</b>${del(c)}<p>${esc(c.body)}</p></div>
+        <div class="soc-cma">${reacts(c, true)}<button class="soc-rb" data-act="socReply" data-id="${c.id}">Responder</button><span>${when(c.at)}</span></div>
+        ${reps.length ? (open ? reps.map(r => `<div class="soc-cm rep"><span class="soc-av sm">${avatarOf(r.avatar)}</span><div class="grow">
+            <div class="soc-bub"><b>${esc(r.name || 'Jogador')}</b>${del(r)}<p>${esc(r.body)}</p></div>
+            <div class="soc-cma">${reacts(r, true)}<button class="soc-rb" data-act="socReply" data-id="${c.id}">Responder</button><span>${when(r.at)}</span></div></div></div>`).join('')
+            + `<button class="soc-more" data-act="socOpen" data-k="c${c.id}">Ocultar respostas</button>`
+          : `<button class="soc-more" data-act="socOpen" data-k="c${c.id}">↳ Ver ${reps.length} ${reps.length === 1 ? 'resposta' : 'respostas'}</button>`) : ''}
+        ${SOC.replyTo === c.id ? box(c.id, `Responder a ${esc(c.name || 'Jogador')}…`) : ''}</div></div>`;
+  };
+  return `<div class="soc-new"><textarea class="inp" id="gpost" maxlength="200" rows="2" placeholder="Escreva um recado para a guilda…"></textarea><button class="btn-main sm" data-act="socGPost">Publicar</button></div>
+    ${roots.map(x => {
+      const cms = kids(x.id), open = SOC.open['p' + x.id], total = all.filter(y => y.root === x.id && y.id !== x.id).length;
+      return `<div class="soc-post ${x.mine ? 'mine' : ''}">
+        <div class="soc-ph"><span class="soc-av">${avatarOf(x.avatar)}</span><div class="grow"><b>${esc(x.name || 'Jogador')}</b><small>${when(x.at)}</small></div>${del(x)}</div>
+        <p>${esc(x.body)}</p>
+        ${x.up || x.down || total ? `<div class="soc-cnt"><span>${x.up ? `👍 ${x.up}` : ''}${x.down ? ` 👎 ${x.down}` : ''}</span>${total ? `<button data-act="socOpen" data-k="p${x.id}">${total} ${total === 1 ? 'comentário' : 'comentários'}</button>` : ''}</div>` : ''}
+        <div class="soc-bar">${reacts(x)}<button class="soc-rb" data-act="socComment" data-id="${x.id}">💬 Comentar</button></div>
+        ${open ? `<div class="soc-cms">${cms.map(comment).join('')}${box(x.id, 'Escreva um comentário…')}</div>`
+          : cms.length ? `<button class="soc-more" data-act="socOpen" data-k="p${x.id}">Ver ${total} ${total === 1 ? 'comentário' : 'comentários'}</button>` : ''}
+      </div>`; }).join('') || '<p class="empty-msg">Nenhum recado ainda. Escreva o primeiro!</p>'}`;
 }
 async function guildLoad() {
   const box = $('#socbody'); if (!box) return;
@@ -253,7 +347,7 @@ Object.assign(ACT, {
     if (v.replace(/\D/g, '').length !== 9) { toast('Digite o ID de 9 números (123-456-789)'); return; }
     try { const r = await sRpc('friend_request', { p_code: v }); toast(r.accepted ? `Agora você e ${r.friend.name} são amigos!` : `Pedido enviado para ${r.friend.name}`); friendsLoad(); } catch (e) { sFail(e); }
   },
-  socFrYes: async d => { try { await sRpc('friend_respond', { p_from: d.id, p_accept: true }); toast('Pedido aceito'); friendsLoad(); } catch (e) { sFail(e); } },
+  socFrYes: async d => { try { await sRpc('friend_respond', { p_from: d.id, p_accept: true }); toast('Pedido aceito'); closeModal(); reloadSoc(); } catch (e) { sFail(e); } },
   socFrNo: async d => { try { await sRpc('friend_respond', { p_from: d.id, p_accept: false }); friendsLoad(); } catch (e) { sFail(e); } },
   socFrCancel: async d => { try { await sRpc('friend_remove', { p_other: d.id }); friendsLoad(); } catch (e) { sFail(e); } },
   socFrRemove: d => modal(`<div class="mod"><h3>Desfazer amizade?</h3><div class="mod-foot"><button class="pill" data-act="closeModal">Cancelar</button>
@@ -282,15 +376,39 @@ Object.assign(ACT, {
     try { const r = await sRpc('guild_join', { p_id: d.id }); if (r.joined) { toast('Você entrou na guilda!'); guildSet(r.guild); } else { toast('Pedido enviado ao líder'); guildSearch((($('#gq') || {}).value || '').trim()); } } catch (e) { sFail(e); }
   },
   socGCancelReq: async d => { try { await sRpc('guild_cancel_request', { p_id: d.id }); guildSearch((($('#gq') || {}).value || '').trim()); } catch (e) { sFail(e); } },
-  socGTab: d => { SOC.gtab = d.t; guildSet(SOC.guild); },
+  socGTab: d => { SOC.gtab = d.t; if (d.t === 'set') SOC.gset = null; SOC.replyTo = null; guildSet(SOC.guild); },
   socGPerson: d => { const p = (SOC.guild.members || []).find(x => x.id === d.id); if (p) personModal(p, { guild: true }); },
   socGReq: async d => { try { guildSet(await sRpc('guild_respond', { p_user: d.id, p_accept: d.ok === '1' })); toast(d.ok === '1' ? 'Novo membro na guilda!' : 'Pedido recusado'); } catch (e) { sFail(e); guildLoad(); } },
   socGKick: async d => { closeModal(); try { guildSet(await sRpc('guild_kick', { p_user: d.id })); toast('Membro removido'); } catch (e) { sFail(e); } },
   socGTransfer: async d => { closeModal(); try { guildSet(await sRpc('guild_transfer', { p_user: d.id })); toast('Liderança passada'); } catch (e) { sFail(e); } },
-  socGSave: async () => { try { guildSet(await sRpc('guild_settings', { p_open: $('#gopen').checked, p_type: $('#gtype').value, p_color: $('#gcolor').value })); toast('Guilda atualizada'); } catch (e) { sFail(e); } },
-  socGPost: async () => {
-    const i = $('#gpost'), v = ((i || {}).value || '').trim(); if (!v) return;
-    try { guildSet(await sRpc('guild_post', { p_body: v })); } catch (e) { sFail(e); }
+  socGIcon: d => { SOC.gset.type = d.t; SOC.gset.icon = ''; guildSet(SOC.guild); },
+  socGSave: async () => {
+    const st = SOC.gset, g = SOC.guild;
+    try {
+      guildSet(await sRpc('guild_settings', { p_open: $('#gopen').checked, p_type: st.type, p_color: st.color, p_icon: st.icon === (g.icon || '') ? null : st.icon }));
+      SOC.gset = null; guildSet(SOC.guild); toast('Guilda atualizada');
+    } catch (e) { sFail(e); }
+  },
+  socGPost: async d => {
+    const parent = d && d.p ? +d.p : null, i = parent ? $('#rp' + parent) : $('#gpost'), v = ((i || {}).value || '').trim(); if (!v) return;
+    try {
+      const g = await sRpc('guild_post', { p_body: v, p_parent: parent });
+      if (parent) { const par = g.posts.find(x => x.id === parent); if (par) { SOC.open['p' + (par.root || par.id)] = true; if (par.parent != null) SOC.open['c' + par.id] = true; } SOC.replyTo = null; }
+      guildSet(g);
+    } catch (e) { sFail(e); }
+  },
+  socReact: async d => {
+    const x = (SOC.guild.posts || []).find(y => y.id === +d.id); if (!x) return;
+    try { guildSet(await sRpc('guild_react', { p_id: +d.id, p_v: x.my === +d.v ? 0 : +d.v })); } catch (e) { sFail(e); }
+  },
+  socOpen: d => { SOC.open[d.k] = !SOC.open[d.k]; guildSet(SOC.guild); },
+  socComment: d => { SOC.open['p' + d.id] = true; SOC.replyTo = null; guildSet(SOC.guild); const i = $('#rp' + d.id); if (i) i.focus(); },
+  socReply: d => { SOC.replyTo = +d.id; SOC.open['c' + d.id] = true; guildSet(SOC.guild); const i = $('#rp' + d.id); if (i) i.focus(); },
+  socPostDel: d => modal(`<div class="mod"><h3>Apagar?</h3><p style="text-align:center;color:#7d889a">Os comentários e respostas vão junto.</p>
+      <div class="mod-foot"><button class="pill" data-act="closeModal">Cancelar</button><button class="pill soc-red" data-act="socPostDelOk" data-id="${d.id}">Apagar</button></div></div>`),
+  socPostDelOk: async d => { closeModal(); try { guildSet(await sRpc('guild_post_delete', { p_id: +d.id })); } catch (e) { sFail(e); } },
+  socFrAdd: async d => {
+    try { const r = await sRpc('friend_request', { p_code: d.code }); toast(r.accepted ? `Agora você e ${r.friend.name} são amigos!` : `Pedido enviado para ${r.friend.name}`); closeModal(); reloadSoc(); } catch (e) { sFail(e); }
   },
   socGClaim: async () => { try { const r = await econ('guild_claim'); toast(`+${r.gold} moedas de ouro!`); guildSet(r.guild); } catch (e) { sFail(e); } },
   socGLeave: () => {

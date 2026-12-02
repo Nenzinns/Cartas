@@ -6,7 +6,9 @@
 --   (o jogo avisa o servidor a cada minuto) e permite desafiar para uma partida (por convite, sem pontos de ranking).
 -- Guilda: criar ou entrar (aberta, ou por pedido aprovado pelo líder), até 20 membros; Líder e Membros; mural de
 --   recados; missão semanal coletiva (vitórias de todos os membros, Solo e online) que dá moedas a cada membro;
---   ranking de guildas (soma dos pontos dos membros).
+--   ranking de guildas (soma dos pontos dos membros). Ícone da guilda: emblema pronto ou imagem enviada pelo líder.
+--   Mural no estilo de uma rede social: recados com curtir/não curtir, comentários e respostas aos comentários.
+-- Perfil: foto (desenho pronto ou imagem), nível, faixa, cartas de destaque (as de maior raridade) e as ações.
 -- Troca: entre amigos ou membros da mesma guilda; só cartas repetidas (cada um fica com pelo menos 1), da mesma
 --   raridade, sem limite por dia. Quem troca as cartas é o servidor, de uma vez, conferindo tudo.
 -- Valores ajustáveis na Área do desenvolvedor → Economia: guildGoal, guildGold, guildMax.
@@ -59,6 +61,19 @@ create table if not exists public.guild_posts (
   created_at timestamptz not null default now()
 );
 create index if not exists guild_posts_g on public.guild_posts (guild_id, id desc);
+-- mural: comentário (parent = recado) e resposta (parent = comentário); root = o recado da conversa
+alter table public.guild_posts add column if not exists parent_id bigint references public.guild_posts (id) on delete cascade;
+alter table public.guild_posts add column if not exists root_id   bigint;
+create index if not exists guild_posts_root on public.guild_posts (root_id);
+create table if not exists public.guild_reacts (
+  post_id bigint not null references public.guild_posts (id) on delete cascade,
+  user_id uuid   not null references auth.users (id) on delete cascade,
+  v       smallint not null check (v in (-1, 1)),          -- 1 = curtir, -1 = não curtir
+  primary key (post_id, user_id)
+);
+alter table public.guilds add column if not exists icon text;              -- imagem enviada (data URL pequena) ou nada = emblema
+alter table public.player add column if not exists pavatar   text;          -- foto do perfil: número do desenho ou imagem (160 px)
+alter table public.player add column if not exists pavatar_s text;          -- a mesma, pequena (48 px), para as listas
 
 create table if not exists public.trades (
   id         uuid primary key default gen_random_uuid(),
@@ -74,7 +89,7 @@ create index if not exists trades_to on public.trades (to_id, status);
 create index if not exists trades_from on public.trades (from_id, status);
 
 do $$ declare t text; begin
-  foreach t in array array['friends', 'guilds', 'guild_members', 'guild_requests', 'guild_posts', 'trades'] loop
+  foreach t in array array['friends', 'guilds', 'guild_members', 'guild_requests', 'guild_posts', 'guild_reacts', 'trades'] loop
     execute format('alter table public.%I enable row level security', t);
     execute format('revoke all on public.%I from anon, authenticated', t);
   end loop;
@@ -102,7 +117,7 @@ $$;
 -- o que o jogo mostra de outro jogador
 create or replace function game.person(u uuid) returns jsonb
 language sql stable security definer set search_path = public, pg_temp as $$
-  select jsonb_build_object('id', p.user_id, 'name', coalesce(nullif(p.pname, ''), 'Jogador'), 'level', p.level,
+  select jsonb_build_object('id', p.user_id, 'name', coalesce(nullif(p.pname, ''), 'Jogador'), 'level', p.level, 'avatar', p.pavatar_s,
     'rating', p.rating, 'ranked', p.rank_w + p.rank_l > 0, 'code', game.fcode(p.user_id),
     'online', coalesce(p.last_seen > now() - interval '2 minutes', false), 'seen', p.last_seen,
     'guild', (select g.name from public.guild_members gm join public.guilds g on g.id = gm.guild_id where gm.user_id = p.user_id))
@@ -142,6 +157,44 @@ begin
   update public.player set last_seen = now(), pname = coalesce(nullif(left(trim(coalesce(p_name, '')), 20), ''), pname)
   where user_id = uid;
   return jsonb_build_object('code', game.fcode(uid));
+end $$;
+
+-- foto do perfil (o jogo manda quando muda): número do desenho pronto, ou imagem grande + pequena
+create or replace function public.social_avatar(p_full text, p_small text) returns jsonb
+language plpgsql security definer set search_path = public, pg_temp as $$
+declare ok_img text := '^data:image/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$';
+begin
+  if auth.uid() is null then raise exception 'precisa_entrar'; end if;
+  if coalesce(p_full, '') ~ '^[0-9]{1,2}$' then p_small := p_full;
+  elsif not (coalesce(p_full, '') ~ ok_img and length(p_full) <= 90000 and coalesce(p_small, '') ~ ok_img and length(p_small) <= 12000) then
+    raise exception 'imagem_invalida';
+  end if;
+  update public.player set pavatar = p_full, pavatar_s = p_small where user_id = auth.uid();
+  return jsonb_build_object('ok', true);
+end $$;
+
+-- perfil de outro jogador: o que aparece ao tocar num amigo ou membro da guilda
+create or replace function public.player_profile(p_user uuid) returns jsonb
+language plpgsql security definer set search_path = public, pg_temp as $$
+declare uid uuid := auth.uid(); p public.player; rel text;
+begin
+  if uid is null then raise exception 'precisa_entrar'; end if;
+  select * into p from public.player where user_id = p_user;
+  if not found then raise exception 'jogador_nao_encontrado'; end if;
+  rel := case when p_user = uid then 'me'
+    when game.are_friends(uid, p_user) then 'friend'
+    when exists (select 1 from public.friends where a = uid and b = p_user) then 'outgoing'
+    when exists (select 1 from public.friends where a = p_user and b = uid) then 'incoming'
+    else 'none' end;
+  return game.person(p_user) || jsonb_build_object(
+    'avatar_full', coalesce(p.pavatar, p.pavatar_s), 'exp', p.exp,
+    'wins', coalesce((p.stats->>'wins')::int, 0), 'battles', coalesce((p.stats->>'battles')::int, 0), 'packs', coalesce((p.stats->>'packs')::int, 0),
+    'unique', (select count(*) from jsonb_each_text(p.collection) e where e.value::int > 0),
+    'highlights', coalesce((select jsonb_agg(x.id order by x.r desc, x.n desc, x.id) from (
+        select c.id, c.rarity as r, e.value::int as n from jsonb_each_text(p.collection) e join public.cards c on c.id = e.key
+        where e.value::int > 0 order by c.rarity desc, e.value::int desc, c.id limit 3) x), '[]'::jsonb),
+    'rel', rel, 'close', game.close(uid, p_user),
+    'role', (select role from public.guild_members where user_id = p_user and guild_id = game.my_guild(uid)));
 end $$;
 
 -- ---------- amigos ----------
@@ -215,9 +268,19 @@ language sql security definer set search_path = public, pg_temp as $$
 $$;
 
 -- ---------- guilda ----------
+-- um item do mural (recado, comentário ou resposta) com as reações
+create or replace function game.post_json(x public.guild_posts, uid uuid) returns jsonb
+language sql stable security definer set search_path = public, pg_temp as $$
+  select jsonb_build_object('id', x.id, 'parent', x.parent_id, 'root', coalesce(x.root_id, x.id), 'uid', x.user_id,
+    'name', x.name, 'avatar', (select pavatar_s from public.player where user_id = x.user_id), 'body', x.body, 'at', x.created_at,
+    'mine', x.user_id = uid,
+    'up', (select count(*) from public.guild_reacts r where r.post_id = x.id and r.v = 1),
+    'down', (select count(*) from public.guild_reacts r where r.post_id = x.id and r.v = -1),
+    'my', coalesce((select r.v from public.guild_reacts r where r.post_id = x.id and r.user_id = uid), 0));
+$$;
 create or replace function game.guild_out(gid uuid, uid uuid) returns jsonb
 language sql stable security definer set search_path = public, pg_temp as $$
-  select jsonb_build_object('id', g.id, 'name', g.name, 'type', g.type, 'color', g.color, 'open', g.open,
+  select jsonb_build_object('id', g.id, 'name', g.name, 'type', g.type, 'color', g.color, 'icon', g.icon, 'open', g.open,
     'max', game.econ('guildMax', 20),
     'role', (select role from public.guild_members where user_id = uid and guild_id = g.id),
     'members', coalesce((select jsonb_agg(game.person(m.user_id) || jsonb_build_object('role', m.role) order by m.role = 'leader' desc, m.joined_at)
@@ -225,8 +288,10 @@ language sql stable security definer set search_path = public, pg_temp as $$
     'requests', case when exists (select 1 from public.guild_members where user_id = uid and guild_id = g.id and role = 'leader')
        then coalesce((select jsonb_agg(game.person(r.user_id) order by r.created_at) from public.guild_requests r where r.guild_id = g.id), '[]'::jsonb)
        else '[]'::jsonb end,
-    'posts', coalesce((select jsonb_agg(jsonb_build_object('id', x.id, 'name', x.name, 'body', x.body, 'at', x.created_at, 'mine', x.user_id = uid) order by x.id desc)
-       from (select * from public.guild_posts where guild_id = g.id order by id desc limit 30) x), '[]'::jsonb),
+    -- os 30 recados mais novos, com todos os comentários e respostas (o jogo monta a conversa)
+    'posts', coalesce((select jsonb_agg(game.post_json(x, uid) order by x.id) from public.guild_posts x
+       where x.guild_id = g.id and coalesce(x.root_id, x.id) in
+         (select id from public.guild_posts where guild_id = g.id and parent_id is null order by id desc limit 30)), '[]'::jsonb),
     'mission', jsonb_build_object('goal', game.econ('guildGoal', 50), 'gold', game.econ('guildGold', 20),
        'wins', case when g.week_k = game.pkey('week') then g.week_wins else 0 end,
        'claimed', coalesce((select (p.claimed->>('guild@' || game.pkey('week')))::boolean from public.player p where p.user_id = uid), false)))
@@ -257,7 +322,7 @@ end $$;
 create or replace function public.guild_search(p_q text) returns jsonb
 language sql security definer set search_path = public, pg_temp as $$
   select coalesce(jsonb_agg(x order by x.members desc, x.name), '[]'::jsonb) from (
-    select g.id, g.name, g.type, g.color, g.open,
+    select g.id, g.name, g.type, g.color, g.icon, g.open,
       (select count(*) from public.guild_members m where m.guild_id = g.id) as members,
       game.econ('guildMax', 20) as max,
       exists (select 1 from public.guild_requests r where r.guild_id = g.id and r.user_id = auth.uid()) as requested
@@ -329,13 +394,19 @@ begin
   update public.guild_members set role = 'leader' where user_id = p_user;
   return game.guild_out(gid, auth.uid());
 end $$;
-create or replace function public.guild_settings(p_open boolean, p_type text, p_color text) returns jsonb
+drop function if exists public.guild_settings(boolean, text, text);
+-- p_icon: null = não muda; '' = volta ao emblema; imagem (data URL pequena) = ícone próprio
+create or replace function public.guild_settings(p_open boolean, p_type text, p_color text, p_icon text default null) returns jsonb
 language plpgsql security definer set search_path = public, pg_temp as $$
 declare gid uuid := game.leader_guild(auth.uid());
 begin
   if gid is null then raise exception 'so_o_lider'; end if;
+  if p_icon is not null and p_icon <> '' and not (p_icon ~ '^data:image/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$' and length(p_icon) <= 40000) then
+    raise exception 'imagem_invalida';
+  end if;
   update public.guilds set open = coalesce(p_open, open), type = coalesce(nullif(p_type, ''), type),
-    color = case when coalesce(p_color, '') ~ '^#[0-9a-fA-F]{6}$' then p_color else color end
+    color = case when coalesce(p_color, '') ~ '^#[0-9a-fA-F]{6}$' then p_color else color end,
+    icon = case when p_icon is null then icon when p_icon = '' then null else p_icon end
   where id = gid;
   return game.guild_out(gid, auth.uid());
 end $$;
@@ -354,16 +425,52 @@ begin
   return jsonb_build_object('ok', true);
 end $$;
 
-create or replace function public.guild_post(p_body text) returns jsonb
+drop function if exists public.guild_post(text);
+-- recado (p_parent nulo), comentário (p_parent = recado) ou resposta (p_parent = comentário; resposta de resposta vai para o mesmo comentário)
+create or replace function public.guild_post(p_body text, p_parent bigint default null) returns jsonb
 language plpgsql security definer set search_path = public, pg_temp as $$
-declare uid uuid := auth.uid(); gid uuid := game.my_guild(auth.uid()); b text := trim(coalesce(p_body, ''));
+declare uid uuid := auth.uid(); gid uuid := game.my_guild(auth.uid()); b text := trim(coalesce(p_body, '')); par public.guild_posts; pid bigint; rid bigint;
 begin
   if gid is null then raise exception 'sem_guilda'; end if;
   if length(b) < 1 or length(b) > 200 then raise exception 'recado_invalido'; end if;
-  if (select count(*) from public.guild_posts where user_id = uid and created_at > now() - interval '1 minute') >= 5 then raise exception 'devagar'; end if;
-  insert into public.guild_posts (guild_id, user_id, name, body)
-  values (gid, uid, (select coalesce(nullif(pname, ''), 'Jogador') from public.player where user_id = uid), b);
-  delete from public.guild_posts where guild_id = gid and id not in (select id from public.guild_posts where guild_id = gid order by id desc limit 100);
+  if (select count(*) from public.guild_posts where user_id = uid and created_at > now() - interval '1 minute') >= 8 then raise exception 'devagar'; end if;
+  if p_parent is not null then
+    select * into par from public.guild_posts where id = p_parent and guild_id = gid;
+    if not found then raise exception 'recado_sumiu'; end if;
+    if par.parent_id is not null and par.root_id is distinct from par.parent_id then pid := par.parent_id;   -- resposta de resposta
+    else pid := par.id; end if;
+    rid := coalesce(par.root_id, par.id);
+  end if;
+  insert into public.guild_posts (guild_id, user_id, name, body, parent_id, root_id)
+  values (gid, uid, (select coalesce(nullif(pname, ''), 'Jogador') from public.player where user_id = uid), b, pid, rid);
+  -- guarda os 100 recados mais novos (comentários e respostas vão junto)
+  delete from public.guild_posts where guild_id = gid and parent_id is null
+    and id not in (select id from public.guild_posts where guild_id = gid and parent_id is null order by id desc limit 100);
+  return game.guild_out(gid, uid);
+end $$;
+
+-- curtir (1), não curtir (-1) ou tirar a reação (0)
+create or replace function public.guild_react(p_id bigint, p_v int) returns jsonb
+language plpgsql security definer set search_path = public, pg_temp as $$
+declare uid uuid := auth.uid(); gid uuid := game.my_guild(auth.uid());
+begin
+  if gid is null then raise exception 'sem_guilda'; end if;
+  if not exists (select 1 from public.guild_posts where id = p_id and guild_id = gid) then raise exception 'recado_sumiu'; end if;
+  if p_v = 0 then delete from public.guild_reacts where post_id = p_id and user_id = uid;
+  elsif p_v in (1, -1) then
+    insert into public.guild_reacts (post_id, user_id, v) values (p_id, uid, p_v) on conflict (post_id, user_id) do update set v = excluded.v;
+  else raise exception 'reacao_invalida'; end if;
+  return game.guild_out(gid, uid);
+end $$;
+
+-- apagar: quem escreveu, ou o líder
+create or replace function public.guild_post_delete(p_id bigint) returns jsonb
+language plpgsql security definer set search_path = public, pg_temp as $$
+declare uid uuid := auth.uid(); gid uuid := game.my_guild(auth.uid());
+begin
+  if gid is null then raise exception 'sem_guilda'; end if;
+  delete from public.guild_posts where id = p_id and guild_id = gid and (user_id = uid or game.leader_guild(uid) = gid);
+  if not found then raise exception 'so_o_lider'; end if;
   return game.guild_out(gid, uid);
 end $$;
 
@@ -386,7 +493,7 @@ end $$;
 create or replace function public.guild_ranking() returns jsonb
 language sql security definer set search_path = public, pg_temp as $$
   select coalesce(jsonb_agg(x order by x.power desc, x.members desc), '[]'::jsonb) from (
-    select g.id, g.name, g.type, g.color, count(m.user_id) as members, coalesce(sum(p.rating), 0) as power,
+    select g.id, g.name, g.type, g.color, g.icon, count(m.user_id) as members, coalesce(sum(p.rating), 0) as power,
       case when g.week_k = game.pkey('week') then g.week_wins else 0 end as wins, g.id = game.my_guild(auth.uid()) as mine
     from public.guilds g join public.guild_members m on m.guild_id = g.id join public.player p on p.user_id = m.user_id
     group by g.id order by power desc limit 30) x;
@@ -474,10 +581,11 @@ end $$;
 
 -- ---------- quem pode chamar ----------
 do $$ declare f text; begin
-  foreach f in array array['social_touch(text)', 'friend_request(text)', 'friend_respond(uuid, boolean)', 'friend_remove(uuid)', 'friends_list()',
+  foreach f in array array['social_touch(text)', 'social_avatar(text, text)', 'player_profile(uuid)', 'friend_request(text)', 'friend_respond(uuid, boolean)', 'friend_remove(uuid)', 'friends_list()',
     'friend_challenge(uuid, text, jsonb)', 'challenge_decline(uuid)', 'guild_info()', 'guild_create(text, text, text, boolean)', 'guild_search(text)',
     'guild_join(uuid)', 'guild_cancel_request(uuid)', 'guild_respond(uuid, boolean)', 'guild_kick(uuid)', 'guild_transfer(uuid)',
-    'guild_settings(boolean, text, text)', 'guild_leave()', 'guild_post(text)', 'guild_claim()', 'guild_ranking()',
+    'guild_settings(boolean, text, text, text)', 'guild_leave()', 'guild_post(text, bigint)', 'guild_react(bigint, int)', 'guild_post_delete(bigint)',
+    'guild_claim()', 'guild_ranking()',
     'trade_cards(uuid)', 'trade_offer(uuid, text, text)', 'trade_respond(uuid, boolean)', 'trade_cancel(uuid)', 'trade_list()'] loop
     execute format('revoke all on function public.%s from public, anon', f);
     execute format('grant execute on function public.%s to authenticated', f);

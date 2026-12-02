@@ -87,5 +87,32 @@ const call = async (u, sql, args = []) => { await as(u); try { const r = await d
   await db.query(`update public.matches set status = 'over', winner = 'op' where id = $1`, [r2.id]);
   const pr = await call(null, `select public.pvp_reward($1)`, [r2.id]); ok('pontos', pr.points === 16, pr);
   r = await call(A, `select public.ranking()`); ok('ranking', r.top.length === 2 && r.top[0].name === 'Ana', r);
+  // ---------- perfil, ícone da guilda e mural com comentários ----------
+  const img = 'data:image/jpeg;base64,' + 'A'.repeat(400);
+  r = await call(B, `select public.social_avatar($1, $2)`, [img, img]); ok('foto do perfil', r.ok, r);
+  r = await call(B, `select public.social_avatar('3', null)`); ok('desenho do perfil', r.ok, r);
+  r = await call(B, `select public.social_avatar('<script>', 'x')`); ok('foto invalida', r.ERR && /imagem_invalida/.test(r.ERR), r);
+  await db.query(`update public.player set collection = '{"lich":1,"serpe":5,"javali":2,"fenix":1}'::jsonb where user_id = $1`, [B]);
+  r = await call(A, `select public.player_profile($1)`, [B]);
+  ok('perfil', r.name === 'Beto' && r.avatar_full === '3' && r.avatar === '3' && r.rel === 'none' && r.highlights.length === 3 && ['lich', 'fenix'].includes(r.highlights[0]), r);
+  // guilda nova com A líder e B membro
+  await call(A, `select public.guild_settings(true, null, null, null)`);
+  r = await call(B, `select public.guild_join($1)`, [gid]); ok('B entra', r.joined, r);
+  r = await call(A, `select public.player_profile($1)`, [B]); ok('perfil membro', r.close && r.role === 'member', r);
+  r = await call(A, `select public.guild_settings(null, null, null, $1)`, [img]); ok('icone', r.icon === img, r);
+  r = await call(B, `select public.guild_settings(null, null, null, '')`); ok('icone so lider', r.ERR && /so_o_lider/.test(r.ERR), r);
+  r = await call(A, `select public.guild_post('Primeiro recado')`); const post = r.posts.find(x => x.body === 'Primeiro recado');
+  r = await call(B, `select public.guild_post('Um comentário', $1)`, [post.id]); const com = r.posts.find(x => x.body === 'Um comentário');
+  ok('comentario', com && com.parent === post.id && com.root === post.id, com);
+  r = await call(A, `select public.guild_post('Uma resposta', $1)`, [com.id]); const rep1 = r.posts.find(x => x.body === 'Uma resposta');
+  ok('resposta', rep1 && rep1.parent === com.id && rep1.root === post.id, rep1);
+  r = await call(B, `select public.guild_post('Resposta da resposta', $1)`, [rep1.id]); const rep2 = r.posts.find(x => x.body === 'Resposta da resposta');
+  ok('resposta da resposta fica no comentario', rep2 && rep2.parent === com.id, rep2);
+  await call(A, `select public.guild_react($1, 1)`, [post.id]);
+  r = await call(B, `select public.guild_react($1, -1)`, [post.id]); let pp = r.posts.find(x => x.id === post.id);
+  ok('reacoes', pp.up === 1 && pp.down === 1 && pp.my === -1, pp);
+  r = await call(B, `select public.guild_react($1, 0)`, [post.id]); pp = r.posts.find(x => x.id === post.id); ok('tirar reacao', pp.down === 0 && pp.my === 0, pp);
+  r = await call(B, `select public.guild_post_delete($1)`, [post.id]); ok('membro nao apaga recado dos outros', r.ERR, r);
+  r = await call(A, `select public.guild_post_delete($1)`, [post.id]); ok('apagar leva os comentarios', !r.posts.some(x => x.root === post.id), r.posts);
   console.log(fails.length ? 'FALHAS:\n' + fails.join('\n') : 'TUDO OK');
 if (fails.length) process.exit(1);
