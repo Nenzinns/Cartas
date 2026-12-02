@@ -90,11 +90,11 @@ function friendsBody(d) {
       <div class="dk-ren"><input class="inp" id="socadd" inputmode="numeric" maxlength="11" placeholder="123-456-789" autocomplete="off"><button class="btn-main" data-act="socAdd">Adicionar</button></div>
     </div>
     <div class="list">
-      ${sec('Desafios para você', d.challenges.map(c => personHTML(c.from, `<button class="pill" data-act="socChNo" data-id="${c.id}">Recusar</button><button class="btn-main sm" data-act="socChYes" data-code="${esc(c.code)}">Jogar</button>`)).join(''))}
-      ${sec('Pedidos de amizade', d.incoming.map(p => personHTML(p, `<button class="pill" data-act="socFrNo" data-id="${p.id}">Recusar</button><button class="btn-main sm" data-act="socFrYes" data-id="${p.id}">Aceitar</button>`)).join(''))}
+      ${sec('Desafios para você', d.challenges.map(c => personHTML(c.from, `<button class="pill" data-act="socChNo" data-id="${c.id}">Recusar</button><button class="btn-main sm" data-act="socChYes" data-code="${esc(c.code)}">Jogar</button>`, `data-act="socPerson" data-id="${c.from.id}"`)).join(''))}
+      ${sec('Pedidos de amizade', d.incoming.map(p => personHTML(p, `<button class="pill" data-act="socFrNo" data-id="${p.id}">Recusar</button><button class="btn-main sm" data-act="socFrYes" data-id="${p.id}">Aceitar</button>`, `data-act="socPerson" data-id="${p.id}"`)).join(''))}
       <h3 class="pvp-h">Amigos (${d.friends.length})</h3>
       ${d.friends.map(p => personHTML(p, icon('chev'), `data-act="socPerson" data-id="${p.id}"`)).join('') || '<p class="empty-msg">Ainda sem amigos. Adicione pelo ID de Suporte.</p>'}
-      ${sec('Pedidos enviados', d.outgoing.map(p => personHTML(p, `<button class="pill" data-act="socFrCancel" data-id="${p.id}">Cancelar</button>`)).join(''))}
+      ${sec('Pedidos enviados', d.outgoing.map(p => personHTML(p, `<button class="pill" data-act="socFrCancel" data-id="${p.id}">Cancelar</button>`, `data-act="socPerson" data-id="${p.id}"`)).join(''))}
     </div>`;
 }
 async function friendsLoad() {
@@ -116,7 +116,7 @@ async function personModal(p, { guild } = {}) {
   const friendBtn = { none: `<button class="btn-main" data-act="socFrAdd" data-code="${esc(d.code)}">Adicionar aos amigos</button>`,
     outgoing: '<button class="pill" disabled>Pedido de amizade enviado</button>',
     incoming: `<button class="btn-main" data-act="socFrYes" data-id="${d.id}">Aceitar amizade</button>`,
-    friend: '<div class="prof-ok">✓ Vocês são amigos</div>', me: '' }[d.rel] || '';
+    friend: '', me: '' }[d.rel] || '';
   modal(`<div class="mod prof"><button class="mod-close" data-act="closeModal" aria-label="Fechar">${icon('close')}</button>
     <div class="avatar" style="margin:0 auto 12px"><div class="av-ring" style="--p:${d.exp || 0}"></div><div class="av-img">${avatarOf(d.avatar_full)}</div></div>
     <h3>${esc(d.name)}</h3>
@@ -128,9 +128,10 @@ async function personModal(p, { guild } = {}) {
       ${d.close ? `<div class="pvp-btns2"><button class="pill" data-act="socTradeWith" data-id="${d.id}">${icon('trade')} Trocar</button><button class="pill" data-act="socChallenge" data-id="${d.id}">${icon('sword')} Desafiar</button></div>`
         : '<p class="dev-note" style="text-align:center">Para trocar e desafiar, vocês precisam ser amigos ou da mesma guilda.</p>'}
       ${lead ? `<div class="pvp-btns2"><button class="pill" data-act="socGTransfer" data-id="${d.id}">Tornar líder</button><button class="pill soc-red" data-act="socGKick" data-id="${d.id}">Remover da guilda</button></div>` : ''}
-      ${d.rel === 'friend' && !guild ? `<button class="pill soc-red sm" style="align-self:center" data-act="socFrRemove" data-id="${d.id}">Desfazer amizade</button>` : ''}</div>`}</div>`);
+      ${d.rel === 'friend' ? `<button class="pill soc-red sm" style="align-self:center" data-act="socFrRemove" data-id="${d.id}">Desfazer amizade</button>` : ''}</div>`}</div>`);
 }
-const personById = id => [...((SOC.friends && SOC.friends.friends) || []), ...((SOC.guild && SOC.guild.members) || [])].find(p => p.id === id);
+const personById = id => { const f = SOC.friends || {};
+  return [...(f.friends || []), ...(f.incoming || []), ...(f.outgoing || []), ...(f.challenges || []).map(c => c.from), ...((SOC.guild && SOC.guild.members) || [])].find(p => p && p.id === id); };
 
 /* ---------------- Guilda ---------------- */
 function guildNoneHTML(list) {
@@ -358,7 +359,7 @@ Object.assign(ACT, {
   socFrRemove: d => modal(`<div class="mod"><h3>Desfazer amizade?</h3><div class="mod-foot"><button class="pill" data-act="closeModal">Cancelar</button>
       <button class="pill soc-red" data-act="socFrRemoveOk" data-id="${d.id}">Desfazer</button></div></div>`),
   socFrRemoveOk: async d => { closeModal(); try { await sRpc('friend_remove', { p_other: d.id }); toast('Amizade desfeita'); friendsLoad(); } catch (e) { sFail(e); } },
-  socPerson: d => { const p = personById(d.id); if (p) personModal(p); },
+  socPerson: d => personModal(personById(d.id) || { id: d.id, name: '' }),   // perfil de amigos, pedidos e desafios (igual ao da guilda)
   socChallenge: async d => {
     const ids = pvpDeck();
     if (!ids.some(id => CARD[id].kind === 'criatura')) { toast('Seu baralho precisa de pelo menos 1 personagem'); return; }
