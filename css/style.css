@@ -1003,3 +1003,15 @@ select.fi{padding:8px 6px}
 .soc-reply{display:flex;gap:6px;margin-top:6px}
 .soc-reply .inp{margin:0;padding:8px 12px;font-size:13.5px}
 .soc-new .btn-main,.soc-reply .btn-main{flex:none;width:auto;min-width:0;margin:0;padding:10px 16px;font-size:14px}
+/* mural: uma linha só (reações + comentários) e a escolha de reação */
+.soc-post .soc-cnt{border-bottom:0;padding:2px 0 0;align-items:center}
+.soc-post .soc-cnt>.soc-rb,.soc-post .soc-cnt .soc-rw>.soc-rb{font-size:13px}
+.soc-rw{position:relative;display:inline-flex}
+.soc-emo{letter-spacing:-3px;margin-right:6px;font-size:14px}
+.soc-rb.sm .soc-emo{font-size:12px}
+.soc-pk{position:absolute;bottom:calc(100% + 6px);left:0;z-index:5;display:flex;gap:4px;background:#fff;border-radius:999px;padding:5px 8px;box-shadow:0 6px 20px rgba(30,40,60,.22);animation:pkIn .15s ease-out}
+.soc-pk button{display:flex;flex-direction:column;align-items:center;font-size:24px;line-height:1;padding:4px 6px;border-radius:12px;transition:transform .12s}
+.soc-pk button:hover{transform:scale(1.2)}
+.soc-pk button.on{background:#e8f3ff}
+.soc-pk small{font-size:9.5px;font-weight:800;color:#7d889a;margin-top:3px}
+@keyframes pkIn{from{opacity:0;transform:translateY(6px) scale(.9)}}

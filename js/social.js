@@ -202,8 +202,15 @@ function boardHTML(g) {
   const all = g.posts || [], kids = id => all.filter(x => x.parent === id);
   const roots = all.filter(x => x.parent == null).sort((a, b) => b.id - a.id);
   const lead = g.role === 'leader';
-  const reacts = (x, small) => `<button class="soc-rb ${x.my === 1 ? 'on' : ''}" data-act="socReact" data-id="${x.id}" data-v="1">👍 ${small ? '' : 'Curtir'}${x.up ? `<i>${x.up}</i>` : ''}</button>
-    <button class="soc-rb ${x.my === -1 ? 'on down' : ''}" data-act="socReact" data-id="${x.id}" data-v="-1">👎 ${small ? '' : 'Não curtir'}${x.down ? `<i>${x.down}</i>` : ''}</button>`;
+  // reações (como no Facebook): mostra os emojis do mais escolhido para o menos e o total; tocar abre a escolha
+  const REACTS = [[1, '👍', 'Curtir', 'up'], [2, '❤️', 'Amei', 'love'], [-1, '👎', 'Não curtir', 'down']];
+  const reacts = (x, small) => {
+    const got = REACTS.filter(r => x[r[3]] > 0).sort((p, q) => x[q[3]] - x[p[3]]), total = got.reduce((n, r) => n + x[r[3]], 0);
+    const mine = REACTS.find(r => r[0] === x.my);
+    const label = total ? `<span class="soc-emo">${got.map(r => r[1]).join('')}</span>${total}` : '👍 Curtir';
+    return `<span class="soc-rw"><button class="soc-rb ${mine ? 'on' : ''} ${small ? 'sm' : ''}" data-act="socPicker" data-id="${x.id}" title="${mine ? `Você: ${mine[2]}` : 'Reagir'}">${label}</button>
+      ${SOC.picker === x.id ? `<span class="soc-pk">${REACTS.map(r => `<button class="${x.my === r[0] ? 'on' : ''}" data-act="socReact" data-id="${x.id}" data-v="${r[0]}" title="${r[2]}">${r[1]}<small>${r[2]}</small></button>`).join('')}</span>` : ''}</span>`;
+  };
   const del = x => (x.mine || lead ? `<button class="soc-del" data-act="socPostDel" data-id="${x.id}" title="Apagar">${icon('close')}</button>` : '');
   const box = (id, ph) => `<div class="soc-reply"><input class="inp" id="rp${id}" maxlength="200" placeholder="${ph}" autocomplete="off"><button class="btn-main sm" data-act="socGPost" data-p="${id}">Enviar</button></div>`;
   const comment = c => {
@@ -224,10 +231,8 @@ function boardHTML(g) {
       return `<div class="soc-post ${x.mine ? 'mine' : ''}">
         <div class="soc-ph"><span class="soc-av">${avatarOf(x.avatar)}</span><div class="grow"><b>${esc(x.name || 'Jogador')}</b><small>${when(x.at)}</small></div>${del(x)}</div>
         <p>${esc(x.body)}</p>
-        ${x.up || x.down || total ? `<div class="soc-cnt"><span>${x.up ? `👍 ${x.up}` : ''}${x.down ? ` 👎 ${x.down}` : ''}</span>${total ? `<button data-act="socOpen" data-k="p${x.id}">${total} ${total === 1 ? 'comentário' : 'comentários'}</button>` : ''}</div>` : ''}
-        <div class="soc-bar">${reacts(x)}<button class="soc-rb" data-act="socComment" data-id="${x.id}">💬 Comentar</button></div>
-        ${open ? `<div class="soc-cms">${cms.map(comment).join('')}${box(x.id, 'Escreva um comentário…')}</div>`
-          : cms.length ? `<button class="soc-more" data-act="socOpen" data-k="p${x.id}">Ver ${total} ${total === 1 ? 'comentário' : 'comentários'}</button>` : ''}
+        <div class="soc-cnt">${reacts(x)}<button class="soc-rb" data-act="socOpen" data-k="p${x.id}">${total ? `${total} ${total === 1 ? 'comentário' : 'comentários'}` : 'Comentar'}</button></div>
+        ${open ? `<div class="soc-cms">${cms.map(comment).join('')}${box(x.id, 'Escreva um comentário…')}</div>` : ''}
       </div>`; }).join('') || '<p class="empty-msg">Nenhum recado ainda. Escreva o primeiro!</p>'}`;
 }
 async function guildLoad() {
@@ -397,8 +402,10 @@ Object.assign(ACT, {
       guildSet(g);
     } catch (e) { sFail(e); }
   },
+  socPicker: d => { SOC.picker = SOC.picker === +d.id ? null : +d.id; guildSet(SOC.guild); },
   socReact: async d => {
     const x = (SOC.guild.posts || []).find(y => y.id === +d.id); if (!x) return;
+    SOC.picker = null;
     try { guildSet(await sRpc('guild_react', { p_id: +d.id, p_v: x.my === +d.v ? 0 : +d.v })); } catch (e) { sFail(e); }
   },
   socOpen: d => { SOC.open[d.k] = !SOC.open[d.k]; guildSet(SOC.guild); },

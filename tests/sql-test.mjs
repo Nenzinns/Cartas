@@ -112,6 +112,8 @@ const call = async (u, sql, args = []) => { await as(u); try { const r = await d
   r = await call(B, `select public.guild_react($1, -1)`, [post.id]); let pp = r.posts.find(x => x.id === post.id);
   ok('reacoes', pp.up === 1 && pp.down === 1 && pp.my === -1, pp);
   r = await call(B, `select public.guild_react($1, 0)`, [post.id]); pp = r.posts.find(x => x.id === post.id); ok('tirar reacao', pp.down === 0 && pp.my === 0, pp);
+  r = await call(B, `select public.guild_react($1, 2)`, [post.id]); pp = r.posts.find(x => x.id === post.id); ok('amei', pp.love === 1 && pp.my === 2 && pp.up === 1, pp);
+  r = await call(B, `select public.guild_react($1, 3)`, [post.id]); ok('reacao invalida', r.ERR, r);
   r = await call(B, `select public.guild_post_delete($1)`, [post.id]); ok('membro nao apaga recado dos outros', r.ERR, r);
   r = await call(A, `select public.guild_post_delete($1)`, [post.id]); ok('apagar leva os comentarios', !r.posts.some(x => x.root === post.id), r.posts);
   console.log(fails.length ? 'FALHAS:\n' + fails.join('\n') : 'TUDO OK');

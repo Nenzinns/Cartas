@@ -68,9 +68,11 @@ create index if not exists guild_posts_root on public.guild_posts (root_id);
 create table if not exists public.guild_reacts (
   post_id bigint not null references public.guild_posts (id) on delete cascade,
   user_id uuid   not null references auth.users (id) on delete cascade,
-  v       smallint not null check (v in (-1, 1)),          -- 1 = curtir, -1 = não curtir
+  v       smallint not null check (v in (-1, 1, 2)),       -- 1 = curtir, -1 = não curtir, 2 = amei
   primary key (post_id, user_id)
 );
+alter table public.guild_reacts drop constraint if exists guild_reacts_v_check;
+alter table public.guild_reacts add constraint guild_reacts_v_check check (v in (-1, 1, 2));
 alter table public.guilds add column if not exists icon text;              -- imagem enviada (data URL pequena) ou nada = emblema
 alter table public.player add column if not exists pavatar   text;          -- foto do perfil: número do desenho ou imagem (160 px)
 alter table public.player add column if not exists pavatar_s text;          -- a mesma, pequena (48 px), para as listas
@@ -276,6 +278,7 @@ language sql stable security definer set search_path = public, pg_temp as $$
     'mine', x.user_id = uid,
     'up', (select count(*) from public.guild_reacts r where r.post_id = x.id and r.v = 1),
     'down', (select count(*) from public.guild_reacts r where r.post_id = x.id and r.v = -1),
+    'love', (select count(*) from public.guild_reacts r where r.post_id = x.id and r.v = 2),
     'my', coalesce((select r.v from public.guild_reacts r where r.post_id = x.id and r.user_id = uid), 0));
 $$;
 create or replace function game.guild_out(gid uuid, uid uuid) returns jsonb
@@ -449,7 +452,7 @@ begin
   return game.guild_out(gid, uid);
 end $$;
 
--- curtir (1), não curtir (-1) ou tirar a reação (0)
+-- curtir (1), não curtir (-1), amei (2) ou tirar a reação (0)
 create or replace function public.guild_react(p_id bigint, p_v int) returns jsonb
 language plpgsql security definer set search_path = public, pg_temp as $$
 declare uid uuid := auth.uid(); gid uuid := game.my_guild(auth.uid());
@@ -457,7 +460,7 @@ begin
   if gid is null then raise exception 'sem_guilda'; end if;
   if not exists (select 1 from public.guild_posts where id = p_id and guild_id = gid) then raise exception 'recado_sumiu'; end if;
   if p_v = 0 then delete from public.guild_reacts where post_id = p_id and user_id = uid;
-  elsif p_v in (1, -1) then
+  elsif p_v in (1, -1, 2) then
     insert into public.guild_reacts (post_id, user_id, v) values (p_id, uid, p_v) on conflict (post_id, user_id) do update set v = excluded.v;
   else raise exception 'reacao_invalida'; end if;
   return game.guild_out(gid, uid);
