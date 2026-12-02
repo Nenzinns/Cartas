@@ -128,9 +128,11 @@ const econOn = () => !!(SB && ONLINE.user && ONLINE.econ);
 // aplica o que o servidor devolveu (mantém as cartas do Editor, que são só deste navegador)
 function applyEcon(st, levelToast) {
   if (!st) return;
-  const lvl = S.level, mine = localCards(S.collection);
+  const lvl = S.level, mine = localCards(S.collection), prev = { ...(S.collection || {}) };
   ECON_KEYS.forEach(k => { if (k in st) S[k] = st[k]; });
   S.collection = { ...(st.collection || {}), ...mine };
+  // numa ação (pacote, troca, compra…), as cartas que o jogador não tinha viram "novas" na Coleção
+  if (levelToast && typeof markNew === 'function') markNew(Object.keys(S.collection).filter(id => S.collection[id] > 0 && !(prev[id] > 0)));
   S.stats = { packs: 0, wins: 0, battles: 0, wonder: 0, ...(S.stats || {}) };
   S.claimed = S.claimed || {}; S.progress = S.progress || {};
   try { localStorage.setItem(SAVE_KEY, JSON.stringify(S)); } catch (e) {}

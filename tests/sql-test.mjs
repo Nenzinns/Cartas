@@ -14,7 +14,7 @@ create schema storage; create table storage.buckets (id text primary key, name t
 create table storage.objects (id uuid primary key default gen_random_uuid(), bucket_id text, name text);
 create publication supabase_realtime;
 `);
-const files = (process.argv[2] || 'schema economy catalog cards pvp pvp-server missions pvp-timer pvp-grants dev-content matchmaking ranking social').split(' ');
+const files = (process.argv[2] || 'schema economy catalog cards pvp pvp-server missions pvp-timer pvp-grants dev-content matchmaking ranking social open-packs').split(' ');
 for (const f of files) {
   try { await db.exec(fs.readFileSync(root + f + '.sql', 'utf8')); console.log('ok', f); }
   catch (e) { console.log('ERRO', f, e.message); process.exit(1); }
@@ -136,5 +136,9 @@ const call = async (u, sql, args = []) => { await as(u); try { const r = await d
     const cc = (await db.query(`select collection, gold from public.player where user_id = $1`, [C])).rows[0];
     ok('cartas e moedas', ca.gold === 60 && ca.collection.serpe === 1 && ca.collection.gladiador === 2 && cc.collection.serpe === 2 && cc.collection.gladiador === 1 && cc.gold === 20, { ca, cc }); }
   r = await call(A, `select public.market_list()`); ok('vendidos', r.sold.length === 2 && r.mine.length === 0, r.sold);
+  // ---------- vários pacotes de uma vez ----------
+  await db.query(`update public.player set stamina = 2, gold = 30 where user_id = $1`, [B]);
+  r = await call(B, `select public.open_packs('dragao', 5)`); ok('5 pacotes sem moedas suficientes', r.ERR && /sem_energia/.test(r.ERR), r);
+  r = await call(B, `select public.open_packs('dragao', 4)`); ok('4 pacotes (2 energias + 24 moedas)', r.ids && r.ids.length === 20 && r.state.stamina === 0 && r.state.gold === 6 && /2 energias/.test(r.msg) && /24 moedas/.test(r.msg), r);
   console.log(fails.length ? 'FALHAS:\n' + fails.join('\n') : 'TUDO OK');
 if (fails.length) process.exit(1);

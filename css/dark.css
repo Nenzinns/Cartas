@@ -1,0 +1,164 @@
+/* GERADO por tools/gen-dark.js a partir de style.css — não edite à mão (ajustes manuais ficam no fim, em "retoques") */
+html.dark{--bg:#12161d;--panel:#232a36;--ink:#e6ebf2;--ink2:#98a3b4;--line:#3a4352;--shadow:0 6px 18px rgba(0,0,0,.45);--shadow-s:0 3px 8px rgba(0,0,0,.4);color-scheme:dark}
+html.dark,html.dark body{background:#0b0e13}
+html.dark #nav{background:#181d26}
+html.dark .nav-btn{color:#c4ccd8}
+html.dark .nav-btn.on{color:#f0f3f8}
+html.dark .pill{background:#232a36;color:#c4ccd8}
+html.dark .round{background:#232a36;color:#c4ccd8}
+html.dark .btn-next{color:#dde3ec;background:#232a36}
+html.dark .sec-title{color:#e6ebf2}
+html.dark .showcase{background:#232a36}
+html.dark .sc-star{color:#c4ccd8}
+html.dark .lvl{color:#c4ccd8}
+html.dark .ic{background:#232a36;color:#c4ccd8}
+html.dark .pp-go{background:#232a36;color:#c4ccd8}
+html.dark .stam-bar{background:#232a36;color:#c4ccd8}
+html.dark .hg{background:#232a36}
+html.dark .tile{background:#232a36;color:#c4ccd8}
+html.dark .bubble{background:#232a36;color:#c4ccd8}
+html.dark .miss{background:#1c222c}
+html.dark .mc{background:#232a36}
+html.dark .mc-ic{background:#2a3240}
+html.dark .mc-ic b{color:#c4ccd8}
+html.dark .mc .claim{background:#2a3240}
+html.dark .miss-bar{background:#1c222c}
+html.dark .tabs button{background:#232a36;color:#98a3b4}
+html.dark .tabs button.on{color:#e6ebf2}
+html.dark .col-head .help{color:#b2bccb}
+html.dark .col-panel{background:#232a36}
+html.dark .col-btns button{background:#1e2430;color:#c4ccd8}
+html.dark .col-btns button small{color:#7f8a9b}
+html.dark .col-search-w>.i{color:#7f8a9b}
+html.dark .sclear{color:#c4ccd8}
+html.dark .empty-msg{color:#98a3b4}
+html.dark .fav-note{color:#98a3b4}
+html.dark .favb{background:#2a3240}
+html.dark .zfav{background:#232a36;color:#c4ccd8}
+html.dark .dk-count{color:#98a3b4}
+html.dark .dk-count b{color:#e6ebf2}
+html.dark .dk-menu{background:#1c222c;color:#c4ccd8}
+html.dark .dk-status{color:#98a3b4}
+html.dark .dk-energy{color:#98a3b4}
+html.dark .dk-list{background:#1c222c}
+html.dark .dk-c .rem{box-shadow:0 0 0 2px #2a3240}
+html.dark .dk-hint{color:#7f8a9b}
+html.dark .dk-pick h3{color:#e6ebf2}
+html.dark .indeck{box-shadow:0 0 0 2px #2a3240}
+html.dark .col-count{background:#1c222c}
+html.dark .toggle{color:#98a3b4}
+html.dark .sw::after{background:#2a3240}
+html.dark .col-search{background:#1c222c}
+html.dark .chips button{background:#1c222c;color:#98a3b4}
+html.dark .ov-box{background:#232a36}
+html.dark .mod-x{background:#232a36;color:#c4ccd8}
+html.dark .inp{border:2px solid #3a4352}
+html.dark .hub-btn{background:#232a36;color:#c4ccd8}
+html.dark .hub-small button{background:#232a36;color:#c4ccd8}
+html.dark .guide{color:#c4ccd8}
+html.dark .po{background:#232a36}
+html.dark .li{background:#232a36}
+html.dark .deck-list{background:#1e2430}
+html.dark .shop-it{background:#232a36}
+html.dark .endbtn{background:#232a36;color:#e6ebf2}
+html.dark .turnflag{color:#c4ccd8}
+html.dark .atk-btn{background:#232a36}
+html.dark .atk-btn:not(:disabled):hover{background:#2a3240}
+html.dark .pa-meter{color:#e6ebf2}
+html.dark .pa-meter>span{color:#98a3b4}
+html.dark .forge-go{color:#dde3ec}
+html.dark .fi{border:2px solid #3a4352;background:#2a3240;color:#e6ebf2}
+html.dark .ink{background:#1c222c;color:#98a3b4;border:2px solid #3a4352}
+html.dark .atk-fist,html.dark .atk-def{background:#232a36}
+html.dark .av-lbl{color:#98a3b4}
+html.dark .av-grid>button,html.dark .av-up{background:#262d39}
+html.dark .av-up{color:#98a3b4}
+html.dark .dk-decks button{background:#1c222c;color:#c4ccd8}
+html.dark .dk-decks button.new{background:#2a3240}
+html.dark .dk-name b{color:#f3f6fa}
+html.dark .av-tip{color:#7f8a9b}
+html.dark .mod-close{background:#1c222c;color:#c4ccd8}
+html.dark .acc-note{color:#c4ccd8}
+html.dark .acc-note.small{color:#7f8a9b}
+html.dark .acc-msg{background:#3a2f1f}
+html.dark .acc-tag{color:#98a3b4}
+html.dark .login-box{background:#232a36}
+html.dark .pvp-intro{color:#c4ccd8}
+html.dark .pvp-intro.small{color:#7f8a9b}
+html.dark .pvp-h{color:#e6ebf2}
+html.dark .pvp-code{color:#f3f6fa;background:#2a3240}
+html.dark .miss-renew{color:#98a3b4}
+html.dark .dev-tabs button{background:#1c222c;color:#98a3b4}
+html.dark .dev-pub{background:#3a2f1f}
+html.dark .dev-pub.ok{background:#183126}
+html.dark .dev-del{background:#45232c}
+html.dark .dev-note{color:#98a3b4}
+html.dark .dev-tags span{background:#2a3240;border:1.5px solid #3a4352;color:#c4ccd8}
+html.dark .dev-h{color:#e6ebf2}
+html.dark .dev-ord b{color:#98a3b4}
+html.dark .dev-pr{background:#232a36}
+html.dark .dev-pr.on{background:#183230}
+html.dark .dev-pr b{color:#e6ebf2}
+html.dark .dev-pr small{color:#7f8a9b}
+html.dark .dev-rar{color:#98a3b4}
+html.dark .dev-pr:not(.on) .dev-ck{background:#343c4a}
+html.dark .rk-me{background:#2a3240}
+html.dark .rk-n{color:#98a3b4}
+html.dark .rk-pts{color:#e6ebf2}
+html.dark .soc-code{color:#f3f6fa}
+html.dark .soc-gh b{color:#f3f6fa}
+html.dark .soc-gh small{color:#98a3b4}
+html.dark .soc-mis{background:#2a3240}
+html.dark .soc-mis small{color:#98a3b4}
+html.dark .soc-mis-n{color:#c4ccd8}
+html.dark .soc-post{background:#232a36}
+html.dark .soc-post.mine{background:#183230}
+html.dark .soc-post b{color:#e6ebf2}
+html.dark .soc-post small{color:#7f8a9b}
+html.dark .soc-post p{color:#e6ebf2}
+html.dark .soc-trade{background:#232a36}
+html.dark .soc-tw b{color:#e6ebf2}
+html.dark .soc-tw small{color:#98a3b4}
+html.dark .soc-tc small{color:#98a3b4}
+html.dark .soc-unk{background:#343c4a;color:#98a3b4}
+html.dark .soc-pick.on{background:#183230}
+html.dark .soc-av{background:#262d39}
+html.dark .soc-emb.img{background:#2a3240}
+html.dark .soc-gprev small{color:#98a3b4}
+html.dark .soc-del{color:#7f8a9b}
+html.dark .soc-cnt{color:#98a3b4;border-bottom:1px solid #343c4a}
+html.dark .soc-cnt button{color:#98a3b4}
+html.dark .soc-rb{color:#98a3b4}
+html.dark .soc-rb.on{background:#1c2a3c}
+html.dark .soc-rb.on.down{background:#45232c}
+html.dark .soc-rb i{background:#343c4a;color:#c4ccd8}
+html.dark .soc-cms{border-top:1px solid #343c4a}
+html.dark .soc-bub{background:#1c222c}
+html.dark .soc-bub b{color:#e6ebf2}
+html.dark .soc-cma span{color:#7f8a9b}
+html.dark .soc-more{color:#c4ccd8}
+html.dark .soc-pk{background:#2a3240}
+html.dark .soc-pk button.on{background:#1c2a3c}
+html.dark .soc-pk small{color:#98a3b4}
+html.dark .mk-row .grow small{color:#7f8a9b}
+html.dark .mk-deal i{color:#7f8a9b}
+html.dark .mk-gold{background:#3b321a}
+html.dark .mk-swap{background:#183230}
+html.dark .mk-comm{background:#183230}
+html.dark .hub-btn small{color:#7f8a9b}
+html.dark .sw i{background:#2a3240}
+
+/* retoques */
+html.dark .inp,html.dark .fi,html.dark .col-search,html.dark textarea{background:#1a2029;color:#e6ebf2;border-color:#3a4352}
+html.dark .inp::placeholder,html.dark .fi::placeholder,html.dark .col-search::placeholder{color:#6f7a8b}
+html.dark .sec-title,html.dark h1,html.dark h2,html.dark h3,html.dark h4{color:#eef2f7}
+html.dark .ov-bg{background:rgba(0,0,0,.6)}
+html.dark .btn-main{box-shadow:0 0 0 4px #232a36,0 0 0 6px #2f6f9a,0 8px 20px rgba(0,0,0,.4)}
+html.dark .btn-next{background:#232a36;color:#e6ebf2;box-shadow:0 0 0 3px #1e6f69,0 0 14px #1e6f69}
+html.dark .nav-btn.on{color:#fff}html.dark .nav-btn.on .i{fill:#3a4455}
+html.dark .divider{background:linear-gradient(90deg,transparent,#3a4352,transparent)}
+html.dark .soc-bub{background:#2a3240}html.dark .soc-post.mine{background:#1c2b2a}
+html.dark .miss-prog{background:#2a3240}
+html.dark .chips button.on,html.dark .dev-tabs button.on{background:#2fc6b8;color:#06302c}
+html.dark .prog-head,html.dark .psel-bg{filter:brightness(.8)}
+html.dark .sum,html.dark .rv-scr,html.dark .open-scr{filter:brightness(.85)}

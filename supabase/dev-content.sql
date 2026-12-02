@@ -191,3 +191,4 @@ begin
 end $$;
 revoke all on function public.pvp_reward(uuid) from public, anon, authenticated;
 grant execute on function public.pvp_reward(uuid) to service_role;
+

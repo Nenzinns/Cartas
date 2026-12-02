@@ -2,7 +2,7 @@
 // com os arquivos supabase/*.sql e liga o jogo nele (SB.rpc). Só para teste no navegador, em localhost.
 // No console:  await import('./tests/local-db.js').then(m => m.start())   e depois   asUser('ana', 'Ana')
 // Jogadores de teste: ana, beto, caio. Não cobre o tempo real nem a função pvp-move (use tests/fake-pvp-server.js).
-export const FILES = 'schema economy catalog cards pvp pvp-server missions pvp-timer pvp-grants dev-content matchmaking ranking social'.split(' ');
+export const FILES = 'schema economy catalog cards pvp pvp-server missions pvp-timer pvp-grants dev-content matchmaking ranking social open-packs'.split(' ');
 export const U = { ana: '11111111-1111-4111-8111-111111111111', beto: '22222222-2222-4222-8222-222222222222', caio: '33333333-3333-4333-8333-333333333333' };
 export async function start() {
   const { PGlite } = await import('https://cdn.jsdelivr.net/npm/@electric-sql/pglite@0.2.17/dist/index.js');

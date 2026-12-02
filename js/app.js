@@ -44,8 +44,22 @@ function save() {
 }
 save();
 
+/* ---------------- tela: modo noturno e filtro de luz azul (ficam neste aparelho) ---------------- */
+const BLUE_LEVELS = [['Fraco', .12], ['Médio', .2], ['Forte', .3]];
+function applyDisplay() {
+  document.documentElement.classList.toggle('dark', !!S.dark);
+  let f = document.getElementById('bluef');
+  if (!f) { f = document.createElement('div'); f.id = 'bluef'; document.body.appendChild(f); }
+  f.style.opacity = S.blueOn ? (BLUE_LEVELS[S.blueLvl ?? 1] || BLUE_LEVELS[1])[1] : 0;
+  const meta = document.querySelector('meta[name="theme-color"]'); if (meta) meta.content = S.dark ? '#12161d' : '#eaf0f7';
+}
+applyDisplay();
+
 const owned = id => S.collection[id] || 0;
-const addCard = id => { S.collection[id] = owned(id) + 1; };
+// cartas novas (ainda não vistas na Coleção): ponto vermelho até tocar nelas
+const isNewCard = id => !!(S.newCards && S.newCards[id]) && owned(id) > 0;
+function markNew(ids) { S.newCards = S.newCards || {}; ids.forEach(id => { S.newCards[id] = true; }); }
+const addCard = id => { if (!owned(id)) markNew([id]); S.collection[id] = owned(id) + 1; };
 // economia no servidor ligada? (js/online.js)
 const online = () => typeof econOn === 'function' && econOn();
 // carta do Editor ainda não publicada (só existe neste navegador)
@@ -131,6 +145,8 @@ const ICONS = {
   reset:'<path d="M4 4v6h6"/><path d="M5 15a8 8 0 1 0 2-8L4 10"/>',
   info:'<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.01"/>',
   bolt:'<path d="M13 2L4 14h7l-1 8 9-12h-7z"/>',
+  moon:'<path d="M20 14.5A8.5 8.5 0 1 1 9.5 4a7 7 0 0 0 10.5 10.5z"/>',
+  eye:'<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
 };
 const icon = (n, cls = '') => `<svg class="i ${cls}" viewBox="0 0 24 24">${ICONS[n] || ''}</svg>`;
 /* foto de perfil: um dos desenhos prontos (S.avatar = número) ou uma imagem enviada (S.avatar = data URL) */
@@ -283,6 +299,22 @@ function claimMission(m) {
   return m.reward.gold ? `+${m.reward.gold} moedas de ouro` : `+${m.reward.exp} EXP`;
 }
 
+/* ---------------- abrir vários pacotes ----------------
+   Quantos dá para abrir agora: energia primeiro, depois moedas (até 10 de uma vez). */
+let PACK_N = 1;
+const packMax = pk => { tickStamina(); const pr = packPrice(pk); return Math.max(1, Math.min(10, S.stamina + (pr > 0 ? Math.floor(S.gold / pr) : 10))); };
+function packCost(pk, n) {
+  const e = Math.min(S.stamina, n), g = (n - e) * packPrice(pk);
+  return [e ? `${e} energia${e > 1 ? 's' : ''}` : '', g ? `${g} moedas de ouro` : ''].filter(Boolean).join(' + ') || 'grátis';
+}
+function packQtyHTML(pk, i) {
+  const max = packMax(pk); PACK_N = Math.min(Math.max(1, PACK_N), max);
+  return `<div class="psel-info">${esc(pk.name)} · usa ${packCost(pk, PACK_N)}</div>
+    <div class="pk-qty"><button class="round sm" data-act="packN" data-d="-1" data-i="${i}" ${PACK_N > 1 ? '' : 'disabled'}>−</button>
+      <button class="btn-main" data-act="openPack" data-i="${i}">Abrir${PACK_N > 1 ? ` ${PACK_N} pacotes` : ''}</button>
+      <button class="round sm" data-act="packN" data-d="1" data-i="${i}" ${PACK_N < max ? '' : 'disabled'}>＋</button></div>`;
+}
+
 /* ---------------- ícones da tela inicial ----------------
    Só aparecem quando há algo: passe (quando existir), mensagens não lidas e o presente do dia.
    Ficam da direita para a esquerda na ordem em que apareceram (o primeiro fica mais à direita). */
@@ -302,32 +334,73 @@ function homeIcons() {
 
 /* ---------------- revelação de cartas ---------------- */
 let REV = null;
+// a pilha desenha só as próximas 4 cartas (com 10 pacotes são 50 cartas: tudo de uma vez pesa no celular)
+const REV_AHEAD = 4;
+function revCardHTML(j) {
+  const id = REV.ids[j], c = CARD[id];
+  return `<div class="rv-card ${c.rarity >= 3 ? 'shiny' : ''}" data-j="${j}">
+      ${REV.news[j] ? '<span class="nova">NOVA</span>' : ''}${cardHTML(c, c.rarity >= 3 ? 'foil' : '')}
+      <div class="rv-rar">${rarityHTML(c.rarity)}</div></div>`;
+}
+function revLayout() {
+  const live = $$('.rv-card:not(.gone)', REV.el);
+  live.forEach((c, o) => { c.classList.toggle('top', o === 0); c.style.setProperty('--o', o); c.style.zIndex = 10 - o; });
+}
 function startReveal(el, packIdx, ids, news) {
   REV = { el, packIdx, ids, news, k: 0 };
   const pk = shopPacks()[packIdx] || PACKS[0];
-  el.innerHTML = `<div class="rv-scr" style="--c3:${pk.c3}"><div class="rv-rays"></div><div class="rv-flash"></div><div class="rv-stack" data-act="rvNext">${ids.map((id, j) => `
-      <div class="rv-card ${j === 0 ? 'top' : ''} ${CARD[id].rarity >= 3 ? 'shiny' : ''}" style="z-index:${10 - j};--o:${j}">
-        ${news[j] ? '<span class="nova">NOVA</span>' : ''}${cardHTML(CARD[id], CARD[id].rarity >= 3 ? 'foil' : '')}
-        <div class="rv-rar">${rarityHTML(CARD[id].rarity)}</div></div>`).join('')}</div>
-    <div class="rv-count">Toque para ver a próxima</div>
+  el.innerHTML = `<div class="rv-scr" style="--c3:${pk.c3}"><div class="rv-rays"></div><div class="rv-flash"></div><div class="rv-stack">${ids.slice(0, REV_AHEAD).map((_, j) => revCardHTML(j)).join('')}</div>
+    <div class="rv-count">Toque ou arraste para ver a próxima${ids.length > 5 ? ` · <span id="rvn">1</span>/${ids.length}` : ''}</div>
     <button class="ff" data-act="rvSkip">${icon('ff')}<span>Pular</span></button></div>`;
+  revLayout();
+  revDrag($('.rv-stack', el));
 }
-function revealNext() {
+// arrastar a carta de cima: ela acompanha o dedo e sai para o lado em que foi jogada; um toque joga para cima
+function revDrag(stack) {
+  let d = null;
+  stack.addEventListener('pointerdown', e => {
+    const top = $('.rv-card.top', stack); if (!top || !REV) return;
+    d = { x: e.clientX, y: e.clientY, top, dx: 0, dy: 0, id: e.pointerId };
+    stack.setPointerCapture(e.pointerId); top.style.transition = 'none';
+  });
+  stack.addEventListener('pointermove', e => {
+    if (!d || e.pointerId !== d.id) return;
+    d.dx = e.clientX - d.x; d.dy = e.clientY - d.y;
+    d.top.style.transform = `translate(${d.dx}px, ${d.dy}px) rotate(${d.dx / 18}deg)`;
+  });
+  const end = e => {
+    if (!d || e.pointerId !== d.id) return;
+    const { top, dx, dy } = d; d = null;
+    top.style.transition = '';
+    const dist = Math.hypot(dx, dy);
+    if (dist < 12) { top.style.transform = ''; revealNext(0, -1); return; }          // toque: sai para cima
+    if (dist < 70) { top.style.transform = ''; return; }                            // arrasto curto: volta
+    revealNext(dx / dist, dy / dist);
+  };
+  stack.addEventListener('pointerup', end); stack.addEventListener('pointercancel', end);
+}
+function revealNext(nx = 0, ny = -1) {
   if (!REV) return;
-  const cards = $$('.rv-card', REV.el);
-  cards[REV.k].classList.add('gone'); cards[REV.k].classList.remove('top');
+  const top = $('.rv-card.top', REV.el); if (!top) return;
+  const far = Math.max(window.innerWidth, window.innerHeight) * 1.3;
+  top.style.transform = `translate(${nx * far}px, ${ny * far}px) rotate(${nx * 30}deg)`;
+  top.classList.add('gone'); top.classList.remove('top');
+  setTimeout(() => top.remove(), 500);
   REV.k++;
-  if (REV.k >= cards.length) { setTimeout(showSummary, 350); return; }
-  cards[REV.k].classList.add('top');
-  cards.forEach((c, j) => c.style.setProperty('--o', Math.max(0, j - REV.k)));
+  if (REV.k >= REV.ids.length) { setTimeout(revealDone, 350); return; }
+  const next = REV.k + REV_AHEAD - 1;
+  if (next < REV.ids.length) $('.rv-stack', REV.el).insertAdjacentHTML('beforeend', revCardHTML(next));
+  const rn = $('#rvn', REV.el); if (rn) rn.textContent = REV.k + 1;
+  revLayout();
 }
-function showSummary() {
+// fim da revelação: volta para os pacotes com um aviso (sem a tela "Olha o que saiu!")
+function revealDone() {
   if (!REV) return;
-  const { el, ids, news, packIdx } = REV; REV = null;
-  el.innerHTML = `<div class="sum"><h2>Olha o que saiu!</h2><div class="rainbow"></div>
-    <div class="sum-grid">${ids.map((id, j) => `<div class="sc" style="animation-delay:${j * 70}ms" data-act="zoom" data-id="${id}">${news[j] ? '<span class="nova">NOVA</span>' : ''}${cardHTML(CARD[id])}<span class="cnt">${owned(id)}</span></div>`).join('')}</div>
-    <div class="sum-foot"><button class="btn-next" data-act="go" data-to="packs" data-i="${packIdx}">Próximo</button></div></div>`;
-  if (anyMissionReady()) setTimeout(() => toast('Há missões para completar!'), 600);
+  const { ids, news, packIdx } = REV; REV = null;
+  const nNew = news.filter(Boolean).length;
+  go('packs', { i: packIdx });
+  toast(`${ids.length} cartas · ${nNew ? `${nNew} ${nNew === 1 ? 'nova' : 'novas'} na coleção` : 'nenhuma nova'}`);
+  if (anyMissionReady()) setTimeout(() => toast('Há missões para completar!'), 2400);
 }
 
 /* ---------------- escolha misteriosa ---------------- */
@@ -405,7 +478,7 @@ function colGridHTML(p) {
   if (!list.length) return `<p class="empty-msg">${view === 'fav' && !favIds().length ? 'Nenhuma favorita ainda. Toque numa carta na Coleção e marque a estrela.' : 'Nenhuma carta encontrada.'}</p>`;
   if (view === 'deck') return list.map(c => { const n = inDeck(c.id), left = owned(c.id) - n;
     return `<div class="gc ${left > 0 ? '' : 'used'}" data-act="deckAdd" data-id="${c.id}">${cardHTML(c)}<span class="cnt">${left}</span>${n ? `<span class="indeck">${n} no baralho</span>` : ''}</div>`; }).join('');
-  return list.map(c => `<div class="gc ${owned(c.id) ? '' : 'ghost'}" data-act="zoom" data-id="${c.id}">${cardHTML(c)}${owned(c.id) ? `<span class="cnt">${owned(c.id)}</span>` : ''}${isFav(c.id) ? `<span class="favb">${icon('star')}</span>` : ''}</div>`).join('');
+  return list.map(c => `<div class="gc ${owned(c.id) ? '' : 'ghost'}" data-act="zoom" data-id="${c.id}">${cardHTML(c)}${owned(c.id) ? `<span class="cnt">${owned(c.id)}</span>` : ''}${isFav(c.id) ? `<span class="favb">${icon('star')}</span>` : ''}${isNewCard(c.id) ? '<span class="red-dot gc-new"></span>' : ''}</div>`).join('');
 }
 function deckEditorHTML(p) {
   const ids = knownIds(deckIds()), n = ids.length, basics = deckBasics();
@@ -498,8 +571,7 @@ const SCREENS = {
         <div class="psel-next" data-act="go" data-to="packs" data-i="${i + 1}">${packHTML(nx)}</div>
         <div class="psel-main" data-act="openPack" data-i="${i}">${packHTML(pk)}</div>
       </div>
-      <div class="psel-info">${esc(pk.name)} · ${S.stamina > 0 ? 'usa 1 energia de pacote' : `usa ${packPrice(pk)} moedas de ouro`}</div>
-      <button class="btn-main" data-act="openPack" data-i="${i}">Abrir</button>
+      ${packQtyHTML(pk, i)}
       <div class="bar-bottom">
         <button class="pill" data-act="rates" data-i="${i}">Taxa de Aparição</button>
         <button class="round" data-act="go" data-to="home">${icon('back')}</button>
@@ -520,18 +592,23 @@ const SCREENS = {
     let active = false, maxp = 0, done = false;
     const pos = e => { const r = $('.cut-line', el).getBoundingClientRect(); return (e.clientX - r.left) / r.width; };
     hit.addEventListener('pointerdown', e => { if (done) return; if (pos(e) > .3) { toast('Comece pela esquerda da linha'); return; }
-      if (online() && S.stamina <= 0 && S.gold < packPrice(shopPacks()[p.i])) { toast(`Sem energia de pacote e sem ${packPrice(shopPacks()[p.i])} moedas de ouro`); return; } active = true; hand.style.display = 'none'; hit.setPointerCapture(e.pointerId); });
+      const n = Math.max(1, +p.n || 1), pk0 = shopPacks()[p.i];
+      if (online() && n > packMax(pk0)) { toast('Sem energia e moedas suficientes para abrir todos'); return; }
+      if (online() && S.stamina <= 0 && S.gold < packPrice(pk0)) { toast(`Sem energia de pacote e sem ${packPrice(pk0)} moedas de ouro`); return; } active = true; hand.style.display = 'none'; hit.setPointerCapture(e.pointerId); });
+    let raf = 0;   // atualiza o brilho no máximo 1 vez por quadro (fica leve no celular)
     hit.addEventListener('pointermove', e => {
       if (!active || done) return;
-      maxp = Math.max(maxp, Math.min(1, pos(e))); prog.style.width = (maxp * 100) + '%'; scr.style.setProperty('--p', maxp);
+      maxp = Math.max(maxp, Math.min(1, pos(e)));
+      if (!raf) raf = requestAnimationFrame(() => { raf = 0; prog.style.width = (maxp * 100) + '%'; scr.style.setProperty('--p', maxp); });
       if (maxp > .94) {
         done = true; active = false;
         const pk = shopPacks()[p.i] || PACKS[0], before = { ...S.collection };
         // com conta, quem sorteia é o servidor; sem conta, o próprio jogo
-        const job = online() ? econ('open_pack', { p_pack: pk.id }).then(async r => {
+        const n = Math.max(1, +p.n || 1);
+        const job = online() ? econ(n > 1 ? 'open_packs' : 'open_pack', n > 1 ? { p_pack: pk.id, p_n: n } : { p_pack: pk.id }).then(async r => {
             if ((r.ids || []).some(id => !CARD[id])) await loadOfficial();
             return { ids: (r.ids || []).filter(id => CARD[id]), msg: r.msg }; })
-          : Promise.resolve((() => { const msg = consumePack(pk), ids = rollPack(pk.id); ids.forEach(addCard); bumpStat('packs'); return { ids, msg }; })());
+          : Promise.resolve((() => { let msg = '', ids = []; for (let k = 0; k < n; k++) { msg = consumePack(pk); const got = rollPack(pk.id); got.forEach(addCard); bumpStat('packs'); ids = ids.concat(got); } return { ids, msg: n > 1 ? `${n} pacotes abertos` : msg }; })());
         const newsOf = ids => { const seen = new Set(); return ids.map(id => { const n = !before[id] && !seen.has(id); seen.add(id); return n; }); };
         // efeito de luz: fenda brilha, feixe sobe da abertura, raios giram, faíscas voam e a tela clareia
         $('.ow-sparks', el).innerHTML = Array.from({ length: 26 }, () => {
@@ -539,7 +616,7 @@ const SCREENS = {
           return `<i style="--x:${(Math.cos(a) * d).toFixed(0)}px;--y:${(Math.sin(a) * d * .8 - 40).toFixed(0)}px;--s:${(3 + Math.random() * 6).toFixed(1)}px;--d:${(Math.random() * .25).toFixed(2)}s"></i>`; }).join('');
         ow.classList.add('cut');
         scr.classList.add('cut'); setTimeout(() => scr.classList.add('flash'), 1150);
-        setTimeout(() => job.then(({ ids, msg }) => { save(); toast(msg); startReveal(el, p.i, ids, newsOf(ids)); })
+        setTimeout(() => job.then(({ ids, msg }) => { const nw = newsOf(ids); markNew(ids.filter((_, j) => nw[j])); save(); toast(msg); startReveal(el, p.i, ids, nw); })
           .catch(err => { toast(econErr(err)); go('packs', { i: p.i }); }), 1450);
       }
     });
@@ -675,7 +752,12 @@ const SCREENS = {
   menu: { tab: 'menu', render() {
     const items = [['account','user','Conta',accountLine()],['profile','user','Perfil',`${esc(S.name)} · Nv. ${S.level}`],['go:missions','list','Missões',''],['news','info','Novidades',''],['rules','help','Regras de batalha',''],['go:decks','box','Baralhos',`${S.decks.length} baralho(s) · na batalha: ${esc(curDeck().name)}`],...(isDev() ? [['go:forge','frame','Área do desenvolvedor','Cartas, pacotes, progressão, missões e economia']] : []),['reset','reset','Redefinir dados','Apaga a coleção e o progresso']];
     return `<div class="col"><h1 class="sec-title">Menu</h1><div class="rainbow" style="margin-bottom:16px"></div>
-      <div class="list">${items.map(([a, ic, t, s]) => { const [act, to] = a.split(':'); return `<div class="li" data-act="${act}" ${to ? `data-to="${to}"` : ''}>${icon(ic)}<div class="grow"><b>${t}</b>${s ? `<small>${s}</small>` : ''}</div>${icon('chev')}</div>`; }).join('')}</div></div>`;
+      <div class="list">${items.map(([a, ic, t, s]) => { const [act, to] = a.split(':'); return `<div class="li" data-act="${act}" ${to ? `data-to="${to}"` : ''}>${icon(ic)}<div class="grow"><b>${t}</b>${s ? `<small>${s}</small>` : ''}</div>${icon('chev')}</div>`; }).join('')}
+        <h3 class="pvp-h">Tela</h3>
+        <div class="li" data-act="toggleDark">${icon('moon')}<div class="grow"><b>Modo noturno</b><small>Cores escuras, mais confortáveis à noite</small></div><span class="sw ${S.dark ? 'on' : ''}"><i></i></span></div>
+        <div class="li ${S.blueOn ? 'li-open' : ''}" data-act="toggleBlue">${icon('eye')}<div class="grow"><b>Filtro de luz azul</b><small>Deixa a tela mais quente e cansa menos os olhos</small></div><span class="sw ${S.blueOn ? 'on' : ''}"><i></i></span></div>
+        ${S.blueOn ? `<div class="chips blue-lvl">${BLUE_LEVELS.map(([n], i) => `<button class="${(S.blueLvl ?? 1) === i ? 'on' : ''}" data-act="blueLvl" data-i="${i}">${n}</button>`).join('')}</div>` : ''}
+      </div></div>`;
   }},
 
   battleScr: { nonav: true, render() { return '<div class="bt" id="bt"></div>'; }, bind() { renderBattle(); } },
@@ -722,10 +804,19 @@ const ACT = {
   soon: () => toast('Disponível em uma versão futura do protótipo'),
   news: showNews,
   rules: showRules,
-  zoom: d => zoomCard(d.id),
-  openPack: d => go('open', { i: +d.i }),
-  rvNext: revealNext,
-  rvSkip: () => { if (REV) showSummary(); },
+  zoom: d => {
+    if (S.newCards && S.newCards[d.id]) {
+      delete S.newCards[d.id]; save();
+      if (current === 'collection') { const g = $('#colgrid'); if (g) g.innerHTML = colGridHTML(currentParams); }
+    }
+    zoomCard(d.id);
+  },
+  openPack: d => go('open', { i: +d.i, n: PACK_N }),
+  packN: d => { PACK_N += +d.d; rerender(); },
+  rvSkip: () => revealDone(),
+  toggleDark: () => { S.dark = !S.dark; save(); applyDisplay(); rerender(); },
+  toggleBlue: () => { S.blueOn = !S.blueOn; save(); applyDisplay(); rerender(); },
+  blueLvl: d => { S.blueLvl = +d.i; save(); applyDisplay(); rerender(); },
   rates: d => {
     const pk = shopPacks()[d.i] || PACKS[0];
     modal(`<div class="mod"><h3>Taxa de Aparição</h3><p style="text-align:center;color:#7d889a">${esc(pk.name)}</p>

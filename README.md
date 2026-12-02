@@ -163,6 +163,14 @@ SQL do servidor num Postgres de verdade, sem o Supabase: `npm install --no-save 
    **Comunidade** (em Troca): Nova troca → Comunidade anuncia uma carta repetida por um preço em moedas e/ou em troca de
    uma carta escolhida (mesma raridade). Qualquer jogador encontra pela busca e compra ou troca na hora (`market_buy`);
    anúncios valem 7 dias, até 10 por jogador, e cada anúncio usa uma cópia repetida.
+13. `supabase/open-packs.sql` — **abrir vários pacotes de uma vez** (até 10; `open_packs`): na tela do pacote, − e +
+   escolhem quantos; usa a energia primeiro e depois as moedas. A revelação mostra o contador e desenha só as próximas
+   cartas da pilha. A carta sai para cima com um toque, ou para o lado em que for arrastada; no fim volta para os pacotes
+   com o aviso "N cartas · M novas". Cartas novas ganham um ponto vermelho na Coleção até serem abertas.
+
+**Tela (Menu → Tela):** modo noturno (`html.dark`, cores em `css/dark.css`, GERADO por `node tools/gen-dark.js` a partir de
+`css/style.css` — rode de novo depois de mudar cores) e filtro de luz azul (camada quente por cima de tudo, 3 intensidades).
+As duas opções ficam salvas no aparelho.
 
 As regras das cartas ficam em `js/cards-core.js` (sem navegador, roda também no servidor); `js/custom.js` guarda as
 cartas do Editor no navegador.
