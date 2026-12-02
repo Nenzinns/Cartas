@@ -283,6 +283,23 @@ function claimMission(m) {
   return m.reward.gold ? `+${m.reward.gold} moedas de ouro` : `+${m.reward.exp} EXP`;
 }
 
+/* ---------------- ícones da tela inicial ----------------
+   Só aparecem quando há algo: passe (quando existir), mensagens não lidas e o presente do dia.
+   Ficam da direita para a esquerda na ordem em que apareceram (o primeiro fica mais à direita). */
+const NEWS_ID = '2026-12-a';   // mude quando as Novidades mudarem: o ícone de mensagens volta a aparecer
+const HOME_ICONS = {
+  pass: { on: () => false, html: () => `<button class="ic" data-act="soon">${icon('ticket')}</button>` },
+  mail: { on: () => S.newsRead !== NEWS_ID, html: () => `<button class="ic" data-act="news">${icon('mail')}<span class="red-dot"></span></button>` },
+  gift: { on: () => S.giftDay !== today(), html: () => `<button class="ic" data-act="gift">${icon('gift')}<span class="red-dot"></span></button>` },
+};
+function homeIcons() {
+  const on = Object.keys(HOME_ICONS).filter(k => HOME_ICONS[k].on());
+  const prev = Array.isArray(S.homeIcons) ? S.homeIcons : [];
+  const order = [...prev.filter(k => on.includes(k)), ...on.filter(k => !prev.includes(k))];
+  if (order.join() !== prev.join()) { S.homeIcons = order; save(); }
+  return order;
+}
+
 /* ---------------- revelação de cartas ---------------- */
 let REV = null;
 function startReveal(el, packIdx, ids, news) {
@@ -443,16 +460,12 @@ const SCREENS = {
 
   home: { tab: 'home', render() {
     tickStamina();
-    const best = Object.keys(S.collection).filter(id => owned(id) && CARD[id]).sort((a, b) => CARD[b].rarity - CARD[a].rarity).slice(0, 2);
+    const favs = favIds().filter(owned).slice(0, 2);   // vitrine: só as favoritas (sem favoritas, nada)
     return `<div class="home">
       <div class="home-top">
-        <div class="showcase" data-act="go" data-to="collection">${best.map(id => `<div class="mini">${cardHTML(CARD[id])}</div>`).join('')}<span class="sc-star">${icon('star')}</span></div>
-        <div><div class="avatar" data-act="profile"><div class="av-ring" style="--p:${S.exp}"></div><div class="av-img">${avatarHTML()}</div>${anyMissionReady() ? '<span class="red-dot"></span>' : ''}</div><div class="lvl">Nv. ${S.level}</div></div>
-        <div class="home-icons">
-          <button class="ic" data-act="soon">${icon('ticket')}</button>
-          <button class="ic" data-act="news">${icon('mail')}</button>
-          <button class="ic" data-act="gift">${icon('gift')}${S.giftDay !== today() ? '<span class="red-dot"></span>' : ''}</button>
-        </div>
+        <div>${favs.length ? `<div class="showcase" data-act="colView" data-v="fav">${favs.map(id => `<div class="mini">${cardHTML(CARD[id])}</div>`).join('')}<span class="sc-star">${icon('star')}</span></div>` : ''}</div>
+        <div><div class="avatar still"><div class="av-ring" style="--p:${S.exp}"></div><div class="av-img">${avatarHTML()}</div></div><div class="lvl">Nv. ${S.level}</div></div>
+        <div class="home-icons">${homeIcons().map(k => HOME_ICONS[k].html()).join('')}</div>
       </div>
       <div class="divider"></div>
       <div class="pack-panel">
@@ -470,7 +483,7 @@ const SCREENS = {
       <button class="fab" data-act="go" data-to="missions" title="Missões" aria-label="Missões">${icon('list')}${anyMissionReady() ? '<span class="red-dot"></span>' : ''}</button>
     </div>`;
   }, bind() {
-    if (!S.seenNews) { S.seenNews = true; save(); setTimeout(showNews, 300); }
+    if (!S.seenNews) { S.seenNews = true; save(); }
   }},
 
   packs: { tab: 'home', render(p) {
@@ -671,11 +684,12 @@ const SCREENS = {
 const today = () => new Date().toISOString().slice(0, 10);
 
 function showNews() {
+  if (S.newsRead !== NEWS_ID) { S.newsRead = NEWS_ID; save(); if (current === 'home') rerender(); }
   modal(`<div class="mod news"><h3>Novidades</h3><div class="body">
     <h4>Bem-vindo ao protótipo do Open TCG</h4>
     <p>Este é um protótipo local de jogo de cartas colecionáveis. As cartas aparecem como retângulos pretos — substitua pela sua arte preenchendo o campo <b>img</b> em <code>js/data.js</code>.</p>
     <h4>Como jogar</h4>
-    <p>• <b>Abra pacotes</b> na tela inicial e siga a linha para rasgar o pacote.<br>• Faça uma <b>Escolha Misteriosa</b> para tentar a sorte.<br>• Complete <b>Missões</b> para ganhar Moedas de ouro.<br>• Em <b>Batalha → Solo</b>, enfrente baralhos controlados pela IA. Perde quem ficar sem cartas na mesa.</p>
+    <p>• <b>Abra pacotes</b> na tela inicial e siga a linha para rasgar o pacote.<br>• Faça uma <b>Escolha Misteriosa</b> para tentar a sorte.<br>• Complete <b>Missões</b> para ganhar Moedas de ouro.<br>• Em <b>Batalha → Progressão</b>, enfrente baralhos controlados pela IA. Perde quem ficar sem cartas na mesa.</p>
     </div><button class="mod-x" data-act="closeModal">${icon('close')}</button><div style="height:14px"></div></div>`);
 }
 function showRules() {
