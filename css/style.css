@@ -1035,3 +1035,4 @@ select.fi{padding:8px 6px}
 .home-top{display:grid;grid-template-columns:1fr auto 1fr;align-items:start}
 .home-icons{flex-direction:row-reverse;justify-self:end}
 .avatar.still{cursor:default}
+.home-top .showcase{display:inline-flex;gap:6px}
