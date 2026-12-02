@@ -160,6 +160,9 @@ SQL do servidor num Postgres de verdade, sem o Supabase: `npm install --no-save 
    comentários e respostas, minimizados até tocar em "Ver". Tocar num membro ou amigo abre o perfil dele (foto, nível,
    faixa, cartas de destaque = as de maior raridade) com Adicionar aos amigos, Trocar e Desafiar. A foto do perfil vai
    para o servidor quando muda (`social_avatar`). Para atualizar um banco que já tinha o Social, rode o `social.sql` de novo.
+   **Comunidade** (em Troca): Nova troca → Comunidade anuncia uma carta repetida por um preço em moedas e/ou em troca de
+   uma carta escolhida (mesma raridade). Qualquer jogador encontra pela busca e compra ou troca na hora (`market_buy`);
+   anúncios valem 7 dias, até 10 por jogador, e cada anúncio usa uma cópia repetida.
 
 As regras das cartas ficam em `js/cards-core.js` (sem navegador, roda também no servidor); `js/custom.js` guarda as
 cartas do Editor no navegador.

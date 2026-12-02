@@ -11,6 +11,8 @@
 -- Perfil: foto (desenho pronto ou imagem), nível, faixa, cartas de destaque (as de maior raridade) e as ações.
 -- Troca: entre amigos ou membros da mesma guilda; só cartas repetidas (cada um fica com pelo menos 1), da mesma
 --   raridade, sem limite por dia. Quem troca as cartas é o servidor, de uma vez, conferindo tudo.
+-- Comunidade: anunciar uma carta repetida para qualquer jogador comprar com moedas e/ou trocar por uma carta escolhida
+--   (da mesma raridade). Quem vê o anúncio compra ou troca na hora; o servidor confere tudo. Anúncios valem 7 dias.
 -- Valores ajustáveis na Área do desenvolvedor → Economia: guildGoal, guildGold, guildMax.
 -- Ninguém lê nem grava estas tabelas direto: tudo passa pelas funções abaixo.
 -- =========================================================
@@ -90,8 +92,25 @@ create table if not exists public.trades (
 create index if not exists trades_to on public.trades (to_id, status);
 create index if not exists trades_from on public.trades (from_id, status);
 
+-- anúncios da comunidade
+create table if not exists public.market (
+  id         uuid primary key default gen_random_uuid(),
+  seller     uuid not null references auth.users (id) on delete cascade,
+  card       text not null,                  -- a carta anunciada
+  price      int check (price is null or price between 1 and 9999),   -- moedas (nulo = só troca)
+  want       text,                           -- carta aceita em troca (nulo = só venda)
+  status     text not null default 'open' check (status in ('open', 'sold', 'canceled')),
+  buyer      uuid references auth.users (id) on delete set null,
+  paid       text,                           -- 'gold' ou 'card'
+  created_at timestamptz not null default now(),
+  done_at    timestamptz,
+  check (price is not null or want is not null)
+);
+create index if not exists market_open on public.market (status, created_at desc);
+create index if not exists market_seller on public.market (seller, status);
+
 do $$ declare t text; begin
-  foreach t in array array['friends', 'guilds', 'guild_members', 'guild_requests', 'guild_posts', 'guild_reacts', 'trades'] loop
+  foreach t in array array['friends', 'guilds', 'guild_members', 'guild_requests', 'guild_posts', 'guild_reacts', 'trades', 'market'] loop
     execute format('alter table public.%I enable row level security', t);
     execute format('revoke all on public.%I from anon, authenticated', t);
   end loop;
@@ -582,6 +601,97 @@ begin
        order by coalesce(t.done_at, t.created_at) desc limit 10) x), '[]'::jsonb));
 end $$;
 
+-- ---------- comunidade (anúncios) ----------
+create or replace function game.market_json(m public.market, uid uuid) returns jsonb
+language sql stable security definer set search_path = public, pg_temp as $$
+  select jsonb_build_object('id', m.id, 'seller', game.person(m.seller), 'card', m.card, 'price', m.price, 'want', m.want,
+    'rarity', (select rarity from public.cards where id = m.card), 'at', m.created_at, 'status', m.status, 'paid', m.paid,
+    'buyer', case when m.buyer is null then null else game.person(m.buyer) end,
+    'can_card', m.want is not null and coalesce((select (collection->>m.want)::int from public.player where user_id = uid), 0) >= 2);
+$$;
+
+-- minhas cartas repetidas (para anunciar)
+create or replace function public.my_dupes() returns jsonb
+language sql security definer set search_path = public, pg_temp as $$
+  select game.dupes(auth.uid());
+$$;
+
+-- anúncios abertos dos outros (o jogo filtra pelo nome da carta) e os meus
+create or replace function public.market_list() returns jsonb
+language plpgsql security definer set search_path = public, pg_temp as $$
+declare uid uuid := auth.uid();
+begin
+  if uid is null then raise exception 'precisa_entrar'; end if;
+  return jsonb_build_object(
+    'open', coalesce((select jsonb_agg(game.market_json(m, uid) order by m.created_at desc) from (
+        select * from public.market where status = 'open' and seller <> uid and created_at > now() - interval '7 days'
+        order by created_at desc limit 200) m), '[]'::jsonb),
+    'mine', coalesce((select jsonb_agg(game.market_json(m, uid) order by m.created_at desc) from public.market m
+        where m.seller = uid and m.status = 'open' and m.created_at > now() - interval '7 days'), '[]'::jsonb),
+    'sold', coalesce((select jsonb_agg(game.market_json(m, uid) order by m.done_at desc) from (
+        select * from public.market where status = 'sold' and uid in (seller, buyer) order by done_at desc limit 10) m), '[]'::jsonb));
+end $$;
+
+create or replace function public.market_create(p_card text, p_price int, p_want text) returns jsonb
+language plpgsql security definer set search_path = public, pg_temp as $$
+declare uid uuid := auth.uid(); rc int; rw int; have int; listed int; mid uuid;
+begin
+  if uid is null then raise exception 'precisa_entrar'; end if;
+  p_want := nullif(p_want, ''); if p_price = 0 then p_price := null; end if;
+  if p_price is null and p_want is null then raise exception 'anuncio_vazio'; end if;
+  if p_price is not null and (p_price < 1 or p_price > 9999) then raise exception 'preco_invalido'; end if;
+  select rarity into rc from public.cards where id = p_card;
+  if rc is null then raise exception 'carta_invalida'; end if;
+  if p_want is not null then
+    select rarity into rw from public.cards where id = p_want;
+    if rw is null then raise exception 'carta_invalida'; end if;
+    if rw <> rc then raise exception 'raridade_diferente'; end if;
+    if p_want = p_card then raise exception 'mesma_carta'; end if;
+  end if;
+  have := coalesce((select (collection->>p_card)::int from public.player where user_id = uid), 0);
+  select count(*) into listed from public.market where seller = uid and card = p_card and status = 'open' and created_at > now() - interval '7 days';
+  if have - listed < 2 then raise exception 'sem_repetida'; end if;   -- cada anúncio usa uma cópia repetida
+  if (select count(*) from public.market where seller = uid and status = 'open' and created_at > now() - interval '7 days') >= 10 then raise exception 'muitos_anuncios'; end if;
+  insert into public.market (seller, card, price, want) values (uid, p_card, p_price, p_want) returning id into mid;
+  return jsonb_build_object('id', mid);
+end $$;
+
+create or replace function public.market_cancel(p_id uuid) returns jsonb
+language sql security definer set search_path = public, pg_temp as $$
+  update public.market set status = 'canceled', done_at = now() where id = p_id and seller = auth.uid() and status = 'open';
+  select jsonb_build_object('ok', true);
+$$;
+
+-- comprar com moedas (p_mode 'gold') ou trocar pela carta pedida (p_mode 'card')
+create or replace function public.market_buy(p_id uuid, p_mode text) returns jsonb
+language plpgsql security definer set search_path = public, pg_temp as $$
+declare uid uuid := auth.uid(); m public.market; a public.player; b public.player;
+begin
+  select * into m from public.market where id = p_id for update;
+  if not found or m.status <> 'open' or m.created_at <= now() - interval '7 days' then raise exception 'oferta_indisponivel'; end if;
+  if m.seller = uid then raise exception 'propria_oferta'; end if;
+  if p_mode = 'gold' and m.price is null then raise exception 'so_troca'; end if;
+  if p_mode = 'card' and m.want is null then raise exception 'so_venda'; end if;
+  if p_mode not in ('gold', 'card') then raise exception 'oferta_indisponivel'; end if;
+  -- trava as duas contas na mesma ordem
+  if m.seller < uid then a := game.load(m.seller); b := game.load(uid); else b := game.load(uid); a := game.load(m.seller); end if;
+  if coalesce((a.collection->>m.card)::int, 0) < 2 then
+    update public.market set status = 'canceled', done_at = now() where id = p_id;
+    raise exception 'oferta_indisponivel';
+  end if;
+  if p_mode = 'gold' then
+    if b.gold < m.price then raise exception 'sem_moedas'; end if;
+    b.gold := b.gold - m.price; a.gold := a.gold + m.price;
+  else
+    if coalesce((b.collection->>m.want)::int, 0) < 2 then raise exception 'sem_repetida'; end if;
+    b.collection := game.rm_card(b.collection, m.want); a.collection := game.add_card(a.collection, m.want);
+  end if;
+  a.collection := game.rm_card(a.collection, m.card); b.collection := game.add_card(b.collection, m.card);
+  perform game.save(a); perform game.save(b);
+  update public.market set status = 'sold', buyer = uid, paid = p_mode, done_at = now() where id = p_id;
+  return jsonb_build_object('ok', true, 'got', m.card, 'paid', p_mode, 'price', m.price, 'gave', m.want, 'state', game.out(b));
+end $$;
+
 -- ---------- quem pode chamar ----------
 do $$ declare f text; begin
   foreach f in array array['social_touch(text)', 'social_avatar(text, text)', 'player_profile(uuid)', 'friend_request(text)', 'friend_respond(uuid, boolean)', 'friend_remove(uuid)', 'friends_list()',
@@ -589,7 +699,8 @@ do $$ declare f text; begin
     'guild_join(uuid)', 'guild_cancel_request(uuid)', 'guild_respond(uuid, boolean)', 'guild_kick(uuid)', 'guild_transfer(uuid)',
     'guild_settings(boolean, text, text, text)', 'guild_leave()', 'guild_post(text, bigint)', 'guild_react(bigint, int)', 'guild_post_delete(bigint)',
     'guild_claim()', 'guild_ranking()',
-    'trade_cards(uuid)', 'trade_offer(uuid, text, text)', 'trade_respond(uuid, boolean)', 'trade_cancel(uuid)', 'trade_list()'] loop
+    'trade_cards(uuid)', 'trade_offer(uuid, text, text)', 'trade_respond(uuid, boolean)', 'trade_cancel(uuid)', 'trade_list()',
+    'my_dupes()', 'market_list()', 'market_create(text, int, text)', 'market_cancel(uuid)', 'market_buy(uuid, text)'] loop
     execute format('revoke all on function public.%s from public, anon', f);
     execute format('grant execute on function public.%s to authenticated', f);
   end loop;

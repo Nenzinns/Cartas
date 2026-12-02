@@ -1015,3 +1015,16 @@ select.fi{padding:8px 6px}
 .soc-pk button.on{background:#e8f3ff}
 .soc-pk small{font-size:9.5px;font-weight:800;color:#7d889a;margin-top:3px}
 @keyframes pkIn{from{opacity:0;transform:translateY(6px) scale(.9)}}
+/* Comunidade (anúncios de cartas) */
+.mk-row{gap:12px;align-items:center}
+.mk-card{width:58px;flex:none;cursor:zoom-in}
+.mk-row .grow small{display:block;color:#9aa5b5;font-size:11px}
+.mk-deal{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:4px}
+.mk-deal i{font-style:normal;font-size:11px;color:#9aa5b5}
+.mk-gold,.mk-swap{display:inline-flex;align-items:center;gap:3px;font-size:12.5px;font-weight:800;border-radius:999px;padding:2px 8px}
+.mk-gold{background:#fff4d6;color:#b07a06}.mk-swap{background:#e6f7f4;color:#1b8f80}
+.mk-gold .i,.mk-swap .i{width:14px;height:14px}
+.mk-comm{background:#effbf9}
+.mk-ic{display:grid;place-items:center;background:#4fd0c1;color:#fff}.mk-ic .i{width:22px;height:22px}
+.mk-link{color:#1ea4b8;font-weight:800;cursor:pointer}
+.btn-main:disabled,.pill:disabled{opacity:.45;filter:grayscale(.5);cursor:default;box-shadow:none}

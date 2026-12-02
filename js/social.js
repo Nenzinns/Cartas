@@ -24,7 +24,10 @@ function socialErr(e) {
     mesma_carta: 'Escolha cartas diferentes.', carta_invalida: 'Carta desconhecida.', raridade_diferente: 'As duas cartas precisam ter a mesma raridade.',
     sem_repetida: 'Você precisa ter essa carta repetida (fica com pelo menos 1).', amigo_sem_repetida: 'A outra pessoa não tem mais essa carta repetida.',
     muitas_ofertas: 'Você já tem 5 ofertas esperando resposta.', imagem_invalida: 'Imagem inválida ou grande demais.',
-    recado_sumiu: 'Esse recado foi apagado.', troca_indisponivel: 'Essa troca não está mais disponível.',
+    recado_sumiu: 'Esse recado foi apagado.', anuncio_vazio: 'Coloque um preço ou escolha uma carta para trocar.',
+    preco_invalido: 'O preço vai de 1 a 9999 moedas.', muitos_anuncios: 'Você já tem 10 anúncios na comunidade.',
+    oferta_indisponivel: 'Esse anúncio não está mais disponível.', propria_oferta: 'Esse anúncio é seu.', sem_moedas: 'Moedas insuficientes.',
+    so_troca: 'Esse anúncio é só para troca.', so_venda: 'Esse anúncio é só para venda.', troca_indisponivel: 'Essa troca não está mais disponível.',
   };
   const k = Object.keys(T).find(x => m.includes(x)); if (k) return T[k];
   if (/PGRST202|could not find the function|schema cache/i.test(m)) return 'O servidor ainda não tem o Espaço Social (rode o supabase/social.sql).';
@@ -267,8 +270,10 @@ const guildSet = g => { SOC.guild = g; if (current === 'guild') { const b = $('#
 async function tradeLoad() {
   const box = $('#socbody'); if (!box) return;
   try {
-    const d = SOC.trade = await sRpc('trade_list');
-    await needCards([...d.incoming, ...d.outgoing, ...d.recent].flatMap(t => [t.give, t.want, t.got, t.gave].filter(Boolean)));
+    const [d, mk] = await Promise.all([sRpc('trade_list'), sRpc('market_list').catch(e => ({ error: e }))]);
+    SOC.trade = d; SOC.market = mk.error ? null : mk;
+    await needCards([...d.incoming, ...d.outgoing, ...d.recent].flatMap(t => [t.give, t.want, t.got, t.gave].filter(Boolean))
+      .concat(SOC.market ? [...mk.open, ...mk.mine, ...mk.sold].flatMap(m => [m.card, m.want].filter(Boolean)) : []));
     if (current !== 'trade') return;
     const offer = (t, inc) => `<div class="soc-trade">
         <div class="soc-tw"><b>${esc(t.who.name)}</b><small>${inc ? 'quer trocar com você' : 'ainda não respondeu'}</small></div>
@@ -277,16 +282,84 @@ async function tradeLoad() {
           : `<button class="pill" data-act="socTrCancel" data-id="${t.id}">Cancelar oferta</button>`}</div></div>`;
     const ST = { done: 'feita', declined: 'recusada', canceled: 'cancelada' };
     box.innerHTML = `<div class="col-panel pvp">
-        <p class="pvp-intro">Troque cartas <b>repetidas</b> com amigos ou membros da sua guilda. As duas cartas precisam ter a <b>mesma raridade</b>, e cada um fica com pelo menos 1 cópia.</p>
-        <button class="btn-main" style="width:100%" data-act="socTradeNew">Nova troca</button></div>
+        <p class="pvp-intro">Troque cartas <b>repetidas</b> com amigos, com a sua guilda ou com a <b>comunidade</b> (troca ou compra com moedas). As cartas trocadas têm a <b>mesma raridade</b>, e cada um fica com pelo menos 1 cópia.</p>
+        <button class="btn-main" style="width:100%" data-act="socTradeNew">Nova troca</button>
+        <div class="col-search-w" style="margin-top:12px">${icon('search')}<input class="col-search" id="mkq" placeholder="Procurar carta na comunidade…" autocomplete="off" value="${esc(SOC.mkq || '')}"></div></div>
       <div class="list">
+        <h3 class="pvp-h">Trocas da comunidade</h3>
+        <div id="mklist">${marketListHTML()}</div>
+        ${SOC.market && SOC.market.mine.length ? `<h3 class="pvp-h">Seus anúncios na comunidade</h3>${SOC.market.mine.map(m => marketRow(m, true)).join('')}` : ''}
         ${d.incoming.length ? `<h3 class="pvp-h">Ofertas para você</h3>${d.incoming.map(t => offer(t, true)).join('')}` : ''}
         ${d.outgoing.length ? `<h3 class="pvp-h">Suas ofertas</h3>${d.outgoing.map(t => offer(t, false)).join('')}` : ''}
         ${!d.incoming.length && !d.outgoing.length ? '<p class="empty-msg">Nenhuma oferta esperando resposta.</p>' : ''}
+        ${SOC.market && SOC.market.sold.length ? `<h3 class="pvp-h">Últimas da comunidade</h3>${SOC.market.sold.map(m => {
+          const sold = m.seller.id === myUid(), who = sold ? (m.buyer || {}).name : m.seller.name;
+          return `<div class="li soc-hist"><div class="grow"><b>${sold ? 'Você vendeu' : 'Você pegou'} ${esc(cardName(m.card))}</b>
+            <small>${sold ? 'para' : 'de'} ${esc(who || 'Jogador')} · ${m.paid === 'gold' ? `${m.price} moedas` : `troca por ${esc(cardName(m.want))}`}</small></div></div>`; }).join('')}` : ''}
         ${d.recent.length ? `<h3 class="pvp-h">Últimas trocas</h3>${d.recent.map(t => `<div class="li soc-hist"><div class="grow"><b>${esc(t.who.name)} · ${ST[t.status] || t.status}</b>
           <small>${t.status === 'done' ? `Você recebeu ${esc(cardName(t.got))} e deu ${esc(cardName(t.gave))}` : `${esc(cardName(t.gave))} ⇄ ${esc(cardName(t.got))}`}</small></div></div>`).join('')}` : ''}
       </div>`;
+    const q = $('#mkq', box); if (q) q.addEventListener('input', () => { SOC.mkq = q.value; const l = $('#mklist'); if (l) l.innerHTML = marketListHTML(); });
   } catch (e) { box.innerHTML = `<p class="empty-msg">${esc(socialErr(e))}</p>`; }
+}
+/* ---------------- Comunidade: anúncios de cartas para comprar com moedas ou trocar ---------------- */
+const normTxt = t => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+function marketRow(m, mine) {
+  return `<div class="li mk-row" ${mine ? '' : `data-act="mkOpen" data-id="${m.id}"`}>
+    <div class="mk-card" data-act="zoom" data-id="${m.card}">${miniCard(m.card)}</div>
+    <div class="grow"><b>${esc(cardName(m.card))}</b><small>${'◆'.repeat(m.rarity || 1)}${mine ? '' : ` · ${esc(m.seller.name)}`}</small>
+      <div class="mk-deal">${m.price ? `<span class="mk-gold">${icon('coin', 'gold')} ${m.price}</span>` : ''}${m.price && m.want ? '<i>ou</i>' : ''}${m.want ? `<span class="mk-swap">${icon('trade')} ${esc(cardName(m.want))}</span>` : ''}</div></div>
+    ${mine ? `<button class="pill" data-act="mkCancel" data-id="${m.id}">Retirar</button>` : icon('chev')}</div>`;
+}
+function marketListHTML() {
+  if (!SOC.market) return '<p class="empty-msg">A comunidade ainda não está disponível no servidor.</p>';
+  const q = normTxt(SOC.mkq).trim();
+  const list = SOC.market.open.filter(m => !q || normTxt(cardName(m.card)).includes(q) || normTxt(cardName(m.want)).includes(q));
+  return list.map(m => marketRow(m, false)).join('') || `<p class="empty-msg">${q ? 'Nenhum anúncio com essa carta.' : 'Nenhum anúncio ainda. Seja o primeiro: Nova troca → Comunidade.'}</p>`;
+}
+function marketOpen(m) {
+  modal(`<div class="mod"><button class="mod-close" data-act="closeModal" aria-label="Fechar">${icon('close')}</button><h3>${esc(cardName(m.card))}</h3>
+    <div style="width:56%;margin:0 auto 10px">${miniCard(m.card)}</div>
+    <p style="text-align:center;color:#7d889a">Anunciada por <a class="mk-link" data-act="socPerson" data-id="${m.seller.id}">${esc(m.seller.name)}</a> · Você tem ${owned(m.card)}</p>
+    <div class="pvp-btns">
+      ${m.price ? `<button class="btn-main" data-act="mkBuy" data-id="${m.id}" data-m="gold" ${S.gold < m.price ? 'disabled' : ''}>Comprar por ${m.price} moedas</button>
+        ${S.gold < m.price ? `<p class="dev-note" style="text-align:center">Você tem ${S.gold} moedas.</p>` : ''}` : ''}
+      ${m.want ? `<button class="${m.price ? 'pill' : 'btn-main'}" data-act="mkBuy" data-id="${m.id}" data-m="card" ${m.can_card ? '' : 'disabled'}>Trocar por ${esc(cardName(m.want))}</button>
+        ${m.can_card ? '' : `<p class="dev-note" style="text-align:center">Para trocar, você precisa ter ${esc(cardName(m.want))} repetida.</p>`}` : ''}
+    </div></div>`);
+}
+// anunciar na comunidade: 1) carta repetida, 2) preço e/ou carta pedida em troca (mesma raridade)
+async function marketBuilder() {
+  try {
+    const mine = await sRpc('my_dupes');
+    await needCards(mine.map(x => x.id));
+    SOC.mkb = { mine, card: null, price: '', want: null, q: '' };
+    marketBuilderRender();
+  } catch (e) { sFail(e); }
+}
+function marketBuilderRender() {
+  const B = SOC.mkb; if (!B) return;
+  const rar = B.card ? B.mine.find(x => x.id === B.card).rarity : null;
+  const q = normTxt(B.q);
+  const wants = rar == null ? [] : CARDS.filter(c => c.rarity === rar && c.id !== B.card && c.active !== false && (!q || normTxt(c.name).includes(q)))
+    .sort((a, b) => a.name.localeCompare(b.name));
+  const y = ($('.dev-pl') || {}).scrollTop || 0;
+  modal(`<div class="mod dev-pick"><button class="mod-close" data-act="closeModal" aria-label="Fechar">${icon('close')}</button>
+    <h3>Anunciar na comunidade</h3><p class="dev-note" style="text-align:center">Qualquer jogador pode comprar com moedas ou trocar pela carta que você pedir.</p>
+    <div class="dev-pl">
+      <h4 class="dev-h">1. Carta que você oferece (suas repetidas)</h4>
+      <div class="soc-grid">${B.mine.map(x => `<div class="soc-pick ${B.card === x.id ? 'on' : ''}" data-act="mkPick" data-id="${x.id}">${miniCard(x.id)}<span>${x.n}×</span></div>`).join('') || '<p class="empty-msg">Você não tem cartas repetidas.</p>'}</div>
+      ${B.card ? `<h4 class="dev-h">2. Vender por moedas (opcional)</h4>
+        <input class="inp" id="mkprice" type="number" inputmode="numeric" min="1" max="9999" placeholder="Preço em moedas" value="${esc(B.price)}">
+        <h4 class="dev-h">3. Aceitar troca por (opcional, ${'◆'.repeat(rar)})</h4>
+        ${B.want ? `<div class="li mk-row"><div class="mk-card">${miniCard(B.want)}</div><div class="grow"><b>${esc(cardName(B.want))}</b></div><button class="pill" data-act="mkWant" data-id="">Tirar</button></div>` : `
+        <div class="col-search-w">${icon('search')}<input class="col-search" id="mkwq" placeholder="Buscar carta…" autocomplete="off" value="${esc(B.q)}"></div>
+        <div class="soc-grid" style="margin-top:8px">${wants.map(c => `<div class="soc-pick" data-act="mkWant" data-id="${c.id}">${miniCard(c.id)}</div>`).join('') || '<p class="empty-msg">Nenhuma carta.</p>'}</div>`}` : ''}
+    </div>
+    <div class="mod-foot"><button class="btn-main" data-act="mkPublish" ${B.card ? '' : 'disabled'}>Publicar anúncio</button></div></div>`);
+  const pl = $('.dev-pl'); if (pl) pl.scrollTop = y;
+  const pr = $('#mkprice'); if (pr) pr.addEventListener('input', () => { B.price = pr.value; });
+  const wq = $('#mkwq'); if (wq) wq.addEventListener('input', () => { B.q = wq.value; const pos = wq.selectionStart; marketBuilderRender(); const w2 = $('#mkwq'); if (w2) { w2.focus(); w2.setSelectionRange(pos, pos); } });
 }
 // escolher com quem trocar: amigos e membros da guilda
 async function tradePartners() {
@@ -430,10 +503,29 @@ Object.assign(ACT, {
     try {
       const list = await tradePartners();
       modal(`<div class="mod"><button class="mod-close" data-act="closeModal" aria-label="Fechar">${icon('close')}</button><h3>Trocar com quem?</h3>
-        <div class="list" style="padding:0;max-height:55vh;overflow:auto">${list.map(p => personHTML(p, icon('chev'), `data-act="socTradeWith" data-id="${p.id}"`)).join('')
-          || '<p class="empty-msg">Adicione amigos ou entre numa guilda para trocar.</p>'}</div></div>`);
+        <div class="list" style="padding:0;max-height:55vh;overflow:auto">
+          <div class="li soc-p mk-comm" data-act="mkNew"><span class="soc-av mk-ic">${icon('people')}</span><div class="grow"><b>Comunidade</b>
+            <small>Anuncie uma carta repetida para qualquer jogador trocar ou comprar com moedas</small></div>${icon('chev')}</div>
+          ${list.length ? `<h4 class="dev-h">Amigos e guilda</h4>${list.map(p => personHTML(p, icon('chev'), `data-act="socTradeWith" data-id="${p.id}"`)).join('')}` : ''}</div></div>`);
     } catch (e) { sFail(e); }
   },
+  mkNew: () => { closeModal(); marketBuilder(); },
+  mkPick: d => { const B = SOC.mkb; B.card = d.id; const r = B.mine.find(x => x.id === d.id).rarity; if (B.want && CARD[B.want] && CARD[B.want].rarity !== r) B.want = null; marketBuilderRender(); },
+  mkWant: d => { SOC.mkb.want = d.id || null; marketBuilderRender(); },
+  mkPublish: async () => {
+    const B = SOC.mkb; if (!B || !B.card) return;
+    const price = Math.round(+B.price || 0);
+    if (!price && !B.want) { toast('Coloque um preço em moedas ou escolha uma carta para trocar.'); return; }
+    try { await sRpc('market_create', { p_card: B.card, p_price: price || null, p_want: B.want }); closeModal(); SOC.mkb = null; toast('Anúncio publicado na comunidade!'); if (current === 'trade') tradeLoad(); else go('trade'); } catch (e) { sFail(e); }
+  },
+  mkOpen: d => { const m = SOC.market && SOC.market.open.find(x => x.id === d.id); if (m) marketOpen(m); },
+  mkBuy: async d => {
+    try {
+      const r = await econ('market_buy', { p_id: d.id, p_mode: d.m });
+      closeModal(); toast(r.paid === 'gold' ? `Você comprou ${cardName(r.got)} por ${r.price} moedas!` : `Troca feita! Você recebeu ${cardName(r.got)}.`); tradeLoad();
+    } catch (e) { sFail(e); tradeLoad(); }
+  },
+  mkCancel: async d => { try { await sRpc('market_cancel', { p_id: d.id }); toast('Anúncio retirado'); tradeLoad(); } catch (e) { sFail(e); } },
   socTradeWith: async d => {
     let p = personById(d.id);
     if (!p) p = (await tradePartners()).find(x => x.id === d.id);

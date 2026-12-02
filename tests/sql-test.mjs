@@ -116,5 +116,25 @@ const call = async (u, sql, args = []) => { await as(u); try { const r = await d
   r = await call(B, `select public.guild_react($1, 3)`, [post.id]); ok('reacao invalida', r.ERR, r);
   r = await call(B, `select public.guild_post_delete($1)`, [post.id]); ok('membro nao apaga recado dos outros', r.ERR, r);
   r = await call(A, `select public.guild_post_delete($1)`, [post.id]); ok('apagar leva os comentarios', !r.posts.some(x => x.root === post.id), r.posts);
+  // ---------- comunidade: vender e trocar ----------
+  await db.query(`update public.player set collection = '{"serpe":3,"gladiador":1}'::jsonb, gold = 50 where user_id = $1`, [A]);
+  await db.query(`update public.player set collection = '{"gladiador":2,"javali":1}'::jsonb, gold = 30 where user_id = $1`, [C]);
+  r = await call(A, `select public.my_dupes()`); ok('minhas repetidas', r.length === 1 && r[0].id === 'serpe', r);
+  r = await call(A, `select public.market_create('serpe', null, null)`); ok('anuncio vazio', r.ERR && /anuncio_vazio/.test(r.ERR), r);
+  r = await call(A, `select public.market_create('serpe', 10, null)`); const m1 = r.id; ok('anunciar venda', m1, r);
+  r = await call(A, `select public.market_create('serpe', null, 'gladiador')`); const m2 = r.id; ok('anunciar troca', m2, r);
+  r = await call(A, `select public.market_create('serpe', 5, null)`); ok('sem mais repetidas para anunciar', r.ERR && /sem_repetida/.test(r.ERR), r);
+  r = await call(A, `select public.market_create('gladiador', 5, null)`); ok('anunciar sem ter repetida', r.ERR && /sem_repetida/.test(r.ERR), r);
+  r = await call(C, `select public.market_list()`); ok('C ve anuncios', r.open.length === 2 && r.open.some(x => x.want === 'gladiador' && x.can_card), r.open);
+  r = await call(A, `select public.market_list()`); ok('A ve os seus', r.mine.length === 2 && r.open.length === 0, r);
+  r = await call(C, `select public.market_buy($1, 'card')`, [m1]); ok('so venda', r.ERR && /so_venda/.test(r.ERR), r);
+  r = await call(A, `select public.market_buy($1, 'gold')`, [m1]); ok('propria oferta', r.ERR && /propria_oferta/.test(r.ERR), r);
+  r = await call(C, `select public.market_buy($1, 'gold')`, [m1]); ok('comprar', r.ok && r.state.gold === 20, r);
+  r = await call(C, `select public.market_buy($1, 'gold')`, [m1]); ok('comprar 2x', r.ERR && /oferta_indisponivel/.test(r.ERR), r);
+  r = await call(C, `select public.market_buy($1, 'card')`, [m2]); ok('trocar', r.ok && r.got === 'serpe', r);
+  { const ca = (await db.query(`select collection, gold from public.player where user_id = $1`, [A])).rows[0];
+    const cc = (await db.query(`select collection, gold from public.player where user_id = $1`, [C])).rows[0];
+    ok('cartas e moedas', ca.gold === 60 && ca.collection.serpe === 1 && ca.collection.gladiador === 2 && cc.collection.serpe === 2 && cc.collection.gladiador === 1 && cc.gold === 20, { ca, cc }); }
+  r = await call(A, `select public.market_list()`); ok('vendidos', r.sold.length === 2 && r.mine.length === 0, r.sold);
   console.log(fails.length ? 'FALHAS:\n' + fails.join('\n') : 'TUDO OK');
 if (fails.length) process.exit(1);
