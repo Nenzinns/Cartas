@@ -1,6 +1,6 @@
 // @ts-nocheck
 // GERADO por supabase/build-function.js a partir de js/data.js, js/cards-core.js, js/engine.js e supabase/function-handler.js.
-// Não edite à mão: mude os arquivos do jogo e gere de novo. (tamanho das regras: 54941)
+// Não edite à mão: mude os arquivos do jogo e gere de novo. (tamanho das regras: 54972)
 import { createClient } from 'npm:@supabase/supabase-js@2.45.4';
 
 // ===== js/data.js =====
@@ -296,7 +296,7 @@ function applyContent(key, value) {
 }
 // pacotes à venda (os desativados saem da loja)
 const shopPacks = () => PACKS.filter(p => p.active !== false);
-const packPrice = pk => (pk && pk.price != null ? +pk.price : ECONOMY.packGold);
+const packPrice = pk => Math.max(1, pk && pk.price != null ? +pk.price : ECONOMY.packGold);   // nunca de graça
 // cartas que podem sair num pacote
 function packPool(pk) {
   if (pk && pk.cards && pk.cards.length) return CARDS.filter(c => pk.cards.includes(c.id) && c.active !== false);

@@ -14,7 +14,7 @@ create schema storage; create table storage.buckets (id text primary key, name t
 create table storage.objects (id uuid primary key default gen_random_uuid(), bucket_id text, name text);
 create publication supabase_realtime;
 `);
-const files = (process.argv[2] || 'schema economy catalog cards pvp pvp-server missions pvp-timer pvp-grants dev-content matchmaking ranking social open-packs').split(' ');
+const files = (process.argv[2] || 'schema economy catalog cards pvp pvp-server missions pvp-timer pvp-grants dev-content matchmaking ranking social open-packs wonder').split(' ');
 for (const f of files) {
   try { await db.exec(fs.readFileSync(root + f + '.sql', 'utf8')); console.log('ok', f); }
   catch (e) { console.log('ERRO', f, e.message); process.exit(1); }
@@ -151,5 +151,20 @@ const call = async (u, sql, args = []) => { await as(u); try { const r = await d
   await db.query(`update public.player set stamina = 2, gold = 30 where user_id = $1`, [B]);
   r = await call(B, `select public.open_packs('dragao', 5)`); ok('5 pacotes sem moedas suficientes', r.ERR && /sem_energia/.test(r.ERR), r);
   r = await call(B, `select public.open_packs('dragao', 4)`); ok('4 pacotes (2 energias + 24 moedas)', r.ids && r.ids.length === 20 && r.state.stamina === 0 && r.state.gold === 6 && /2 energias/.test(r.msg) && /24 moedas/.test(r.msg), r);
+  // ---------- sem pacotes nem escolhas infinitas ----------
+  await db.query(`update public.player set stamina = 0, stamina_ts = now(), gold = 0, wonder = 5, wonder_ts = now() - interval '9 days', wonder_ids = null where user_id = $1`, [B]);
+  r = await call(B, `select public.open_pack('dragao')`); ok('pacote sem energia nem moedas', r.ERR && /sem_energia/.test(r.ERR), r);
+  await db.exec(`insert into public.content (key, value) values ('packs', '[{"id":"dragao","price":0}]') on conflict (key) do update set value = excluded.value`);
+  r = await call(B, `select public.open_pack('dragao')`); ok('pacote de preço 0 não é grátis', r.ERR && /sem_energia/.test(r.ERR), r);
+  r = await call(B, `select public.open_packs('dragao', 3)`); ok('vários de preço 0 não são grátis', r.ERR && /sem_energia/.test(r.ERR), r);
+  await db.exec(`delete from public.content where key = 'packs'`);
+  for (let k = 4; k >= 0; k--) {
+    r = await call(B, `select public.wonder_start()`); ok('escolha gasta 1', r.ids && r.ids.length === 5 && r.state.wonder === k && r.state.wonderOpen === true, r);
+    const again = await call(B, `select public.wonder_start()`); ok('escolha aberta continua sem gastar', again.resumed && again.state.wonder === k && JSON.stringify(again.ids) === JSON.stringify(r.ids), again);
+    r = await call(B, `select public.wonder_pick(0)`); ok('escolher', r.id && r.state.wonderOpen === false, r);
+  }
+  r = await call(B, `select public.wonder_start()`); ok('escolha sem energia recusada', r.ERR && /sem_escolha_energia/.test(r.ERR), r);
+  await db.query(`update public.player set wonder_ts = now() - interval '25 hours' where user_id = $1`, [B]);
+  r = await call(B, `select public.game_state()`); ok('recarrega 1 a cada 12 h', r.wonder === 2, r);
   console.log(fails.length ? 'FALHAS:\n' + fails.join('\n') : 'TUDO OK');
 if (fails.length) process.exit(1);

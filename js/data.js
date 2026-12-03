@@ -290,7 +290,7 @@ function applyContent(key, value) {
 }
 // pacotes à venda (os desativados saem da loja)
 const shopPacks = () => PACKS.filter(p => p.active !== false);
-const packPrice = pk => (pk && pk.price != null ? +pk.price : ECONOMY.packGold);
+const packPrice = pk => Math.max(1, pk && pk.price != null ? +pk.price : ECONOMY.packGold);   // nunca de graça
 // cartas que podem sair num pacote
 function packPool(pk) {
   if (pk && pk.cards && pk.cards.length) return CARDS.filter(c => pk.cards.includes(c.id) && c.active !== false);

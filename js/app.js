@@ -13,7 +13,7 @@ const appEl = document.getElementById('app');
 /* ---------------- estado salvo ---------------- */
 const SAVE_KEY = 'arcanum-proto-v1'; // nome interno antigo, mantido para não perder os saves
 function defState() {
-  return { collection:{}, level:1, exp:0, gold:24, stamina:2, staminaTs:Date.now(), wonder:5,
+  return { collection:{}, level:1, exp:0, gold:24, stamina:2, staminaTs:Date.now(), wonder:5, wonderTs:Date.now(),
     stats:{ packs:0, wins:0, battles:0, wonder:0 }, claimed:{}, progress:{}, deck:'ar',
     seenNews:false, giftDay:'', name:'Aventureiro', started:false };
 }
@@ -97,19 +97,20 @@ function renewIn(per) {
 function gainExp(n) { S.exp += n; while (S.exp >= 100) { S.exp -= 100; S.level++; toast(`Subiu para o Nv. ${S.level}!`); } }
 
 const PACK_CD = 12 * 3600e3;
-// recarrega a energia de pacotes com o tempo. Só salva quando a energia muda de verdade
+const WONDER_MAX = 5;   // Escolhas Misteriosas guardadas (recarregam no mesmo ritmo)
+// recarrega a energia de pacotes e a da Escolha Misteriosa com o tempo. Só salva quando a energia muda de verdade
 // (salvar a cada tela fazia um aparelho parado mandar progresso velho para a nuvem).
 function tickStamina() {
-  if (S.stamina >= 2) return;
   let changed = false;
   while (S.stamina < 2 && Date.now() - S.staminaTs >= PACK_CD) { S.stamina++; S.staminaTs += PACK_CD; changed = true; }
+  while (S.wonder < WONDER_MAX && Date.now() - S.wonderTs >= PACK_CD) { S.wonder++; S.wonderTs += PACK_CD; changed = true; }
   if (changed) save();
 }
-function staminaLeft() {
-  if (S.stamina >= 2) return 'Cheio';
-  const ms = PACK_CD - (Date.now() - S.staminaTs);
-  return `${Math.floor(ms / 3600e3)} h ${Math.floor(ms % 3600e3 / 60e3)} m`;
-}
+const cdLeft = ts => { const ms = Math.max(0, PACK_CD - (Date.now() - ts)); return `${Math.floor(ms / 3600e3)} h ${Math.floor(ms % 3600e3 / 60e3)} m`; };
+const staminaLeft = () => (S.stamina >= 2 ? 'Cheio' : cdLeft(S.staminaTs));
+const wonderLeft = () => cdLeft(S.wonderTs);
+// dá para entrar? (com energia, ou com uma escolha que ficou aberta)
+const wonderReady = () => { tickStamina(); return S.wonder > 0 || !!S.wonderOpen; };
 
 /* ---------------- ícones ---------------- */
 const ICONS = {
@@ -286,8 +287,7 @@ function consumePack(pk) {
   tickStamina();
   const price = packPrice(pk);
   if (S.stamina > 0) { if (S.stamina === 2) S.staminaTs = Date.now(); S.stamina--; return 'Energia de pacote usada'; }
-  if (S.gold >= price) { S.gold -= price; return `${price} moedas de ouro usadas`; }
-  return 'Protótipo: pacote liberado gratuitamente';
+  S.gold -= price; return `${price} moedas de ouro usadas`;   // quem chama já conferiu com packMax
 }
 
 /* ---------------- missões ---------------- */
@@ -304,16 +304,17 @@ function claimMission(m) {
 /* ---------------- abrir vários pacotes ----------------
    Quantos dá para abrir agora: energia primeiro, depois moedas (até 10 de uma vez). */
 let PACK_N = 1;
-const packMax = pk => { tickStamina(); const pr = packPrice(pk); return Math.max(1, Math.min(10, S.stamina + (pr > 0 ? Math.floor(S.gold / pr) : 10))); };
+const packMax = pk => { tickStamina(); return Math.min(10, S.stamina + Math.floor(S.gold / packPrice(pk))); };   // 0 = não dá para abrir
+const packLack = pk => `Sem energia (próxima em ${staminaLeft()}) e sem ${packPrice(pk)} moedas de ouro`;
 function packCost(pk, n) {
   const e = Math.min(S.stamina, n), g = (n - e) * packPrice(pk);
-  return [e ? `${e} energia${e > 1 ? 's' : ''}` : '', g ? `${g} moedas de ouro` : ''].filter(Boolean).join(' + ') || 'grátis';
+  return [e ? `${e} energia${e > 1 ? 's' : ''}` : '', g ? `${g} moedas de ouro` : ''].filter(Boolean).join(' + ');
 }
 function packQtyHTML(pk, i) {
-  const max = packMax(pk); PACK_N = Math.min(Math.max(1, PACK_N), max);
-  return `<div class="psel-info">${esc(pk.name)} · usa ${packCost(pk, PACK_N)}</div>
+  const max = packMax(pk); PACK_N = Math.max(1, Math.min(PACK_N, max));
+  return `<div class="psel-info">${esc(pk.name)} · ${max ? `usa ${packCost(pk, PACK_N)}` : packLack(pk)}</div>
     <div class="pk-qty"><button class="round sm" data-act="packN" data-d="-1" data-i="${i}" ${PACK_N > 1 ? '' : 'disabled'}>−</button>
-      <button class="btn-main" data-act="openPack" data-i="${i}">Abrir${PACK_N > 1 ? ` ${PACK_N} pacotes` : ''}</button>
+      <button class="btn-main" data-act="openPack" data-i="${i}" ${max ? '' : 'disabled'}>Abrir${PACK_N > 1 ? ` ${PACK_N} pacotes` : ''}</button>
       <button class="round sm" data-act="packN" data-d="1" data-i="${i}" ${PACK_N < max ? '' : 'disabled'}>＋</button></div>`;
 }
 
@@ -416,12 +417,19 @@ function revealDone() {
 async function wonderStart(el) {
   let ids = [];
   if (online()) { // com conta, o servidor sorteia as 5 cartas
-    try { const r = await econ('wonder_start'); if ((r.ids || []).some(id => !CARD[id])) await loadOfficial(); ids = (r.ids || []).map(id => CARD[id] ? id : rnd(CARDS).id); if (r.refill) toast('Protótipo: energia da Escolha Misteriosa recarregada'); }
+    try { const r = await econ('wonder_start'); if ((r.ids || []).some(id => !CARD[id])) await loadOfficial(); ids = (r.ids || []).map(id => CARD[id] ? id : rnd(CARDS).id); if (r.resumed) toast('Continuando a escolha que ficou aberta'); }
     catch (e) { toast(econErr(e)); go('home'); return; }
   } else {
-    if (S.wonder <= 0) { S.wonder = 5; toast('Protótipo: energia da Escolha Misteriosa recarregada'); }
-    S.wonder--;
-    for (let i = 0; i < 5; i++) { const r = Math.random() * 100; const rar = r < 45 ? 1 : r < 75 ? 2 : r < 92 ? 3 : 4; ids.push(rnd(CARDS.filter(c => c.rarity === rar)).id); }
+    if (!wonderReady()) { toast(`Sem Escolhas Misteriosas: a próxima chega em ${wonderLeft()}`); go('home'); return; }
+    if (S.wonderOpen && Array.isArray(S.wonderIds)) ids = knownIds(S.wonderIds);
+    if (ids.length < 5) {
+      ids = [];
+      if (S.wonder <= 0) { S.wonderOpen = false; save(); toast(`Sem Escolhas Misteriosas: a próxima chega em ${wonderLeft()}`); go('home'); return; }
+      if (S.wonder >= WONDER_MAX) S.wonderTs = Date.now();
+      S.wonder--;
+      for (let i = 0; i < 5; i++) { const r = Math.random() * 100; const rar = r < 45 ? 1 : r < 75 ? 2 : r < 92 ? 3 : 4; ids.push(rnd(CARDS.filter(c => c.rarity === rar)).id); }
+      S.wonderIds = ids; S.wonderOpen = true; save();
+    }
   }
   const SLOTS = [[20, 26], [50, 26], [80, 26], [35, 72], [65, 72]];
   const board = $('#wpb', el), sub = $('#wps', el);
@@ -448,7 +456,7 @@ async function wonderStart(el) {
     e.classList.add('chosen'); e.style.left = '50%'; e.style.top = '48%'; e.style.width = '46%';
     setTimeout(() => e.classList.remove('flip'), 450);
     if (online()) econ('wonder_pick', { p_index: +e.dataset.k }).catch(err => toast(econErr(err)));
-    else { addCard(id); bumpStat('wonder'); save(); }
+    else { addCard(id); bumpStat('wonder'); delete S.wonderIds; S.wonderOpen = false; save(); }
     sub.textContent = isNew ? `NOVA carta: ${CARD[id].name}!` : `Você obteve: ${CARD[id].name}`;
     setTimeout(() => {
       els.forEach(x => { if (x !== e) x.classList.remove('flip'); });
@@ -559,7 +567,7 @@ const SCREENS = {
         </div>
       </div>
       <div class="tiles">
-        <div class="tile twp" data-act="go" data-to="wonder">${icon('grid')}Escolha Misteriosa<div class="pips">${[0,1,2,3,4].map(i => `<i class="${i < S.wonder ? 'on' : ''}"></i>`).join('')}</div></div>
+        <div class="tile twp" data-act="wonderGo">${icon('grid')}Escolha Misteriosa<div class="pips">${[0,1,2,3,4].map(i => `<i class="${i < S.wonder ? 'on' : ''}"></i>`).join('')}</div>${S.wonderOpen ? '<small>Escolha aberta</small>' : S.wonder < WONDER_MAX ? `<small>⏱ ${wonderLeft()}</small>` : ''}</div>
         <div class="tile shop" data-act="go" data-to="shop">${S.giftDay !== today() ? '<span class="red-dot" style="top:10px;right:10px"></span>' : ''}${icon('bag')}Loja</div>
       </div>
       <button class="fab" data-act="go" data-to="missions" title="Missões" aria-label="Missões">${icon('list')}${anyMissionReady() ? '<span class="red-dot"></span>' : ''}</button>
@@ -602,8 +610,8 @@ const SCREENS = {
     const pos = e => { const r = $('.cut-line', el).getBoundingClientRect(); return (e.clientX - r.left) / r.width; };
     hit.addEventListener('pointerdown', e => { if (done) return; if (pos(e) > .3) { toast('Comece pela esquerda da linha'); return; }
       const n = Math.max(1, +p.n || 1), pk0 = shopPacks()[p.i];
-      if (online() && n > packMax(pk0)) { toast('Sem energia e moedas suficientes para abrir todos'); return; }
-      if (online() && S.stamina <= 0 && S.gold < packPrice(pk0)) { toast(`Sem energia de pacote e sem ${packPrice(pk0)} moedas de ouro`); return; } active = true; hand.style.display = 'none'; hit.setPointerCapture(e.pointerId); });
+      if (n > packMax(pk0)) { toast(n > 1 ? 'Sem energia e moedas suficientes para abrir todos' : packLack(pk0)); return; }
+      active = true; hand.style.display = 'none'; hit.setPointerCapture(e.pointerId); });
     let raf = 0;   // atualiza o brilho no máximo 1 vez por quadro (fica leve no celular)
     hit.addEventListener('pointermove', e => {
       if (!active || done) return;
@@ -810,7 +818,7 @@ const ACT = {
   back: () => go('home'),
   closeModal,
   start: () => go(typeof ONLINE !== 'undefined' && ONLINE.user ? 'home' : 'login'), // só joga quem entrou na conta
-  soon: () => toast('Disponível em uma versão futura do protótipo'),
+  soon: () => toast('Em breve'),
   news: showNews,
   rules: showRules,
   zoom: d => {
@@ -820,7 +828,8 @@ const ACT = {
     }
     zoomCard(d.id);
   },
-  openPack: d => go('open', { i: +d.i, n: PACK_N }),
+  openPack: d => { const pk = shopPacks()[+d.i]; if (!packMax(pk)) { toast(packLack(pk)); return; } go('open', { i: +d.i, n: Math.min(PACK_N, packMax(pk)) }); },
+  wonderGo: () => (wonderReady() ? go('wonder') : toast(`Sem Escolhas Misteriosas: a próxima chega em ${wonderLeft()}`)),
   packN: d => { PACK_N += +d.d; rerender(); },
   rvSkip: () => revealDone(),
   toggleDark: () => { S.dark = !S.dark; save(); applyDisplay(); rerender(); },

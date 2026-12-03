@@ -174,6 +174,10 @@ SQL do servidor num Postgres de verdade, sem o Supabase: `npm install --no-save 
    cartas da pilha. A carta sai para cima com um toque, ou para o lado em que for arrastada; no fim volta para os pacotes
    com o aviso "N cartas · M novas". Cartas novas ganham um ponto vermelho na Coleção até serem abertas.
 
+14. `supabase/wonder.sql` — **energia da Escolha Misteriosa**: até 5 guardadas, recupera 1 a cada 12 h (`player.wonder_ts`), sem a
+    recarga infinita do protótipo. Quem sai antes de escolher continua a mesma escolha sem gastar outra. Pacotes também não
+    saem mais de graça: o preço mínimo é 1 moeda. Se rodar o `economy.sql` ou o `missions.sql` de novo, rode este por último.
+
 **Tela (Menu → Tela):** modo noturno (`html.dark`, cores em `css/dark.css`, GERADO por `node tools/gen-dark.js` a partir de
 `css/style.css` — rode de novo depois de mudar cores) e filtro de luz azul (camada quente por cima de tudo, 3 intensidades).
 As duas opções ficam salvas no aparelho.

@@ -94,7 +94,7 @@ begin
   if game.cfg('packs') is not null and (pk is null or coalesce((pk->>'active')::boolean, true) = false) then
     raise exception 'pacote_indisponivel';
   end if;
-  price := greatest(0, coalesce((pk->>'price')::int, game.econ('packGold', 12)));
+  price := greatest(1, coalesce((pk->>'price')::int, game.econ('packGold', 12)));
   if p.stamina > 0 then
     if p.stamina = 2 then p.stamina_ts := now(); end if;
     p.stamina := p.stamina - 1; msg := 'Energia de pacote usada';

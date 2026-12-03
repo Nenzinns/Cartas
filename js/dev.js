@@ -90,7 +90,7 @@ Object.assign(SCREENS, {
           ${row(...['c1', 'c2', 'c3'].map((c, j) => dFld(['Cor principal', 'Cor escura', 'Cor do brilho'][j], `<input class="fi dev-color" type="color" ${bindAttr(k, i, c)} value="${esc(pk[c] || '#888888')}">`)))}
         </div>
         <div class="ff-sec"><h4>Venda</h4>
-          ${row(dFld('Preço sem energia (moedas)', dNum(k, i, 'price', packPrice(pk), 0, 999)),
+          ${row(dFld('Preço sem energia (moedas)', dNum(k, i, 'price', packPrice(pk), 1, 999)),
             `<label class="ff-f ff-chk"><input type="checkbox" ${bindAttr(k, i, 'active')} ${pk.active !== false ? 'checked' : ''}><span>À venda na loja</span></label>`)}
         </div>
         <div class="ff-sec"><h4>Cartas que podem sair</h4>
@@ -187,7 +187,7 @@ Object.assign(SCREENS, {
         são definidos nas abas deles; estes valem quando não há um valor próprio.</p><div id="devpub">${devPubHTML('economy')}</div></div>
       <div class="ff-form"><div class="ff-sec"><h4>Economia</h4>
         ${ECON_FIELDS.map(([f, n]) => row(dFld(n, dNum('economy', null, f, e[f])))).join('')}
-        <p class="dev-note">Cada 100 EXP sobe 1 nível. A energia de pacote (2, recarrega 1 a cada 12 h) continua fixa.</p></div></div></div>`;
+        <p class="dev-note">Cada 100 EXP sobe 1 nível. A energia de pacote (2) e a da Escolha Misteriosa (5) são fixas: cada uma recarrega 1 a cada 12 h.</p></div></div></div>`;
   }, bind(el) { devBind(el); }},
 });
 
@@ -222,12 +222,12 @@ function devPickOpen(k, i) {
 function devClean(k, v) {
   v = clone(v);
   const int = (x, d = 0) => Math.max(0, Math.round(+x || d));
-  if (k === 'economy') { ECON_FIELDS.forEach(([f]) => { v[f] = int(v[f], ECONOMY[f]); }); return { v }; }
+  if (k === 'economy') { ECON_FIELDS.forEach(([f]) => { v[f] = int(v[f], ECONOMY[f]); }); v.packGold = Math.max(1, v.packGold); return { v }; }
   for (const it of v) {
     if (k === 'packs') {
       it.name = String(it.name || '').trim(); if (!it.name) return { why: 'Todo pacote precisa de nome.' };
       it.lines = (it.lines || []).map(x => String(x || '').trim()).filter(Boolean); if (!it.lines.length) it.lines = [it.name.toUpperCase()];
-      it.price = int(it.price, ECONOMY.packGold); it.cards = (it.cards || []).filter(id => CARD[id]); it.active = it.active !== false;
+      it.price = Math.max(1, int(it.price, ECONOMY.packGold)); it.cards = (it.cards || []).filter(id => CARD[id]); it.active = it.active !== false;
     }
     if (k === 'opponents') {
       it.name = String(it.name || '').trim(); if (!it.name) return { why: 'Todo oponente precisa de nome.' };

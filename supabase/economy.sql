@@ -210,10 +210,10 @@ end $$;
 -- Escolha Misteriosa: sorteia 5 cartas (o jogador escolhe 1 depois)
 create or replace function public.wonder_start() returns jsonb
 language plpgsql security definer set search_path = public, pg_temp as $$
-declare p public.player; ids text[] := '{}'; r float; rar int; refill boolean := false;
+declare p public.player; ids text[] := '{}'; r float; rar int;
 begin
   p := game.load(auth.uid());
-  if p.wonder <= 0 then p.wonder := 5; refill := true; end if;   -- protótipo: recarrega quando acaba
+  if p.wonder <= 0 then raise exception 'sem_escolha_energia'; end if;   -- a recarga com o tempo fica no wonder.sql
   p.wonder := p.wonder - 1;
   for i in 1..5 loop
     r := random() * 100;
@@ -222,7 +222,7 @@ begin
   end loop;
   p.wonder_ids := to_jsonb(ids);
   perform game.save(p);
-  return jsonb_build_object('ids', to_jsonb(ids), 'refill', refill, 'state', game.out(p));
+  return jsonb_build_object('ids', to_jsonb(ids), 'state', game.out(p));
 end $$;
 
 create or replace function public.wonder_pick(p_index int) returns jsonb

@@ -41,7 +41,7 @@ const withTimeout = (p, ms = 6000) => Promise.race([p, new Promise((_, rej) => s
 /* Com a economia no servidor (supabase/economy.sql), moedas, EXP, energia, coleção, missões etc. vêm da
    tabela `player` e só mudam pelas funções do servidor. O save da nuvem guarda só o resto (baralhos, foto, nome…)
    e as cópias das cartas do Editor (ids "u_…"), que ainda não existem no servidor. */
-const ECON_KEYS = ['gold', 'exp', 'level', 'stamina', 'staminaTs', 'wonder', 'stats', 'pstats', 'claimed', 'progress', 'giftDay', 'collection'];
+const ECON_KEYS = ['gold', 'exp', 'level', 'stamina', 'staminaTs', 'wonder', 'wonderTs', 'wonderOpen', 'stats', 'pstats', 'claimed', 'progress', 'giftDay', 'collection'];
 // cartas do Editor que ainda não foram publicadas (só existem neste navegador)
 const localCards = col => Object.fromEntries(Object.entries(col || {}).filter(([k]) => localOnly(k)));
 function freeData() {
@@ -156,6 +156,7 @@ async function econ(fn, args) {
 }
 function econErr(e) {
   const m = String((e && (e.message || e.code)) || e || '');
+  if (/sem_escolha_energia/.test(m)) return 'Sem Escolhas Misteriosas. Elas recarregam com o tempo.';
   if (/sem_energia/.test(m)) return 'Sem energia de pacote e sem moedas de ouro suficientes.';
   if (/pacote_indisponivel/.test(m)) return 'Este pacote não está mais à venda.';
   if (/nivel_baixo/.test(m)) return 'Seu nível ainda é baixo para este baralho.';

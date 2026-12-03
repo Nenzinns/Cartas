@@ -130,6 +130,7 @@ button:disabled{cursor:default}
 .tile .i{width:52px;height:52px;stroke-width:1.6}
 .tile.twp .i{color:#f0b429}
 .tile.shop .i{color:#7a8496}
+.tile small{font-size:11px;font-weight:700;opacity:.75;margin-top:-2px}
 .pips{display:flex;gap:3px;background:#e8edf4;border-radius:999px;padding:3px 8px}
 .pips i{width:14px;height:10px;border-radius:3px;background:#d0d7e2}
 .pips i.on{background:linear-gradient(#ffcf5c,#f39c12)}

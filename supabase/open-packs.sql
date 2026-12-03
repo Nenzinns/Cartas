@@ -11,8 +11,8 @@ declare p public.player; pk jsonb; price int; n int := least(10, greatest(1, coa
 begin
   p := game.load(auth.uid());
   pk := game.item('packs', p_pack);
-  price := greatest(0, coalesce((pk->>'price')::int, game.econ('packGold', 12)));
-  if price > 0 and p.stamina + p.gold / price < n then raise exception 'sem_energia'; end if;
+  price := greatest(1, coalesce((pk->>'price')::int, game.econ('packGold', 12)));
+  if p.stamina + p.gold / price < n then raise exception 'sem_energia'; end if;
   perform game.save(p);
   for i in 1..n loop
     r := public.open_pack(p_pack);
