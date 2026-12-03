@@ -142,11 +142,13 @@ function edChanged(full) {
 /* ---------------- teste em batalha e força ---------------- */
 const previewCard = () => customToCard(ED.def);
 const AREA_MULT = { single: 1, line: 1.5, front: 2, all: 2.5, none: 0 };
+// efeito com a força padrão vale 1; mais forte (ou que se espalha) vale mais
+const stValue = e => (e ? (STATUS[e[0]].pow ? (e[2] || STATUS[e[0]].pow) / STATUS[e[0]].pow : 1) + (e[3] || 0) / 100 : 0);
 function atkValue(a) {
   const f = a.fx || {};
   const m = AREA_MULT[a.area] ?? 1, c = f.coin ? .5 : 1;
-  if (a.support) return ((f.mend || 0) + (f.aid ? 2 : 0)) * m * c / Math.max(1, a.pa || 1);
-  return ((a.dmg || 0) * m * c + (f.hit ? 2 : 0) + (f.self ? 1 : 0) + (f.allies ? 2 : 0) + (f.heal || 0) + (f.healAll || 0) * 2) / Math.max(1, a.pa || 1);
+  if (a.support) return ((f.mend || 0) + 2 * stValue(f.aid)) * m * c / Math.max(1, a.pa || 1);
+  return ((a.dmg || 0) * m * c + 2 * stValue(f.hit) + stValue(f.self) + 2 * stValue(f.allies) + (f.heal || 0) + (f.healAll || 0) * 2) / Math.max(1, a.pa || 1);
 }
 // estimativa simples para comparar cartas (não é regra do jogo)
 const cardPower = c => Math.round(c.hp + 2 * (c.act || 0) + 2 * (c.react || 0) + 4 * ((c.acts || 1) - 1) + 2 * c.attacks.reduce((s, a) => s + atkValue(a), 0));
@@ -212,6 +214,14 @@ function fitArt({ w, h, W, H }) {
 }
 
 /* ---------------- formulário ---------------- */
+// efeito de uma habilidade: qual é e, quando há um, força, turnos e chance de espalhar (só aparece o que ele usa)
+function stFields(A_, a, f, label, neg) {
+  const s = STATUS[a[f]];
+  return `<div class="ff-row">${fld(label, sel(A_(f), a[f], stOpts(neg)), { w: 'w3' })}</div>${s ? `
+    <div class="ff-row">${s.pow ? fld(s.lbl, numIn(A_(f + 'N'), +a[f + 'N'] || s.pow, 1, 20)) : ''}${fld('Turnos', numIn(A_(f + 'T'), a[f + 'T'], 1, 9))}${
+      s.spread && f === 'hit' ? fld('Espalhar (%)', numIn(A_('hitC'), a.hitC, 0, 100)) : ''}</div>
+    <p class="ff-hint ff-sthint">${s.ic} ${s.n}: ${s.d}.</p>` : ''}`;
+}
 function abilityHTML(a, i, n) {
   const A_ = k => `data-ab="${i}" data-k="${k}"`, lv = LEVELS[a.lvl] || LEVELS[1];
   const sup = a.kind === 'support', extra = (!sup && (a.self || +a.heal)) || a.coin || a.note;
@@ -226,12 +236,12 @@ function abilityHTML(a, i, n) {
     <div class="ff-seg ff-areas">${AREA_ORDER.map(ar => `<button type="button" class="${a.area === ar ? 'on' : ''}" data-act="edAb" data-i="${i}" data-k="area" data-v="${ar}">${areaHTML(ar, a.lvl)}<small>${AREAS[ar].n}</small></button>`).join('')}</div>
     <small class="ff-lbl">Mira</small>
     <div class="ff-seg ff-aim">${[['attack', '⚔ Ataque', 'nos inimigos'], ['support', '✚ Suporte', 'nos seus personagens']].map(([k, n, h]) => `<button type="button" class="${a.kind === k ? 'on' : ''}" data-act="edAb" data-i="${i}" data-k="kind" data-v="${k}">${n}<small>${h}</small></button>`).join('')}</div>
-    ${sup ? `<div class="ff-row">${fld('Cura', numIn(A_('mend'), a.mend, 0, 20))}${fld('Efeito nos aliados', sel(A_('aid'), a.aid, stOpts(false)), { w: 'w3' })}${fld('Turnos', numIn(A_('aidT'), a.aidT, 1, 9))}</div>`
+    ${sup ? `<div class="ff-row">${fld('Cura', numIn(A_('mend'), a.mend, 0, 20))}</div>${stFields(A_, a, 'aid', 'Efeito nos aliados', false)}`
     : `<div class="ff-row">${fld('Dano', numIn(A_('dmg'), a.dmg, 0, 20))}
       <label class="ff-f ff-chk"><input type="checkbox" ${A_('plus')} ${a.plus ? 'checked' : ''}><span>Somar o ✊ Ação</span></label></div>
-    <div class="ff-row">${fld('Efeito no alvo', sel(A_('hit'), a.hit, stOpts(true)), { w: 'w3' })}${fld('Turnos', numIn(A_('hitT'), a.hitT, 1, 9))}</div>`}
+    ${stFields(A_, a, 'hit', 'Efeito no alvo', true)}`}
     <details class="ff-more" ${extra ? 'open' : ''}><summary>Mais opções</summary>
-      ${sup ? '' : `<div class="ff-row">${fld('Em si mesmo', sel(A_('self'), a.self, stOpts(false)), { w: 'w3' })}${fld('Turnos', numIn(A_('selfT'), a.selfT, 1, 9))}${fld('Cura (este)', numIn(A_('heal'), a.heal))}</div>`}
+      ${sup ? '' : `${stFields(A_, a, 'self', 'Em si mesmo', false)}<div class="ff-row">${fld('Cura (este)', numIn(A_('heal'), a.heal))}</div>`}
       <div class="ff-row"><label class="ff-f ff-chk"><input type="checkbox" ${A_('coin')} ${a.coin ? 'checked' : ''}><span>Moeda: coroa ${sup ? 'não faz efeito' : 'erra'}</span></label></div>
       <div class="ff-row">${fld('Texto extra (só aparece na carta)', txtIn(A_('note'), a.note, 'Opcional'), { w: 'w3' })}</div>
     </details></div>`;
@@ -489,11 +499,14 @@ Object.assign(SCREENS, {
       if (t.dataset.l) { edSnap('l:' + t.dataset.l, typing); d.look[t.dataset.l] = val(t);
         if (t.type === 'checkbox') t.closest('.ff-f') && t.closest('.ff-f').classList.toggle('off', !t.checked); return true; }
       if (t.dataset.g) { edSnap('g:' + t.dataset.g, typing); d[t.dataset.g] = val(t); return true; }
-      if (t.dataset.ab != null) { const a = d.abil[+t.dataset.ab]; if (!a) return false; edSnap('ab:' + t.dataset.ab + t.dataset.k, typing); a[t.dataset.k] = val(t); return true; }
+      if (t.dataset.ab != null) { const a = d.abil[+t.dataset.ab]; if (!a) return false; edSnap('ab:' + t.dataset.ab + t.dataset.k, typing); a[t.dataset.k] = val(t);
+        // trocou o efeito: começa com a força e a chance sugeridas dele
+        if (ST_F.includes(t.dataset.k)) { const s = STATUS[a[t.dataset.k]] || {}; a[t.dataset.k + 'N'] = s.pow || 0; if (t.dataset.k === 'hit') a.hitC = s.spread || 0; }
+        return true; }
       return false;
     };
     // campos que mudam o próprio formulário (ex.: o efeito do item mostra ou esconde a quantidade)
-    const FULL = ['effect', 'rarity', 'range', 'collection', 'pack'];
+    const FULL = ['effect', 'rarity', 'range', 'collection', 'pack'], ST_F = ['hit', 'self', 'aid'];
     form.addEventListener('input', e => {
       const t = e.target; if (t.type === 'file' || t.tagName === 'SELECT' || t.type === 'checkbox') return;
       if (apply(t, true)) edChanged(false);
@@ -510,7 +523,7 @@ Object.assign(SCREENS, {
       if (t.id === 'edtpl') { if (t.value) useModel(t.value); return; }
       if (t.id === 'edvs') { ED.vs = t.value; refreshPreview(); return; }
       if (t.tagName === 'SELECT' || t.type === 'checkbox') { if (!apply(t, false)) return; }
-      edChanged(FULL.includes(t.dataset.g));
+      edChanged(FULL.includes(t.dataset.g) || ST_F.includes(t.dataset.k));
     });
     // arrastar a arte na prévia para enquadrar
     const pv = $('#fpv', el); let drag = null;

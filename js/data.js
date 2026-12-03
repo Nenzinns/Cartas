@@ -80,17 +80,24 @@ const RULES = {
   strikesToLose: 3, // partidas online: quem deixar o tempo acabar tantas vezes seguidas perde
 };
 
-/* Efeitos de status. `t` = turnos. Negativos acabam no fim do turno de quem sofre;
-   positivos acabam no início do próximo turno de quem recebeu (protegem durante o turno do oponente). */
+/* Efeitos de status. Negativos acabam no fim do turno de quem sofre;
+   positivos acabam no início do próximo turno de quem recebeu (protegem durante o turno do oponente).
+   Numa habilidade o efeito é [chave, turnos, força, chance]. `pow` é a força quando a carta não diz outra
+   (sem `pow` = efeito sem número) e `lbl` o nome dela no Editor; `val` é como ela aparece no texto da carta.
+   tick = PV por turno · out/inc = dano causado/recebido · pa = PA do jogador (sinal × força)
+   spread = chance (%) sugerida de passar para um aliado vizinho · blocks = efeito que não pega (e que é apagado)
+   weak = elemento que causa mais dano em quem está com o efeito */
 const STATUS = {
-  veneno:    { n:'Envenenado', ic:'☠', neg:true,  tick:-1, d:'perde 1 PV no início de cada turno seu' },
-  queimado:  { n:'Queimado',   ic:'🔥', neg:true,  tick:-2, d:'perde 2 PV no início de cada turno seu' },
+  veneno:    { n:'Envenenado', ic:'☠', neg:true,  pow:1, tick:-1, lbl:'Dano por turno', val: n => `−${n} PV`, d:'perde PV no início de cada turno seu' },
+  queimado:  { n:'Queimado',   ic:'🔥', neg:true,  pow:2, tick:-1, spread:30, lbl:'Dano por turno', val: n => `−${n} PV`, d:'perde PV no início de cada turno seu e pode passar o fogo para um aliado vizinho' },
+  molhado:   { n:'Molhado',    ic:'💧', neg:true,  pow:2, blocks:'queimado', weak:'eletricidade', lbl:'Dano elétrico +', val: n => `+${n} de dano elétrico`, d:'não pega fogo (e apaga o que tiver), mas recebe mais dano de personagens de Eletricidade' },
+  enlameado: { n:'Enlameado',  ic:'🟤', neg:true,  pow:1, pa:-1, lbl:'PA a menos', val: n => `−${n} PA`, d:'o jogador dele recebe menos PA no início do turno' },
   atordoado: { n:'Atordoado',  ic:'💫', neg:true,  stun:true, d:'não pode atacar' },
-  fraco:     { n:'Enfraquecido', ic:'⬇', neg:true, out:-2, d:'causa 2 de dano a menos' },
-  exposto:   { n:'Exposto',    ic:'🎯', neg:true,  inc:+2, d:'recebe 2 de dano a mais' },
-  furia:     { n:'Fúria',      ic:'⚔', neg:false, out:+2, d:'causa 2 de dano a mais' },
-  escudo:    { n:'Escudo',     ic:'🛡', neg:false, inc:-2, d:'recebe 2 de dano a menos' },
-  regen:     { n:'Regeneração', ic:'✚', neg:false, tick:+2, d:'recupera 2 PV no início de cada turno seu' },
+  fraco:     { n:'Enfraquecido', ic:'⬇', neg:true, pow:2, out:-1, lbl:'Dano a menos', val: n => `−${n} de dano`, d:'causa menos dano' },
+  exposto:   { n:'Exposto',    ic:'🎯', neg:true,  pow:2, inc:+1, lbl:'Dano a mais', val: n => `+${n} de dano recebido`, d:'recebe mais dano' },
+  furia:     { n:'Fúria',      ic:'⚔', neg:false, pow:2, out:+1, lbl:'Dano a mais', val: n => `+${n} de dano`, d:'causa mais dano' },
+  escudo:    { n:'Escudo',     ic:'🛡', neg:false, pow:2, inc:-1, lbl:'Dano a menos', val: n => `−${n} de dano recebido`, d:'recebe menos dano' },
+  regen:     { n:'Regeneração', ic:'✚', neg:false, pow:2, tick:+1, lbl:'Cura', val: n => `+${n} PV`, d:'recupera PV no início de cada turno seu' },
 };
 
 /* Áreas das habilidades: single = alvo único, line = fila (o alvo e quem está atrás/à frente dele),
@@ -107,21 +114,24 @@ const AREAS = {
 const LEVELS = { 1:{ n:'Emerald', c:'#2fbf71' }, 2:{ n:'Amber', c:'#f2b51c' }, 3:{ n:'Ruby', c:'#e0435f' } };
 
 const turns = n => n === 1 ? '1 turno' : n + ' turnos';
+// "Queimado (−2 PV, 30% de espalhar, 2 turnos)"
+const stText = ([k, t, n, c]) => { const s = STATUS[k];
+  return `${s.n} (${[s.pow && s.val(n || s.pow), s.spread && c && `${c}% de espalhar`, turns(t)].filter(Boolean).join(', ')})`; };
 /* Texto dos efeitos. A área não é escrita: a grade antes do nome já mostra os alvos (e a cor, o custo em PA). */
 function fxText(area, fx, support) {
   const t = [];
   if (support) {
     const one = area === 'single', to = one ? 'ao aliado' : 'aos aliados', of = one ? 'do aliado' : 'dos aliados';
     if (fx.coin) t.push('Jogue uma moeda: se sair coroa, não faz efeito.');
-    if (fx.mend && fx.aid) t.push(`Cura ${fx.mend} e dá ${STATUS[fx.aid[0]].n} (${turns(fx.aid[1])}) ${to}.`);
+    if (fx.mend && fx.aid) t.push(`Cura ${fx.mend} e dá ${stText(fx.aid)} ${to}.`);
     else if (fx.mend) t.push(`Cura ${fx.mend} ${of}.`);
-    else if (fx.aid) t.push(`Dá ${STATUS[fx.aid[0]].n} (${turns(fx.aid[1])}) ${to}.`);
+    else if (fx.aid) t.push(`Dá ${stText(fx.aid)} ${to}.`);
     return t.join(' ');
   }
   if (fx.coin) t.push('Jogue uma moeda: se sair coroa, não causa dano.');
-  if (fx.hit) t.push(`Deixa ${area === 'single' ? 'o alvo' : 'os atingidos'} ${STATUS[fx.hit[0]].n} (${turns(fx.hit[1])}).`);
-  if (fx.self) t.push(`Este personagem fica com ${STATUS[fx.self[0]].n} (${turns(fx.self[1])}).`);
-  if (fx.allies) t.push(`Seus personagens ficam com ${STATUS[fx.allies[0]].n} (${turns(fx.allies[1])}).`);
+  if (fx.hit) t.push(`Deixa ${area === 'single' ? 'o alvo' : 'os atingidos'} ${stText(fx.hit)}.`);
+  if (fx.self) t.push(`Este personagem fica com ${stText(fx.self)}.`);
+  if (fx.allies) t.push(`Seus personagens ficam com ${stText(fx.allies)}.`);
   if (fx.heal) t.push(`Cura ${fx.heal} deste personagem.`);
   if (fx.healAll) t.push(`Cura ${fx.healAll} de todos os seus personagens.`);
   return t.join(' ');

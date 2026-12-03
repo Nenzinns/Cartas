@@ -44,7 +44,7 @@ Tudo num só lugar, dentro do jogo (sem programas à parte). O formulário segue
    ✋ Reação (punhos) e alcance. "Usar sugestão" preenche ✊, ✋ e alcance pela classe (`CLASS_FISTS`, `CLASS_RANGE`).
 4. **Habilidades** (personagem): montadas em campos — nome, nível (Emerald 1, Amber 2, Ruby 3 = custo em PA), área
    (alvo único, fila, linha de frente ou todos), mira (**Ataque** nos inimigos ou **Suporte** nos seus personagens),
-   dano (fixo ou somando o ✊) e efeito no alvo, ou cura e efeito positivo nos aliados, moeda e um texto extra opcional. **O texto da carta é gerado a partir disso**, então o que está
+   dano (fixo ou somando o ✊) e efeito no alvo (com força, turnos e, no Queimado, chance de espalhar), ou cura e efeito positivo nos aliados, moeda e um texto extra opcional. **O texto da carta é gerado a partir disso**, então o que está
    escrito é sempre o que acontece no jogo.
 5. **Efeito do item** (item): efeito + quantidade (`ITEM_FX` em `js/data.js`); o texto também é gerado.
 6. **Teste em batalha**: escolha uma carta e veja o dano de cada ataque contra ela (afinidade e ✋ já contados), o
@@ -105,6 +105,10 @@ carta, pode repetir). Habilidades marcadas com "somar o ✊" causam ✊ + n; as 
 **✋ Reação** (punho direito): o personagem sempre recebe ✋ de dano a menos. As cartas de teste tiram os punhos da
 classe (`CLASS_FISTS`). Na escolha do alvo, cada inimigo mostra o bônus (+/−) contra ele.
 Corpo a corpo só acerta a linha de frente; à distância acerta qualquer um. Ao escolher o alvo, quem está fora do alcance fica escurecido.
+Efeitos (`STATUS`): cada habilidade diz a força e os turnos, `hit: ['queimado', turnos, força, chance]`.
+**Envenenado** perde PV por turno. **Queimado** também e, no início do turno, tem a chance escrita na carta de passar para
+um aliado vizinho (lado, frente ou trás), que queima pelos turnos que faltam. **Molhado** não pega fogo (e apaga o que
+tiver), mas recebe mais dano de personagens de Eletricidade. **Enlameado** tira PA do jogador no início do turno.
 Áreas: alvo único, fila, linha de frente, todos. Efeitos em `STATUS`, níveis em `LEVELS`, números em `RULES`.
 A vida das cartas de teste fica em torno de 10 (8 a 13).
 

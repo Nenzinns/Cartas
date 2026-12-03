@@ -57,9 +57,10 @@ function parseClass(cls) {
    Cada habilidade é guardada em campos (def.abil) e o texto da carta é gerado a partir deles,
    então o que está escrito é sempre o que acontece no jogo. */
 const INK_LEVEL = Object.fromEntries(Object.entries(LEVELS).map(([k, l]) => [l.n.toLowerCase(), +k]));
-const FX_KEYS = ['hit', 'hitT', 'self', 'selfT', 'allies', 'alliesT', 'heal', 'healAll', 'coin', 'aid', 'aidT', 'mend'];
+const FX_KEYS = ['hit', 'hitT', 'hitN', 'hitC', 'self', 'selfT', 'selfN', 'allies', 'alliesT', 'alliesN', 'heal', 'healAll', 'coin', 'aid', 'aidT', 'aidN', 'mend'];
+// de cada efeito: T = turnos, N = força (0 = a padrão do efeito, STATUS.pow), C = chance de espalhar (%)
 // ataque: hit (no alvo), self e heal (em quem usa) · suporte: aid (efeito positivo) e mend (cura) nos aliados da área
-const noFx = () => ({ hit: '', hitT: 2, self: '', selfT: 1, allies: '', alliesT: 1, heal: 0, healAll: 0, coin: false, aid: '', aidT: 2, mend: 0 });
+const noFx = () => ({ hit: '', hitT: 2, hitN: 0, hitC: 0, self: '', selfT: 1, selfN: 0, allies: '', alliesT: 1, alliesN: 0, heal: 0, healAll: 0, coin: false, aid: '', aidT: 2, aidN: 0, mend: 0 });
 const newAbility = () => ({ name: 'Habilidade', kind: 'attack', lvl: 1, area: 'single', dmg: 2, plus: false, ...noFx(), note: '' });
 // habilidades antigas "de suporte" (área sem alvo) viram Suporte com área: em si mesmo = alvo único, aliados = todos
 function normalizeAbil(a) {
@@ -67,7 +68,7 @@ function normalizeAbil(a) {
   if (a.area === 'none') {
     a.kind = 'support';
     a.area = a.allies || +a.healAll ? 'all' : 'single';
-    if (!a.aid) { a.aid = a.allies || a.self || ''; a.aidT = a.allies ? a.alliesT : a.selfT; }
+    if (!a.aid) { a.aid = a.allies || a.self || ''; a.aidT = a.allies ? a.alliesT : a.selfT; a.aidN = a.allies ? a.alliesN : a.selfN; }
     if (!+a.mend) a.mend = +a.healAll || +a.heal || 0;
     Object.assign(a, { self: '', allies: '', heal: 0, healAll: 0, hit: '', dmg: 0, plus: false });
   }
@@ -75,26 +76,34 @@ function normalizeAbil(a) {
   if (!AREAS[a.area] || a.area === 'none') a.area = 'single';
   return a;
 }
+// campos do editor -> [efeito, turnos, força, chance] (o que é padrão fica de fora)
+function stFx(a, f) {
+  const k = a[f], s = STATUS[k] || {}, int = (v, max) => Math.min(max, Math.max(0, Math.round(+v || 0)));
+  const r = [k, Math.max(1, int(a[f + 'T'], 9))], n = s.pow ? int(a[f + 'N'], 20) : 0, c = s.spread ? int(a[f + 'C'], 100) : 0;
+  if (n || c) r.push(n || s.pow);
+  if (c) r.push(c);
+  return r;
+}
 function abilFx(a) {
   const fx = {};
   if (a.kind === 'support') {
-    if (a.aid) fx.aid = [a.aid, +a.aidT || 1];
+    if (a.aid) fx.aid = stFx(a, 'aid');
     if (+a.mend) fx.mend = +a.mend;
     if (a.coin) fx.coin = true;
     return fx;
   }
-  if (a.hit) fx.hit = [a.hit, +a.hitT || 1];
-  if (a.self) fx.self = [a.self, +a.selfT || 1];
-  if (a.allies) fx.allies = [a.allies, +a.alliesT || 1];
+  if (a.hit) fx.hit = stFx(a, 'hit');
+  if (a.self) fx.self = stFx(a, 'self');
+  if (a.allies) fx.allies = stFx(a, 'allies');
   if (+a.heal) fx.heal = +a.heal;
   if (+a.healAll) fx.healAll = +a.healAll;
   if (a.coin) fx.coin = true;
   return fx;
 }
 // efeitos do jogo ({hit:[…]}) -> campos do editor
-const flatFx = fx => ({ ...noFx(), hit: fx.hit ? fx.hit[0] : '', hitT: fx.hit ? fx.hit[1] : 2, self: fx.self ? fx.self[0] : '', selfT: fx.self ? fx.self[1] : 1,
-  allies: fx.allies ? fx.allies[0] : '', alliesT: fx.allies ? fx.allies[1] : 1, heal: fx.heal || 0, healAll: fx.healAll || 0, coin: !!fx.coin,
-  aid: fx.aid ? fx.aid[0] : '', aidT: fx.aid ? fx.aid[1] : 2, mend: fx.mend || 0 });
+const flatFx = fx => ({ ...noFx(), hit: fx.hit ? fx.hit[0] : '', hitT: fx.hit ? fx.hit[1] : 2, hitN: (fx.hit && fx.hit[2]) || 0, hitC: (fx.hit && fx.hit[3]) || 0, self: fx.self ? fx.self[0] : '', selfT: fx.self ? fx.self[1] : 1, selfN: (fx.self && fx.self[2]) || 0,
+  allies: fx.allies ? fx.allies[0] : '', alliesT: fx.allies ? fx.allies[1] : 1, alliesN: (fx.allies && fx.allies[2]) || 0, heal: fx.heal || 0, healAll: fx.healAll || 0, coin: !!fx.coin,
+  aid: fx.aid ? fx.aid[0] : '', aidT: fx.aid ? fx.aid[1] : 2, aidN: (fx.aid && fx.aid[2]) || 0, mend: fx.mend || 0 });
 // habilidade de uma carta do jogo -> campos do editor
 const abilFromAtk = a => normalizeAbil({ name: a.name, kind: a.support ? 'support' : 'attack', lvl: a.lvl, area: a.area, dmg: a.dmg, plus: false, ...flatFx(a.fx), note: '' });
 // linha do texto da carta: "[{alvo emerald}Nome] {punho} +2 de dano. Deixa o alvo Queimado (2 turnos)."

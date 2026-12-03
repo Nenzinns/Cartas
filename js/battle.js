@@ -189,7 +189,7 @@ function scoreAttack(g, who, idx, ai, t) {
     const dmg = E.calcDmg(g, who, a, atk, d), left = E.hpLeft(d);
     v += Math.min(dmg, left) * p;
     if (dmg >= left) v += 5 * p;
-    if (atk.fx.hit && !E.hasSt(d, atk.fx.hit[0])) v += 1.5;
+    if (atk.fx.hit && !E.hasSt(d, atk.fx.hit[0]) && !E.immune(d, atk.fx.hit[0])) v += 1.5;
   });
   if (atk.fx.self && !E.hasSt(a, atk.fx.self[0])) v += 1.5;
   if (atk.fx.allies) s.field.forEach(x => { if (x && !E.hasSt(x, atk.fx.allies[0])) v += 1; });
@@ -370,13 +370,13 @@ function onSlot(view, pos) {
     <div class="prev-act"><button class="pill" data-b="close">Fechar</button></div>`, 'clear');
 }
 function statusLine(x) {
-  const sts = Object.keys(x.st).map(k => `${STATUS[k].ic} ${STATUS[k].n} (${x.st[k]})`).join(' · ');
+  const sts = Object.keys(x.st).map(k => `${STATUS[k].ic} ${stText([k, x.st[k], E.stPow(x, k), x.sv[k] && x.sv[k].c])}`).join(' · ');
   const acts = G().phase === 'main' ? ` · Ações ${Math.max(0, E.actsLeft(x))}/${E.actsOf(x)}` : ` · Ações ${E.actsOf(x)}`;
   return `<div class="prev-stat">PV ${Math.max(0, E.hpLeft(x))}/${C(x).hp}${acts}${sts ? ' · ' + sts : ''}</div>`;
 }
 function attackMenu(idx) {
   const g = G(), me = g[myK()], a = me.field[idx], c = C(a);
-  const bonus = me.buff + (E.hasSt(a, 'furia') ? STATUS.furia.out : 0) + (E.hasSt(a, 'fraco') ? STATUS.fraco.out : 0);
+  const bonus = me.buff + E.modOf(a, 'out');
   // a ✊ Ação não vira uma linha de habilidade: é um botão de punho, como a Vida e as Ações
   const all = atksOf(c), bi = all.findIndex(x => x.basic), bwhy = bi >= 0 ? E.whyNot(g, myK(), idx, bi) : '';
   const reach = `<span class="atk-def atk-rg">${reachHTML(c)}</span>`;
@@ -421,7 +421,7 @@ function slotHTML(view, pos, tg) {
   return `<div class="${cls}" data-b="slot" data-side="${view}" data-pos="${pos}">
     <div class="hp">${hp}<span class="bar ${pct <= 25 ? 'low' : pct <= 50 ? 'mid' : ''}"><i style="width:${pct}%"></i></span></div>
     ${cardHTML(c)}
-    <div class="sts">${Object.keys(inst.st).map(k2 => `<i class="${STATUS[k2].neg ? 'neg' : 'pos'}" title="${STATUS[k2].n}">${STATUS[k2].ic}<b>${inst.st[k2]}</b></i>`).join('')}</div>
+    <div class="sts">${Object.keys(inst.st).map(k2 => `<i class="${STATUS[k2].neg ? 'neg' : 'pos'}" title="${stText([k2, inst.st[k2], E.stPow(inst, k2), inst.sv[k2] && inst.sv[k2].c])}">${STATUS[k2].ic}<b>${inst.st[k2]}</b></i>`).join('')}</div>
     ${pop ? `<div class="pop" ${pop.heal ? 'style="color:#2fd08a"' : ''}>${pop.txt}</div>` : ''}
     ${out ? '' : muBadge(st, view, inst)}
   </div>`;
@@ -430,7 +430,9 @@ function slotHTML(view, pos, tg) {
 function muBadge(st, view, inst) {
   const sel = st.sel; if (!sel || sel.kind !== 'attack' || view !== 'op') return '';
   const a = st.g[myK()].field[sel.idx]; if (!a) return '';
-  const m = matchup(C(a), C(inst)); if (!m.total) return '';
+  const m = matchup(C(a), C(inst)), wet = E.weakMod(C(a), inst);
+  if (wet) { m.parts.push({ n: 'Molhado', v: wet }); m.total += wet; }
+  if (!m.total) return '';
   return `<div class="mu ${m.total > 0 ? 'up' : 'down'}" title="${m.parts.map(p => `${p.n} ${p.v > 0 ? '+' : ''}${p.v}`).join(' · ')}">${m.total > 0 ? '+' : ''}${m.total}</div>`;
 }
 // barra de PA (fica na placa do jogador)

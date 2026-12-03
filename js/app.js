@@ -873,7 +873,7 @@ function showRules() {
     <p>• O símbolo no rodapé da carta mostra o alcance (<b>espada</b> = corpo a corpo, <b>arco</b> = distância, <b>poção</b> = item) e, pela cor, a raridade: bronze, prata, ouro ou colorido.</p>
     <p>• <b>⚔ Corpo a corpo</b>: ataques de alvo único só acertam a linha de frente do oponente (se ela estiver vazia, a de trás vira a frente). <b>🏹 Distância</b>: acertam qualquer personagem. Ao escolher o alvo, quem está fora do alcance fica escurecido.</p>
     <p>• Área da habilidade (mapa ao lado do nome): <b>alvo único</b>, <b>fila</b> (o alvo e quem está na mesma fila, frente e trás), <b>linha de frente</b> inteira ou <b>todos</b>. Habilidades de <b>Ataque</b> miram o oponente; as de <b>Suporte</b> (cura e efeitos positivos) miram os seus personagens, com a mesma área.</p>
-    <p>• Efeitos: ${Object.values(STATUS).map(x => `${x.ic} <b>${x.n}</b> ${x.d}`).join('; ')}.</p>
+    <p>• Efeitos: ${Object.values(STATUS).map(x => `${x.ic} <b>${x.n}</b> ${x.d}`).join('; ')}. A força, os turnos e a chance de espalhar estão escritos em cada carta.</p>
     <p>• Personagem com 0 PV é nocauteado e sai da mesa.</p>
     <p>• <b>Perde quem ficar sem cartas na mesa.</b></p>
     </div><div class="mod-foot"><button class="btn-next" data-act="closeModal" style="min-width:160px">Entendi</button></div></div>`);

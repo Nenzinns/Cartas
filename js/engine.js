@@ -38,6 +38,17 @@ const E = (() => {
   const actsOf = x => Math.max(1, C(x).acts || 1);                          // Ações da carta por turno
   const actsLeft = x => actsOf(x) - x.used.length;
   const hasSt = (x, k) => !!(x.st[k] > 0);
+  // força do efeito k em x (0 = não tem) e a soma com sinal de um campo ('out', 'inc' ou 'pa') de todos os efeitos
+  const stPow = (x, k) => (hasSt(x, k) ? (x.sv && x.sv[k] && x.sv[k].n) || STATUS[k].pow || 0 : 0);
+  const modOf = (x, f) => Object.keys(x.st).reduce((v, k) => v + (STATUS[k][f] || 0) * stPow(x, k), 0);
+  // dano a mais por causa do elemento de quem ataca (Molhado: Eletricidade)
+  const weakMod = (aCard, d) => Object.keys(d.st).reduce((v, k) => v + (STATUS[k].weak === aCard.type ? stPow(d, k) : 0), 0);
+  // o efeito k não pega em x agora? (Molhado: Queimado)
+  const immune = (x, k) => Object.keys(x.st).some(j => hasSt(x, j) && STATUS[j].blocks === k);
+  // PA no início do turno: os personagens enlameados tiram do total
+  const paStart = s => Math.max(0, paFor(s) + occupied(s).reduce((v, i) => v + modOf(s.field[i], 'pa'), 0));
+  // espaços vizinhos: os lados na mesma linha e quem está à frente/atrás
+  const neighbors = i => [i % 3 > 0 ? i - 1 : -1, i % 3 < 2 ? i + 1 : -1, i < 3 ? i + 3 : i - 3].filter(j => j >= 0);
   const negOf = x => Object.keys(x.st).filter(k => STATUS[k].neg);
   const isChar = x => !!C(x) && C(x).kind === 'criatura';
   // quantos personagens o jogador pode ter em campo agora: 1 na preparação e no 1º turno dele, +1 a cada turno, até RULES.fieldMax
@@ -64,9 +75,7 @@ const E = (() => {
   }
   function calcDmg(g, who, a, atk, d) {
     if (!atk.dmg) return 0;
-    let v = atk.dmg + g[who].buff;
-    for (const k in a.st) if (a.st[k] > 0 && STATUS[k].out) v += STATUS[k].out;
-    for (const k in d.st) if (d.st[k] > 0 && STATUS[k].inc) v += STATUS[k].inc;
+    let v = atk.dmg + g[who].buff + modOf(a, 'out') + modOf(d, 'inc') + weakMod(C(a), d);
     v += matchup(C(a), C(d)).total;     // Elemento + Raça + Classe
     v -= C(d).react || 0;                // ✋ Reação: sempre reduz
     return Math.max(0, v);
@@ -113,7 +122,7 @@ const E = (() => {
   }
 
   /* ---------------- criação da partida ---------------- */
-  const mkInst = (g, id) => ({ uid: g.uid++, id, dmg: 0, st: {}, used: [], played: 0 });
+  const mkInst = (g, id) => ({ uid: g.uid++, id, dmg: 0, st: {}, sv: {}, used: [], played: 0 });
   function newSide(g, p) {
     return { name: p.name || '', type: p.type || '', deck: shuffle(g, (p.ids || []).filter(id => cardOf(id)).map(id => mkInst(g, id))),
       hand: [], field: Array(6).fill(null), discard: [], turns: 0, pa: 0, buff: 0 };
@@ -137,7 +146,26 @@ const E = (() => {
   /* ---------------- jogadas ---------------- */
   const fail = why => ({ ok: false, why, events: [] });
   const ok = events => ({ ok: true, events });
-  function addStatus(x, k, t) { x.st[k] = Math.max(x.st[k] || 0, t); }
+  // st = turnos que faltam; sv = força (n) e chance de espalhar (c). Repetir o efeito fica com o maior de cada um.
+  function addStatus(x, k, t, n, c) {
+    if (immune(x, k)) return false;
+    const S2 = STATUS[k], old = hasSt(x, k) ? { n: stPow(x, k), c: (x.sv[k] && x.sv[k].c) || 0 } : { n: 0, c: 0 };
+    x.st[k] = Math.max(x.st[k] || 0, t);
+    if (S2.pow) x.sv[k] = { n: Math.max(old.n, n || S2.pow), c: Math.max(old.c, c || 0) };
+    if (S2.blocks) delete x.st[S2.blocks];
+    return true;
+  }
+  // o fogo de quem já estava queimando tenta passar para 1 vizinho; quem pega queima pelos turnos que faltam ao outro
+  function spreadStatus(g, s) {
+    for (const k in STATUS) {
+      if (!STATUS[k].spread) continue;
+      occupied(s).filter(i => hasSt(s.field[i], k)).forEach(i => {
+        const x = s.field[i], v = x.sv[k]; if (!v || !v.c) return;
+        const near = neighbors(i).filter(j => s.field[j] && !hasSt(s.field[j], k) && !immune(s.field[j], k));
+        if (near.length && rand(g) * 100 < v.c) addStatus(s.field[near[Math.floor(rand(g) * near.length)]], k, x.st[k], v.n, v.c);
+      });
+    }
+  }
 
   // colocar personagem da mão num espaço vazio (na preparação ou no seu turno: +1 PA)
   function place(g, who, hi, slot) {
@@ -226,10 +254,10 @@ const E = (() => {
       const d = o.field[i]; if (!d) return;
       const dmg = land ? calcDmg(g, who, a, atk, d) : 0;
       d.dmg += dmg;
-      if (land && atk.fx.hit) addStatus(d, ...atk.fx.hit);
+      const stuck = !!(land && atk.fx.hit && addStatus(d, ...atk.fx.hit));
       fx[d.uid] = dmg ? 'shake' : '';
-      const mu = matchup(C(a), C(d)).total;
-      pops[d.uid] = { txt: dmg ? `-${dmg}${mu > 0 ? '!' : ''}` : (atk.fx.hit && land ? STATUS[atk.fx.hit[0]].ic : 'Errou') };
+      const mu = matchup(C(a), C(d)).total + weakMod(C(a), d);
+      pops[d.uid] = { txt: dmg ? `-${dmg}${mu > 0 ? '!' : ''}` : (stuck ? STATUS[atk.fx.hit[0]].ic : land && atk.fx.hit ? 'Imune' : 'Errou') };
     });
     if (atk.fx.self) addStatus(a, ...atk.fx.self);
     if (atk.fx.allies) s.field.forEach(x => { if (x) { addStatus(x, ...atk.fx.allies); pops[x.uid] = { txt: STATUS[atk.fx.allies[0]].ic, heal: true }; } });
@@ -251,25 +279,27 @@ const E = (() => {
     if (!occupied(s).length) { g.phase = 'over'; g.winner = killer; ev.push({ t: 'empty', side: w }, { t: 'over', winner: killer }); }
     return ev;
   }
-  // começo do turno: veneno/queimadura/regeneração, efeitos positivos acabam, PA novos e compra 1 carta
+  // começo do turno: o fogo se espalha, veneno/queimadura/regeneração, efeitos positivos acabam, PA novos e compra 1 carta
   function beginTurn(g, who) {
     const s = g[who];
     g.cur = who; g.turn++; s.turns++; s.buff = 0;
     s.field.forEach(x => { if (x) x.used = []; });
     const ev = [{ t: 'turn', who }], pops = {};
+    spreadStatus(g, s);
     s.field.forEach(x => {
       if (!x) return;
+      const hurt = [];
       for (const k in x.st) {
-        const S2 = STATUS[k];
-        if (S2.tick < 0) { x.dmg += -S2.tick; pops[x.uid] = { txt: `${S2.ic} ${S2.tick}` }; }
-        if (S2.tick > 0 && x.dmg > 0) { const v = Math.min(x.dmg, S2.tick); x.dmg -= v; pops[x.uid] = { txt: `+${v}`, heal: true }; }
+        const S2 = STATUS[k], n = stPow(x, k);
+        if (S2.tick < 0) { x.dmg += n; hurt.push(`${S2.ic} -${n}`); pops[x.uid] = { txt: hurt.join(' ') }; }
+        if (S2.tick > 0 && x.dmg > 0) { const v = Math.min(x.dmg, n); x.dmg -= v; if (!hurt.length) pops[x.uid] = { txt: `+${v}`, heal: true }; }
         if (!S2.neg && --x.st[k] <= 0) delete x.st[k];
       }
     });
     if (Object.keys(pops).length) ev.push({ t: 'ticks', pops });
     ev.push(...removeKOs(g, who, other(who)));
     if (g.phase === 'over') return ev;
-    s.pa = paFor(s);
+    s.pa = paStart(s);
     drawN(s, 1);
     return ev;
   }
@@ -313,7 +343,7 @@ const E = (() => {
 
   return {
     setCards, card: C, rand, shuffle, newSeed,
-    other, side, occupied, frontRow, hpLeft, paFor, actsOf, actsLeft, hasSt, negOf, isChar, atkOf, aimSide, fieldLimit, canPlaceMore,
+    other, side, occupied, frontRow, hpLeft, paFor, paStart, stPow, modOf, weakMod, immune, actsOf, actsLeft, hasSt, negOf, isChar, atkOf, aimSide, fieldLimit, canPlaceMore,
     clickTargets, hitsFor, calcDmg, previewDmg, whyNot, canAttack, canAnyAttack, canDoAnything, itemTargets, itemOk, canPlay,
     create, place, unplace, ready, start, useItem, attack, endTurn, timeout, concede, waitingFor,
   };
