@@ -21,8 +21,12 @@ function fld(label, html, { chk, w = '' } = {}) {
   return `<div class="ff-f ${w} ${chk && !L[chk] ? 'off' : ''}">${head}${html}</div>`;
 }
 const BORDERS = [['default', 'Padrão (preta)'], ['ink', 'Cor da tinta'], ['gold', 'Dourada'], ['silver', 'Prateada'], ['yellow', 'Amarela'],
-  ['extended', 'Estendida (arte cheia)'], ['ereader', 'e-Reader'], ['holo', 'Holográfica'], ['reverse', 'Holo reversa'], ['textured', 'Texturizada'],
+  ['none', 'Sem borda'], ['extended', 'Estendida'], ['ereader', 'e-Reader'], ['holo', 'Holográfica'], ['reverse', 'Holo reversa'], ['textured', 'Texturizada'],
   ['confetti', 'Confete'], ['cracked', 'Brilho quebrado'], ['prism', 'Prismática ♢'], ['radiant', 'Radiante'], ['gallery', 'Galeria']];
+const FOILS = [['', 'O da borda'], ['none', 'Sem brilho'], ['holo', 'Holográfico (na arte)'], ['reverse', 'Holo reverso (nome e texto)'], ['textured', 'Texturizado'],
+  ['confetti', 'Confete'], ['cracked', 'Quebrado'], ['prism', 'Prismático'], ['radiant', 'Radiante'], ['gallery', 'Galeria'], ['gold', 'Dourado']];
+const NAME_STYLES = [['', 'Só o contorno'], ['glass', 'Translúcida'], ['ink', 'Cor da tinta']];
+const TEXT_STYLES = [['', 'Translúcido escuro'], ['light', 'Translúcido claro'], ['parch', 'Pergaminho'], ['none', 'Sem fundo']];
 const RARITY_NAMES = { 1: '◆ Comum', 2: '◆◆ Incomum', 3: '◆◆◆ Rara', 4: '◆◆◆◆ Lendária' };
 const AREA_ORDER = ['single', 'line', 'front', 'all'];
 
@@ -196,6 +200,18 @@ function warnHTML() {
   return w.length ? `<ul class="ff-warn">${w.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : '<p class="ff-ok">✓ Tudo certo com esta carta.</p>';
 }
 
+/* ---------------- enquadrar a arte ---------------- */
+// medidas da imagem e da área da arte na prévia (espera a imagem carregar)
+function whenArt(fn) {
+  const img = $('#fpv .art-img'); if (!img) return;
+  const run = () => { const b = img.parentElement; if (img.isConnected && img.naturalWidth) fn({ w: img.naturalWidth, h: img.naturalHeight, W: b.clientWidth, H: b.clientHeight, zoom: (+ED.def.look.artZoom || 100) / 100 }); };
+  if (img.complete) run(); else img.addEventListener('load', run, { once: true });
+}
+function fitArt({ w, h, W, H }) {
+  const z = Math.ceil(Math.max(W / w, H / h) * 100);
+  Object.assign(ED.def.look, { artX: 0, artY: 0, artZoom: Math.max(5, Math.min(600, z)) }); edChanged(true);
+}
+
 /* ---------------- formulário ---------------- */
 function abilityHTML(a, i, n) {
   const A_ = k => `data-ab="${i}" data-k="${k}"`, lv = LEVELS[a.lvl] || LEVELS[1];
@@ -241,8 +257,11 @@ function editorFormHTML() {
       ${chips.map(([g, pos, list, cur]) => `<div class="tg"><small>${g}</small>${list.map(n => `<button type="button" class="${n === cur ? 'on' : ''}" data-act="edClass" data-pos="${pos}" data-t="${esc(n)}">${esc(n)}</button>`).join('')}</div>`).join('')}
       <p class="ff-hint">Na ordem do ciclo: cada um vence os 3 seguintes (±${AFFINITY[1]}, ±${AFFINITY[2]}, ±${AFFINITY[3]} de dano).</p></div></div>` : ''}
     <div class="ff-f"><span>Tintas (cor da carta)</span><div class="ink-row">${Object.entries(INK_PALETTES).map(([k, p]) => `<button type="button" class="ink ${L.activeInks.includes(k) ? 'on' : ''}" style="--ic:${p.primary};--ia:${p.accent}" data-act="edInk" data-k="${k}">${p.name}</button>`).join('')}</div></div>
-    <div class="ff-row" style="margin-top:8px">${fld('Borda / efeito', sel(Lk('borderStyle'), L.borderStyle, BORDERS), { w: 'w3' })}
-      ${isCr ? `<label class="ff-f ff-chk"><input type="checkbox" ${G('ex')} ${d.ex ? 'checked' : ''}><span>Carta ex</span></label>` : ''}</div>
+    <small class="ff-lbl">Formato</small>
+    <div class="ff-seg">${[['', 'Padrão', 'arte na parte de cima'], ['full', 'Full art', 'arte na carta inteira']].map(([k, n, h]) => `<button type="button" class="${(L.layout || '') === k ? 'on' : ''}" data-act="edLayout" data-k="${k}">${n}<small>${h}</small></button>`).join('')}</div>
+    ${L.layout === 'full' ? `<div class="ff-row">${fld('Faixa do nome', sel(Lk('nameStyle'), L.nameStyle || '', NAME_STYLES), { w: 'w2' })}${fld('Fundo do texto', sel(Lk('textStyle'), L.textStyle || '', TEXT_STYLES), { w: 'w2' })}</div>` : ''}
+    <div class="ff-row" style="margin-top:8px">${fld('Borda', sel(Lk('borderStyle'), L.borderStyle, BORDERS), { w: 'w2' })}${fld('Brilho', sel(Lk('foil'), L.foil || '', FOILS), { w: 'w2' })}</div>
+    <div class="ff-row">${isCr ? `<label class="ff-f ff-chk"><input type="checkbox" ${G('ex')} ${d.ex ? 'checked' : ''}><span>Carta ex</span></label>` : ''}</div>
   </div>
 
   ${isCr ? `<div class="ff-sec"><h4>Números</h4>
@@ -271,8 +290,8 @@ function editorFormHTML() {
   <div class="ff-sec"><h4>Arte</h4>
     <div class="ff-row ff-art"><label class="pill ff-up">${icon('frame')} ${L.artSrc ? 'Trocar imagem' : 'Escolher imagem'}<input type="file" accept="image/*" id="edart" hidden></label>
       <label class="ff-ck"><input type="checkbox" data-l="chkArt" ${L.chkArt ? 'checked' : ''}>Mostrar</label></div>
-    <div class="ff-row">${fld('Zoom %', numIn(Lk('artZoom'), L.artZoom, 10, 600, 5))}${fld('Posição X', numIn(Lk('artX'), L.artX, -2000, 2000, 5))}${fld('Posição Y', numIn(Lk('artY'), L.artY, -2000, 2000, 5))}</div>
-    <p class="ff-hint">Dica: arraste a arte na prévia para enquadrar e use a rodinha para dar zoom. <button type="button" class="lnk" data-act="edArtReset">↺ Centralizar</button></p>
+    <div class="ff-row">${fld('Zoom %', numIn(Lk('artZoom'), L.artZoom, 5, 600, 1))}${fld('Posição X', numIn(Lk('artX'), L.artX, -2000, 2000, 5))}${fld('Posição Y', numIn(Lk('artY'), L.artY, -2000, 2000, 5))}</div>
+    <p class="ff-hint">Dica: arraste a arte na prévia para enquadrar e use a rodinha para dar zoom. <button type="button" class="lnk" data-act="edArtFit">⤢ Preencher a área</button> · <button type="button" class="lnk" data-act="edArtReset">↺ Centralizar</button></p>
     ${fld('Texto de ambientação', `<textarea class="fi ff-ta it" rows="2" ${Lk('flavorText')}>${esc(L.flavorText)}</textarea>`, { chk: 'chkFlavor' })}
   </div>
 
@@ -514,7 +533,7 @@ Object.assign(SCREENS, {
     pv.addEventListener('wheel', e => {
       if (!ED.def.look.artSrc) return; e.preventDefault();
       edSnap('zoom', true);
-      ED.def.look.artZoom = Math.max(10, Math.min(600, Math.round((+ED.def.look.artZoom || 100) * (e.deltaY < 0 ? 1.06 : 1 / 1.06))));
+      ED.def.look.artZoom = Math.max(5, Math.min(600, Math.round((+ED.def.look.artZoom || 100) * (e.deltaY < 0 ? 1.06 : 1 / 1.06))));
       const i = $('[data-l="artZoom"]', el); if (i) i.value = ED.def.look.artZoom; edChanged(false);
     }, { passive: false });
   }},
@@ -624,6 +643,13 @@ Object.assign(ACT, {
     const i = +d.i, j = i + +d.d, L = ED.def.abil; if (j < 0 || j >= L.length) return;
     edSnap('abmv', false); [L[i], L[j]] = [L[j], L[i]]; edChanged(true);
   },
+  // full art não depende da borda; se a imagem não cobrir a carta inteira, o zoom é ajustado
+  edLayout: d => {
+    const L = ED.def.look; if ((L.layout || '') === d.k) return;
+    edSnap('layout', false); L.layout = d.k; edChanged(true);
+    if (d.k === 'full') whenArt(a => { if (a.w * a.zoom < a.W || a.h * a.zoom < a.H) fitArt(a); });
+  },
+  edArtFit: () => { if (!ED.def.look.artSrc) { toast('Escolha uma imagem primeiro'); return; } edSnap('art', false); whenArt(fitArt); },
   edArtReset: () => { edSnap('art', false); Object.assign(ED.def.look, { artX: 0, artY: 0, artZoom: 100 }); edChanged(true); },
   edZoom: () => modal(`<div class="zoom" data-act="closeModal">${cardHTML(previewCard())}</div>`, 'clear'),
   edPNG: exportPNG,

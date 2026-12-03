@@ -147,7 +147,7 @@
 /* ==========================================
    EFEITOS HOLOGRÁFICOS RESTAURADOS COMPLETOS
    ========================================== */
-/* As camadas de brilho só existem nas bordas com efeito: camadas de mistura de cores (mix-blend-mode),
+/* As camadas de brilho só existem nas cartas com efeito: camadas de mistura de cores (mix-blend-mode),
    mesmo invisíveis, faziam alguns celulares desenharem "chuvisco" nas cartas giradas da mão. */
 .lorcana-card .foil-art-overlay {
   position: absolute;
@@ -166,13 +166,13 @@
   display: none;
   mix-blend-mode: color-dodge;
 }
-.lorcana-card.border-holo .foil-art-overlay,
-.lorcana-card:is(.border-textured, .border-confetti, .border-cracked, .border-prism, .border-radiant, .border-gallery, .border-gold) .foil-card-overlay {
+.lorcana-card.foil-holo .foil-art-overlay,
+.lorcana-card:is(.foil-textured, .foil-confetti, .foil-cracked, .foil-prism, .foil-radiant, .foil-gallery, .foil-gold) .foil-card-overlay {
   display: block;
 }
 
 /* 1. Holo Tradicional */
-.lorcana-card.border-holo .foil-art-overlay {
+.lorcana-card.foil-holo .foil-art-overlay {
   opacity: 0.65;
   background:
     radial-gradient(circle at 20% 30%, rgba(255, 255, 255, 0.9) 0%, rgba(255, 255, 255, 0) 3%),
@@ -191,7 +191,7 @@
 }
 
 /* 2. Holo Reversa */
-.lorcana-card.border-reverse .parchment-box {
+.lorcana-card.foil-reverse .parchment-box {
   background:
     repeating-linear-gradient(125deg,
       rgba(255, 90, 150, 0.25) 0px,
@@ -203,7 +203,7 @@
   box-shadow: inset 0 0 18px rgba(255, 255, 255, 0.75);
 }
 
-.lorcana-card.border-reverse .name-bar {
+.lorcana-card.foil-reverse .name-bar {
   background:
     linear-gradient(115deg, rgba(255, 255, 255, 0.35) 0%, rgba(0, 255, 255, 0.2) 35%, rgba(255, 0, 200, 0.25) 70%, rgba(255, 255, 100, 0.35) 100%),
     var(--ink-gradient);
@@ -218,7 +218,7 @@
 }
 
 /* 3. Texturizada */
-.lorcana-card.border-textured .foil-card-overlay {
+.lorcana-card.foil-textured .foil-card-overlay {
   opacity: 0.55;
   mix-blend-mode: overlay;
   background:
@@ -231,7 +231,7 @@
 }
 
 /* 4. Confete / Estelar */
-.lorcana-card.border-confetti .foil-card-overlay {
+.lorcana-card.foil-confetti .foil-card-overlay {
   opacity: 0.7;
   mix-blend-mode: screen;
   background-image:
@@ -246,7 +246,7 @@
 }
 
 /* 5. Brilho Quebrado */
-.lorcana-card.border-cracked .foil-card-overlay {
+.lorcana-card.foil-cracked .foil-card-overlay {
   opacity: 0.65;
   mix-blend-mode: screen;
   background:
@@ -258,7 +258,7 @@
 }
 
 /* 6. Prismática */
-.lorcana-card.border-prism .foil-card-overlay {
+.lorcana-card.foil-prism .foil-card-overlay {
   opacity: 0.6;
   mix-blend-mode: screen;
   background:
@@ -268,7 +268,7 @@
 }
 
 /* 7. Radiante */
-.lorcana-card.border-radiant .foil-card-overlay {
+.lorcana-card.foil-radiant .foil-card-overlay {
   opacity: 0.68;
   mix-blend-mode: screen;
   background:
@@ -278,7 +278,7 @@
 }
 
 /* 8. Galeria / Alternativa */
-.lorcana-card.border-gallery .foil-card-overlay {
+.lorcana-card.foil-gallery .foil-card-overlay {
   opacity: 0.5;
   mix-blend-mode: screen;
   background-image:
@@ -290,7 +290,7 @@
 }
 
 /* Dourada */
-.lorcana-card.border-gold .foil-card-overlay {
+.lorcana-card.foil-gold .foil-card-overlay {
   opacity: 0.42;
   mix-blend-mode: screen;
   background:
@@ -625,3 +625,56 @@
   left: 0;
   right: 0;
 }
+
+/* ==========================================
+   FULL ART (look.layout = 'full'): a arte ocupa a carta inteira, com qualquer borda.
+   Sem backdrop-filter de propósito: com muitas cartas na tela ele pesa no celular.
+   ========================================== */
+.lorcana-card.is-full .art-layer { height: auto; bottom: 42px; }
+.lorcana-card.is-full.border-ereader .art-layer { left: 28px; bottom: 54px; }
+.lorcana-card.is-full.border-ereader .card-lower-section { left: 28px; bottom: 54px; }
+.lorcana-card.is-full .parchment-box { height: auto; min-height: 44px; }
+
+/* faixa do nome: só o contorno, cor da tinta (igual à padrão) ou translúcida */
+.lorcana-card.is-full.nm-outline .name-bar { background: none; border-top: none; }
+.lorcana-card.is-full.nm-outline .card-title-text {
+  -webkit-text-stroke: 5px var(--ink-secondary);
+  paint-order: stroke fill;
+}
+.lorcana-card.is-full.nm-outline .card-subtitle-text {
+  -webkit-text-stroke: 3px rgba(5, 5, 7, 0.8);
+  paint-order: stroke fill;
+}
+.lorcana-card.is-full.nm-glass .name-bar { background: linear-gradient(180deg, rgba(10, 12, 18, 0.35), rgba(10, 12, 18, 0.62)); }
+.lorcana-card.is-full.nm-glass .classification-bar { background: rgba(10, 12, 18, 0.72); border-bottom-color: transparent; }
+
+/* fundo do texto: escuro, claro, pergaminho (igual ao padrão) ou sem fundo */
+.lorcana-card.is-full.tx-dark .parchment-box { background: linear-gradient(180deg, rgba(16, 20, 29, 0.58), rgba(10, 12, 18, 0.8)); }
+.lorcana-card.is-full.tx-light .parchment-box { background: rgba(250, 246, 235, 0.76); }
+.lorcana-card.is-full.tx-none .parchment-box { background: none; }
+.lorcana-card.is-full.foil-reverse:not(.tx-none) .parchment-box {
+  background-image: repeating-linear-gradient(125deg,
+    rgba(255, 90, 150, 0.25) 0px,
+    rgba(255, 230, 100, 0.25) 25px,
+    rgba(90, 255, 190, 0.25) 50px,
+    rgba(90, 180, 255, 0.25) 75px,
+    rgba(210, 110, 255, 0.25) 100px);
+}
+.lorcana-card.is-full.foil-reverse.tx-dark .parchment-box { background-color: rgba(12, 15, 22, 0.7); }
+.lorcana-card.is-full.foil-reverse.tx-parch .parchment-box { background-color: #e7cf9b; }
+.lorcana-card.is-full.foil-reverse.tx-none .parchment-box { box-shadow: none; }
+.lorcana-card.is-full:is(.tx-dark, .tx-none) :is(.rules-content, .flavor-content) {
+  color: #ffffff;
+  text-shadow: 0 1px 3px #000, 0 0 2px #000;
+}
+.lorcana-card.is-full.tx-none :is(.rules-content, .flavor-content) {
+  -webkit-text-stroke: 3px rgba(5, 5, 7, 0.85);
+  paint-order: stroke fill;
+}
+.lorcana-card.is-full:is(.tx-dark, .tx-none) .ability-badge {
+  background: #f4f1ea;
+  color: #17171a;
+  text-shadow: none;
+  -webkit-text-stroke: 0;
+}
+.lorcana-card.is-full:is(.tx-dark, .tx-none) .flavor-divider { filter: brightness(2.2); }

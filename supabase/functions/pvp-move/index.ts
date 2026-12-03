@@ -1,6 +1,6 @@
 // @ts-nocheck
 // GERADO por supabase/build-function.js a partir de js/data.js, js/cards-core.js, js/engine.js e supabase/function-handler.js.
-// Não edite à mão: mude os arquivos do jogo e gere de novo. (tamanho das regras: 55384)
+// Não edite à mão: mude os arquivos do jogo e gere de novo. (tamanho das regras: 56057)
 import { createClient } from 'npm:@supabase/supabase-js@2.45.4';
 
 // ===== js/data.js =====
@@ -335,8 +335,13 @@ function defaultLook() {
 // desenhos do CardStudio e das versões anteriores -> campos atuais (o que o jogo não usa sai)
 const LOOK_OLD = ['inkCost', 'loreCount', 'diceStat1', 'diceStat1Val', 'diceStat2', 'diceStat2Val', 'statMove', 'locationPlusGrid', 'cardLayout',
   'inkable', 'chkCostType', 'chkCost', 'chkLore', 'chkDice1', 'chkDice2', 'chkMove', 'chkGrid', 'chkRules', 'chkClass', 'chkTitle', 'chkSet', 'chkRarity', 'chkBorder'];
+// escolhas opcionais do desenho: só são guardadas quando saem do padrão (assim as cartas já publicadas não aparecem como alteradas)
+//   layout: 'full' = full art · nameStyle e textStyle: faixa do nome e fundo do texto na full art · foil: brilho ('' = o da borda)
+const LOOK_OPT = { layout: ['full'], nameStyle: ['ink', 'glass'], textStyle: ['light', 'parch', 'none'],
+  foil: ['none', 'holo', 'reverse', 'textured', 'confetti', 'cracked', 'prism', 'radiant', 'gallery', 'gold'] };
 function normalizeLook(look) {
   const L = { ...defaultLook(), ...(look || {}) };
+  if (/enchanted/.test(L.cardLayout || '')) L.layout = 'full';   // "Arte cheia" do CardStudio
   if ('inkCost' in L) L.hp = String(L.inkCost);
   if ('loreCount' in L) L.acts = +L.loreCount || 1;
   if ('diceStat1Val' in L) L.act = String(L.diceStat1Val);
@@ -470,6 +475,7 @@ function normalizeDef(d) {
 function syncLook(d) {
   const L = d.look, cr = d.kind === 'criatura';
   L.char = cr;
+  Object.keys(LOOK_OPT).forEach(k => { if (!LOOK_OPT[k].includes(L[k])) delete L[k]; });
   // a classe Elementais virou Canalizadores: cartas do Editor feitas antes trocam o texto sozinhas
   L.cardClass = String(L.cardClass || '').replace(/^([^•]*•\s*)elementa(?:is|l)(?=\s*(?:•|$))/i, '$1Canalizadores');
   L.rulesText = cr ? d.abil.map(abilityLine).join('\n') : itemText(d.effect, d.effN);

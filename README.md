@@ -26,7 +26,9 @@ no Menu e o botão "＋ Editor" na Coleção. Cartas publicadas pelo Editor vão
 Tudo num só lugar, dentro do jogo (sem programas à parte). O formulário segue esta ordem:
 
 1. **Tipo de carta**: Personagem ou Item (carta utilizável). Numa carta nova dá para **começar de um modelo** (uma carta de teste).
-2. **Carta**: nome, subtítulo, Raça • Classe • Elemento (botões, na ordem do ciclo), tintas (cor), borda/efeito e carta ex.
+2. **Carta**: nome, subtítulo, Raça • Classe • Elemento (botões, na ordem do ciclo), tintas (cor),
+   formato **Padrão** ou **Full art** (a arte ocupa a carta inteira, com qualquer borda; escolha a faixa do nome e o fundo do texto), borda,
+   brilho (independente da borda) e carta ex.
 3. **Números** (personagem): ❤ Pontos de Vida (hexágono, em torno de 10), ✦ Ações por turno (estrelas), ✊ Ação e
    ✋ Reação (punhos) e alcance. "Usar sugestão" preenche ✊, ✋ e alcance pela classe (`CLASS_FISTS`, `CLASS_RANGE`).
 4. **Habilidades** (personagem): montadas em campos — nome, nível (Emerald 1, Amber 2, Ruby 3 = custo em PA), área
@@ -37,7 +39,7 @@ Tudo num só lugar, dentro do jogo (sem programas à parte). O formulário segue
 6. **Teste em batalha**: escolha uma carta e veja o dano de cada ataque contra ela (afinidade e ✋ já contados), o
    dano que ela causa em você e um medidor de **força** comparado com a média das cartas de teste da mesma raridade.
 7. **Avisos**: falta de nome, raça/classe/elemento, habilidade sem efeito, nomes repetidos, vida fora do normal…
-8. **Arte** (enviar imagem, zoom, posição; arraste na prévia e use a rodinha) e texto de ambientação.
+8. **Arte**: imagem, zoom, posição (arraste na prévia, use a rodinha ou "Preencher a área") e texto de ambientação.
 9. **Coleção**: raridade (define o símbolo do rodapé), pacote, coleção e artista. A numeração é automática.
 
 A prévia fica fixa no topo enquanto você rola. Desfazer (Ctrl+Z) e Refazer (Ctrl+Y), ampliar, baixar **PNG** e

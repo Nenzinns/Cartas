@@ -99,6 +99,9 @@ function scRules(raw) {
   }).join('');
 }
 
+// brilho que cada borda já traz (o campo `foil` do desenho troca esse brilho)
+const BORDER_FOIL = ['holo', 'reverse', 'textured', 'confetti', 'cracked', 'prism', 'radiant', 'gallery', 'gold'];
+
 /* desenha a carta. `d` = desenho (look); `ov` = valores que substituem os do desenho */
 function studioCardHTML(d, ov = {}) {
   const card = { ...d, ...ov };
@@ -110,11 +113,13 @@ function studioCardHTML(d, ov = {}) {
     sub = `linear-gradient(90deg, ${inks.map((k, i) => `${(INK_PALETTES[k] || {}).subbar || '#4a2650'} ${i / (inks.length - 1) * 100}%`).join(', ')})`;
   }
   const border = card.borderStyle || 'default', ch = card.char !== false; // personagem: Vida, Ações e punhos
+  const foil = card.foil || (BORDER_FOIL.includes(border) ? border : 'none');
+  const full = card.layout === 'full' ? `is-full nm-${card.nameStyle || 'outline'} tx-${card.textStyle || 'dark'}` : '';
   const s = v => String(v == null ? '' : v);
   const title = s(card.cardTitle).trim(), subt = card.chkSubtitle && s(card.cardSubtitle).trim();
   const rules = s(card.rulesText).trim(), flavor = card.chkFlavor && s(card.flavorText).trim();
   const acts = ch ? Math.max(0, +card.acts || 0) : 0;
-  return `<div class="lorcana-card border-${border}"
+  return `<div class="lorcana-card border-${border} foil-${foil} ${full}"
     style="--ink-primary:${p1.primary};--ink-secondary:${p1.secondary};--ink-subbar:${p1.subbar};--ink-accent:${p1.accent};--ink-gradient:${grad};--ink-subbar-gradient:${sub}">
     <div class="card-outer-frame"></div>
     <div class="ereader-dotcode-bars"><div class="ereader-strip-left"></div><div class="ereader-strip-bottom"></div></div>
