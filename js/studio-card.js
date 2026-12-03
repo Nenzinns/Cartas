@@ -52,26 +52,34 @@ function scHpSVG(hp) {
 }
 // estrela das Ações
 const scActionPipSVG = () => `<svg class="lore-icon-svg" viewBox="0 0 36 48"><path d="M 18,1 C 21,14 25,20 35,24 C 25,28 21,34 18,47 C 15,34 11,28 1,24 C 11,20 15,14 18,1 Z" fill="#090a0f" stroke="#ffffff" stroke-width="2.2"/><path d="M 18,11 C 19.5,18 22,21.5 27,24 C 22,26.5 19.5,30 18,37 C 16.5,30 14,26.5 9,24 C 14,21.5 16.5,18 18,11 Z" fill="#ffffff"/></svg>`;
-function scRaritySVG(code) {
-  const parts = String(code || 'triangle-bronze').split('-');
-  const level = parts[0] || 'triangle', tier = parts[1] || 'bronze';
-  const id = sid('rg');
-  const G = {
-    bronze: ['#f6c697', '#b46528', '#6b3410'], silver: ['#ffffff', '#cbd5e1', '#64748b'], gold: ['#fef9c3', '#f59e0b', '#92400e'],
-  };
-  const grad = tier === 'rainbow'
-    ? `<linearGradient id="${id}" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#ff5e7e"/><stop offset="33%" stop-color="#facc15"/><stop offset="66%" stop-color="#4ade80"/><stop offset="100%" stop-color="#38bdf8"/></linearGradient>`
-    : (g => `<linearGradient id="${id}" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="${g[0]}"/><stop offset="45%" stop-color="${g[1]}"/><stop offset="100%" stop-color="${g[2]}"/></linearGradient>`)(G[tier] || G.gold);
-  const sc = { bronze: '#fde6ce', silver: '#ffffff', gold: '#fef3c7', rainbow: '#ffffff' }[tier] || '#ffffff';
-  const f = `fill="url(#${id})" stroke="${sc}"`, d = `<defs>${grad}</defs>`;
-  switch (level) {
-    case 'triangle': return `<svg viewBox="0 0 30 30">${d}<polygon points="15,3 28,25 2,25" ${f} stroke-width="1.8" stroke-linejoin="round"/></svg>`;
-    case 'diamond': return `<svg viewBox="0 0 30 30">${d}<polygon points="15,2 27,15 15,28 3,15" ${f} stroke-width="1.8" stroke-linejoin="round"/></svg>`;
-    case 'pentagon': return `<svg viewBox="0 0 30 30">${d}<polygon points="15,2 28,12 23,27 7,27 2,12" ${f} stroke-width="1.8" stroke-linejoin="round"/></svg>`;
-    case 'hexagon': return `<svg viewBox="0 0 30 30">${d}<polygon points="15,2 27,9 27,21 15,28 3,21 3,9" ${f} stroke-width="2" stroke-linejoin="round"/><polygon points="15,8 21,12 21,18 15,22 9,18 9,12" fill="#090a0f"/></svg>`;
-    default: return '';
-  }
+/* símbolo do rodapé: a FORMA é o alcance (espada = corpo a corpo, arco = distância, poção = item)
+   e a COR é a raridade (bronze, prata, ouro, colorido), sempre com contorno escuro para aparecer em qualquer fundo */
+const RARITY_NAMES = { 1: 'Bronze', 2: 'Prata', 3: 'Ouro', 4: 'Colorido' };
+const RARITY_STOPS = { 1: ['#ffd2a6', '#c9783a', '#8a4a1c'], 2: ['#ffffff', '#cfd8e3', '#8794a6'], 3: ['#fff6b0', '#f7b51c', '#b87408'],
+  4: ['#ff5e7e', '#facc15', '#4ade80', '#38bdf8', '#c084fc'] };
+const REACH_NAMES = { melee: 'Corpo a corpo', ranged: 'Distância', item: 'Item' };
+const reachOf = c => (c.kind === 'criatura' ? (c.range === 'melee' ? 'melee' : 'ranged') : 'item');
+function scReachSVG(kind, rarity) {
+  const id = sid('rr'), st = RARITY_STOPS[rarity] || RARITY_STOPS[1], g = `url(#${id})`, dk = '#0b0d14';
+  const defs = `<defs><linearGradient id="${id}" gradientUnits="userSpaceOnUse" x1="3" y1="3" x2="27" y2="27">${st.map((c, i) => `<stop offset="${Math.round(i / (st.length - 1) * 100)}%" stop-color="${c}"/>`).join('')}</linearGradient></defs>`;
+  // cada forma é desenhada duas vezes: o contorno escuro embaixo e a cor por cima
+  const two = f => f(true) + f(false);
+  const solid = shapes => two(o => `<g ${o ? `fill="${dk}" stroke="${dk}" stroke-width="3.6" stroke-linejoin="round"` : `fill="${g}"`}>${shapes}</g>`);
+  let body;
+  if (kind === 'melee') body = `<g transform="rotate(45 15 15) translate(15 15) scale(1.1) translate(-15 -15)">${solid('<polygon points="15,-1 18.6,3.4 18.6,18 11.4,18 11.4,3.4"/><rect x="7" y="18" width="16" height="3.8" rx="1.4"/><rect x="13" y="21.5" width="4" height="5"/><circle cx="15" cy="28" r="2.5"/>')}<line x1="15" y1="3.5" x2="15" y2="16.5" stroke="${dk}" stroke-opacity=".4" stroke-width="1.3"/></g>`;
+  else if (kind === 'ranged') body = two(o => `<g fill="none" stroke="${o ? dk : g}" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M6,4.5 C18,3 27,12 25.5,24" stroke-width="${o ? 7 : 3.6}"/><path d="M6,4.5 L25.5,24" stroke-width="${o ? 4.6 : 1.4}"/><path d="M4.5,25.5 L22,8" stroke-width="${o ? 6 : 2.6}"/>
+      <polygon points="27.5,2.5 25.8,11 19,4.2" fill="${o ? dk : g}" stroke-width="${o ? 3.6 : .4}"/></g>`);
+  else body = solid('<rect x="9.8" y="2" width="10.4" height="3.8" rx="1.4"/><path d="M12,6.5 H18 V11 L24.6,20.6 A4.6,4.6 0 0 1 20.8,27.8 H9.2 A4.6,4.6 0 0 1 5.4,20.6 L12,11 Z"/>')
+    + `<path d="M9.4,19.5 H20.6" stroke="${dk}" stroke-opacity=".5" stroke-width="1.6" stroke-linecap="round"/><circle cx="13" cy="23.4" r="1.3" fill="${dk}" fill-opacity=".45"/><circle cx="17.4" cy="22.6" r=".9" fill="${dk}" fill-opacity=".45"/>`;
+  return `<svg viewBox="0 0 30 30" role="img" aria-label="${REACH_NAMES[kind] || ''} · ${RARITY_NAMES[rarity] || ''}">${defs}${body}</svg>`;
 }
+// o símbolo de uma carta, para usar em textos e listas
+const reachHTML = c => `<span class="rar" title="${REACH_NAMES[reachOf(c)]} · ${RARITY_NAMES[c.rarity]}">${scReachSVG(reachOf(c), c.rarity)}</span>`;
+// raridade sem uma carta específica: os três símbolos na cor dela
+const rarityTrio = r => `<span class="rar trio" title="${RARITY_NAMES[r]}">${['melee', 'ranged', 'item'].map(k => scReachSVG(k, r)).join('')}</span>`;
+// desenho da carta do jogo, com o que não fica no desenho (alcance e raridade)
+const cardStudioHTML = c => studioCardHTML(c.studio, { ...(c.studioOv || {}), reach: reachOf(c), rarity: c.rarity });
 const TARGET_PATTERNS = { alvo: [1], fileira: [0, 1, 2], coluna: [1, 4], todos: [0, 1, 2, 3, 4, 5] };
 function scTargetGridSVG(hits, fillColor = 'currentColor') {
   let cells = '';
@@ -151,7 +159,7 @@ function studioCardHTML(d, ov = {}) {
         ${card.chkArtist && card.artistName ? `<div class="artist-row"><svg width="14" height="10" viewBox="0 0 20 14"><polygon points="0,7 13,1 20,7 13,13" fill="#ffffff"/><circle cx="12" cy="7" r="2" fill="#060608"/></svg><span>${esc(card.artistName)}</span></div>` : ''}
         ${card.setInfo ? `<div class="set-number-row">${esc(card.setInfo)}</div>` : ''}
       </div>
-      <div class="footer-center-rarity">${scRaritySVG(card.rarityType)}</div>
+      <div class="footer-center-rarity">${scReachSVG(card.reach, card.rarity)}</div>
       <div class="footer-right-col">NënzinNS | Jabuticaba®</div>
     </div>
   </div>`;

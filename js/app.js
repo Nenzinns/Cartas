@@ -172,19 +172,13 @@ const areaHTML = (a, lvl) => !AREAS[a] || a === 'none' ? `<span class="ar none" 
 const raceName = c => RACES[c.race] || '', clsName = c => CLASSES[c.cls] || '';
 const lineage = c => [raceName(c), clsName(c), c.type && TYPES[c.type] ? TYPES[c.type].n : ''].filter(Boolean).map(esc).join(' • ');
 const rangeHTML = r => `<span class="rg">${r === 'ranged' ? '🏹 Distância' : '⚔ Corpo a corpo'}</span>`;
-function rarityHTML(r) {
-  if (!r) return '';
-  if (r <= 4) return `<span class="rar d">${'◆'.repeat(r)}</span>`;
-  if (r <= 6) return `<span class="rar s">${'★'.repeat(r - 4)}</span>`;
-  return '<span class="rar c">♛</span>';
-}
 const artHTML = c => c.art ? `<div class="cart" style="background-image:url('${artURL(c.art)}');background-position:50% ${c.artY == null ? 50 : c.artY}%"></div>` : '<div class="cart"></div>';
 function cardHTML(c, extra = '') {
   if (!c) return '';
   const cls = `card ${c.ex ? 'ex' : ''} ${extra}`;
   const style = `--tc:${c.type ? TYPES[c.type].c : '#c8ccd3'}`;
   if (c.img) return `<div class="${cls}" style="${style}"><img class="cimg" src="${c.img}" alt="${esc(c.name)}" draggable="false"></div>`;
-  if (c.studio) return `<div class="${cls} sc">${studioCardHTML(c.studio, c.studioOv || {})}</div>`; // layout do CardStudio
+  if (c.studio) return `<div class="${cls} sc">${cardStudioHTML(c)}</div>`; // layout do CardStudio
   let body;
   if (c.kind === 'criatura') {
     body = `<div class="ch"><span class="cst">PERSONAGEM</span><b class="cn">${esc(c.name)}${c.ex ? ' <em>ex</em>' : ''}</b><span class="chp"><small>PV</small>${c.hp}</span>${typeIcon(c.type)}</div>
@@ -197,7 +191,7 @@ function cardHTML(c, extra = '') {
       ${artHTML(c)}<div class="ctext">${esc(c.text)}</div>
 `;
   }
-  return `<div class="${cls}" style="${style}"><div class="cface">${body}<div class="crar">${rarityHTML(c.rarity)}</div></div></div>`;
+  return `<div class="${cls}" style="${style}"><div class="cface">${body}<div class="crar">${reachHTML(c)}</div></div></div>`;
 }
 /* contorno do pacote: lacres serrilhados em cima/embaixo e corpo "estufado" nas laterais */
 const PACK_CLIP = (() => {
@@ -416,7 +410,7 @@ function revCardHTML(j) {
   const id = REV.ids[j], c = CARD[id];
   return `<div class="rv-card ${c.rarity >= 3 ? 'shiny' : ''}" data-j="${j}">
       ${REV.news[j] ? '<span class="nova">NOVA</span>' : ''}${cardHTML(c, c.rarity >= 3 ? 'foil' : '')}
-      <div class="rv-rar">${rarityHTML(c.rarity)}</div></div>`;
+      <div class="rv-rar">${reachHTML(c)}</div></div>`;
 }
 function revLayout() {
   const live = $$('.rv-card:not(.gone)', REV.el);
@@ -875,7 +869,8 @@ function showRules() {
       ${AXES.map(x => `<b>${x.n}:</b> ${x.list.map(x.name).join(' → ')} → ${x.name(x.list[0])}`).join('<br>')}<br>
       Contra quem está 1 posição depois: <b>+${AFFINITY[1]}</b> de dano; 2 posições: <b>+${AFFINITY[2]}</b>; 3 posições: <b>+${AFFINITY[3]}</b>. Ao contrário vira penalidade (ex.: Suporte atacando Conjuradores: −2). Os três somam.</p>
     <p>• <b>✊ Ação</b> (punho esquerdo): todo personagem pode atacar causando ✊ de dano a um alvo. Custa <b>0 PA</b>, gasta 1 das Ações da carta e pode repetir. Habilidades com <b>“✊ +n de dano”</b> causam ✊ + n.<br>• <b>✋ Reação</b> (punho direito): o personagem sempre recebe ✋ de dano a menos.</p>
-    <p>• <b>⚔ Corpo a corpo</b>: ataques de alvo único só acertam a linha de frente do oponente (se ela estiver vazia, a de trás vira a frente). <b>🏹 Distância</b>: acertam qualquer personagem.</p>
+    <p>• O símbolo no rodapé da carta mostra o alcance (<b>espada</b> = corpo a corpo, <b>arco</b> = distância, <b>poção</b> = item) e, pela cor, a raridade: bronze, prata, ouro ou colorido.</p>
+    <p>• <b>⚔ Corpo a corpo</b>: ataques de alvo único só acertam a linha de frente do oponente (se ela estiver vazia, a de trás vira a frente). <b>🏹 Distância</b>: acertam qualquer personagem. Ao escolher o alvo, quem está fora do alcance fica escurecido.</p>
     <p>• Área da habilidade (mapa ao lado do nome): <b>alvo único</b>, <b>fila</b> (o alvo e quem está na mesma fila, frente e trás), <b>linha de frente</b> inteira ou <b>todos</b>. Habilidades de <b>Ataque</b> miram o oponente; as de <b>Suporte</b> (cura e efeitos positivos) miram os seus personagens, com a mesma área.</p>
     <p>• Efeitos: ${Object.values(STATUS).map(x => `${x.ic} <b>${x.n}</b> ${x.d}`).join('; ')}.</p>
     <p>• Personagem com 0 PV é nocauteado e sai da mesa.</p>
@@ -912,7 +907,7 @@ const ACT = {
   rates: d => {
     const pk = shopPacks()[d.i] || PACKS[0];
     modal(`<div class="mod"><h3>Taxa de Aparição</h3><p style="text-align:center;color:#7d889a">${esc(pk.name)}</p>
-      <table class="rates"><tr><td><b>Cartas 1–3</b></td><td>◆ 100%</td></tr><tr><td><b>Carta 4</b></td><td>◆ 70% · ◆◆ 22% · ◆◆◆ 8%</td></tr><tr><td><b>Carta 5</b></td><td>◆◆ 55% · ◆◆◆ 31% · ◆◆◆◆ 14%</td></tr></table>
+      <table class="rates"><tr><td></td>${[1, 2, 3, 4].map(r => `<th>${rarityTrio(r)}${RARITY_NAMES[r]}</th>`).join('')}</tr>${[['Cartas 1–3', [100, 0, 0, 0]], ['Carta 4', [70, 22, 8, 0]], ['Carta 5', [0, 55, 31, 14]]].map(([n, v]) => `<tr><td><b>${n}</b></td>${v.map(x => `<td>${x ? x + '%' : '–'}</td>`).join('')}</tr>`).join('')}</table>
       <div class="mod-foot"><button class="btn-next" data-act="closeModal" style="min-width:140px">OK</button></div></div>`);
   },
   claim: async d => {

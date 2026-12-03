@@ -230,7 +230,7 @@ function devPickRows() {
     .sort((a, b) => (a.kind === b.kind ? 0 : a.kind === 'criatura' ? -1 : 1) || b.rarity - a.rarity || a.name.localeCompare(b.name));
   $('#dpcount').textContent = deck ? `${sel.length}/${DECK_MAX} cartas` : max ? `${sel.length}/${max} · na ordem em que você tocar${P.f === 'art' ? '; a 1ª fica na frente' : ''}` : `${sel.length} escolhida(s)`;
   $('#dpl').innerHTML = cards.map(c => {
-    const n = cnt(c.id), meta = `<span class="dev-rar">${'◆'.repeat(c.rarity)}</span><b>${esc(c.name)}</b><small>${c.kind === 'criatura' ? typeIcon(c.type) : 'Item'}</small>`;
+    const n = cnt(c.id), meta = `<span class="dev-rar">${reachHTML(c)}</span><b>${esc(c.name)}</b><small>${c.kind === 'criatura' ? typeIcon(c.type) : 'Item'}</small>`;
     return deck
       ? `<div class="dev-pr ${n ? 'on' : ''}">${meta}<button class="round sm" data-act="devPickN" data-id="${c.id}" data-n="-1" ${n ? '' : 'disabled'}>−</button><i>${n}</i><button class="round sm" data-act="devPickN" data-id="${c.id}" data-n="1">＋</button></div>`
       : `<div class="dev-pr ${n ? 'on' : ''}" data-act="devPickT" data-id="${c.id}">${meta}<span class="dev-ck">${n ? (max ? sel.indexOf(c.id) + 1 : '✓') : ''}</span></div>`;

@@ -66,8 +66,8 @@ button:disabled{cursor:default}
 .cnote{font-size:3.4cqw;background:#3a2c14;color:#ffcf7a;border-radius:2cqw;padding:1.5cqw 2cqw}
 .ctr{font-size:3.8cqw;font-style:italic;font-weight:900;color:#8d96a6}
 .card .cimg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;border-radius:inherit}
-.rar{letter-spacing:1px}
-.rar.d{color:#cfd6e0}
+.rar{display:inline-flex;align-items:center;gap:1px;vertical-align:-.28em}
+.rar svg{width:1.35em;height:1.35em;display:block;flex:none}
 
 .cback{aspect-ratio:63/88;border-radius:8%/5.7%;border:2px solid #e3e8ef;box-shadow:0 2px 6px rgba(20,30,60,.3);
   background:radial-gradient(circle at 50% 50%,#ffd76a 0 9%,#1b2c66 9.5% 14%,#ffd76a 14.5% 17%,transparent 17.5%),
@@ -394,6 +394,9 @@ button:disabled{cursor:default}
 .news{padding:0}
 .news h3{padding:20px;margin:0;border-bottom:1px solid var(--line)}
 .news .body{padding:6px 20px 10px}
+.rates th{padding:6px 2px;font-size:11.5px;font-weight:800;color:#7d889a;border-bottom:1px solid var(--line)}
+.rates th .rar{display:flex;justify-content:center;font-size:13px;margin-bottom:3px}
+.rates td:not(:first-child){text-align:center}
 .rates td{padding:6px 8px;border-bottom:1px solid var(--line)}
 .rates{width:100%;border-collapse:collapse;font-size:14px}
 .inp{width:100%;padding:12px 14px;border-radius:14px;border:2px solid #dfe5ee;font:inherit;outline:none}
@@ -638,6 +641,15 @@ button:disabled{cursor:default}
 .sl .sts i.neg{background:#ffe1e6}
 .sl .sts i.pos{background:#dcf8ec}
 .sl .sts b{font-size:9px;color:#3a4558}
+/* alcance: símbolo maior no topo esquerdo do personagem (a Vida fica no direito) e ao lado dos punhos no menu de ataque */
+.sl .sl-rg{position:absolute;bottom:calc(100% + 1px);left:-2px;font-size:17px;line-height:1;pointer-events:none}
+.sl .sl-rg .rar{vertical-align:top}
+.atk-fists .atk-rg{padding:4px 14px 4px 10px}
+.atk-rg .rar{font-size:24px}
+.atk-rg small{font-size:10.5px;font-weight:800;line-height:1.1;text-align:left}
+/* fora do alcance da habilidade escolhida (camada escura em vez de filter: mais leve no celular) */
+.sl.out .card::after{content:'';position:absolute;inset:0;border-radius:inherit;background:rgba(8,11,20,.72);z-index:6;pointer-events:none}
+.sl.out .hp,.sl.out .sl-rg,.sl.out .sts{opacity:.4}
 .sl.done .card{filter:saturate(.35) brightness(.85)}
 .sl.done::after{content:'✓';position:absolute;right:-4px;bottom:-4px;width:18px;height:18px;border-radius:50%;background:#7d889a;color:#fff;font-size:11px;font-weight:900;display:grid;place-items:center;box-shadow:0 0 0 2px #fff}
 .pa-meter{position:absolute;z-index:6;display:flex;align-items:center;gap:5px;background:rgba(255,255,255,.92);border-radius:999px;padding:4px 10px 4px 6px;box-shadow:var(--shadow-s);font-weight:900;color:#3a4558}
@@ -930,7 +942,7 @@ select.fi{padding:8px 6px}
 .dev-pr small{font-size:11px;color:#9aa5b5;display:flex;align-items:center}
 .dev-pr small .ti,.dev-pr small svg{width:18px;height:18px}
 .dev-pr i{font-style:normal;font-weight:900;min-width:16px;text-align:center}
-.dev-rar{font-size:9px;color:#7d889a;width:34px;flex:none}
+.dev-rar{font-size:15px;width:26px;flex:none}
 .dev-ck{width:22px;height:22px;border-radius:50%;background:#4fd0c1;color:#fff;font-weight:900;display:grid;place-items:center;font-size:13px}
 .dev-pr:not(.on) .dev-ck{background:#e5eaf1}
 /* fila "Contra" */

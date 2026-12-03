@@ -27,7 +27,6 @@ const FOILS = [['', 'O da borda'], ['none', 'Sem brilho'], ['holo', 'Holográfic
   ['confetti', 'Confete'], ['cracked', 'Quebrado'], ['prism', 'Prismático'], ['radiant', 'Radiante'], ['gallery', 'Galeria'], ['gold', 'Dourado']];
 const NAME_STYLES = [['', 'Só o contorno'], ['glass', 'Translúcida'], ['ink', 'Cor da tinta']];
 const TEXT_STYLES = [['', 'Translúcido escuro'], ['light', 'Translúcido claro'], ['parch', 'Pergaminho'], ['none', 'Sem fundo']];
-const RARITY_NAMES = { 1: '◆ Comum', 2: '◆◆ Incomum', 3: '◆◆◆ Rara', 4: '◆◆◆◆ Lendária' };
 const AREA_ORDER = ['single', 'line', 'front', 'all'];
 
 /* ---------------- guardar / registrar ---------------- */
@@ -96,7 +95,7 @@ async function exportPNG() {
   toast('Gerando imagem…');
   const box = document.createElement('div');
   box.style.cssText = 'position:fixed;left:-10000px;top:0;pointer-events:none';
-  box.innerHTML = studioCardHTML(previewCard().studio);
+  box.innerHTML = cardStudioHTML(previewCard());
   document.body.appendChild(box);
   try {
     await (document.fonts ? document.fonts.ready : Promise.resolve());
@@ -156,7 +155,7 @@ function powerHTML(c) {
   const avg = ref.length ? ref.reduce((s, x) => s + cardPower(x), 0) / ref.length : cardPower(c);
   const p = cardPower(c), r = p / avg;
   const [lbl, cls] = r < .85 ? ['Mais fraca que a média', 'low'] : r > 1.15 ? ['Mais forte que a média', 'high'] : ['Na média', 'ok'];
-  return `<div class="ff-pow ${cls}"><div class="ff-pow-h"><b>Força ${p}</b><span>${lbl} das cartas ${RARITY_NAMES[c.rarity].split(' ')[0]} (média ${Math.round(avg)})</span></div>
+  return `<div class="ff-pow ${cls}"><div class="ff-pow-h"><b>Força ${p}</b><span>${lbl} das cartas de raridade ${RARITY_NAMES[c.rarity]} (média ${Math.round(avg)})</span></div>
     <div class="ff-pow-bar"><i style="width:${Math.min(100, r * 50)}%"></i><em></em></div></div>`;
 }
 function warningsOf(d, c) {
@@ -296,11 +295,11 @@ function editorFormHTML() {
   </div>
 
   <div class="ff-sec"><h4>Coleção</h4>
-    <div class="ff-row">${fld('Raridade', `<div class="ff-rar">${sel(G('rarity'), d.rarity, Object.entries(RARITY_NAMES))}<span>${scRaritySVG(RARITY_LOOK[d.rarity])}</span></div>`, { w: 'w2' })}
+    <div class="ff-row">${fld('Raridade', `<div class="ff-rar">${sel(G('rarity'), d.rarity, Object.entries(RARITY_NAMES))}<span>${scReachSVG(isCr ? d.range : 'item', d.rarity)}</span></div>`, { w: 'w2' })}
       ${fld('Aparece no pacote', sel(G('pack'), d.pack, [['todos', 'Todos os pacotes'], ...PACKS.map(p => [p.id, p.name])]), { w: 'w2' })}</div>
     <div class="ff-row">${fld('Coleção', `${txtIn(`${G('collection')} list="edcols"`, d.collection || '', 'Coleção Principal')}<datalist id="edcols">${cols.map(c => `<option value="${esc(c)}">`).join('')}</datalist>`, { w: 'w2' })}
       ${fld('Artista', txtIn(Lk('artistName'), L.artistName), { chk: 'chkArtist', w: 'w2' })}</div>
-    <p class="ff-hint">Numeração automática: <b>${esc(setInfoOf(d))}</b> (posição na coleção). O símbolo no rodapé segue a raridade.</p>
+    <p class="ff-hint">Numeração automática: <b>${esc(setInfoOf(d))}</b> (posição na coleção). O símbolo no rodapé mostra o alcance (espada, arco ou poção para itens) na cor da raridade.</p>
   </div>`;
 }
 function refreshPreview() {
@@ -494,7 +493,7 @@ Object.assign(SCREENS, {
       return false;
     };
     // campos que mudam o próprio formulário (ex.: o efeito do item mostra ou esconde a quantidade)
-    const FULL = ['effect', 'rarity', 'collection', 'pack'];
+    const FULL = ['effect', 'rarity', 'range', 'collection', 'pack'];
     form.addEventListener('input', e => {
       const t = e.target; if (t.type === 'file' || t.tagName === 'SELECT' || t.type === 'checkbox') return;
       if (apply(t, true)) edChanged(false);

@@ -307,7 +307,7 @@ const normTxt = t => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g
 function marketRow(m, mine) {
   return `<div class="li mk-row" ${mine ? '' : `data-act="mkOpen" data-id="${m.id}"`}>
     <div class="mk-card" data-act="zoom" data-id="${m.card}">${miniCard(m.card)}</div>
-    <div class="grow"><b>${esc(cardName(m.card))}</b><small>${'◆'.repeat(m.rarity || 1)}${mine ? '' : ` · ${esc(m.seller.name)}`}</small>
+    <div class="grow"><b>${esc(cardName(m.card))}</b><small>${CARD[m.card] ? reachHTML(CARD[m.card]) : RARITY_NAMES[m.rarity || 1]}${mine ? '' : ` · ${esc(m.seller.name)}`}</small>
       <div class="mk-deal">${m.price ? `<span class="mk-gold">${icon('coin', 'gold')} ${m.price}</span>` : ''}${m.price && m.want ? '<i>ou</i>' : ''}${m.want ? `<span class="mk-swap">${icon('trade')} ${esc(cardName(m.want))}</span>` : ''}</div></div>
     ${mine ? `<button class="pill" data-act="mkCancel" data-id="${m.id}">Retirar</button>` : icon('chev')}</div>`;
 }
@@ -351,7 +351,7 @@ function marketBuilderRender() {
       <div class="soc-grid">${B.mine.map(x => `<div class="soc-pick ${B.card === x.id ? 'on' : ''}" data-act="mkPick" data-id="${x.id}">${miniCard(x.id)}<span>${x.n}×</span></div>`).join('') || '<p class="empty-msg">Você não tem cartas repetidas.</p>'}</div>
       ${B.card ? `<h4 class="dev-h">2. Vender por moedas (opcional)</h4>
         <input class="inp" id="mkprice" type="number" inputmode="numeric" min="1" max="9999" placeholder="Preço em moedas" value="${esc(B.price)}">
-        <h4 class="dev-h">3. Aceitar troca por (opcional, ${'◆'.repeat(rar)})</h4>
+        <h4 class="dev-h">3. Aceitar troca por (opcional, ${rarityTrio(rar)} ${RARITY_NAMES[rar]})</h4>
         ${B.want ? `<div class="li mk-row"><div class="mk-card">${miniCard(B.want)}</div><div class="grow"><b>${esc(cardName(B.want))}</b></div><button class="pill" data-act="mkWant" data-id="">Tirar</button></div>` : `
         <div class="col-search-w">${icon('search')}<input class="col-search" id="mkwq" placeholder="Buscar carta…" autocomplete="off" value="${esc(B.q)}"></div>
         <div class="soc-grid" style="margin-top:8px">${wants.map(c => `<div class="soc-pick" data-act="mkWant" data-id="${c.id}">${miniCard(c.id)}</div>`).join('') || '<p class="empty-msg">Nenhuma carta.</p>'}</div>`}` : ''}
@@ -388,7 +388,7 @@ function tradeBuilderRender() {
     <div class="dev-pl">
       <h4 class="dev-h">1. Você dá (suas repetidas)</h4>
       <div class="soc-grid">${grid(P.d.mine, 'give', P.give) || '<p class="empty-msg">Você não tem cartas repetidas.</p>'}</div>
-      <h4 class="dev-h">2. Você recebe ${rar ? `(${'◆'.repeat(rar)})` : ''}</h4>
+      <h4 class="dev-h">2. Você recebe ${rar ? `(${rarityTrio(rar)} ${RARITY_NAMES[rar]})` : ''}</h4>
       ${P.give ? `<div class="soc-grid">${grid(theirs, 'want', P.want) || `<p class="empty-msg">${esc(P.who.name)} não tem repetidas dessa raridade.</p>`}</div>` : '<p class="dev-note">Escolha primeiro a carta que você dá.</p>'}
     </div>
     <div class="mod-foot"><button class="btn-main" data-act="socTrSend" ${P.give && P.want ? '' : 'disabled'}>Enviar oferta</button></div></div>`);

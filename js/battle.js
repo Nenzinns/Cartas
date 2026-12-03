@@ -296,7 +296,8 @@ function onBattle(el) {
     closeModal(); if (!myMain()) return;
     const idx = +el.dataset.idx, ai = +el.dataset.ai, atk = E.atkOf(g[myK()].field[idx], ai);
     const ct = E.clickTargets(g, myK(), idx, ai);
-    if (ct && ct.length > 1) return setSel({ kind: 'attack', idx, ai }, atk.support ? (atk.area === 'line' ? 'Escolha a fila (toque num aliado)' : 'Escolha o aliado')
+    // com um alvo só, ataca direto; se há inimigos fora do alcance, o jogador confirma e vê por quê
+    if (ct && (ct.length > 1 || outOfReach({ kind: 'attack', idx, ai }).length)) return setSel({ kind: 'attack', idx, ai }, atk.support ? (atk.area === 'line' ? 'Escolha a fila (toque num aliado)' : 'Escolha o aliado')
       : atk.area === 'line' ? 'Escolha a fila (toque num alvo)' : 'Escolha o alvo');
     doMove('attack', [idx, ai, ct ? ct[0] : null]); return;
   }
@@ -335,11 +336,22 @@ function selTargets() {
     return atk.support ? { me: t, op: [] } : { me: [], op: t }; }
   return { me: [], op: [] };
 }
+// personagens do oponente que a habilidade escolhida não consegue atingir de jeito nenhum
+function outOfReach(sel) {
+  if (!sel || sel.kind !== 'attack') return [];
+  const g = G(), a = g[myK()].field[sel.idx], atk = a && E.atkOf(a, sel.ai), op = g[opK()];
+  if (!atk || atk.support) return [];
+  const hit = new Set((E.clickTargets(g, myK(), sel.idx, sel.ai) || [null]).flatMap(t => E.hitsFor(atk, op, t)));
+  return E.occupied(op).filter(i => !hit.has(i));
+}
 function onSlot(view, pos) {
   const st = B.st, g = st.g, s = g[eng(view)], inst = s.field[pos];
   if (st.sel) {
     const sel = st.sel, okT = selTargets()[view].includes(pos);
-    if (!okT) return;
+    if (!okT) {
+      if (sel.kind === 'attack' && view === 'op' && inst) toast(outOfReach(sel).includes(pos) ? 'Fora de alcance: corpo a corpo só acerta a linha de frente' : 'Toque em quem está na frente desta fila');
+      return;
+    }
     clearSel();
     if (sel.kind === 'place') { doMove('place', [sel.hi, pos], { chain: false }); return; }
     if (sel.kind === 'item') { doMove('useItem', [sel.hi, pos], { chain: false }); return; }
@@ -367,7 +379,8 @@ function attackMenu(idx) {
   const bonus = me.buff + (E.hasSt(a, 'furia') ? STATUS.furia.out : 0) + (E.hasSt(a, 'fraco') ? STATUS.fraco.out : 0);
   // a ✊ Ação não vira uma linha de habilidade: é um botão de punho, como a Vida e as Ações
   const all = atksOf(c), bi = all.findIndex(x => x.basic), bwhy = bi >= 0 ? E.whyNot(g, myK(), idx, bi) : '';
-  const basic = bi < 0 ? '' : `<div class="atk-fists"><button class="atk-fist" data-b="atk" data-idx="${idx}" data-ai="${bi}" ${bwhy ? 'disabled' : ''} title="✊ Ação: 0 PA, gasta 1 das Ações da carta${bwhy ? ' · ' + bwhy : ''}">✊ <b>${Math.max(0, c.act + bonus)}</b></button><span class="atk-def" title="✋ Reação: recebe menos dano">✋ <b>${c.react}</b></span></div>`;
+  const reach = `<span class="atk-def atk-rg">${reachHTML(c)}<small>${c.range === 'melee' ? 'Mira a linha<br>de frente' : 'Mira qualquer<br>inimigo'}</small></span>`;
+  const basic = bi < 0 ? `<div class="atk-fists">${reach}</div>` : `<div class="atk-fists">${reach}<button class="atk-fist" data-b="atk" data-idx="${idx}" data-ai="${bi}" ${bwhy ? 'disabled' : ''} title="✊ Ação: 0 PA, gasta 1 das Ações da carta${bwhy ? ' · ' + bwhy : ''}">✊ <b>${Math.max(0, c.act + bonus)}</b></button><span class="atk-def" title="✋ Reação: recebe menos dano">✋ <b>${c.react}</b></span></div>`;
   const atks = all.map((x, ai) => {
     if (x.basic) return '';
     const why = E.whyNot(g, myK(), idx, ai);
@@ -401,15 +414,17 @@ function slotHTML(view, pos, tg) {
   const st = B.st, g = st.g, k = eng(view), inst = g[k].field[pos] || (st.ghosts[k] || {})[pos];
   const can = view === 'me' && inst && myMain() && !st.sel && E.canAnyAttack(g, myK(), pos);
   const done = k === g.cur && inst && g.phase === 'main' && (E.actsLeft(inst) <= 0 || atksOf(C(inst)).every((x, ai) => !x.basic && inst.used.includes(ai)));
-  const cls = `sl ${tg.includes(pos) ? 'tgt' : ''} ${can ? 'can' : ''} ${done ? 'done' : ''} ${inst && st.fx[inst.uid] ? st.fx[inst.uid] : ''}`;
+  const out = view === 'op' && inst && outOfReach(st.sel).includes(pos);
+  const cls = `sl ${tg.includes(pos) ? 'tgt' : ''} ${can ? 'can' : ''} ${done ? 'done' : ''} ${out ? 'out' : ''} ${inst && st.fx[inst.uid] ? st.fx[inst.uid] : ''}`;
   if (!inst) return `<div class="${cls}" data-b="slot" data-side="${view}" data-pos="${pos}"><div class="ph"></div></div>`;
   const c = C(inst), hp = Math.max(0, E.hpLeft(inst)), pct = hp / c.hp * 100, pop = st.pops && st.pops[inst.uid];
   return `<div class="${cls}" data-b="slot" data-side="${view}" data-pos="${pos}">
+    <div class="sl-rg">${reachHTML(c)}</div>
     <div class="hp">${hp}<span class="bar ${pct <= 25 ? 'low' : pct <= 50 ? 'mid' : ''}"><i style="width:${pct}%"></i></span></div>
     ${cardHTML(c)}
     <div class="sts">${Object.keys(inst.st).map(k2 => `<i class="${STATUS[k2].neg ? 'neg' : 'pos'}" title="${STATUS[k2].n}">${STATUS[k2].ic}<b>${inst.st[k2]}</b></i>`).join('')}</div>
     ${pop ? `<div class="pop" ${pop.heal ? 'style="color:#2fd08a"' : ''}>${pop.txt}</div>` : ''}
-    ${muBadge(st, view, inst)}
+    ${out ? '' : muBadge(st, view, inst)}
   </div>`;
 }
 // durante a escolha do alvo: quanto o atacante ganha/perde contra este personagem

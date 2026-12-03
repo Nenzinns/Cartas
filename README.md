@@ -40,7 +40,7 @@ Tudo num só lugar, dentro do jogo (sem programas à parte). O formulário segue
    dano que ela causa em você e um medidor de **força** comparado com a média das cartas de teste da mesma raridade.
 7. **Avisos**: falta de nome, raça/classe/elemento, habilidade sem efeito, nomes repetidos, vida fora do normal…
 8. **Arte**: imagem, zoom, posição (arraste na prévia, use a rodinha ou "Preencher a área") e texto de ambientação.
-9. **Coleção**: raridade (define o símbolo do rodapé), pacote, coleção e artista. A numeração é automática.
+9. **Coleção**: raridade (Bronze, Prata, Ouro ou Colorido: a cor do símbolo do rodapé; a forma é o alcance — espada, arco ou poção para itens), pacote, coleção e artista. A numeração é automática.
 
 A prévia fica fixa no topo enquanto você rola. Desfazer (Ctrl+Z) e Refazer (Ctrl+Y), ampliar, baixar **PNG** e
 **.json**, duplicar. Uma carta nova não salva fica guardada como **rascunho** e volta ao abrir "Nova carta".
@@ -93,7 +93,7 @@ Conjuradores: −2). Os três eixos somam no dano de quem ataca.
 carta, pode repetir). Habilidades marcadas com "somar o ✊" causam ✊ + n; as outras têm dano fixo.
 **✋ Reação** (punho direito): o personagem sempre recebe ✋ de dano a menos. As cartas de teste tiram os punhos da
 classe (`CLASS_FISTS`). Na escolha do alvo, cada inimigo mostra o bônus (+/−) contra ele.
-Corpo a corpo só acerta a linha de frente; à distância acerta qualquer um.
+Corpo a corpo só acerta a linha de frente; à distância acerta qualquer um. Ao escolher o alvo, quem está fora do alcance fica escurecido.
 Áreas: alvo único, fila, linha de frente, todos. Efeitos em `STATUS`, níveis em `LEVELS`, números em `RULES`.
 A vida das cartas de teste fica em torno de 10 (8 a 13).
 

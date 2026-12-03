@@ -52,6 +52,7 @@ html.dark .col-search{background:#1c222c}
 html.dark .chips button{background:#1c222c;color:#98a3b4}
 html.dark .ov-box{background:#232a36}
 html.dark .mod-x{background:#232a36;color:#c4ccd8}
+html.dark .rates th{color:#98a3b4}
 html.dark .inp{border:2px solid #3a4352}
 html.dark .hub-btn{background:#232a36;color:#c4ccd8}
 html.dark .hub-small button{background:#232a36;color:#c4ccd8}
@@ -99,7 +100,6 @@ html.dark .dev-pr{background:#232a36}
 html.dark .dev-pr.on{background:#183230}
 html.dark .dev-pr b{color:#e6ebf2}
 html.dark .dev-pr small{color:#7f8a9b}
-html.dark .dev-rar{color:#98a3b4}
 html.dark .dev-pr:not(.on) .dev-ck{background:#343c4a}
 html.dark .rk-me{background:#2a3240}
 html.dark .rk-n{color:#98a3b4}
