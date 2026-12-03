@@ -60,6 +60,9 @@ html.dark,html.dark body{background:#0b0e13}
 `;
 const touch = `
 /* retoques */
+html.dark .home{background:linear-gradient(#171c24,#12161d)}
+html.dark .pips,html.dark .stam-bar .bars i:not(.on){background:#343c4a}html.dark .pips i:not(.on){background:#4a5464}
+html.dark .pack-panel{background:linear-gradient(162deg,#5b4a8f 0%,#3f3270 52%,#232a36 52.3%)}html.dark .hg{color:#b9a6ff}
 html.dark .inp,html.dark .fi,html.dark .col-search,html.dark textarea{background:#1a2029;color:#e6ebf2;border-color:#3a4352}
 html.dark .inp::placeholder,html.dark .fi::placeholder,html.dark .col-search::placeholder{color:#6f7a8b}
 html.dark .sec-title,html.dark h1,html.dark h2,html.dark h3,html.dark h4{color:#eef2f7}

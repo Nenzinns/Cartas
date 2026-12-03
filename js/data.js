@@ -33,7 +33,7 @@ const RACES = {
 };
 const CLASSES = {
   vanguarda:'Vanguarda', furtivos:'Furtivos', atiradores:'Atiradores', conjuradores:'Conjuradores',
-  elementais:'Elementais', suporte:'Suporte', artifices:'Artífices',
+  canalizadores:'Canalizadores', suporte:'Suporte', artifices:'Artífices',
 };
 const AFFINITY = [0, 3, 2, 1]; // bônus por distância no ciclo (1, 2 e 3 posições)
 const AXES = [
@@ -64,7 +64,7 @@ function axisKey(map, txt) {
   const t = String(txt || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').trim();
   if (!t) return '';
   if (map[t]) return t;
-  const stem = w => w.replace(/ais$/, 'al').replace(/(es|s)$/, '').replace(/e$/, ''); // Elementais = Elemental
+  const stem = w => w.replace(/ais$/, 'al').replace(/(es|s)$/, '').replace(/e$/, ''); // Canalizadores = Canalizador
   return Object.keys(map).find(k => stem(k) === stem(t)) || '';
 }
 
@@ -134,8 +134,8 @@ const Sp = (name, pa, area, fx) => A(name, pa, 0, area, fx, true);
    cr(id, nome, 'elemento/raça/classe', PV, alcance 'melee'|'ranged', ataques, raridade, pacote, ex)
    acts = Ações da carta (quantas vezes ela age por turno); act/react = punhos ✊ Ação e ✋ Reação */
 /* punhos sugeridos pela classe [✊ Ação, ✋ Reação] e alcance sugerido (usados nas cartas de teste e no Editor) */
-const CLASS_FISTS = { vanguarda:[2,2], furtivos:[3,0], atiradores:[2,1], conjuradores:[1,1], elementais:[2,1], suporte:[1,1], artifices:[1,2] };
-const CLASS_RANGE = { vanguarda:'melee', furtivos:'melee', atiradores:'ranged', conjuradores:'ranged', elementais:'ranged', suporte:'ranged', artifices:'melee' };
+const CLASS_FISTS = { vanguarda:[2,2], furtivos:[3,0], atiradores:[2,1], conjuradores:[1,1], canalizadores:[2,1], suporte:[1,1], artifices:[1,2] };
+const CLASS_RANGE = { vanguarda:'melee', furtivos:'melee', atiradores:'ranged', conjuradores:'ranged', canalizadores:'ranged', suporte:'ranged', artifices:'melee' };
 const cr = (id, name, erc, hp, range, attacks, rarity, pack, ex) => {
   const [type, race, cls] = erc.split('/'), [act, react] = CLASS_FISTS[cls] || [1, 0];
   return { id, name, kind:'criatura', type, race, cls, hp, range, attacks, rarity, pack, ex: !!ex, img: null, acts: 1, act, react };
@@ -165,8 +165,8 @@ const M = 'melee', R = 'ranged';
 
 const CARDS = [
   // ---------- FOGO ----------
-  cr('brasinho','Brasinho','fogo/elementares/elementais',9,R,[A('Brasa',1,2,'single')],1,'dragao'),
-  cr('salamandra','Salamandra Ígnea','fogo/bestiais/elementais',10,R,[A('Labareda',2,3,'single',{hit:['queimado',2]})],2,'dragao'),
+  cr('brasinho','Brasinho','fogo/elementares/canalizadores',9,R,[A('Brasa',1,2,'single')],1,'dragao'),
+  cr('salamandra','Salamandra Ígnea','fogo/bestiais/canalizadores',10,R,[A('Labareda',2,3,'single',{hit:['queimado',2]})],2,'dragao'),
   cr('dragao_rubro','Dragão Rubro','fogo/titanicos/vanguarda',13,R,[A('Mordida Ardente',2,5,'single'),A('Sopro Infernal',4,5,'front',{hit:['queimado',1]})],3,'dragao'),
   cr('fenix','Fênix Cinzenta','fogo/arcanos/suporte',12,R,[A('Asa Flamejante',2,4,'single'),Sp('Renascer',3,'all',{mend:3})],4,'dragao',true),
   // ---------- TERRA ----------
@@ -184,11 +184,11 @@ const CARDS = [
   cr('arquimaga','Arquimaga','ar/arcanos/conjuradores',12,R,[A('Tempestade Astral',4,4,'all'),Sp('Barreira Arcana',2,'all',{aid:['escudo',1]})],3,'pacto'),
   cr('espectro','Espectro Astral','ar/abissais/conjuradores',12,R,[A('Esfera Etérea',2,4,'single'),A('Controle Mental',3,3,'single',{hit:['atordoado',1]})],4,'pacto',true),
   // ---------- ELETRICIDADE ----------
-  cr('faisca','Faísca','eletricidade/elementares/elementais',8,R,[A('Choque',1,2,'single')],1,'tempestade'),
+  cr('faisca','Faísca','eletricidade/elementares/canalizadores',8,R,[A('Choque',1,2,'single')],1,'tempestade'),
   cr('lobo_tempestade','Lobo Tempestade','eletricidade/bestiais/vanguarda',10,M,[A('Presa Elétrica',2,4,'single'),A('Corrente',3,3,'line',{hit:['atordoado',1]})],2,'tempestade'),
   cr('grifo','Grifo Trovão','eletricidade/bestiais/atiradores',12,R,[A('Garra',1,3,'single'),A('Trovão',4,5,'front')],4,'tempestade',true),
   // ---------- ÁGUA ----------
-  cr('gota','Gota-Viva','agua/elementares/elementais',8,R,[A('Jato',1,2,'single')],1,'tempestade'),
+  cr('gota','Gota-Viva','agua/elementares/canalizadores',8,R,[A('Jato',1,2,'single')],1,'tempestade'),
   cr('serpe','Serpe das Marés','agua/fauna/vanguarda',10,M,[A('Onda',2,3,'front')],2,'tempestade'),
   cr('leviata','Leviatã','agua/titanicos/vanguarda',13,M,[A('Mordida Abissal',2,6,'single'),A('Maremoto',4,4,'all')],3,'tempestade'),
   // ---------- PLANTA ----------
@@ -220,7 +220,8 @@ const PACKS = [
 ];
 // valores gerais (o servidor usa os mesmos quando nada foi publicado)
 const ECONOMY = { giftGold: 6, packGold: 12, winExp: 25, loseExp: 10, pvpWinExp: 25, pvpLoseExp: 10,
-  guildGoal: 50, guildGold: 20, guildMax: 20 };
+  guildGoal: 50, guildGold: 20, guildMax: 20,
+  event: null };   // banner de evento da tela inicial: { on, title, text, type, card, to, from, until }
 
 const DECK_TYPES = ELEMENTS;
 const DECK_NAMES = { fogo:'Baralho Chamas', ar:'Baralho Ventos', eletricidade:'Baralho Trovão', agua:'Baralho Marés', planta:'Baralho Floresta', terra:'Baralho Rocha', vazio:'Baralho Vazio' };

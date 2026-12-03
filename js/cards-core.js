@@ -135,6 +135,7 @@ function normalizeDef(d) {
   if (d.elem || d.raceK || d.clsK) {
     const parts = String(d.look.cardClass || '').split(/\s*•\s*/); while (parts.length < 3) parts.push('');
     if (RACES[d.raceK]) parts[0] = RACES[d.raceK];
+    if (d.clsK === 'elementais') d.clsK = 'canalizadores';
     if (CLASSES[d.clsK]) parts[1] = CLASSES[d.clsK];
     if (d.elem && TYPES[typeKey(d.elem)]) parts[2] = TYPES[typeKey(d.elem)].n;
     d.look.cardClass = parts.join(' • ');
@@ -159,6 +160,8 @@ function normalizeDef(d) {
 function syncLook(d) {
   const L = d.look, cr = d.kind === 'criatura';
   L.char = cr;
+  // a classe Elementais virou Canalizadores: cartas do Editor feitas antes trocam o texto sozinhas
+  L.cardClass = String(L.cardClass || '').replace(/^([^•]*•\s*)elementa(?:is|l)(?=\s*(?:•|$))/i, '$1Canalizadores');
   L.rulesText = cr ? d.abil.map(abilityLine).join('\n') : itemText(d.effect, d.effN);
   L.rarityType = RARITY_LOOK[d.rarity] || RARITY_LOOK[1];
   return d;

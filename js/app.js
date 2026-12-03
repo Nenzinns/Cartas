@@ -335,6 +335,76 @@ function homeIcons() {
   return order;
 }
 
+/* ---------------- banners da tela inicial ----------------
+   Passam de lado e o jogo preenche sozinho: até 3, nesta ordem de prioridade, só os que têm algo a mostrar.
+   evento (publicado em Área do desenvolvedor → Economia) · carta recém-publicada · pacote do dia · Progressão · Ranking */
+const BANNER_MAX = 3, CARD_NEWS_DAYS = 14;
+const EVENT_TO = { shop: 'Loja', prog: 'Progressão', fila: 'Fila', ranking: 'Ranking', missions: 'Missões', social: 'Social', collection: 'Coleção' };
+let BN_I = 0, BN_T = 0, RANK_ME = null, RANK_AT = 0;
+// evento publicado e dentro das datas (dia em UTC, como as missões)
+function liveEvent() {
+  const e = ECONOMY.event, d = today();
+  return e && e.on && e.title && (!e.from || e.from <= d) && (!e.until || e.until >= d) ? e : null;
+}
+const dayBR = d => d.split('-').reverse().slice(0, 2).join('/');
+// carta publicada (ou editada) pelo Editor nos últimos dias
+function newestCard() {
+  if (typeof OFFICIAL === 'undefined') return null;
+  const min = Date.now() - CARD_NEWS_DAYS * 864e5;
+  const o = [...OFFICIAL.values()].filter(x => x.active && CARD[x.id] && new Date(x.updated_at).getTime() >= min)
+    .sort((a, b) => new Date(b.updated_at) - new Date(a.updated_at))[0];
+  return o ? CARD[o.id] : null;
+}
+const bossOf = o => CARD[o.boss] || CARD[oppDeck(o).find(id => CARD[id] && CARD[id].kind === 'criatura')] || CARDS[0];
+const rankTxt = () => (RANK_ME ? `${tierOf(RANK_ME.rating)[0]} · ${RANK_ME.rating} pontos${RANK_ME.pos ? ` · ${RANK_ME.pos}º lugar` : ''}` : 'Jogue na Fila e suba de faixa');
+const BANNERS = [
+  () => { const e = liveEvent(); if (!e) return null; const T = TYPES[e.type] || TYPES.fogo;
+    return { c: T.c, tag: e.until ? `Evento · até ${dayBR(e.until)}` : 'Evento', title: e.title, text: e.text || '', btn: 'Ver', act: `data-act="go" data-to="${EVENT_TO[e.to] ? e.to : 'shop'}"`,
+      art: CARD[e.card] ? cardHTML(CARD[e.card]) : `<div class="bn-ic">${typeIcon(TYPES[e.type] ? e.type : 'fogo')}</div>` }; },
+  () => { const c = newestCard(); if (!c) return null;
+    return { c: c.kind === 'criatura' ? (TYPES[c.type] || TYPES.neutro).c : '#7d8fb3', tag: BASE_CARDS[c.id] ? 'Carta atualizada' : 'Carta nova', title: c.name,
+      text: owned(c.id) ? 'Você já tem esta carta' : 'Já pode sair nos pacotes', btn: 'Ver carta', act: `data-act="zoom" data-id="${c.id}"`, art: cardHTML(c) }; },
+  () => { const L = shopPacks(); if (!L.length) return null; const i = Math.floor(Date.now() / 864e5) % L.length, p = L[i];   // um pacote por dia
+    return { c: p.c1, c2: p.c2, tag: 'Pacote em destaque', title: p.name, text: S.stamina ? (S.stamina > 1 ? `${S.stamina} pacotes prontos para abrir` : '1 pacote pronto para abrir') : `Próximo em ${staminaLeft()} ou ${packPrice(p)} moedas`,
+      btn: 'Abrir', act: `data-act="go" data-to="packs" data-i="${i}"`, art: packHTML(p), cls: 'bn-pk' }; },
+  () => { const o = OPPONENTS.find(x => !S.progress[x.id]); if (!o) return null;
+    return { c: (TYPES[o.type] || TYPES.fogo).c, tag: 'Progressão', title: o.name, text: S.level < (o.level || 1) ? `Libera no Nv. ${o.level}` : 'Seu próximo oponente', btn: 'Enfrentar', act: 'data-act="go" data-to="prog"', art: cardHTML(bossOf(o)) }; },
+  () => (typeof tierOf !== 'function' ? null : { c: '#e9a91f', c2: '#8a4a12', tag: 'Ranking', title: 'Suba no ranking', text: rankTxt(), id: 'bnrank', btn: 'Ver', act: 'data-act="go" data-to="ranking"', art: `<div class="bn-ic">${icon('star')}</div>` }),
+];
+function bannersHTML() {
+  const L = []; for (const f of BANNERS) { const b = L.length < BANNER_MAX && f(); if (b) L.push(b); }
+  if (!L.length) return '';
+  BN_I = Math.min(BN_I, L.length - 1);
+  return `<div class="bn"><div class="bn-track">${L.map(b => `<div class="bn-s ${b.cls || ''}" style="--bc:${esc(b.c)};--bd:${esc(b.c2 || '#27324a')}" ${b.act}>
+      <div class="bn-t"><span class="bn-tag">${esc(b.tag)}</span><b>${esc(b.title)}</b><small ${b.id ? `id="${b.id}"` : ''}>${esc(b.text)}</small><button class="bn-btn">${esc(b.btn)}</button></div>
+      <div class="bn-art">${b.art}</div></div>`).join('')}</div>
+    ${L.length > 1 ? `<div class="bn-dots">${L.map((_, i) => `<button class="${i === BN_I ? 'on' : ''}" data-act="bnGo" data-i="${i}" aria-label="Destaque ${i + 1}"></button>`).join('')}</div>` : ''}</div>`;
+}
+function bnGo(i) { const t = $('.bn-track'); if (t) t.scrollTo({ left: i * t.clientWidth, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); }
+function bindBanners(el) {
+  clearInterval(BN_T);
+  const t = $('.bn-track', el); if (!t) return;
+  const n = t.children.length;
+  t.scrollLeft = BN_I * t.clientWidth;   // volta ao destaque em que estava
+  t.addEventListener('scroll', () => {
+    BN_I = Math.max(0, Math.min(n - 1, Math.round(t.scrollLeft / (t.clientWidth || 1))));
+    $$('.bn-dots button', el).forEach((b, i) => b.classList.toggle('on', i === BN_I));
+  }, { passive: true });
+  // passa sozinho até o jogador mexer
+  if (n > 1 && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    BN_T = setInterval(() => { if (!t.isConnected) clearInterval(BN_T); else if (!document.hidden && !$('#overlay').classList.contains('show')) bnGo((BN_I + 1) % n); }, 6000);
+    ['pointerdown', 'wheel'].forEach(ev => $('.bn', el).addEventListener(ev, () => clearInterval(BN_T), { passive: true }));
+  }
+  // pontos do ranking: busca de tempos em tempos, só se o banner estiver na tela
+  if ($('#bnrank', el) && typeof rankLoad === 'function' && typeof ONLINE !== 'undefined' && ONLINE.user && Date.now() - RANK_AT > 300e3) {
+    RANK_AT = Date.now();
+    rankLoad().then(r => { if (r && r.me) { RANK_ME = r.me; const b = $('#bnrank'); if (b) b.textContent = rankTxt(); } });
+  }
+}
+const stamHTML = () => `<div class="stam-bar"><div class="bars"><i class="${S.stamina >= 1 ? 'on' : ''}"></i><i class="${S.stamina >= 2 ? 'on' : ''}"></i></div>${S.stamina >= 2 ? 'Pacotes prontos' : '⏱ ' + staminaLeft()}</div>`;
+const pipsHTML = () => `<div class="pips">${[0,1,2,3,4].map(i => `<i class="${i < S.wonder ? 'on' : ''}"></i>`).join('')}</div>`;
+const wonderTxt = () => (S.wonderOpen ? 'Escolha aberta' : S.wonder < WONDER_MAX ? '⏱ ' + wonderLeft() : 'Escolhas prontas');
+
 /* ---------------- revelação de cartas ---------------- */
 let REV = null;
 // a pilha desenha só as próximas 4 cartas (com 10 pacotes são 50 cartas: tudo de uma vez pesa no celular)
@@ -418,13 +488,13 @@ async function wonderStart(el) {
   let ids = [];
   if (online()) { // com conta, o servidor sorteia as 5 cartas
     try { const r = await econ('wonder_start'); if ((r.ids || []).some(id => !CARD[id])) await loadOfficial(); ids = (r.ids || []).map(id => CARD[id] ? id : rnd(CARDS).id); if (r.resumed) toast('Continuando a escolha que ficou aberta'); }
-    catch (e) { toast(econErr(e)); go('home'); return; }
+    catch (e) { toast(econErr(e)); go('shop'); return; }
   } else {
-    if (!wonderReady()) { toast(`Sem Escolhas Misteriosas: a próxima chega em ${wonderLeft()}`); go('home'); return; }
+    if (!wonderReady()) { toast(`Sem Escolhas Misteriosas: a próxima chega em ${wonderLeft()}`); go('shop'); return; }
     if (S.wonderOpen && Array.isArray(S.wonderIds)) ids = knownIds(S.wonderIds);
     if (ids.length < 5) {
       ids = [];
-      if (S.wonder <= 0) { S.wonderOpen = false; save(); toast(`Sem Escolhas Misteriosas: a próxima chega em ${wonderLeft()}`); go('home'); return; }
+      if (S.wonder <= 0) { S.wonderOpen = false; save(); toast(`Sem Escolhas Misteriosas: a próxima chega em ${wonderLeft()}`); go('shop'); return; }
       if (S.wonder >= WONDER_MAX) S.wonderTs = Date.now();
       S.wonder--;
       for (let i = 0; i < 5; i++) { const r = Math.random() * 100; const rar = r < 45 ? 1 : r < 75 ? 2 : r < 92 ? 3 : 4; ids.push(rnd(CARDS.filter(c => c.rarity === rar)).id); }
@@ -460,7 +530,8 @@ async function wonderStart(el) {
     sub.textContent = isNew ? `NOVA carta: ${CARD[id].name}!` : `Você obteve: ${CARD[id].name}`;
     setTimeout(() => {
       els.forEach(x => { if (x !== e) x.classList.remove('flip'); });
-      $('#wpf', el).innerHTML = `<button class="btn-next" data-act="go" data-to="home">Próximo</button>`;
+      if (!$('#wpf', el)) return;   // já saiu da tela
+      $('#wpf', el).innerHTML = `<button class="btn-next" data-act="go" data-to="shop">Próximo</button>`;
     }, 1100);
   };
 }
@@ -558,27 +629,21 @@ const SCREENS = {
         <div class="home-icons">${homeIcons().map(k => HOME_ICONS[k].html()).join('')}</div>
       </div>
       <div class="divider"></div>
-      <div class="pack-panel">
-        <button class="pp-go" data-act="go" data-to="packs" data-i="0">${icon('cards')}${icon('chev')}</button>
-        <div class="pp-row">${shopPacks().map((p, i) => `<div data-act="go" data-to="packs" data-i="${i}">${packHTML(p)}</div>`).join('')}</div>
-        <div class="stam">
-          <div class="stam-bar"><div class="bars"><i class="${S.stamina >= 1 ? 'on' : ''}"></i><i class="${S.stamina >= 2 ? 'on' : ''}"></i></div>${S.stamina >= 2 ? 'Pacotes prontos' : '⏱ ' + staminaLeft()}</div>
-          <div class="hg">${icon('coin', 'gold')} ${S.gold}</div>
-        </div>
-      </div>
-      <div class="tiles">
-        <div class="tile twp" data-act="wonderGo">${icon('grid')}Escolha Misteriosa<div class="pips">${[0,1,2,3,4].map(i => `<i class="${i < S.wonder ? 'on' : ''}"></i>`).join('')}</div>${S.wonderOpen ? '<small>Escolha aberta</small>' : S.wonder < WONDER_MAX ? `<small>⏱ ${wonderLeft()}</small>` : ''}</div>
-        <div class="tile shop" data-act="go" data-to="shop">${S.giftDay !== today() ? '<span class="red-dot" style="top:10px;right:10px"></span>' : ''}${icon('bag')}Loja</div>
+      ${bannersHTML()}
+      <div class="home-shop" data-act="go" data-to="shop">${S.giftDay !== today() || S.stamina > 0 || wonderReady() ? '<span class="red-dot" style="top:10px;right:10px"></span>' : ''}
+        <div class="hs-h">${icon('bag')}<b>Loja</b><div class="hg">${icon('coin', 'gold')} ${S.gold}</div>${icon('chev')}</div>
+        <div class="hs-r"><div><b>Pacotes</b>${stamHTML()}</div><div><b>Escolha Misteriosa</b><div class="stam-bar">${pipsHTML()}${wonderTxt()}</div></div></div>
       </div>
       <button class="fab" data-act="go" data-to="missions" title="Missões" aria-label="Missões">${icon('list')}${anyMissionReady() ? '<span class="red-dot"></span>' : ''}</button>
     </div>`;
-  }, bind() {
+  }, bind(el) {
     if (!S.seenNews) { S.seenNews = true; save(); }
+    bindBanners(el);
   }},
 
   packs: { tab: 'home', render(p) {
     const list = shopPacks();
-    if (!list.length) return `<div class="col"><div class="top-back"><button class="round" data-act="go" data-to="home">${icon('back')}</button></div><h1 class="sec-title">Pacotes</h1><div class="col-panel"><p class="ff-intro">Nenhum pacote à venda no momento.</p></div></div>`;
+    if (!list.length) return `<div class="col"><div class="top-back"><button class="round" data-act="go" data-to="shop">${icon('back')}</button></div><h1 class="sec-title">Pacotes</h1><div class="col-panel"><p class="ff-intro">Nenhum pacote à venda no momento.</p></div></div>`;
     const i = +(p.i || 0) % list.length, pk = list[i], nx = list[(i + 1) % list.length];
     const feat = packPool(pk).sort((a, b) => b.rarity - a.rarity).slice(0, 5);
     return `<div class="psel"><div class="psel-bg" style="background:linear-gradient(162deg,${pk.c3} 0%,${pk.c1} 38%,#f2f5f9 38.3%,#e9eef5)"></div>
@@ -591,7 +656,7 @@ const SCREENS = {
       ${packQtyHTML(pk, i)}
       <div class="bar-bottom">
         <button class="pill" data-act="rates" data-i="${i}">Taxa de Aparição</button>
-        <button class="round" data-act="go" data-to="home">${icon('back')}</button>
+        <button class="round" data-act="go" data-to="shop">${icon('back')}</button>
         <button class="pill r" data-act="go" data-to="packs" data-i="${i + 1}">Selecionar<br>outros pacotes ${icon('chev')}</button>
       </div>
     </div>`;
@@ -731,7 +796,7 @@ const SCREENS = {
       <div class="arena"><div class="stage"></div><div class="scr">${icon('sword')}</div></div>
       <div class="prog-badge">Temporada 1 · Open TCG</div></div>
       ${OPPONENTS.map((o, i) => { const prevOk = i === 0 || S.progress[OPPONENTS[i - 1].id], lvOk = S.level >= (o.level || 1), un = prevOk && lvOk, dn = S.progress[o.id];
-        const boss = CARD[o.boss] || CARD[oppDeck(o).find(id => CARD[id] && CARD[id].kind === 'criatura')] || CARDS[0];
+        const boss = bossOf(o);
         return `<div class="po ${un ? '' : 'locked'}" style="--tc:${(TYPES[o.type] || TYPES.fogo).c}" data-act="${un ? 'fight' : 'locked'}" data-i="${i}">
           <div class="po-l"><span class="po-ic">${typeIcon(o.type)}</span><div class="po-card">${cardHTML(boss)}</div><span class="ia">IA</span></div>
           <div class="po-r"><span class="diff">${esc(o.diff || '')}${(o.level || 1) > 1 ? ` · Nv. ${o.level}` : ''}</span><b>${esc(o.name)}</b>
@@ -751,18 +816,23 @@ const SCREENS = {
 
   wonder: { nonav: true, render() {
     return `<div class="wp"><h2>Escolha Misteriosa</h2><div class="wp-sub" id="wps">Memorize as cartas…</div><div class="wp-board" id="wpb"></div><div class="wp-foot" id="wpf"></div>
-      <div class="top-back"><button class="round" data-act="go" data-to="home">${icon('back')}</button></div></div>`;
+      <div class="top-back"><button class="round" data-act="go" data-to="shop">${icon('back')}</button></div></div>`;
   }, bind(el) { wonderStart(el); }},
 
   shop: { tab: 'home', render() {
-    const got = S.giftDay === today();
+    tickStamina();
+    const got = S.giftDay === today(), list = shopPacks();
     return `<div class="col"><div class="top-back"><button class="round" data-act="go" data-to="home">${icon('back')}</button></div>
       <h1 class="sec-title">Loja</h1><div class="rainbow" style="margin-bottom:16px"></div>
-      <div class="shop-grid">
-        <div class="shop-it ${got ? 'done' : ''}" data-act="gift">${icon('gift')}<b>Presente diário</b><small>${got ? 'Já resgatado hoje' : `+${ECONOMY.giftGold} moedas de ouro`}</small></div>
-        <div class="shop-it" data-act="soon">${icon('coin', 'gold')}<b>Moedas de ouro</b><small>Em breve</small></div>
-        <div class="shop-it" data-act="soon">${icon('star')}<b>Passe Premium</b><small>Em breve</small></div>
-        <div class="shop-it" data-act="soon">${icon('frame')}<b>Adornos</b><small>Em breve</small></div>
+      <div class="shop-sec">
+        <div class="pack-panel shop-pk">
+          ${list.length ? `<div class="pp-row">${list.map((p, i) => `<div data-act="go" data-to="packs" data-i="${i}">${packHTML(p)}</div>`).join('')}</div>` : '<p class="empty-msg">Nenhum pacote à venda no momento.</p>'}
+          <div class="stam">${stamHTML()}<div class="hg">${icon('coin', 'gold')} ${S.gold}</div></div>
+        </div>
+        <div class="tiles">
+          <div class="tile twp" data-act="wonderGo">${icon('grid')}Escolha Misteriosa${pipsHTML()}<small>${wonderTxt()}</small></div>
+          <div class="tile shop ${got ? 'done' : ''}" data-act="gift">${got ? '' : '<span class="red-dot" style="top:10px;right:10px"></span>'}${icon('gift')}Presente diário<small>${got ? 'Já resgatado hoje' : `+${ECONOMY.giftGold} moedas de ouro`}</small></div>
+        </div>
       </div></div>`;
   }},
 
@@ -788,7 +858,7 @@ function showNews() {
     <h4>Bem-vindo ao protótipo do Open TCG</h4>
     <p>Este é um protótipo local de jogo de cartas colecionáveis. As cartas aparecem como retângulos pretos — substitua pela sua arte preenchendo o campo <b>img</b> em <code>js/data.js</code>.</p>
     <h4>Como jogar</h4>
-    <p>• <b>Abra pacotes</b> na tela inicial e siga a linha para rasgar o pacote.<br>• Faça uma <b>Escolha Misteriosa</b> para tentar a sorte.<br>• Complete <b>Missões</b> para ganhar Moedas de ouro.<br>• Em <b>Batalha → Progressão</b>, enfrente baralhos controlados pela IA. Perde quem ficar sem cartas na mesa.</p>
+    <p>• <b>Abra pacotes</b> na Loja e siga a linha para rasgar o pacote.<br>• Na Loja, faça uma <b>Escolha Misteriosa</b> para tentar a sorte.<br>• Complete <b>Missões</b> para ganhar Moedas de ouro.<br>• Em <b>Batalha → Progressão</b>, enfrente baralhos controlados pela IA. Perde quem ficar sem cartas na mesa.</p>
     </div><button class="mod-x" data-act="closeModal">${icon('close')}</button><div style="height:14px"></div></div>`);
 }
 function showRules() {
@@ -829,6 +899,7 @@ const ACT = {
     zoomCard(d.id);
   },
   openPack: d => { const pk = shopPacks()[+d.i]; if (!packMax(pk)) { toast(packLack(pk)); return; } go('open', { i: +d.i, n: Math.min(PACK_N, packMax(pk)) }); },
+  bnGo: d => bnGo(+d.i),
   wonderGo: () => (wonderReady() ? go('wonder') : toast(`Sem Escolhas Misteriosas: a próxima chega em ${wonderLeft()}`)),
   packN: d => { PACK_N += +d.d; rerender(); },
   rvSkip: () => revealDone(),

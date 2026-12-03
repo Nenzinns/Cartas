@@ -12,10 +12,10 @@ html.dark .showcase{background:#232a36}
 html.dark .sc-star{color:#c4ccd8}
 html.dark .lvl{color:#c4ccd8}
 html.dark .ic{background:#232a36;color:#c4ccd8}
-html.dark .pp-go{background:#232a36;color:#c4ccd8}
 html.dark .stam-bar{background:#232a36;color:#c4ccd8}
 html.dark .hg{background:#232a36}
 html.dark .tile{background:#232a36;color:#c4ccd8}
+html.dark .home-shop{background:#232a36;color:#c4ccd8}
 html.dark .bubble{background:#232a36;color:#c4ccd8}
 html.dark .miss{background:#1c222c}
 html.dark .mc{background:#232a36}
@@ -59,7 +59,6 @@ html.dark .guide{color:#c4ccd8}
 html.dark .po{background:#232a36}
 html.dark .li{background:#232a36}
 html.dark .deck-list{background:#1e2430}
-html.dark .shop-it{background:#232a36}
 html.dark .endbtn{background:#232a36;color:#e6ebf2}
 html.dark .turnflag{color:#c4ccd8}
 html.dark .atk-btn{background:#232a36}
@@ -149,6 +148,9 @@ html.dark .hub-btn small{color:#7f8a9b}
 html.dark .sw i{background:#2a3240}
 
 /* retoques */
+html.dark .home{background:linear-gradient(#171c24,#12161d)}
+html.dark .pips,html.dark .stam-bar .bars i:not(.on){background:#343c4a}html.dark .pips i:not(.on){background:#4a5464}
+html.dark .pack-panel{background:linear-gradient(162deg,#5b4a8f 0%,#3f3270 52%,#232a36 52.3%)}html.dark .hg{color:#b9a6ff}
 html.dark .inp,html.dark .fi,html.dark .col-search,html.dark textarea{background:#1a2029;color:#e6ebf2;border-color:#3a4352}
 html.dark .inp::placeholder,html.dark .fi::placeholder,html.dark .col-search::placeholder{color:#6f7a8b}
 html.dark .sec-title,html.dark h1,html.dark h2,html.dark h3,html.dark h4{color:#eef2f7}

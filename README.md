@@ -57,7 +57,7 @@ Mudar uma carta no meio de uma partida online pode impedir que essa partida cont
 
 ## Telas
 
-Título · Início (pacotes, Escolha Misteriosa, Loja, Missões) · Abertura de pacote
+Título · Início (banners, resumo da Loja, Missões) · Loja (pacotes, Escolha Misteriosa, presente diário) · Abertura de pacote
 (arraste pela linha) · Revelação e resumo · Minhas Cartas (abas Coleção, Baralhos e Favoritas;
 busca instantânea; até 10 baralhos de até 30 cartas, e você escolhe qual usar antes de cada batalha) · Espaço Social ·
 Batalha (Solo / Contra) · Progressão · Tabuleiro de batalha com IA · Resultado · Menu.
@@ -82,7 +82,7 @@ turno dele, até 6 — evita derrotas muito rápidas. Na preparação, tocar num
 
 - Elementos: Fogo → Ar → Eletricidade → Água → Planta → Terra → Vazio
 - Raças: Arcanos → Abissais → Elementares → Titânicos → Bestiais → Fauna → Terrenos
-- Classes: Vanguarda → Furtivos → Atiradores → Conjuradores → Elementais → Suporte → Artífices
+- Classes: Vanguarda → Furtivos → Atiradores → Conjuradores → Canalizadores → Suporte → Artífices
 
 Quem vem antes vence os 3 seguintes (o ciclo fecha: Vazio vence Fogo). Contra quem está 1 posição depois: **+3** de
 dano; 2 posições: **+2**; 3 posições: **+1** (`AFFINITY`). Ao contrário vira penalidade (Suporte atacando
@@ -177,6 +177,9 @@ SQL do servidor num Postgres de verdade, sem o Supabase: `npm install --no-save 
 14. `supabase/wonder.sql` — **energia da Escolha Misteriosa**: até 5 guardadas, recupera 1 a cada 12 h (`player.wonder_ts`), sem a
     recarga infinita do protótipo. Quem sai antes de escolher continua a mesma escolha sem gastar outra. Pacotes também não
     saem mais de graça: o preço mínimo é 1 moeda. Se rodar o `economy.sql` ou o `missions.sql` de novo, rode este por último.
+
+**Banners da tela inicial** (`BANNERS` em `js/app.js`): até 3, preenchidos sozinhos nesta ordem — evento (Área do desenvolvedor →
+Economia, com datas), carta publicada ou editada nos últimos 14 dias, pacote do dia, próximo oponente da Progressão e Ranking.
 
 **Tela (Menu → Tela):** modo noturno (`html.dark`, cores em `css/dark.css`, GERADO por `node tools/gen-dark.js` a partir de
 `css/style.css` — rode de novo depois de mudar cores) e filtro de luz azul (camada quente por cima de tudo, 3 intensidades).

@@ -14,6 +14,21 @@ const MISS_STATS = [['packs', 'Pacotes abertos'], ['wonder', 'Escolhas Misterios
 const ECON_FIELDS = [['giftGold', 'Presente diário (moedas)'], ['packGold', 'Preço padrão do pacote (moedas)'], ['winExp', 'EXP padrão por vitória'], ['loseExp', 'EXP padrão por derrota'],
   ['pvpWinExp', 'EXP da vitória online'], ['pvpLoseExp', 'EXP da derrota online'],
   ['guildGoal', 'Guilda: vitórias da missão semanal'], ['guildGold', 'Guilda: moedas da missão (cada membro)'], ['guildMax', 'Guilda: limite de membros']];
+// evento da tela inicial (fica junto da Economia; ver BANNERS em js/app.js)
+function devEventHTML(e) {
+  const ev = e.event || {}, at = f => bindAttr('economy', null, 'event.' + f);
+  const cards = CARDS.filter(c => c.active !== false).sort((a, b) => a.name.localeCompare(b.name)).map(c => [c.id, c.name]);
+  const date = (f, v) => `<input class="fi" type="date" ${at(f)} value="${esc(v || '')}">`;
+  return `<div class="ff-sec"><h4>Evento na tela inicial</h4>
+    <label class="ff-ck"><input type="checkbox" ${at('on')} ${ev.on ? 'checked' : ''}>Mostrar o banner do evento</label>
+    ${row(dFld('Título', dIn('economy', null, 'event.title', ev.title, 'Ex.: Semana do Fogo'), 'w3'))}
+    ${row(dFld('Texto', dIn('economy', null, 'event.text', ev.text, 'Uma frase curta'), 'w3'))}
+    ${row(dFld('Cor (elemento)', dSel('economy', null, 'event.type', ev.type || 'fogo', elOpts())), dFld('Ao tocar, abre', dSel('economy', null, 'event.to', ev.to || 'shop', Object.entries(EVENT_TO))))}
+    ${row(dFld('Carta no banner', dSel('economy', null, 'event.card', ev.card || '', [['', 'Nenhuma (símbolo do elemento)'], ...cards]), 'w3'))}
+    ${row(dFld('Começa em', date('from', ev.from)), dFld('Termina em', date('until', ev.until)))}
+    <p class="dev-note">Datas em branco = sem limite (dias em UTC, o último dia incluído). O banner só anuncia: as recompensas do evento são
+      definidas nas outras abas (missões, pacotes…).</p></div>`;
+}
 const elOpts = () => ELEMENTS.map(t => [t, TYPES[t].n]);
 const cardName = id => (CARD[id] ? CARD[id].name : id);
 
@@ -187,7 +202,7 @@ Object.assign(SCREENS, {
         são definidos nas abas deles; estes valem quando não há um valor próprio.</p><div id="devpub">${devPubHTML('economy')}</div></div>
       <div class="ff-form"><div class="ff-sec"><h4>Economia</h4>
         ${ECON_FIELDS.map(([f, n]) => row(dFld(n, dNum('economy', null, f, e[f])))).join('')}
-        <p class="dev-note">Cada 100 EXP sobe 1 nível. A energia de pacote (2) e a da Escolha Misteriosa (5) são fixas: cada uma recarrega 1 a cada 12 h.</p></div></div></div>`;
+        <p class="dev-note">Cada 100 EXP sobe 1 nível. A energia de pacote (2) e a da Escolha Misteriosa (5) são fixas: cada uma recarrega 1 a cada 12 h.</p></div>${devEventHTML(e)}</div></div>`;
   }, bind(el) { devBind(el); }},
 });
 
@@ -222,7 +237,15 @@ function devPickOpen(k, i) {
 function devClean(k, v) {
   v = clone(v);
   const int = (x, d = 0) => Math.max(0, Math.round(+x || d));
-  if (k === 'economy') { ECON_FIELDS.forEach(([f]) => { v[f] = int(v[f], ECONOMY[f]); }); v.packGold = Math.max(1, v.packGold); return { v }; }
+  if (k === 'economy') { ECON_FIELDS.forEach(([f]) => { v[f] = int(v[f], ECONOMY[f]); }); v.packGold = Math.max(1, v.packGold);
+    const ev = v.event;
+    if (ev) {
+      ev.title = String(ev.title || '').trim().slice(0, 40); ev.text = String(ev.text || '').trim().slice(0, 90); ev.on = !!ev.on;
+      ev.type = TYPES[ev.type] ? ev.type : 'fogo'; ev.to = EVENT_TO[ev.to] ? ev.to : 'shop';
+      if (ev.on && !ev.title) return { why: 'O evento precisa de título.' };
+      if (ev.from && ev.until && ev.until < ev.from) return { why: 'O evento termina antes de começar.' };
+    }
+    return { v }; }
   for (const it of v) {
     if (k === 'packs') {
       it.name = String(it.name || '').trim(); if (!it.name) return { why: 'Todo pacote precisa de nome.' };
