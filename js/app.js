@@ -409,8 +409,7 @@ const REV_AHEAD = 4;
 function revCardHTML(j) {
   const id = REV.ids[j], c = CARD[id];
   return `<div class="rv-card ${c.rarity >= 3 ? 'shiny' : ''}" data-j="${j}">
-      ${REV.news[j] ? '<span class="nova">NOVA</span>' : ''}${cardHTML(c, c.rarity >= 3 ? 'foil' : '')}
-      <div class="rv-rar">${reachHTML(c)}</div></div>`;
+      ${REV.news[j] ? '<span class="nova">NOVA</span>' : ''}${cardHTML(c, c.rarity >= 3 ? 'foil' : '')}</div>`;
 }
 function revLayout() {
   const live = $$('.rv-card:not(.gone)', REV.el);

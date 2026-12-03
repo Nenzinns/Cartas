@@ -262,8 +262,6 @@ button:disabled{cursor:default}
 .rv-card.top.shiny .card{box-shadow:0 0 0 3px #ffe27a,0 0 30px #ffd34d,0 0 60px #ff9cf0}
 .nova{position:absolute;top:-30px;left:0;background:linear-gradient(#ff7ab0,#f2468a);color:#fff;font-weight:900;font-size:20px;padding:3px 16px;border-radius:999px;box-shadow:0 0 0 3px #fff;opacity:0;transition:opacity .2s}
 .rv-card.top .nova{opacity:1}
-.rv-rar{position:absolute;left:4%;bottom:-38px;font-size:26px;opacity:0;color:#e9eef5;text-shadow:0 0 0 #555,0 1px 3px rgba(0,0,0,.5)}
-.rv-card.top .rv-rar{opacity:1;transition:opacity .3s .2s}
 .rv-count{position:absolute;bottom:40px;width:100%;text-align:center;color:#fff;font-weight:800;letter-spacing:1px}
 .ff{position:absolute;right:16px;bottom:22px;width:62px;height:62px;border-radius:50%;background:rgba(255,255,255,.85);display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:11px;color:#556073;box-shadow:var(--shadow)}
 

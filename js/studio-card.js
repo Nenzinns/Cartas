@@ -68,8 +68,8 @@ function scReachSVG(kind, rarity) {
   let body;
   if (kind === 'melee') body = `<g transform="rotate(45 15 15) translate(15 15) scale(1.1) translate(-15 -15)">${solid('<polygon points="15,-1 18.6,3.4 18.6,18 11.4,18 11.4,3.4"/><rect x="7" y="18" width="16" height="3.8" rx="1.4"/><rect x="13" y="21.5" width="4" height="5"/><circle cx="15" cy="28" r="2.5"/>')}<line x1="15" y1="3.5" x2="15" y2="16.5" stroke="${dk}" stroke-opacity=".4" stroke-width="1.3"/></g>`;
   else if (kind === 'ranged') body = two(o => `<g fill="none" stroke="${o ? dk : g}" stroke-linecap="round" stroke-linejoin="round">
-      <path d="M6,4.5 C18,3 27,12 25.5,24" stroke-width="${o ? 7 : 3.6}"/><path d="M6,4.5 L25.5,24" stroke-width="${o ? 4.6 : 1.4}"/><path d="M4.5,25.5 L22,8" stroke-width="${o ? 6 : 2.6}"/>
-      <polygon points="27.5,2.5 25.8,11 19,4.2" fill="${o ? dk : g}" stroke-width="${o ? 3.6 : .4}"/></g>`);
+      <path d="M4,6 L24,26" stroke-width="${o ? 4 : 1.6}"/><path d="M4,6 C12,-4 34,18 24,26" stroke-width="${o ? 6.2 : 3.4}"/>
+      <path d="M19.2,7.7 L22.3,10.8" stroke-width="${o ? 8 : 5.2}"/></g>`);
   else body = solid('<rect x="9.8" y="2" width="10.4" height="3.8" rx="1.4"/><path d="M12,6.5 H18 V11 L24.6,20.6 A4.6,4.6 0 0 1 20.8,27.8 H9.2 A4.6,4.6 0 0 1 5.4,20.6 L12,11 Z"/>')
     + `<path d="M9.4,19.5 H20.6" stroke="${dk}" stroke-opacity=".5" stroke-width="1.6" stroke-linecap="round"/><circle cx="13" cy="23.4" r="1.3" fill="${dk}" fill-opacity=".45"/><circle cx="17.4" cy="22.6" r=".9" fill="${dk}" fill-opacity=".45"/>`;
   return `<svg viewBox="0 0 30 30" role="img" aria-label="${REACH_NAMES[kind] || ''} · ${RARITY_NAMES[rarity] || ''}">${defs}${body}</svg>`;

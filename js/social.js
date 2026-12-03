@@ -307,7 +307,7 @@ const normTxt = t => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g
 function marketRow(m, mine) {
   return `<div class="li mk-row" ${mine ? '' : `data-act="mkOpen" data-id="${m.id}"`}>
     <div class="mk-card" data-act="zoom" data-id="${m.card}">${miniCard(m.card)}</div>
-    <div class="grow"><b>${esc(cardName(m.card))}</b><small>${CARD[m.card] ? reachHTML(CARD[m.card]) : RARITY_NAMES[m.rarity || 1]}${mine ? '' : ` · ${esc(m.seller.name)}`}</small>
+    <div class="grow"><b>${esc(cardName(m.card))}</b>${mine ? '' : `<small>${esc(m.seller.name)}</small>`}
       <div class="mk-deal">${m.price ? `<span class="mk-gold">${icon('coin', 'gold')} ${m.price}</span>` : ''}${m.price && m.want ? '<i>ou</i>' : ''}${m.want ? `<span class="mk-swap">${icon('trade')} ${esc(cardName(m.want))}</span>` : ''}</div></div>
     ${mine ? `<button class="pill" data-act="mkCancel" data-id="${m.id}">Retirar</button>` : icon('chev')}</div>`;
 }
