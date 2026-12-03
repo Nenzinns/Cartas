@@ -209,9 +209,12 @@ const PACK_CLIP = (() => {
   return `polygon(${pts.map(([x, y]) => `${x.toFixed(2)}% ${y.toFixed(2)}%`).join(',')})`;
 })();
 function packHTML(p, cls = '') {
+  const art = packArt(p);   // a última é desenhada primeiro: a 1ª escolhida fica na frente
+  const stamp = art.length ? art.map((c, i) => `<div class="pk-card on n${art.length} k${i}">${cardHTML(c)}</div>`).reverse().join('')
+    : `<div class="pk-card c2"></div><div class="pk-card">${typeIcon(p.type)}</div>`;
   return `<div class="pack ${cls}" style="--c1:${p.c1};--c2:${p.c2};--c3:${p.c3}"><div class="pk" style="clip-path:${PACK_CLIP}">
     <div class="pk-art"><div class="pk-swirl"></div><div class="pk-emblem">${typeIcon(p.type)}</div>
-      <div class="pk-card c2"></div><div class="pk-card">${typeIcon(p.type)}</div><div class="pk-sparks"></div></div>
+      ${stamp}<div class="pk-sparks"></div></div>
     <div class="pk-brand"><span class="pk-logo">OPEN TCG</span><span class="pk-rib">TRADING CARD GAME</span></div>
     <div class="pk-set"><span class="pk-code">${p.code}</span><b>${p.lines.join('<br>')}</b></div>
     <div class="pk-count">5 CARTAS DE JOGO</div>
@@ -645,7 +648,7 @@ const SCREENS = {
     const list = shopPacks();
     if (!list.length) return `<div class="col"><div class="top-back"><button class="round" data-act="go" data-to="shop">${icon('back')}</button></div><h1 class="sec-title">Pacotes</h1><div class="col-panel"><p class="ff-intro">Nenhum pacote à venda no momento.</p></div></div>`;
     const i = +(p.i || 0) % list.length, pk = list[i], nx = list[(i + 1) % list.length];
-    const feat = packPool(pk).sort((a, b) => b.rarity - a.rarity).slice(0, 5);
+    const feat = packFeat(pk);
     return `<div class="psel"><div class="psel-bg" style="background:linear-gradient(162deg,${pk.c3} 0%,${pk.c1} 38%,#f2f5f9 38.3%,#e9eef5)"></div>
       ${counterHTML()}
       <div class="feat-strip">${feat.map(c => `<div class="fs-card" data-act="zoom" data-id="${c.id}">${cardHTML(c)}</div>`).join('')}</div>

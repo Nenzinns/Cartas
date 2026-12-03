@@ -212,7 +212,9 @@ const CARDS = [
 /* Pacotes, Batalha de Progressão, missões e economia: estes são os PADRÕES. Quando um desenvolvedor publica
    pela Área do desenvolvedor, o jogo baixa a versão do servidor (tabela `content`) e troca estas listas (applyContent).
    Pacote: price = moedas quando não há energia; cards = cartas que podem sair (vazio = as marcadas com o pacote no Editor
-   + "Todos os pacotes"); active = false tira da loja sem apagar as cartas de ninguém. */
+   + "Todos os pacotes"); active = false tira da loja sem apagar as cartas de ninguém.
+   art = cartas da estampa, a 1ª na frente (até 3; vazio = símbolo do elemento); feat = destaques acima do pacote
+   na tela de abrir (até 5; vazio = as mais raras). */
 const PACKS = [
   { id:'dragao',     name:'Fúria do Dragão',   lines:['FÚRIA DO','DRAGÃO'],      mascot:'Dragão Rubro',    type:'fogo',     code:'A1', c1:'#ff8a3d', c2:'#b8231f', c3:'#ffd36b', price:12, cards:[], active:true },
   { id:'pacto',      name:'Pacto Sombrio',     lines:['PACTO','SOMBRIO'],        mascot:'Espectro Astral', type:'vazio',    code:'A1', c1:'#9a6bff', c2:'#33238a', c3:'#f0a6ff', price:12, cards:[], active:true },
@@ -296,6 +298,13 @@ const packPrice = pk => Math.max(1, pk && pk.price != null ? +pk.price : ECONOMY
 function packPool(pk) {
   if (pk && pk.cards && pk.cards.length) return CARDS.filter(c => pk.cards.includes(c.id) && c.active !== false);
   return CARDS.filter(c => (c.pack === (pk && pk.id) || c.pack === 'todos') && c.active !== false);
+}
+// cartas da estampa e da fileira de destaques (as que não existem neste aparelho ficam de fora)
+const PACK_ART_MAX = 3, PACK_FEAT_MAX = 5;
+const packArt = pk => ((pk && pk.art) || []).filter(id => CARD[id]).slice(0, PACK_ART_MAX).map(id => CARD[id]);
+function packFeat(pk) {
+  const own = ((pk && pk.feat) || []).filter(id => CARD[id]).slice(0, PACK_FEAT_MAX).map(id => CARD[id]);
+  return own.length ? own : packPool(pk).sort((a, b) => b.rarity - a.rarity).slice(0, PACK_FEAT_MAX);
 }
 // baralho do oponente da Batalha de Progressão
 const oppDeck = o => (o.deck && o.deck.length ? o.deck.filter(id => typeof CARD === 'undefined' || CARD[id]) : buildDeck(o.type));

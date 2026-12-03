@@ -146,7 +146,7 @@ SQL do servidor num Postgres de verdade, sem o Supabase: `npm install --no-save 
    e fica pronto. Quem deixar o tempo acabar 3 vezes seguidas (`RULES.strikesToLose`) perde; encerrar o turno a tempo
    zera a contagem. A partida guarda quem precisa jogar (`waiting_for`), e a tela inicial avisa "É a sua vez".
 9. `supabase/dev-content.sql` — **Área do desenvolvedor** (Menu → Área do desenvolvedor, só para contas na tabela `devs`):
-   abas **Cartas** (o Editor), **Pacotes** (criar, editar aparência e preço, escolher as cartas que saem, ativar/desativar,
+   abas **Cartas** (o Editor), **Pacotes** (criar, editar aparência e preço, escolher as cartas da estampa, os destaques e as cartas que saem, ativar/desativar,
    excluir), **Progressão** (ordem dos oponentes, nível mínimo, baralho, EXP da vitória/derrota e moedas na 1ª vitória),
    **Missões** e **Economia** (presente diário, preço padrão do pacote, EXP padrão e das partidas online).
    Cada aba edita um rascunho e **Publicar** grava na tabela `content` (função `save_content`); os jogadores recebem

@@ -104,6 +104,14 @@ Object.assign(SCREENS, {
           ${row(dFld('Elemento (símbolo)', dSel(k, i, 'type', pk.type, elOpts())))}
           ${row(...['c1', 'c2', 'c3'].map((c, j) => dFld(['Cor principal', 'Cor escura', 'Cor do brilho'][j], `<input class="fi dev-color" type="color" ${bindAttr(k, i, c)} value="${esc(pk[c] || '#888888')}">`)))}
         </div>
+        <div class="ff-sec"><h4>Cartas na estampa</h4>
+          ${devChosen(pk.art, 'Nenhuma: aparece o símbolo do elemento.', 'A primeira fica na frente.')}
+          <button class="pill" data-act="devPick" data-k="${k}" data-i="${i}" data-f="art">Escolher estampa</button>
+        </div>
+        <div class="ff-sec"><h4>Destaques acima do pacote</h4>
+          ${devChosen(pk.feat, 'Nenhum: aparecem as cartas mais raras do pacote.', 'A fileira de cartas na tela de abrir o pacote.')}
+          <button class="pill" data-act="devPick" data-k="${k}" data-i="${i}" data-f="feat">Escolher destaques</button>
+        </div>
         <div class="ff-sec"><h4>Venda</h4>
           ${row(dFld('Preço sem energia (moedas)', dNum(k, i, 'price', packPrice(pk), 1, 999)),
             `<label class="ff-f ff-chk"><input type="checkbox" ${bindAttr(k, i, 'active')} ${pk.active !== false ? 'checked' : ''}><span>À venda na loja</span></label>`)}
@@ -206,25 +214,32 @@ Object.assign(SCREENS, {
   }, bind(el) { devBind(el); }},
 });
 
-/* ---------------- escolher cartas (pacote: quais podem sair · oponente: baralho com cópias) ---------------- */
+/* ---------------- escolher cartas (pacote: quais podem sair, estampa e destaques · oponente: baralho com cópias) ---------------- */
+// listas do pacote: título da janela e limite (estampa e destaques guardam a ordem em que foram tocadas)
+const PICK_F = { cards: ['Cartas do pacote', 0], art: ['Cartas na estampa', PACK_ART_MAX], feat: ['Destaques acima do pacote', PACK_FEAT_MAX] };
+function devChosen(ids, none, some) {
+  const l = (ids || []).filter(id => CARD[id]);
+  return `<p class="dev-note">${l.length ? some : none}</p>${l.length ? `<div class="dev-tags">${l.map((id, n) => `<span>${n + 1}. ${esc(cardName(id))}</span>`).join('')}</div>` : ''}`;
+}
 function devPickRows() {
   const P = DEV.pick, it = devGet(P.k)[P.i], deck = P.k === 'opponents', q = DEV.q.trim().toLowerCase();
-  const sel = deck ? (it.deck || []) : (it.cards || []);
+  const max = deck ? 0 : PICK_F[P.f][1], sel = deck ? (it.deck || []) : (it[P.f] || []);
   const cnt = id => sel.filter(x => x === id).length;
-  const cards = CARDS.filter(c => c.active !== false && (!q || c.name.toLowerCase().includes(q)))
+  // na estampa e nos destaques só entram cartas que os outros jogadores também têm no jogo (publicadas)
+  const cards = CARDS.filter(c => c.active !== false && !(max && localOnly(c.id)) && (!q || c.name.toLowerCase().includes(q)))
     .sort((a, b) => (a.kind === b.kind ? 0 : a.kind === 'criatura' ? -1 : 1) || b.rarity - a.rarity || a.name.localeCompare(b.name));
-  $('#dpcount').textContent = deck ? `${sel.length}/${DECK_MAX} cartas` : `${sel.length} escolhida(s)`;
+  $('#dpcount').textContent = deck ? `${sel.length}/${DECK_MAX} cartas` : max ? `${sel.length}/${max} · na ordem em que você tocar${P.f === 'art' ? '; a 1ª fica na frente' : ''}` : `${sel.length} escolhida(s)`;
   $('#dpl').innerHTML = cards.map(c => {
     const n = cnt(c.id), meta = `<span class="dev-rar">${'◆'.repeat(c.rarity)}</span><b>${esc(c.name)}</b><small>${c.kind === 'criatura' ? typeIcon(c.type) : 'Item'}</small>`;
     return deck
       ? `<div class="dev-pr ${n ? 'on' : ''}">${meta}<button class="round sm" data-act="devPickN" data-id="${c.id}" data-n="-1" ${n ? '' : 'disabled'}>−</button><i>${n}</i><button class="round sm" data-act="devPickN" data-id="${c.id}" data-n="1">＋</button></div>`
-      : `<div class="dev-pr ${n ? 'on' : ''}" data-act="devPickT" data-id="${c.id}">${meta}<span class="dev-ck">${n ? '✓' : ''}</span></div>`;
+      : `<div class="dev-pr ${n ? 'on' : ''}" data-act="devPickT" data-id="${c.id}">${meta}<span class="dev-ck">${n ? (max ? sel.indexOf(c.id) + 1 : '✓') : ''}</span></div>`;
   }).join('') || '<p class="dev-note">Nenhuma carta encontrada.</p>';
 }
-function devPickOpen(k, i) {
-  DEV.pick = { k, i }; DEV.q = '';
+function devPickOpen(k, i, f = 'cards') {
+  DEV.pick = { k, i, f }; DEV.q = '';
   modal(`<div class="mod dev-pick"><button class="mod-close" data-act="devPickDone" aria-label="Fechar">${icon('close')}</button>
-    <h3>${k === 'opponents' ? 'Baralho do oponente' : 'Cartas do pacote'}</h3><p class="dev-note" id="dpcount"></p>
+    <h3>${k === 'opponents' ? 'Baralho do oponente' : PICK_F[f][0]}</h3><p class="dev-note" id="dpcount"></p>
     <div class="col-search-w">${icon('search')}<input class="col-search" id="dpq" placeholder="Buscar cartas…" autocomplete="off"></div>
     <div class="dev-pl" id="dpl"></div>
     <div class="mod-foot">${k === 'packs' ? '<button class="pill" data-act="devPickNone">Limpar</button>' : ''}<button class="btn-main" data-act="devPickDone">Pronto</button></div></div>`);
@@ -250,7 +265,8 @@ function devClean(k, v) {
     if (k === 'packs') {
       it.name = String(it.name || '').trim(); if (!it.name) return { why: 'Todo pacote precisa de nome.' };
       it.lines = (it.lines || []).map(x => String(x || '').trim()).filter(Boolean); if (!it.lines.length) it.lines = [it.name.toUpperCase()];
-      it.price = Math.max(1, int(it.price, ECONOMY.packGold)); it.cards = (it.cards || []).filter(id => CARD[id]); it.active = it.active !== false;
+      it.price = Math.max(1, int(it.price, ECONOMY.packGold)); it.cards = (it.cards || []).filter(id => CARD[id]);
+      ['art', 'feat'].forEach(f => { it[f] = (it[f] || []).filter(id => CARD[id] && !localOnly(id)).slice(0, PICK_F[f][1]); }); it.active = it.active !== false;
     }
     if (k === 'opponents') {
       it.name = String(it.name || '').trim(); if (!it.name) return { why: 'Todo oponente precisa de nome.' };
@@ -307,10 +323,13 @@ Object.assign(ACT, {
     [list[i], list[j]] = [list[j], list[i]]; DEV.dirty[d.k] = true; rerender();
   },
   devClearDeck: d => { devGet('opponents')[+d.i].deck = []; DEV.dirty.opponents = true; rerender(); },
-  devPick: d => devPickOpen(d.k, +d.i),
+  devPick: d => devPickOpen(d.k, +d.i, d.f),
   devPickT: d => {
-    const it = devGet(DEV.pick.k)[DEV.pick.i]; it.cards = it.cards || [];
-    const j = it.cards.indexOf(d.id); if (j >= 0) it.cards.splice(j, 1); else it.cards.push(d.id);
+    const { k, i, f } = DEV.pick, it = devGet(k)[i], max = PICK_F[f][1], l = it[f] = (it[f] || []).filter(id => CARD[id]);
+    const j = l.indexOf(d.id);
+    if (j >= 0) l.splice(j, 1);
+    else if (max && l.length >= max) { toast(`No máximo ${max} cartas: toque numa escolhida para tirar`); return; }
+    else l.push(d.id);
     DEV.dirty[DEV.pick.k] = true; devPickRows();
   },
   devPickN: d => {
@@ -319,6 +338,6 @@ Object.assign(ACT, {
     else { const j = it.deck.lastIndexOf(d.id); if (j >= 0) it.deck.splice(j, 1); }
     DEV.dirty.opponents = true; devPickRows();
   },
-  devPickNone: () => { devGet(DEV.pick.k)[DEV.pick.i].cards = []; DEV.dirty[DEV.pick.k] = true; devPickRows(); },
+  devPickNone: () => { devGet(DEV.pick.k)[DEV.pick.i][DEV.pick.f] = []; DEV.dirty[DEV.pick.k] = true; devPickRows(); },
   devPickDone: () => { closeModal(); DEV.pick = null; rerender(); },
 });
