@@ -567,14 +567,14 @@ button:disabled{cursor:default}
 .turnflag.me{color:#1ea4b8}
 .atk-menu{width:100%}
 .atk-menu>.card{width:72%;margin:0 auto}
-.atk-list{margin-top:-40%;position:relative;display:flex;flex-direction:column;gap:8px;padding:0 4%}
-.atk-btn{display:flex;align-items:center;gap:10px;flex-wrap:wrap;background:#f8fafc;border-radius:16px;padding:12px 16px;font-size:16px;box-shadow:0 0 0 3px #6ff5ff,0 0 14px #39d9ff,0 6px 14px rgba(0,0,0,.2);text-align:left}
+.atk-list{margin-top:calc(-40% + 28px);position:relative;display:flex;flex-direction:column;gap:8px;padding:0 4%}
+.atk-btn{display:flex;align-items:center;gap:10px;flex-wrap:wrap;background:rgba(248,250,252,.85);border-radius:16px;padding:12px 16px;font-size:16px;box-shadow:0 0 0 3px #6ff5ff,0 0 14px #39d9ff,0 6px 14px rgba(0,0,0,.2);text-align:left}
 .atk-btn b{flex:1}
 .atk-btn .cc{display:flex;gap:2px;font-size:20px}
 .atk-btn .d{font-weight:900;font-size:20px}
 .atk-btn small{flex-basis:100%;color:var(--ink2);font-size:12px}
-.atk-btn:not(:disabled):hover{background:#fff}
-.atk-btn:disabled{box-shadow:0 6px 14px rgba(0,0,0,.2);background:#d9dee7;color:#8a93a3}
+.atk-btn:not(:disabled):hover{background:rgba(255,255,255,.95)}
+.atk-btn:disabled{box-shadow:0 6px 14px rgba(0,0,0,.2);background:rgba(217,222,231,.85);color:#8a93a3}
 .atk-btn.ret{align-self:flex-end;padding:8px 18px;font-size:14px}
 .atk-btn.ret .cc{font-size:16px}
 .prev-act{display:flex;justify-content:center;gap:10px;margin-top:16px}
@@ -664,7 +664,7 @@ button:disabled{cursor:default}
 .atk-btn .ar i{width:7px;height:7px;border-radius:1.5px}
 .atk-btn .ar.none{font-size:18px;padding:0}
 .atk-btn small em{color:#e2456f;font-style:normal;font-weight:800}
-.atk-menu .prev-stat{margin:6px 0 0}
+.atk-menu .prev-stat{margin:10px 0 0}
 .pile.o{top:30%}
 .pile.m{top:62%}
 .bt .bt-banner{top:calc(50% - 62px)}
@@ -778,10 +778,10 @@ select.fi{padding:8px 6px}
 .sl .mu.up{background:#1fb96b}
 .sl .mu.down{background:#e0435f}
 .atk-fists{display:flex;justify-content:center;gap:10px}
-.atk-fist,.atk-def{display:flex;align-items:center;gap:6px;border-radius:999px;padding:8px 18px;font-size:18px;background:#f8fafc}
+.atk-fist,.atk-def{display:flex;align-items:center;gap:6px;border-radius:999px;padding:8px 18px;font-size:18px;background:rgba(248,250,252,.85)}
 .atk-fist{box-shadow:0 0 0 3px #6ff5ff,0 0 14px #39d9ff,0 6px 14px rgba(0,0,0,.2)}
-.atk-fist:disabled{box-shadow:0 6px 14px rgba(0,0,0,.2);background:#d9dee7;color:#8a93a3}
-.atk-def{background:rgba(248,250,252,.85);color:#5b6576;box-shadow:0 6px 14px rgba(0,0,0,.15)}
+.atk-fist:disabled{box-shadow:0 6px 14px rgba(0,0,0,.2);background:rgba(217,222,231,.85);color:#8a93a3}
+.atk-def{color:#5b6576;box-shadow:0 6px 14px rgba(0,0,0,.15)}
 .ff-pair.even .fi,.ff-pair.even .fi:last-child{flex:1 1 0;min-width:0;text-align:left}
 
 /* Editor de Cartas: botões de escolha, habilidades montadas, teste em batalha e avisos */

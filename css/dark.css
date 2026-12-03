@@ -62,14 +62,15 @@ html.dark .li{background:#232a36}
 html.dark .deck-list{background:#1e2430}
 html.dark .endbtn{background:#232a36;color:#e6ebf2}
 html.dark .turnflag{color:#c4ccd8}
-html.dark .atk-btn{background:#232a36}
-html.dark .atk-btn:not(:disabled):hover{background:#2a3240}
+html.dark .ov-box.clear{background:none}
+html.dark .atk-btn{background:rgba(35,42,54,.85)}
+html.dark .atk-btn:not(:disabled):hover{background:rgba(42,50,64,.95)}
 html.dark .pa-meter{color:#e6ebf2}
 html.dark .pa-meter>span{color:#98a3b4}
 html.dark .forge-go{color:#dde3ec}
 html.dark .fi{border:2px solid #3a4352;background:#2a3240;color:#e6ebf2}
 html.dark .ink{background:#1c222c;color:#98a3b4;border:2px solid #3a4352}
-html.dark .atk-fist,html.dark .atk-def{background:#232a36}
+html.dark .atk-fist,html.dark .atk-def{background:rgba(35,42,54,.85)}
 html.dark .av-lbl{color:#98a3b4}
 html.dark .av-grid>button,html.dark .av-up{background:#262d39}
 html.dark .av-up{color:#98a3b4}

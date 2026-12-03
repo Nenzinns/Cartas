@@ -387,7 +387,7 @@ function attackMenu(idx) {
     const dmg = x.support ? (x.fx.mend ? '+' + x.fx.mend : '') : x.dmg ? Math.max(0, x.dmg + bonus) : '';
     return `<button class="atk-btn" data-b="atk" data-idx="${idx}" data-ai="${ai}" ${why ? 'disabled' : ''}>${paHTML(x.pa, x.lvl)}<b>${esc(x.name)}</b>${areaHTML(x.area, x.lvl)}<span class="d">${dmg}</span><small>${x.support ? 'Suporte · ' : ''}${AREAS[x.area].n}${x.text ? ' · ' + esc(x.text) : ''}${why ? ` <em>(${why})</em>` : ''}</small></button>`;
   }).join('');
-  modal(`<div class="atk-menu">${cardHTML(c)}${statusLine(a)}<div class="atk-list">${basic}${atks}</div></div>`, 'clear');
+  modal(`<div class="atk-menu">${cardHTML(c)}<div class="atk-list">${basic}${atks}</div>${statusLine(a)}</div>`, 'clear');
 }
 function battleMenu() {
   modal(`<div class="mod"><h3>Menu da batalha</h3>
