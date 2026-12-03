@@ -5,10 +5,11 @@
 }
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;height:100%;font-family:Nunito,system-ui,'Segoe UI',sans-serif;color:var(--ink);background:#c3cddb}
-body{display:flex;justify-content:center;overflow:hidden}
+body{display:flex;justify-content:center;overflow:hidden;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+@media (max-width:440px){html,body{background:#eaf0f7}}
 button{font-family:inherit;color:inherit;border:0;background:none;cursor:pointer;padding:0}
 button:disabled{cursor:default}
-#app{position:relative;contain:layout;width:100%;max-width:440px;height:100dvh;background:var(--bg);overflow:hidden;box-shadow:0 0 50px rgba(0,0,0,.25)}
+#app{position:relative;contain:layout;width:100%;max-width:440px;height:calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom));background:var(--bg);overflow:hidden;box-shadow:0 0 50px rgba(0,0,0,.25)}
 #screen{position:absolute;inset:0 0 64px 0;overflow-y:auto;overflow-x:hidden;scrollbar-width:none}
 #screen::-webkit-scrollbar{display:none}
 #app.nonav #screen{bottom:0}
@@ -1146,3 +1147,14 @@ select.fi{padding:8px 6px}
 @keyframes pselIn{from{opacity:0}}
 @keyframes pselPack{from{opacity:0;transform:translateX(-58%) translateY(24px) scale(.94)}to{transform:translateX(-58%)}}
 @keyframes pselNext{from{opacity:0;transform:translateX(30px)}}
+
+/* aplicativo (PWA): instalar e aviso de versão nova */
+.app-get{display:flex;align-items:center;justify-content:center;gap:6px;margin:16px auto 0;font-weight:700;font-size:14px;color:#556073}
+.app-get .i{width:18px;height:18px}
+.app-ic{display:block;width:84px;height:84px;margin:4px auto 12px}
+.app-steps{margin:0 0 12px;padding-left:22px;line-height:1.5}
+.app-steps li{margin-bottom:8px}
+#upd{position:absolute;left:12px;right:12px;bottom:76px;z-index:50;display:flex;align-items:center;gap:10px;padding:10px 10px 10px 16px;border-radius:16px;background:#2b3546;color:#fff;font-weight:700;font-size:14px;box-shadow:0 6px 18px rgba(0,0,0,.35)}
+#upd span{flex:1}
+#upd button{padding:8px 16px;border-radius:999px;background:#2fc6b8;color:#06302c;font-weight:800}
+#app.nonav #upd{display:none}

@@ -12,6 +12,17 @@ python -m http.server 8123
 
 Depois abra http://localhost:8123 (de preferência no modo celular do DevTools).
 
+## Aplicativo (PWA)
+
+O site pode ser instalado no PC (Chrome/Edge) e no celular (Android e iPhone): **Menu → Instalar aplicativo**, ou o botão na tela de entrar.
+
+- `manifest.webmanifest` — nome, cores e ícones. Os ícones em `icons/` saem de `node tools/gen-icons.js`.
+- `sw.js` — guarda os arquivos do jogo e as artes no aparelho. A lista sai do `index.html`; contas, saves e partidas nunca são guardados.
+- `js/pwa.js` — botão de instalar, tela "Sem conexão", aviso de versão nova e o botão Voltar do Android.
+
+**A cada publicação, suba o `?v=` do `index.html`**: é por ele que o aplicativo aberto percebe que há versão nova.
+No localhost o cache fica desligado; para testar, abra http://localhost:8123/?sw=1.
+
 ## Usar suas cartas
 
 Em `js/data.js`, cada carta tem o campo `img: null`. Coloque o caminho da imagem

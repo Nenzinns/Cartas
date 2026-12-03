@@ -114,6 +114,7 @@ const wonderReady = () => { tickStamina(); return S.wonder > 0 || !!S.wonderOpen
 
 /* ---------------- ícones ---------------- */
 const ICONS = {
+  download:'<path d="M12 3v12M7 10l5 5 5-5M4 20h16"/>',
   edit:'<path d="M4 20l1-5L16 4l4 4L9 19zM13.5 6.5l4 4" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>',
   home:'<path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/>',
   cards:'<rect x="5" y="3" width="14" height="18" rx="2"/><rect x="8" y="6" width="8" height="7" rx="1"/>',
@@ -840,6 +841,7 @@ const SCREENS = {
         <div class="li" data-act="toggleDark">${icon('moon')}<div class="grow"><b>Modo noturno</b><small>Cores escuras, mais confortáveis à noite</small></div><span class="sw ${S.dark ? 'on' : ''}"><i></i></span></div>
         <div class="li ${S.blueOn ? 'li-open' : ''}" data-act="toggleBlue">${icon('eye')}<div class="grow"><b>Filtro de luz azul</b><small>Deixa a tela mais quente e cansa menos os olhos</small></div><span class="sw ${S.blueOn ? 'on' : ''}"><i></i></span></div>
         ${S.blueOn ? `<div class="chips blue-lvl">${BLUE_LEVELS.map(([n], i) => `<button class="${(S.blueLvl ?? 1) === i ? 'on' : ''}" data-act="blueLvl" data-i="${i}">${n}</button>`).join('')}</div>` : ''}
+        ${installRowHTML()}
       </div></div>`;
   }},
 

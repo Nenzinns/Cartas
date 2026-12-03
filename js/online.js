@@ -228,7 +228,8 @@ const loginFormHTML = (msg = '') => `
     <input class="inp" id="accmail" type="email" autocomplete="email" placeholder="E-mail">
     <input class="inp" id="accpass" type="password" autocomplete="current-password" placeholder="Senha (mínimo 6 caracteres)" style="margin-top:8px">
     <p class="acc-msg" id="accmsg" ${msg ? '' : 'hidden'}>${esc(msg)}</p>
-    <div class="login-btns"><button class="btn-next" data-act="accSignIn">Entrar</button><button class="pill" data-act="accSignUp">Criar conta</button></div>`;
+    <div class="login-btns"><button class="btn-next" data-act="accSignIn">Entrar</button><button class="pill" data-act="accSignUp">Criar conta</button></div>
+    ${isApp() ? '' : `<button class="app-get" data-act="install">${icon('download')} Instalar aplicativo</button>`}`;
 SCREENS.login = { nonav: true, render(p = {}) {
   return `<div class="login-scr">
     ${logoHTML()}
