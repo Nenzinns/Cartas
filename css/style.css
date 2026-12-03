@@ -397,7 +397,7 @@ button:disabled{cursor:default}
 .diff{align-self:flex-start;font-size:12px;font-weight:800;color:#2fa9d9;border:2px solid #9fdcf3;border-radius:999px;padding:2px 12px}
 .po-r b{font-size:17px}
 .po-rw{display:flex;gap:6px;justify-content:flex-end;align-items:center;margin-top:auto}
-.po-rw .rw{width:34px;height:34px;border-radius:50%;background:#eef2f7;display:grid;place-items:center;font-size:10px;font-weight:900;color:#25b5c9;box-shadow:var(--shadow-s)}
+.po-rw .rw{width:34px;height:34px;border-radius:50%;background:#eef2f7;display:grid;place-items:center;font-size:10px;line-height:1.05;text-align:center;font-weight:900;color:#25b5c9;box-shadow:var(--shadow-s)}
 .po-rw .rw .i{width:18px;height:18px;color:#8b6cf0}
 .po-rw .ok{font-size:12px;font-weight:800;color:#2dbb5c;margin-right:auto}
 .po.locked{opacity:.55;cursor:default}
