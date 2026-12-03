@@ -12,7 +12,6 @@ const CORS = {
   'Access-Control-Allow-Methods': 'POST, OPTIONS',
 };
 const reply = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: { ...CORS, 'Content-Type': 'application/json' } });
-const BASE_CARDS = Object.fromEntries(CARDS.map(c => [c.id, c]));   // cartas de teste (já ajustadas pelo cards-core)
 var CARD = {};
 E.setCards(id => CARD[id]);
 
@@ -44,11 +43,12 @@ async function handle(req) {
   const side = uid === m.p1 ? 'me' : 'op';
   if (!timeout && move.who !== side) return reply({ error: 'lado_errado' }, 403);
 
-  // cartas: as de teste + as publicadas que estão nos baralhos desta partida
+  // cartas: as originais (BASE_CARDS, cards-core) + as publicadas que estão nos baralhos desta partida (inclusive originais editadas)
   CARD = { ...BASE_CARDS };
-  const extra = [...new Set([...(m.p1_deck || []), ...(m.p2_deck || [])])].filter(id => !BASE_CARDS[id]);
-  if (extra.length) {
-    const { data: rows } = await admin.from('cards').select('id, def').in('id', extra).not('def', 'is', null);
+  const ids = [...new Set([...(m.p1_deck || []), ...(m.p2_deck || [])])];
+  if (ids.length) {
+    const { data: rows, error: cErr } = await admin.from('cards').select('id, def').in('id', ids).not('def', 'is', null);
+    if (cErr) return reply({ error: 'servidor', why: 'A função não conseguiu ler as cartas: ' + cErr.message }, 500);
     (rows || []).forEach(r => { const d = normalizeDef(JSON.parse(JSON.stringify(r.def))); d.id = r.id; CARD[r.id] = customToCard(d); });
   }
 

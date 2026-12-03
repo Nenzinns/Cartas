@@ -32,9 +32,9 @@ async function pvpLoad(id) {
   if (e1 || e2) throw e1 || e2;
   return { row, moves: moves || [] };
 }
-// cartas que este aparelho ainda não conhece (publicadas depois que o jogo abriu): baixa de novo
+// baixa as cartas de novo: alguma pode ter sido publicada ou editada depois que o jogo abriu (o servidor usa sempre a versão atual)
 async function pvpEnsureCards(ids) {
-  if (ids.some(id => !CARD[id])) await loadOfficial();
+  await loadOfficial();
   const miss = ids.filter(id => !CARD[id]);
   if (miss.length) toast('Algumas cartas do adversário ainda não carregaram neste aparelho.');
 }

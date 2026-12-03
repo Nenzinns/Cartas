@@ -27,6 +27,17 @@ const call = async (u, sql, args = []) => { await as(u); try { const r = await d
   const fails = []; const ok = (name, cond, info) => { if (!cond) fails.push(name + ' ' + JSON.stringify(info)); };
   for (const [u, n] of [[A, 'Ana'], [B, 'Beto'], [C, 'Caio']]) { const r = await call(u, `select public.social_touch($1)`, [n]); ok('touch ' + n, r && r.code, r); }
   const codeB = (await call(B, `select public.social_touch('Beto')`)).code;
+  // cartas: só desenvolvedor publica; dá para editar as originais, mas não inventar códigos
+  const pub = (u, id) => call(u, `select public.publish_card($1, 'criatura', 3, 'todos', '{"look":{}}'::jsonb)`, [id]);
+  let pc = await pub(B, 'brasinho'); ok('publicar sem permissão', pc.ERR && /sem_permissao/.test(pc.ERR), pc);
+  await db.query(`insert into public.devs (user_id) values ($1)`, [A]);
+  pc = await pub(A, 'brasinho'); ok('editar carta original', pc.id === 'brasinho', pc);
+  pc = await pub(A, 'u_teste123'); ok('publicar carta nova', pc.id === 'u_teste123', pc);
+  pc = await pub(A, 'inventada'); ok('código inventado', pc.ERR && /id_invalido/.test(pc.ERR), pc);
+  await db.exec(fs.readFileSync(root + 'catalog.sql', 'utf8'));
+  pc = (await db.query(`select rarity, def is not null as d from public.cards where id = 'brasinho'`)).rows[0]; ok('catálogo não desfaz a edição', pc.rarity === 3 && pc.d, pc);
+  await db.exec(`delete from public.devs; delete from public.cards where id = 'u_teste123'; update public.cards set def = null where id = 'brasinho'`);
+  await db.exec(fs.readFileSync(root + 'catalog.sql', 'utf8'));
   // amigos
   let r = await call(A, `select public.friend_request($1)`, [codeB.replace(/(\d{3})(\d{3})/, '$1-$2-')]); ok('pedido', r.requested, r);
   r = await call(A, `select public.friend_request('000000000')`); ok('codigo errado', r.ERR && /nao_encontrado/.test(r.ERR), r);

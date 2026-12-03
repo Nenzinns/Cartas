@@ -113,6 +113,7 @@ function staminaLeft() {
 
 /* ---------------- ícones ---------------- */
 const ICONS = {
+  edit:'<path d="M4 20l1-5L16 4l4 4L9 19zM13.5 6.5l4 4" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>',
   home:'<path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/>',
   cards:'<rect x="5" y="3" width="14" height="18" rx="2"/><rect x="8" y="6" width="8" height="7" rx="1"/>',
   social:'<circle cx="8" cy="8" r="3"/><circle cx="16" cy="8" r="3"/><path d="M3 20c0-3 2-5 5-5s5 2 5 5M11 20c0-3 2-5 5-5s5 2 5 5"/>',
@@ -259,7 +260,8 @@ function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.ad
 function zoomCard(id, info = '') {
   const c = CARD[id];
   const star = owned(id) ? `<button class="zfav ${isFav(id) ? 'on' : ''}" data-act="fav" data-id="${id}">${icon('star')}<span>Favorita</span></button>` : '';
-  modal(`<div class="zoom" data-act="closeModal">${cardHTML(c, 'foil')}<div class="zoom-info">${info || 'Você tem ' + owned(id)}</div>${star}</div>`, 'clear');
+  const edit = isDev() && current === 'collection' ? `<button class="zfav" data-act="cardEdit" data-id="${id}">${icon('edit')}<span>Editar carta</span></button>` : '';
+  modal(`<div class="zoom" data-act="closeModal">${cardHTML(c, 'foil')}<div class="zoom-info">${info || 'Você tem ' + owned(id)}</div>${star}${edit}</div>`, 'clear');
 }
 
 /* ---------------- pacotes ---------------- */

@@ -28,6 +28,7 @@ const AREA_ORDER = ['single', 'line', 'front', 'all'];
 
 /* ---------------- guardar / registrar ---------------- */
 function registerCustom(d) {
+  if (BASE_CARDS[d.id]) return;   // rascunho de carta original: só vale no jogo depois de publicado
   const c = customToCard(d), k = CARDS.findIndex(x => x.id === d.id);
   if (k >= 0) CARDS[k] = c; else CARDS.push(c);
   CARD[d.id] = c;
@@ -79,7 +80,7 @@ async function importFile(file) {
     if (k >= 0) { CUSTOM[k] = d; updated++; } else { CUSTOM.push(d); added++; last = d.id; }
   }
   CUSTOM.forEach(registerCustom);
-  CUSTOM.forEach(d => { if (!owned(d.id)) S.collection[d.id] = 2; });
+  CUSTOM.forEach(d => { if (!BASE_CARDS[d.id] && !owned(d.id)) S.collection[d.id] = 2; });
   if (!saveCustom()) return;
   save(); artGC();
   toast([added && `${added} nova(s)`, updated && `${updated} atualizada(s)`].filter(Boolean).join(' · '));
@@ -228,10 +229,10 @@ function editorFormHTML() {
   const chips = [['Raça', 0, Object.values(RACES), RACES[I.race]], ['Classe', 1, Object.values(CLASSES), CLASSES[I.cls]], ['Elemento', 2, ELEMENTS.map(k => TYPES[k].n), TYPES[I.type] && ELEMENTS.includes(I.type) ? TYPES[I.type].n : '']];
   const models = CARDS.filter(c => !c.custom && c.kind === d.kind).sort((a, b) => a.name.localeCompare(b.name));
   return `
-  <div class="ff-sec"><h4>Tipo de carta</h4>
+  ${BASE_CARDS[d.id] ? '' : `<div class="ff-sec"><h4>Tipo de carta</h4>
     <div class="ff-seg ff-kind">${[['criatura', 'Personagem'], ['item', 'Item (utilizável)']].map(([k, n]) => `<button type="button" class="${d.kind === k ? 'on' : ''}" data-act="edKind" data-k="${k}">${n}</button>`).join('')}</div>
     ${ED.isNew ? `<div class="ff-row" style="margin-top:8px">${fld('Começar de um modelo', sel('id="edtpl"', '', [['', '— escolha uma carta de teste —'], ...models.map(c => [c.id, c.name])]), { w: 'w3' })}</div>` : ''}
-  </div>
+  </div>`}
 
   <div class="ff-sec"><h4>Carta</h4>
     <div class="ff-row">${fld('Nome', txtIn(Lk('cardTitle'), L.cardTitle, 'Nome da carta'), { w: 'w3' })}</div>
@@ -296,7 +297,7 @@ function blankDef() {
   return syncLook(d);
 }
 function openEditor(id) {
-  const d = id ? CUSTOM.find(x => x.id === id) : null;
+  const d = id ? CUSTOM.find(x => x.id === id) || (BASE_CARDS[id] ? baseDef(id) : null) : null;
   ED.fromDraft = false;
   if (d) ED.def = normalizeDef(clone(d));
   else {
@@ -319,8 +320,17 @@ function devLockedHTML() {
 /* ---------------- publicar (cartas oficiais) ---------------- */
 // o que importa para comparar a carta local com a publicada
 const pubKey = d => JSON.stringify({ kind: d.kind, look: d.look, abil: d.abil, effect: d.effect, effN: d.effN, range: d.range, rarity: d.rarity, pack: d.pack, ex: d.ex });
+// cartas originais: compara com a versão que está no jogo, sem depender da ordem dos campos (o servidor reordena)
+const stable = v => Array.isArray(v) ? v.map(stable) : v && typeof v === 'object' ? Object.fromEntries(Object.keys(v).sort().map(k => [k, stable(v[k])])) : v;
+const baseKey = d => { const { setInfo, ...look } = d.look;
+  return JSON.stringify(stable({ kind: d.kind, look, abil: d.abil, effect: d.effect, effN: +d.effN || 0, range: d.range, rarity: +d.rarity, pack: d.pack, ex: !!d.ex, collection: d.collection || '' })); };
+const baseChanged = d => baseKey(d) !== baseKey(baseDef(d.id));
 function pubStatus(d) {
   const o = typeof OFFICIAL !== 'undefined' && OFFICIAL.get(d.id);
+  if (BASE_CARDS[d.id]) {
+    if (baseChanged(d)) return { k: 'changed', n: 'Alterada (falta publicar)' };
+    return !o ? { k: 'base', n: 'Original' } : o.active ? { k: 'pub', n: 'Publicada' } : { k: 'off', n: 'Fora dos pacotes' };
+  }
   if (!o) return { k: 'draft', n: 'Rascunho' };
   if (d.pubKey !== pubKey(d)) return { k: 'changed', n: 'Alterada (publique de novo)' };
   return o.active ? { k: 'pub', n: 'Publicada' } : { k: 'off', n: 'Fora dos pacotes' };
@@ -357,12 +367,18 @@ async function publishDef() {
     def.look.setInfo = setInfoOf(d);
     const { data, error } = await withTimeout(SB.rpc('publish_card', { p_id: d.id, p_kind: d.kind, p_rarity: +d.rarity, p_pack: d.pack, p_def: def }), 15000);
     if (error) throw error;
-    d.pubKey = pubKey(d); d.pubAt = data.updated_at;
-    const k = CUSTOM.findIndex(x => x.id === d.id); if (k >= 0) CUSTOM[k] = clone(d);
+    const was = OFFICIAL.get(d.id), active = was ? was.active : true;   // publicar de novo não devolve aos pacotes
+    OFFICIAL.set(d.id, { id: d.id, def, active, updated_at: data.updated_at });
+    if (BASE_CARDS[d.id]) {   // carta original: o rascunho acabou, vale a versão do servidor
+      CUSTOM = CUSTOM.filter(x => x.id !== d.id);
+      registerOfficial(OFFICIAL.get(d.id));
+    } else {
+      d.pubKey = pubKey(d); d.pubAt = data.updated_at;
+      const k = CUSTOM.findIndex(x => x.id === d.id); if (k >= 0) CUSTOM[k] = clone(d);
+      registerCustom(d); CARD[d.id].official = true; CARD[d.id].active = active;
+    }
     saveCustom(); artGC();
-    OFFICIAL.set(d.id, { id: d.id, def, active: true, updated_at: data.updated_at });
-    registerCustom(d); CARD[d.id].official = true; CARD[d.id].active = true;
-    rerender(); toast('Carta publicada! Ela já sai nos pacotes de todos os jogadores.');
+    rerender(); toast(active ? 'Carta publicada! Ela já vale para todos os jogadores.' : 'Mudanças publicadas (a carta continua fora dos pacotes).');
   } catch (e) { toast(pubErr(e)); }
 }
 async function setActive(on) {
@@ -378,28 +394,33 @@ async function setActive(on) {
 // cartas oficiais que não estão neste aparelho (publicadas em outro): tocar copia para o Editor
 function remoteOfficial() {
   if (typeof OFFICIAL === 'undefined') return [];
-  return [...OFFICIAL.values()].filter(o => !CUSTOM.some(d => d.id === o.id) && CARD[o.id]);
+  return [...OFFICIAL.values()].filter(o => !BASE_CARDS[o.id] && !CUSTOM.some(d => d.id === o.id) && CARD[o.id]);
 }
 function forgeGridHTML() {
   const q = nrm(ED.q);
-  const list = CUSTOM.filter(d => CARD[d.id] && (!ED.col || d.collection === ED.col) &&
+  const list = CUSTOM.filter(d => !BASE_CARDS[d.id] && CARD[d.id] && (!ED.col || d.collection === ED.col) &&
     (!q || nrm([CARD[d.id].name, d.look.cardSubtitle, d.look.cardClass, d.look.rulesText, d.collection].join(' ')).includes(q)));
   const remote = remoteOfficial().filter(o => !q || nrm(CARD[o.id].name).includes(q));
-  if (!list.length && !remote.length) return `<p class="empty-msg" style="padding:0 30px">${CUSTOM.length ? 'Nenhuma carta encontrada.' : 'Nenhuma carta ainda. Toque em “Nova carta” ou importe um arquivo .json.'}</p>`;
+  // cartas originais do jogo: o rascunho deste aparelho, a versão publicada ou a de fábrica
+  const base = Object.keys(BASE_CARDS).map(id => CUSTOM.find(d => d.id === id) || baseDef(id)).filter(d => (!ED.col || d.collection === ED.col) &&
+    (!q || nrm([d.look.cardTitle, d.look.cardSubtitle, d.look.cardClass, d.look.rulesText, d.collection].join(' ')).includes(q)));
+  if (!list.length && !remote.length && !base.length) return '<p class="empty-msg" style="padding:0 30px">Nenhuma carta encontrada.</p>';
   return list.map(d => { const st = pubStatus(d);
       return `<div class="gc" data-act="forgeEdit" data-id="${d.id}">${cardHTML(CARD[d.id])}<span class="ff-pub ${st.k}">${st.n}</span></div>`; }).join('')
-    + remote.map(o => `<div class="gc" data-act="forgeFetch" data-id="${o.id}">${cardHTML(CARD[o.id])}<span class="ff-pub remote">Oficial · tocar para editar</span></div>`).join('');
+    + remote.map(o => `<div class="gc" data-act="forgeFetch" data-id="${o.id}">${cardHTML(CARD[o.id])}<span class="ff-pub remote">Oficial · tocar para editar</span></div>`).join('')
+    + base.map(d => { const st = pubStatus(d);
+      return `<div class="gc" data-act="forgeEdit" data-id="${d.id}">${cardHTML(customToCard(d))}<span class="ff-pub ${st.k}">${st.n}</span></div>`; }).join('');
 }
 Object.assign(SCREENS, {
   forge: { tab: 'menu', render() {
     if (!isDev()) return devLockedHTML();
-    const cols = [...new Set(CUSTOM.map(d => d.collection).filter(Boolean))];
+    const cols = [...new Set([...CUSTOM, ...Object.keys(BASE_CARDS).map(id => baseDef(id))].map(d => d.collection).filter(Boolean))];
     return `<div class="col forge">
       <div class="top-back"><button class="round" data-act="go" data-to="menu">${icon('back')}</button></div>
       <h1 class="sec-title">Área do desenvolvedor</h1><div class="rainbow"></div>
       ${devTabsHTML('forge')}
       <div class="col-panel">
-        <p class="ff-intro">Monte a carta e diga o que ela faz. <b>Salvar</b> guarda só neste aparelho (rascunho); <b>Publicar</b> manda para o servidor e ela passa a sair nos pacotes de todos os jogadores.</p>
+        <p class="ff-intro">Crie uma carta nova ou toque em qualquer carta abaixo para editar, inclusive as originais do jogo. <b>Salvar</b> guarda só neste aparelho (rascunho); <b>Publicar</b> manda para o servidor e ela passa a valer para todos os jogadores.</p>
         <div class="ff-actions">
           <button class="btn-main ff-imp" data-act="forgeNew">＋ Nova carta${readDraft() ? ' <small>(rascunho)</small>' : ''}</button>
           <div class="ff-actions2">
@@ -432,12 +453,13 @@ Object.assign(SCREENS, {
           <button class="pill" data-act="edPNG">⬇ Imagem PNG</button>
           <button class="pill" data-act="edJSON">⬇ Arquivo .json</button>
           ${ED.isNew ? (ED.fromDraft ? '<button class="pill" data-act="edDraftDiscard">✕ Descartar rascunho</button>' : '') : '<button class="pill" data-act="edDup">⧉ Duplicar</button>'}
+          ${BASE_CARDS[d.id] ? '<button class="pill" data-act="edFactory" title="Volta à carta como era antes de qualquer edição">↺ Versão original</button>' : ''}
         </div>
       </div>
       <form class="ff-form" id="ffform" onsubmit="return false">${editorFormHTML()}</form>
       ${pubBarHTML()}
       <div class="ff-foot">
-        ${ED.isNew ? '' : `<button class="pill ff-del" data-act="forgeDel">Excluir</button>`}
+        ${ED.isNew || (BASE_CARDS[d.id] && !CUSTOM.some(x => x.id === d.id)) ? '' : `<button class="pill ff-del" data-act="forgeDel">${BASE_CARDS[d.id] ? 'Descartar rascunho' : 'Excluir'}</button>`}
         <button class="btn-main" data-act="forgeSave">Salvar rascunho</button>
       </div>
     </div>`;
@@ -503,9 +525,10 @@ function pubBarHTML() {
   const d = ED.def, st = pubStatus(d), o = typeof OFFICIAL !== 'undefined' && OFFICIAL.get(d.id);
   return `<div class="ff-sec ff-pubbar ${st.k}"><h4>Publicação</h4>
     <p class="ff-hint"><b>${st.n}.</b> ${st.k === 'draft' ? 'Só existe neste aparelho. Publique para ela sair nos pacotes de todos.'
+      : st.k === 'base' ? 'Carta original do jogo, sem edições. Mude o que quiser e publique para valer para todos.'
       : st.k === 'changed' ? 'Há mudanças que os jogadores ainda não veem.'
       : st.k === 'off' ? 'Publicada, mas não sai nos pacotes. Quem já tem continua com ela.' : 'Todos os jogadores podem tirar esta carta nos pacotes.'}</p>
-    <div class="ff-row" style="margin-top:8px"><button class="btn-main" data-act="edPublish">${o ? '⬆ Publicar mudanças' : '⬆ Publicar carta'}</button>
+    <div class="ff-row" style="margin-top:8px"><button class="btn-main" data-act="edPublish">${o || BASE_CARDS[d.id] ? '⬆ Publicar mudanças' : '⬆ Publicar carta'}</button>
       ${o ? `<button class="pill" data-act="edActive" data-on="${o.active ? 0 : 1}">${o.active ? 'Tirar dos pacotes' : 'Voltar aos pacotes'}</button>` : ''}</div></div>`;
 }
 // troca a carta pelo modelo (carta de teste), mantendo o id
@@ -521,22 +544,34 @@ function saveDef() {
   syncLook(d);
   d.review = false; d.updatedAt = new Date().toISOString(); d.collection = String(d.collection || '').trim() || 'Coleção Principal';
   const k = CUSTOM.findIndex(x => x.id === d.id), prev = k >= 0 ? CUSTOM[k] : null, saved = clone(d);
+  const isBase = !!BASE_CARDS[d.id];
+  if (isBase && !baseChanged(d)) {   // carta original igual à que está no jogo: não precisa de rascunho
+    if (prev) CUSTOM.splice(k, 1);
+    saveCustom(); artGC(); toast('Carta igual à que já está no jogo');
+    return true;
+  }
   if (k >= 0) CUSTOM[k] = saved; else CUSTOM.push(saved);
   if (!saveCustom()) { if (prev) CUSTOM[k] = prev; else CUSTOM.pop(); return false; }
   CUSTOM.forEach(registerCustom); // a numeração das outras cartas da coleção pode mudar
-  const gave = !owned(d.id); if (gave) S.collection[d.id] = 2;
+  const gave = !isBase && !owned(d.id); if (gave) S.collection[d.id] = 2;
   if (ED.isNew) clearDraft();
   save(); artGC();
-  toast(gave ? 'Carta salva! 2 cópias foram para a sua coleção' : 'Carta salva!');
+  toast(gave ? 'Carta salva! 2 cópias foram para a sua coleção' : isBase ? 'Rascunho salvo! Publique para valer no jogo' : 'Carta salva!');
   ED.isNew = false;
   return true;
 }
-const edDirty = () => { const o = CUSTOM.find(x => x.id === ED.def.id); return ED.isNew ? ED.hist.length > 0 || ED.fromDraft : !o || JSON.stringify(normalizeDef(clone(o))) !== JSON.stringify(ED.def); };
+const edDirty = () => { const o = CUSTOM.find(x => x.id === ED.def.id);
+  if (BASE_CARDS[ED.def.id]) return baseKey(ED.def) !== baseKey(o ? normalizeDef(clone(o)) : baseDef(ED.def.id));
+  return ED.isNew ? ED.hist.length > 0 || ED.fromDraft : !o || JSON.stringify(normalizeDef(clone(o))) !== JSON.stringify(ED.def); };
 const abilAt = i => ED.def.abil[+i];
 
 Object.assign(ACT, {
   forgeNew: () => openEditor(null),
   forgeEdit: d => openEditor(d.id),
+  // da Coleção: abre qualquer carta no Editor
+  cardEdit: d => { closeModal(); if (BASE_CARDS[d.id] || CUSTOM.some(x => x.id === d.id)) openEditor(d.id); else ACT.forgeFetch(d); },
+  // carta original: volta aos valores de fábrica (só vale para os jogadores depois de publicar)
+  edFactory: () => { edSnap('factory', false); ED.def = baseDef(ED.def.id, true); edChanged(true); toast('Versão original carregada: publique para valer no jogo'); },
   forgeExport: () => exportDefs(CUSTOM, 'open_tcg_cartas.json'),
   edCol: d => { ED.col = d.c; go('forge'); },
   forgeBack: () => {
@@ -598,11 +633,13 @@ Object.assign(ACT, {
     const c = clone(ED.def); c.id = newCardId(); c.look.cardTitle = (c.look.cardTitle || 'Carta') + ' (cópia)'; c.review = false;
     ED.def = c; ED.isNew = true; ED.fromDraft = false; ED.hist = []; ED.fut = []; saveDraft(); go('forgeEdit'); toast('Cópia criada: salve para guardar');
   },
-  forgeDel: () => modal(`<div class="mod"><h3>Excluir carta?</h3><p style="text-align:center">“${esc(ED.def.look.cardTitle || 'Sem nome')}” sai do Editor deste aparelho${typeof OFFICIAL !== 'undefined' && OFFICIAL.has(ED.def.id) ? '. A versão publicada continua no jogo (use “Tirar dos pacotes” para ela parar de sair)' : ', da sua coleção e do seu baralho'}. Não dá para desfazer (a não ser que você tenha um backup).</p>
+  forgeDel: () => BASE_CARDS[ED.def.id] ? modal(`<div class="mod"><h3>Descartar rascunho?</h3><p style="text-align:center">As mudanças não publicadas de “${esc(ED.def.look.cardTitle || 'Sem nome')}” serão perdidas. A carta que está no jogo não muda.</p>
+      <div class="mod-foot"><button class="pill" data-act="closeModal">Cancelar</button><button class="pill" style="background:#ff5a7a;color:#fff" data-act="forgeDelOk">Descartar</button></div></div>`) : modal(`<div class="mod"><h3>Excluir carta?</h3><p style="text-align:center">“${esc(ED.def.look.cardTitle || 'Sem nome')}” sai do Editor deste aparelho${typeof OFFICIAL !== 'undefined' && OFFICIAL.has(ED.def.id) ? '. A versão publicada continua no jogo (use “Tirar dos pacotes” para ela parar de sair)' : ', da sua coleção e do seu baralho'}. Não dá para desfazer (a não ser que você tenha um backup).</p>
       <div class="mod-foot"><button class="pill" data-act="closeModal">Cancelar</button><button class="pill" style="background:#ff5a7a;color:#fff" data-act="forgeDelOk">Excluir</button></div></div>`),
   forgeDelOk: () => {
     const id = ED.def.id;
     CUSTOM = CUSTOM.filter(x => x.id !== id); saveCustom();
+    if (BASE_CARDS[id]) { artGC(); ED.def = null; closeModal(); toast('Rascunho descartado'); go('forge'); return; }
     const o = typeof OFFICIAL !== 'undefined' && OFFICIAL.get(id);
     if (o) registerOfficial(o); else unregisterCustom(id);   // a publicada continua no jogo
     CUSTOM.forEach(registerCustom); save(); artGC();

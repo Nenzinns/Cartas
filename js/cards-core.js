@@ -180,7 +180,7 @@ function customToCard(d) {
   const I = cardInfo(d), cr = d.kind === 'criatura';
   // numeração: no navegador vem da posição na coleção (setInfoOf em js/custom.js); no servidor, a gravada na carta
   const studio = { ...d.look, cardClass: cr ? d.look.cardClass : 'Utilizável', setInfo: typeof setInfoOf === 'function' ? setInfoOf(d) : (d.look.setInfo || '') };
-  const base = { id: d.id, name: I.name, rarity: +d.rarity || 1, pack: d.pack || 'todos', img: null, custom: true, studio, studioOv: null };
+  const base = { id: d.id, name: I.name, rarity: +d.rarity || 1, pack: d.pack || 'todos', img: null, custom: !BASE_CARDS[d.id], studio, studioOv: null };
   if (!cr) return { ...base, kind: 'item', effect: d.effect, n: +d.effN || 0, text: itemText(d.effect, d.effN) };
   return { ...base, kind: 'criatura', type: I.type,
     hp: I.hp, range: d.range === 'melee' ? 'melee' : 'ranged', weak: null, ex: !!d.ex,
@@ -212,4 +212,6 @@ CARDS.forEach((c, i, all) => {
   if (c.kind === 'criatura') c.attacks.forEach(a => { a.lvl = Math.min(3, Math.max(1, a.pa)); a.pa = a.lvl; });
   c.studio = lookFromCard(c, i + 1, all.length); c.studioOv = null;
 });
+// as cartas originais como vieram de data.js (uma versão publicada pelo Editor troca a de CARDS, não esta)
+const BASE_CARDS = Object.fromEntries(CARDS.map(c => [c.id, c]));
 

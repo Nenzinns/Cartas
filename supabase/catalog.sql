@@ -2,6 +2,7 @@
 -- Open TCG — catálogo (gerado por supabase/gen-catalog.js a partir de js/data.js; não edite à mão)
 -- Rode no SQL Editor depois do economy.sql, e de novo sempre que mudar cartas, pacotes ou missões.
 -- =========================================================
+alter table public.cards add column if not exists def jsonb;   -- usada logo abaixo (o resto vem do cards.sql)
 insert into public.cards (id, rarity, pack, kind) values
   ('brasinho', 1, 'dragao', 'criatura'),
   ('salamandra', 2, 'dragao', 'criatura'),
@@ -37,7 +38,8 @@ insert into public.cards (id, rarity, pack, kind) values
   ('pocao', 1, 'todos', 'item'),
   ('antidoto', 1, 'todos', 'item'),
   ('pergaminho', 1, 'todos', 'item')
-on conflict (id) do update set rarity = excluded.rarity, pack = excluded.pack, kind = excluded.kind;
+on conflict (id) do update set rarity = excluded.rarity, pack = excluded.pack, kind = excluded.kind
+  where cards.def is null;   -- cartas editadas e publicadas pelo Editor ficam como estão
 
 insert into public.missions (id, stat, goal, gold, exp, period) values
   ('d_pack', 'packs', 1, 6, 0, 'day'),

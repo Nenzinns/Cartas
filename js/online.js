@@ -192,7 +192,7 @@ async function loadOfficial() {
     (data || []).forEach(r => {
       OFFICIAL.set(r.id, r);
       // no aparelho do desenvolvedor, o rascunho local da mesma carta continua valendo para o Editor
-      if (!CUSTOM.some(d => d.id === r.id)) registerOfficial(r);
+      if (BASE_CARDS[r.id] || !CUSTOM.some(d => d.id === r.id)) registerOfficial(r);
       else { const c = CARD[r.id]; if (c) { c.official = true; c.active = r.active; } }
     });
   } catch (e) { console.warn('cartas oficiais indisponíveis:', e && e.message); }

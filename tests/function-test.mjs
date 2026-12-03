@@ -136,6 +136,16 @@ const old2 = await call('tok-beto', { match_id: 'M3', move: { who: 'op', a: 'con
 const oldOk = old1.status === 409 && /regras antigas/.test(old1.body.why) && old2.status === 200 && m3.status === 'over' && m3.winner === 'me' && db.rewards === rw0 + 1;
 console.log(`partida antiga: jogada recusada com aviso e desistência aceita: ${oldOk}`);
 if (!oldOk) { console.log(JSON.stringify({ old1, old2, m3 })); process.exit(1); }
+// ---------- carta original editada e publicada: o servidor usa a versão nova ----------
+db.cards.push({ id: 'brasinho', def: { kind: 'criatura', rarity: 1, pack: 'todos', range: 'ranged', abil: [], look: { cardTitle: 'Brasinho 2', cardClass: 'Elementares • Elementais • Fogo', hp: '20', acts: 1, act: '2', react: '1' } } });
+db.matches.push({ ...db.matches[0], id: 'M4', status: 'playing', winner: null, p1_deck: Array(20).fill('brasinho'), p2_deck: Array(20).fill('brasinho'), turn_started: new Date().toISOString(), waiting_for: ['me', 'op'] });
+const inM4 = (tk, who, a, args) => call(tk, { match_id: 'M4', move: { who, a, args } });
+for (const [tk, w] of [['tok-ana', 'me'], ['tok-beto', 'op']]) { await inM4(tk, w, 'place', [0, 0]); await inM4(tk, w, 'ready', []); }
+// Brasinho de fábrica tem 2 ataques (Ação e Brasa); o editado só a Ação: usar a Brasa tem que ser recusado
+const g4 = [await inM4('tok-ana', 'me', 'attack', [0, 1, 0]), await inM4('tok-beto', 'op', 'attack', [0, 1, 0]), await inM4('tok-ana', 'me', 'attack', [0, 0, 0]), await inM4('tok-beto', 'op', 'attack', [0, 0, 0])].map(r => r.status);
+const editOk = g4[0] === 422 && g4[1] === 422;
+console.log('carta original editada vale no servidor: ' + editOk + ' ' + JSON.stringify(g4));
+if (!editOk) process.exit(1);
 console.log(`jogadas aceitas: ${ok} · trapaças recusadas: ${rejectedCheats} · partida: ${m.status}, vencedor ${m.winner} (réplica: ${fin.winner}) · EXP dada: ${db.rewards}x`);
 await send('me', 'endTurn', [], 409);                                                         // jogar depois do fim
 if (problems.length) { console.log('PROBLEMAS:\n' + problems.slice(0, 10).join('\n')); process.exit(1); }

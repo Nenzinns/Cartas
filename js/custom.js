@@ -73,7 +73,11 @@ function artURL(src) {
 }
 
 function setInfoOf(d) {
-  const col = d.collection || 'Coleção Principal', list = CUSTOM.filter(x => (x.collection || 'Coleção Principal') === col);
+  if (BASE_CARDS[d.id]) {   // carta original: mantém o número dela
+    const p = PACKS.find(x => x.id === d.pack);
+    return `${BASE_CARDS[d.id].studio.setInfo.split(' • ')[0]} • PT • ${p ? p.code : 'A1'}`;
+  }
+  const col = d.collection || 'Coleção Principal', list = CUSTOM.filter(x => !BASE_CARDS[x.id] && (x.collection || 'Coleção Principal') === col);
   let i = list.findIndex(x => x.id === d.id); const total = list.length + (i < 0 ? 1 : 0); if (i < 0) i = total - 1;
   const pack = PACKS.find(p => p.id === d.pack), pad = n => String(n).padStart(3, '0');
   return `${pad(i + 1)}/${pad(total)} • PT • ${pack ? pack.code : 'A1'}`;
@@ -93,6 +97,16 @@ function defFromCard(c, id) {
     abil: (c.attacks || []).map(abilFromAtk),
     review: false, updatedAt: new Date().toISOString() };
   return normalizeDef(d);
+}
+
+// carta original (data.js) pronta para editar: a versão publicada, se houver, ou a de fábrica
+function baseDef(id, factory) {
+  const o = !factory && typeof OFFICIAL !== 'undefined' && OFFICIAL.get(id);
+  const d = o ? normalizeDef(JSON.parse(JSON.stringify(o.def))) : defFromCard(BASE_CARDS[id], id);
+  d.id = id; d.review = false;
+  if (!o) d.pack = BASE_CARDS[id].pack || 'todos';
+  d.look.setInfo = setInfoOf(d);
+  return d;
 }
 
 /* ---------------- migração das versões anteriores ----------------
@@ -134,7 +148,8 @@ function migrateDef(d, studioLib = []) {
 }
 migrateCustom();
 
-CUSTOM.forEach(d => CARDS.push(customToCard(d)));
+// rascunhos de cartas originais ficam só no Editor: no jogo elas só mudam depois de publicadas
+CUSTOM.forEach(d => { if (!BASE_CARDS[d.id]) CARDS.push(customToCard(d)); });
 
 const saveCustom = () => {
   try { localStorage.setItem(CUSTOM_KEY, JSON.stringify(CUSTOM)); return true; }
@@ -152,5 +167,5 @@ async function appReady() {
     }
     if (moved) saveCustom();
   } catch (e) { /* sem IndexedDB: as artes continuam como data URL */ }
-  if (typeof S !== 'undefined') { CUSTOM.forEach(d => { if (CARD[d.id] && !S.collection[d.id]) S.collection[d.id] = 2; }); save(); }
+  if (typeof S !== 'undefined') { CUSTOM.forEach(d => { if (!BASE_CARDS[d.id] && CARD[d.id] && !S.collection[d.id]) S.collection[d.id] = 2; }); save(); }
 }

@@ -48,7 +48,8 @@ language plpgsql security definer set search_path = public, pg_temp as $$
 declare t timestamptz := now();
 begin
   if not public.is_dev() then raise exception 'sem_permissao'; end if;
-  if p_id !~ '^u_[a-z0-9]{4,40}$' then raise exception 'id_invalido'; end if;          -- não mexe nas cartas de teste
+  -- carta criada no Editor (u_…) ou uma que já existe no catálogo (as originais também podem ser editadas)
+  if p_id is null or (p_id !~ '^u_[a-z0-9]{4,40}$' and not exists (select 1 from public.cards where id = p_id)) then raise exception 'id_invalido'; end if;
   if p_kind not in ('criatura', 'item') or p_rarity not between 1 and 4 then raise exception 'carta_invalida'; end if;
   if p_def is null or length(p_def::text) > 200000 then raise exception 'carta_grande_demais'; end if;
   insert into public.cards (id, rarity, pack, kind, def, active, updated_at, author)

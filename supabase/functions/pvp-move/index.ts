@@ -1,6 +1,6 @@
 // @ts-nocheck
 // GERADO por supabase/build-function.js a partir de js/data.js, js/cards-core.js, js/engine.js e supabase/function-handler.js.
-// Não edite à mão: mude os arquivos do jogo e gere de novo. (tamanho das regras: 54768)
+// Não edite à mão: mude os arquivos do jogo e gere de novo. (tamanho das regras: 54941)
 import { createClient } from 'npm:@supabase/supabase-js@2.45.4';
 
 // ===== js/data.js =====
@@ -226,7 +226,7 @@ const PACKS = [
 ];
 // valores gerais (o servidor usa os mesmos quando nada foi publicado)
 const ECONOMY = { giftGold: 6, packGold: 12, winExp: 25, loseExp: 10, pvpWinExp: 25, pvpLoseExp: 10,
-  guildGoal: 50, guildGold: 20, guildMax: 20, tradePerDay: 3 };
+  guildGoal: 50, guildGold: 20, guildMax: 20 };
 
 const DECK_TYPES = ELEMENTS;
 const DECK_NAMES = { fogo:'Baralho Chamas', ar:'Baralho Ventos', eletricidade:'Baralho Trovão', agua:'Baralho Marés', planta:'Baralho Floresta', terra:'Baralho Rocha', vazio:'Baralho Vazio' };
@@ -489,7 +489,7 @@ function customToCard(d) {
   const I = cardInfo(d), cr = d.kind === 'criatura';
   // numeração: no navegador vem da posição na coleção (setInfoOf em js/custom.js); no servidor, a gravada na carta
   const studio = { ...d.look, cardClass: cr ? d.look.cardClass : 'Utilizável', setInfo: typeof setInfoOf === 'function' ? setInfoOf(d) : (d.look.setInfo || '') };
-  const base = { id: d.id, name: I.name, rarity: +d.rarity || 1, pack: d.pack || 'todos', img: null, custom: true, studio, studioOv: null };
+  const base = { id: d.id, name: I.name, rarity: +d.rarity || 1, pack: d.pack || 'todos', img: null, custom: !BASE_CARDS[d.id], studio, studioOv: null };
   if (!cr) return { ...base, kind: 'item', effect: d.effect, n: +d.effN || 0, text: itemText(d.effect, d.effN) };
   return { ...base, kind: 'criatura', type: I.type,
     hp: I.hp, range: d.range === 'melee' ? 'melee' : 'ranged', weak: null, ex: !!d.ex,
@@ -521,6 +521,8 @@ CARDS.forEach((c, i, all) => {
   if (c.kind === 'criatura') c.attacks.forEach(a => { a.lvl = Math.min(3, Math.max(1, a.pa)); a.pa = a.lvl; });
   c.studio = lookFromCard(c, i + 1, all.length); c.studioOv = null;
 });
+// as cartas originais como vieram de data.js (uma versão publicada pelo Editor troca a de CARDS, não esta)
+const BASE_CARDS = Object.fromEntries(CARDS.map(c => [c.id, c]));
 
 
 
@@ -863,7 +865,6 @@ const CORS = {
   'Access-Control-Allow-Methods': 'POST, OPTIONS',
 };
 const reply = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: { ...CORS, 'Content-Type': 'application/json' } });
-const BASE_CARDS = Object.fromEntries(CARDS.map(c => [c.id, c]));   // cartas de teste (já ajustadas pelo cards-core)
 var CARD = {};
 E.setCards(id => CARD[id]);
 
@@ -895,11 +896,12 @@ async function handle(req) {
   const side = uid === m.p1 ? 'me' : 'op';
   if (!timeout && move.who !== side) return reply({ error: 'lado_errado' }, 403);
 
-  // cartas: as de teste + as publicadas que estão nos baralhos desta partida
+  // cartas: as originais (BASE_CARDS, cards-core) + as publicadas que estão nos baralhos desta partida (inclusive originais editadas)
   CARD = { ...BASE_CARDS };
-  const extra = [...new Set([...(m.p1_deck || []), ...(m.p2_deck || [])])].filter(id => !BASE_CARDS[id]);
-  if (extra.length) {
-    const { data: rows } = await admin.from('cards').select('id, def').in('id', extra).not('def', 'is', null);
+  const ids = [...new Set([...(m.p1_deck || []), ...(m.p2_deck || [])])];
+  if (ids.length) {
+    const { data: rows, error: cErr } = await admin.from('cards').select('id, def').in('id', ids).not('def', 'is', null);
+    if (cErr) return reply({ error: 'servidor', why: 'A função não conseguiu ler as cartas: ' + cErr.message }, 500);
     (rows || []).forEach(r => { const d = normalizeDef(JSON.parse(JSON.stringify(r.def))); d.id = r.id; CARD[r.id] = customToCard(d); });
   }
 

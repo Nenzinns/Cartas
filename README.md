@@ -43,6 +43,12 @@ Tudo num só lugar, dentro do jogo (sem programas à parte). O formulário segue
 A prévia fica fixa no topo enquanto você rola. Desfazer (Ctrl+Z) e Refazer (Ctrl+Y), ampliar, baixar **PNG** e
 **.json**, duplicar. Uma carta nova não salva fica guardada como **rascunho** e volta ao abrir "Nova carta".
 
+**Editar cartas existentes:** a lista do Editor mostra também as cartas originais (as de `js/data.js`), e na Coleção a carta
+aberta tem o botão **Editar carta**. O rascunho de uma carta original não muda nada no jogo até **Publicar**; depois vale
+para todos, inclusive nas partidas online. **Versão original** recarrega os valores de `js/data.js` (publique para valer).
+Uma carta publicada pelo Editor não é mais alterada pelo `catalog.sql` nem por mudanças em `js/data.js`.
+Mudar uma carta no meio de uma partida online pode impedir que essa partida continue.
+
 - **Importar .json** aceita os arquivos do CardStudio e os backups do jogo. **Salvar backup** baixa tudo com as artes.
 - As cartas ficam no navegador (`localStorage['arcanum-custom-v1']`) e as artes no IndexedDB (banco `arcanum`). Os nomes internos `arcanum-*` vêm do nome antigo do projeto e foram mantidos para não perder os saves.
   Cartas das versões anteriores são convertidas sozinhas ao abrir o jogo (as habilidades escritas à mão viram campos).
