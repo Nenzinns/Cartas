@@ -379,7 +379,7 @@ function attackMenu(idx) {
   const bonus = me.buff + (E.hasSt(a, 'furia') ? STATUS.furia.out : 0) + (E.hasSt(a, 'fraco') ? STATUS.fraco.out : 0);
   // a ✊ Ação não vira uma linha de habilidade: é um botão de punho, como a Vida e as Ações
   const all = atksOf(c), bi = all.findIndex(x => x.basic), bwhy = bi >= 0 ? E.whyNot(g, myK(), idx, bi) : '';
-  const reach = `<span class="atk-def atk-rg">${reachHTML(c)}<small>${c.range === 'melee' ? 'Mira a linha<br>de frente' : 'Mira qualquer<br>inimigo'}</small></span>`;
+  const reach = `<span class="atk-def atk-rg">${reachHTML(c)}</span>`;
   const basic = bi < 0 ? `<div class="atk-fists">${reach}</div>` : `<div class="atk-fists">${reach}<button class="atk-fist" data-b="atk" data-idx="${idx}" data-ai="${bi}" ${bwhy ? 'disabled' : ''} title="✊ Ação: 0 PA, gasta 1 das Ações da carta${bwhy ? ' · ' + bwhy : ''}">✊ <b>${Math.max(0, c.act + bonus)}</b></button><span class="atk-def" title="✋ Reação: recebe menos dano">✋ <b>${c.react}</b></span></div>`;
   const atks = all.map((x, ai) => {
     if (x.basic) return '';
@@ -419,7 +419,6 @@ function slotHTML(view, pos, tg) {
   if (!inst) return `<div class="${cls}" data-b="slot" data-side="${view}" data-pos="${pos}"><div class="ph"></div></div>`;
   const c = C(inst), hp = Math.max(0, E.hpLeft(inst)), pct = hp / c.hp * 100, pop = st.pops && st.pops[inst.uid];
   return `<div class="${cls}" data-b="slot" data-side="${view}" data-pos="${pos}">
-    <div class="sl-rg">${reachHTML(c)}</div>
     <div class="hp">${hp}<span class="bar ${pct <= 25 ? 'low' : pct <= 50 ? 'mid' : ''}"><i style="width:${pct}%"></i></span></div>
     ${cardHTML(c)}
     <div class="sts">${Object.keys(inst.st).map(k2 => `<i class="${STATUS[k2].neg ? 'neg' : 'pos'}" title="${STATUS[k2].n}">${STATUS[k2].ic}<b>${inst.st[k2]}</b></i>`).join('')}</div>
