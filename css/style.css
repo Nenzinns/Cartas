@@ -89,8 +89,7 @@ button:disabled{cursor:default}
 @keyframes floaty{from{transform:translateY(0)}to{transform:translateY(-14px)}}
 @keyframes floaty2{from{transform:rotate(var(--r)) translateY(0)}to{transform:rotate(var(--r)) translateY(-8px)}}
 .logo{position:absolute;top:50%;left:50%;transform:translate(-50%,-58%);text-align:center;z-index:3;width:100%}
-.logo-word{font-size:clamp(52px,16vw,72px);font-weight:900;letter-spacing:2px;line-height:1;color:#ffcf1a;-webkit-text-stroke:7px #2b5cb8;paint-order:stroke fill;text-shadow:0 5px 0 #1b3f86;transform:perspective(300px) rotateX(8deg)}
-.logo-ribbon{display:inline-block;margin-top:6px;padding:6px 22px;background:linear-gradient(#e8414b,#b81f2c);color:#fff;font-weight:900;font-size:clamp(15px,4.6vw,20px);letter-spacing:1px;border:3px solid #1b2f63;border-radius:6px;box-shadow:0 3px 0 #1b2f63}
+.logo-ribbon{display:inline-block;padding:10px 36px;background:linear-gradient(#e8414b,#b81f2c);color:#fff;font-weight:900;font-size:clamp(28px,9vw,40px);letter-spacing:2px;border:3px solid #1b2f63;border-radius:6px;box-shadow:0 3px 0 #1b2f63}
 .logo-sub{font-size:clamp(40px,12vw,54px);font-weight:700;color:#2f5aa8;margin-top:2px}
 .tap{position:absolute;bottom:13%;width:100%;text-align:center;color:#9aa4b2;font-size:22px;z-index:3;animation:blink 1.8s ease-in-out infinite}
 @keyframes blink{50%{opacity:.35}}

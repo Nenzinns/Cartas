@@ -226,7 +226,8 @@ function supportId() {
   if (!u && !n) { n = S.supportId = 100000000 + Math.floor(Math.random() * 9e8); save(); }
   return String(n).padStart(9, '0').replace(/(\d{3})(\d{3})(\d{3})/, '$1-$2-$3');
 }
-const logoHTML = () => `<div class="logo"><div class="logo-word">OPEN TCG</div><div class="logo-ribbon">TRADING CARD GAME</div></div>`;
+// logo: a faixa vermelha com o nome do jogo
+const logoHTML = () => `<div class="logo"><div class="logo-ribbon">OPEN TCG</div></div>`;
 const counterHTML = () => `<div class="counter"><div class="hg">${icon('ticket')} ${S.stamina}/2</div><div class="hg">${icon('coin', 'gold')} ${S.gold}</div></div>`;
 
 /* ---------------- infraestrutura de UI ---------------- */
