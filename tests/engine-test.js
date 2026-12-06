@@ -159,6 +159,59 @@ const FXT = (() => {
   return out;
 })();
 console.log('efeitos e regras:', JSON.stringify(FXT));
+// itens: cada efeito novo
+const ITT = (() => {
+  const { CARD, A, cr, it, RULES } = vm.runInContext('({ CARD, A, cr, it, RULES })', ctx);
+  const mkC = (id, dmg, attacks, rarity = 1) => { CARD[id] = cr(id, id, 'neutro//', 50, 'ranged', attacks || [A('x', 1, dmg, 'single')], rarity, 'todos'); };
+  mkC('i_1', 1); mkC('i_10', 10); mkC('i_two', 0, [A('x', 1, 1, 'single'), A('y', 1, 1, 'single')]); mkC('i_ouro', 1, null, 3);
+  let uid = 900;
+  const inst = id => ({ uid: uid++, id, dmg: 0, st: {}, sv: {}, cd: {}, used: [], played: 0 });
+  const item = (effect, n) => { const id = 'it_' + effect + '_' + n; CARD[id] = it(id, id, effect, n, 1); return id; };
+  // me: personagens nos espaços dados; op: i_1 nos espaços dados; mão de 'me' = o item; vez de 'me'
+  const setup = (mine, foes, effect, n) => {
+    const x = E.create({ seed: 4, me: { ids: [] }, op: { ids: [] } });
+    mine.forEach((id, i) => { if (id) x.me.field[i] = inst(id); }); foes.forEach(i => { x.op.field[i] = inst('i_1'); });
+    x.me.hand = [inst(item(effect, n))]; x.me.deck = [inst('i_1'), inst('i_1')]; x.op.deck = [inst('i_1')];
+    x.phase = 'main'; x.cur = 'me'; x.me.turns = 6; x.op.turns = 6; return x;
+  };
+  const use = (x, a, b) => { const r = E.useItem(x, 'me', 0, a, b); if (!r.ok) throw new Error(r.why); return r; };
+  const hitWith = (x, i, t, ai = 0) => { const r = E.attack(x, 'me', i, ai, t); if (!r.ok) throw new Error(r.why); return r; };
+  const out = {};
+  RULES.endTurnOnAct = true;
+  let x = setup(['i_1'], [0], 'espada', 7); use(x, 0); hitWith(x, 0, 0); out.espada = x.op.field[0].dmg === 8;
+  x = setup(['i_1'], [0], 'machado', 14); use(x, 0); hitWith(x, 0, 0); out.machado = x.op.field[0].dmg === 15 && E.stPow(x.me.field[0], 'exposto') === 7;
+  const armored = () => { const y = setup(['i_1'], [0], 'adaga', 7); Object.assign(y.op.field[0], { st: { escudo: 2 }, sv: { escudo: { n: 7, c: 0 } } }); return y; };
+  x = armored(); use(x, 0); out.adaga = x.op.field[0].dmg === 0;
+  x = armored(); x.me.hand = [inst(item('arco', 7))]; use(x, 0); out.arco = x.op.field[0].dmg === 7;
+  x = setup(['i_1'], [0, 4], 'bomba', 7); use(x); out.bomba = x.op.field[0].dmg === 7 && x.op.field[4].dmg === 7;
+  x = setup(['i_1'], [0], 'capacete', 7); use(x, 0); out.capacete = E.stPow(x.me.field[0], 'escudo') === 7 && x.me.field[0].st.escudo === 2;
+  x = setup(['i_1'], [0], 'armadura', 7); use(x, 0); out.armadura = E.stPow(x.me.field[0], 'escudo') === 7;
+  x = setup(['i_1', 'i_10'], [0], 'bota', 0); const moved = x.me.field[0].uid; use(x, 0, 4); out.bota = !x.me.field[0] && x.me.field[4].uid === moved;
+  x = setup(['i_1', 'i_10'], [0], 'bota', 0); use(x, 0, 1); out.botaTroca = x.me.field[0].id === 'i_10' && x.me.field[1].id === 'i_1';
+  x = setup(['i_10'], [0], 'escudo', 0); use(x, 0); E.endTurn(x, 'me'); x.cur = 'me'; x.op.field[0].st = { protegido: 1 }; x.me.acts = 0; x.me.acted = null; hitWith(x, 0, 0);
+  out.escudo = x.op.field[0].dmg === 5;
+  x = setup(['i_10'], [0, 1], 'manto', 0); x.op.field[0].st = { oculto: 1 };
+  out.manto = JSON.stringify(E.clickTargets(x, 'me', 0, 0)) === '[1]' && !E.itemTargets(x, 'me', CARD[item('adaga', 7)]).includes(0);
+  x = setup(['i_1'], [0], 'manto', 0); use(x, 0); out.mantoUsa = E.hidden(x.me.field[0]);
+  x = setup(['i_1'], [0], 'heal', 21); x.me.field[0].dmg = 30; use(x, 0); out.pocao = x.me.field[0].dmg === 9;
+  x = setup(['i_1'], [0], 'veneno', 7); use(x, 0); E.endTurn(x, 'me'); out.veneno = x.op.field[0].dmg === 7;
+  x = setup(['i_two'], [0], 'energia', 0); use(x, 0); hitWith(x, 0, 0); const still = x.cur === 'me'; hitWith(x, 0, 0, 1); out.energia = still && x.cur === 'op';
+  x = setup(['i_1'], [0], 'amuleto', 0); out.amuletoSo1 = !E.itemOk(x, 'me', CARD[item('amuleto', 0)]);
+  x = setup(['i_1'], [0, 1], 'amuleto', 0); const am = x.op.field[0]; use(x, 0); out.amuleto = !x.op.field[0] && x.op.discard.includes(am);
+  x = setup(['i_1'], [0], 'anel', 0); x.me.field[0].dmg = 40; x.op.field[0].dmg = 5; use(x, 0, 0); out.anel = E.hpLeft(x.me.field[0]) === 45 && E.hpLeft(x.op.field[0]) === 10;
+  x = setup(['i_1'], [0], 'ampulheta', 0); x.me.field[0].st = { veneno: 2 }; x.op.field[0].st = { escudo: 2 }; use(x); out.ampulheta = !Object.keys(x.me.field[0].st).length && !Object.keys(x.op.field[0].st).length;
+  x = setup(['i_1'], [0], 'efusao', 0); x.me.discard = [inst(item('heal', 21)), inst('i_1')]; use(x); out.efusao = x.me.discard.length === 2 && x.me.deck.some(c => CARD[c.id].effect === 'heal');
+  x = setup(['i_1'], [0], 'reabastecer', 3); x.me.discard = [1, 2, 3, 4].map(() => inst('i_1')); x.me.deck = []; use(x);
+  out.reabastecer = x.me.discard.length === 2 && x.me.deck.length === 2 && x.me.hand.length === 1;
+  x = setup(['i_1'], [0, 1], 'retirada', 0); x.op.field[0].dmg = 9; use(x, 0); out.retirada = !x.op.field[0] && x.op.hand.some(c => c.dmg === 0 && c.id === 'i_1');
+  x = setup(['i_1'], [0], 'isolamento', 0); use(x, 0); E.endTurn(x, 'me'); out.isolamento = E.whyNot(x, 'op', 0, 0) === 'Isolado';
+  x = setup(['i_10'], [0], 'vampiro', 0); x.me.field[0].dmg = 20; use(x); hitWith(x, 0, 0); out.vampiro = x.me.field[0].dmg === 15;
+  x = setup(['i_1'], [0], 'passe', 0); x.me.deck = [inst('i_1'), inst('i_ouro')]; use(x); out.passe = x.me.hand.some(c => c.id === 'i_ouro');
+  x = setup(['i_1'], [0], 'bomba', 7); x.op.field[0].dmg = 45; use(x); out.bombaVence = x.phase === 'over' && x.winner === 'me';
+  return out;
+})();
+console.log('itens:', JSON.stringify(ITT));
+if (!Object.values(ITT).every(Boolean)) process.exit(1);
 // afinidade: +7 a +1 por eixo, sem penalidade
 const AF = vm.runInContext(`(() => { const m = (a, d) => matchup({ type: a[0], race: a[1], cls: a[2] }, { type: d[0], race: d[1], cls: d[2] }).total;
   return [m(['fogo', 'arcanos', 'vanguarda'], ['ar', 'abissais', 'furtivos']), m(['fogo', 'arcanos', 'vanguarda'], ['fogo', 'arcanos', 'vanguarda']),

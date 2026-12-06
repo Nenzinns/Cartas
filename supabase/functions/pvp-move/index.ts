@@ -1,6 +1,6 @@
 // @ts-nocheck
 // GERADO por supabase/build-function.js a partir de js/data.js, js/cards-core.js, js/engine.js e supabase/function-handler.js.
-// Não edite à mão: mude os arquivos do jogo e gere de novo. (tamanho das regras: 63568)
+// Não edite à mão: mude os arquivos do jogo e gere de novo. (tamanho das regras: 73121)
 import { createClient } from 'npm:@supabase/supabase-js@2.45.4';
 
 // ===== js/data.js =====
@@ -98,6 +98,10 @@ const STATUS = {
   furia:     { n:'Fúria',      ic:'⚔', neg:false, pow:6, out:+1, lbl:'Dano a mais', val: n => `+${n} de dano`, d:'causa mais dano' },
   escudo:    { n:'Escudo',     ic:'🛡', neg:false, pow:6, inc:-1, lbl:'Dano a menos', val: n => `−${n} de dano recebido`, d:'recebe menos dano' },
   regen:     { n:'Regeneração', ic:'✚', neg:false, pow:8, tick:+1, lbl:'Cura', val: n => `+${n} PV`, d:'recupera PV no início de cada turno seu' },
+  // só de itens (não aparecem nas habilidades do Editor)
+  protegido: { n:'Protegido',  ic:'◐', neg:false, half:true, item:true, d:'recebe só metade do dano dos ataques' },
+  oculto:    { n:'Oculto',     ic:'🌫', neg:false, hide:true, item:true, d:'não pode ser alvo de ataques nem de efeitos do adversário' },
+  isolado:   { n:'Isolado',    ic:'⛓', neg:true,  stun:true, nopas:true, item:true, d:'não usa habilidades e as passivas dele não valem' },
 };
 
 /* Áreas das habilidades: single = alvo único, line = fila (o alvo e quem está atrás/à frente dele),
@@ -159,14 +163,38 @@ const PASSIVES = {
   lider:    { n:'Liderança', def:3, text: n => `Seus outros personagens causam +${n} de dano.` },
 };
 const passiveText = p => (PASSIVES[p.k] || PASSIVES.couraca).text(+p.n || 0);
-/* Itens (cartas utilizáveis): efeito + quantidade. O texto da carta sai do efeito. */
+/* Itens (cartas utilizáveis): efeito + quantidade. O texto da carta sai do efeito.
+   aim = em quem se usa ('me' = um personagem seu, 'op' = um do adversário, sem aim = sem escolher alvo);
+   two = segundo alvo ('me' = um espaço do seu campo, 'op' = um personagem do adversário). */
+const half = n => Math.ceil(n / 2);
 const ITEM_FX = {
-  draw:    { n:'Comprar cartas',            def:2, text: n => `Compre ${n} ${n === 1 ? 'carta' : 'cartas'}.` },
-  heal:    { n:'Curar um personagem',       def:15, text: n => `Cure ${n} de dano de um dos seus personagens.` },
-  cleanse: { n:'Remover efeitos negativos',        text: () => 'Remova todos os efeitos negativos de um dos seus personagens.' },
-  buff:    { n:'Mais dano neste turno',     def:6, text: n => `Durante este turno, os ataques dos seus personagens causam +${n} de dano.` },
-  ready:   { n:'Recarregar habilidades',          text: () => 'As habilidades de um dos seus personagens ficam prontas para usar.' },
-  seek:    { n:'Buscar personagem',                text: () => 'Coloque 1 personagem aleatório do seu baralho na sua mão.' },
+  espada:     { n:'Espada',             def:7,  aim:'me', text: n => `Um personagem seu ganha +${n} de ataque neste turno.` },
+  adaga:      { n:'Adaga',              def:7,  aim:'op', text: n => `Cause ${n} de dano direto a um personagem do adversário.` },
+  machado:    { n:'Machado',            def:14, aim:'me', text: n => `Um personagem seu ganha +${n} de ataque neste turno e −${half(n)} de defesa até o fim do seu próximo turno.` },
+  arco:       { n:'Arco',               def:7,  aim:'op', text: n => `Cause ${n} de dano a um personagem do adversário, ignorando defesa e bloqueio.` },
+  bomba:      { n:'Bomba',              def:7,             text: n => `Cause ${n} de dano a todos os personagens do adversário.` },
+  capacete:   { n:'Capacete',           def:7,  aim:'me', text: n => `Um personagem seu ganha +${n} de defesa por 2 turnos.` },
+  armadura:   { n:'Armadura',           def:7,  aim:'me', text: n => `Um personagem seu ganha +${n} de defesa por 2 turnos.` },
+  bota:       { n:'Bota',                       aim:'me', two:'me', text: () => 'Um personagem seu muda de lugar no campo ou troca de lugar com outro personagem seu.' },
+  escudo:     { n:'Escudo',                     aim:'me', text: () => 'Um personagem seu recebe só metade do dano dos ataques até o seu próximo turno.' },
+  manto:      { n:'Manto',                      aim:'me', text: () => 'Um personagem seu não pode ser alvo de ataques nem de efeitos do adversário até o seu próximo turno.' },
+  heal:       { n:'Poção (curar)',      def:21, aim:'me', text: n => `Cure ${n} de dano de um dos seus personagens.` },
+  cleanse:    { n:'Elixir (remover efeitos negativos)', aim:'me', text: () => 'Remova todos os efeitos negativos de um dos seus personagens.' },
+  veneno:     { n:'Pote de Veneno',     def:7,  aim:'op', text: n => `Envenena um personagem do adversário: −${n} PV no início de cada turno dele, por 2 turnos.` },
+  energia:    { n:'Pote de Energia',            aim:'me', text: () => 'Um personagem seu pode usar mais uma habilidade neste turno.' },
+  seek:       { n:'Pergaminho (buscar personagem)',     text: () => 'Coloque 1 personagem aleatório do seu baralho na sua mão.' },
+  amuleto:    { n:'Amuleto',                    aim:'op', text: () => 'Envie um personagem do adversário do campo para o descarte (ele precisa ter pelo menos 2 em campo).' },
+  anel:       { n:'Anel',                       aim:'me', two:'op', text: () => 'Troque a vida de um personagem seu com a de um personagem do adversário (cada um até a própria vida máxima).' },
+  ampulheta:  { n:'Ampulheta',                          text: () => 'Encerre todos os efeitos (positivos e negativos) dos personagens em campo.' },
+  efusao:     { n:'Efusão de cura',                     text: () => 'Os itens de cura da sua pilha de descarte voltam para o baralho.' },
+  reabastecer:{ n:'Reabastecimento',    def:3,           text: n => `Embaralhe até ${n} das últimas cartas do seu descarte de volta no baralho e compre 1 carta.` },
+  retirada:   { n:'Retirada Forçada',           aim:'op', text: () => 'Devolva um personagem do adversário do campo para a mão dele (ele precisa ter pelo menos 2 em campo).' },
+  isolamento: { n:'Isolamento',                 aim:'op', text: () => 'Um personagem do adversário não pode usar habilidades e perde as passivas por 2 turnos.' },
+  vampiro:    { n:'Presa de vampiro',                   text: () => 'Por 2 turnos, seus personagens curam metade do dano que causam com habilidades.' },
+  passe:      { n:'Passe de Batalha',                   text: () => 'Coloque 1 personagem Ouro ou Colorido aleatório do seu baralho na sua mão.' },
+  draw:       { n:'Comprar cartas',     def:2,           text: n => `Compre ${n} ${n === 1 ? 'carta' : 'cartas'}.` },
+  buff:       { n:'Mais dano neste turno', def:6,        text: n => `Durante este turno, os ataques dos seus personagens causam +${n} de dano.` },
+  ready:      { n:'Recarregar habilidades', aim:'me',    text: () => 'As habilidades de um dos seus personagens ficam prontas para usar.' },
 };
 const ITEM_LEGACY = { draw2:['draw', 2], heal50:['heal', 25], heal20:['heal', 10], buff20:['buff', 6], pa2:['ready', 0], pa:['ready', 0], cleanse:['cleanse', 0], seekBasic:['seek', 0] };
 const itemText = (e, n) => (ITEM_FX[e] || ITEM_FX.draw).text(+n || 0);
@@ -635,7 +663,11 @@ const E = (() => {
   // o efeito k não pega em x agora? (Molhado: Queimado)
   const immune = (x, k) => Object.keys(x.st).some(j => hasSt(x, j) && STATUS[j].blocks === k);
   // soma das passivas k da carta de x (Couraça, Espinhos, Vigor, Liderança)
-  const pasOf = (x, k) => ((C(x) && C(x).passives) || []).reduce((v, p) => v + (p.k === k ? +p.n || 0 : 0), 0);
+  const stFlag = (x, f) => Object.keys(x.st).find(k => hasSt(x, k) && STATUS[k] && STATUS[k][f]);
+  const pasOf = (x, k) => (stFlag(x, 'nopas') ? 0 : ((C(x) && C(x).passives) || []).reduce((v, p) => v + (p.k === k ? +p.n || 0 : 0), 0));
+  // Manto: o adversário não consegue mirar nele
+  const hidden = x => !!(x && stFlag(x, 'hide'));
+  const visible = o => occupied(o).filter(i => !hidden(o.field[i]));
   // turnos que faltam para a habilidade ai de x recarregar (0 = pronta)
   const cdOf = (x, ai) => (x.cd && x.cd[ai]) || 0;
   const lvlOf = atk => Math.min(3, Math.max(1, +atk.lvl || +atk.pa || 1));
@@ -655,14 +687,15 @@ const E = (() => {
     const atk = atkOf(a, ai), o = aimSide(g, who, atk);
     if (atk.area !== 'single' && atk.area !== 'line') return null;
     const pool = C(a).range === 'melee' && !atk.support ? frontRow(o) : [0, 1, 2, 3, 4, 5];
-    return pool.filter(i => o.field[i]);
+    return pool.filter(i => o.field[i] && (atk.support || !hidden(o.field[i])));
   }
   // quem é atingido de fato (no lado `o`, a partir do alvo t)
   function hitsFor(atk, o, t) {
+    const ok = i => o.field[i] && (atk.support || !hidden(o.field[i]));
     if (atk.area === 'single') return t == null ? [] : [t];
-    if (atk.area === 'line') return t == null ? [] : [t % 3, (t % 3) + 3].filter(i => o.field[i]);
-    if (atk.area === 'front') return frontRow(o).filter(i => o.field[i]);
-    if (atk.area === 'all') return occupied(o);
+    if (atk.area === 'line') return t == null ? [] : [t % 3, (t % 3) + 3].filter(ok);
+    if (atk.area === 'front') return frontRow(o).filter(ok);
+    if (atk.area === 'all') return occupied(o).filter(ok);
     return [];
   }
   // Liderança dos outros personagens do lado de quem ataca
@@ -672,7 +705,8 @@ const E = (() => {
     let v = atk.dmg + g[who].buff + modOf(a, 'out') + modOf(d, 'inc') + weakMod(C(a), d) + leadOf(g[who], a);
     v += matchup(C(a), C(d)).total;     // Elemento + Raça + Classe (+1 a +7 cada)
     v -= pasOf(d, 'couraca');            // passiva Couraça
-    return Math.max(0, v);
+    v = Math.max(0, v);
+    return stFlag(d, 'half') ? Math.ceil(v / 2) : v;   // item Escudo: metade do dano
   }
   // por que essa habilidade não pode ser usada agora ('' = pode)
   function whyNot(g, who, idx, ai) {
@@ -680,31 +714,58 @@ const E = (() => {
     const atk = atkOf(a, ai); if (!atk) return 'Habilidade inexistente';
     if (g.phase !== 'main' || g.cur !== who) return 'Não é o seu turno';
     if (s.acted && s.acted !== a.uid) return 'Outro personagem já agiu neste turno';
-    if ((s.acts || 0) >= (RULES.actionsPerTurn || 1)) return 'Já agiu neste turno';
+    if ((s.acts || 0) >= actLimit(s, a)) return 'Já agiu neste turno';
     if ((a.used || []).includes(ai)) return 'Já usada neste turno';
     const cd = cdOf(a, ai); if (cd > 0) return `Recarregando (${cd === 1 ? '1 turno' : cd + ' turnos'})`;
-    if (hasSt(a, 'atordoado')) return 'Atordoado';
-    if (atk.area !== 'none' && !atk.support && !occupied(g[other(who)]).length) return 'Sem alvos';
+    const stun = stFlag(a, 'stun'); if (stun) return STATUS[stun].n;
+    if (atk.area !== 'none' && !atk.support && !visible(g[other(who)]).length) return 'Sem alvos';
     const ct = clickTargets(g, who, idx, ai);
     if (ct && !ct.length) return 'Sem alvos ao alcance';
     return '';
   }
   const canAttack = (g, who, idx, ai) => !whyNot(g, who, idx, ai);
+  // habilidades que o personagem a pode usar neste turno (Pote de Energia dá +1 ao personagem escolhido)
+  const actLimit = (s, a) => (RULES.actionsPerTurn || 1) + (a && s.extraUid === a.uid ? s.extra || 0 : 0);
   // dano de uma carta em outra, sem partida (para o Editor): habilidade + afinidade − Couraça
   const previewDmg = (aCard, atk, dCard) => (atk.dmg ? Math.max(0, atk.dmg + matchup(aCard, dCard).total - (dCard.passives || []).reduce((v, p) => v + (p.k === 'couraca' ? +p.n || 0 : 0), 0)) : 0);
   const canAnyAttack = (g, who, idx) => !!g[who].field[idx] && atksOf(C(g[who].field[idx])).some((_, ai) => canAttack(g, who, idx, ai));
-  // itens: em quem dá para usar (null = sem alvo)
-  function itemTargets(s, c) {
-    if (c.effect === 'heal') return occupied(s).filter(i => s.field[i].dmg > 0);
-    if (c.effect === 'cleanse') return occupied(s).filter(i => negOf(s.field[i]).length);
-    if (c.effect === 'ready') return occupied(s).filter(i => Object.values(s.field[i].cd || {}).some(v => v > 0));
+  /* itens: em quem dá para usar (null = não escolhe alvo). Os espaços são do lado itemSide (o seu ou o do adversário).
+     Itens com dois alvos (Bota, Anel): primeiro itemTargets, depois itemTargets2 no lado ITEM_FX[..].two. */
+  const fxOf = c => ITEM_FX[c.effect] || {};
+  const itemSide = c => fxOf(c).aim || null;
+  const isHealItem = x => !!C(x) && C(x).kind === 'item' && C(x).effect === 'heal';
+  function itemTargets(g, who, c) {
+    const s = g[who], o = g[other(who)], mine = occupied(s), foes = visible(o);
+    switch (c.effect) {
+      case 'heal': return mine.filter(i => s.field[i].dmg > 0);
+      case 'cleanse': return mine.filter(i => negOf(s.field[i]).length);
+      case 'ready': return mine.filter(i => Object.values(s.field[i].cd || {}).some(v => v > 0));
+      case 'espada': case 'machado': case 'capacete': case 'armadura': case 'escudo': case 'manto': return mine;
+      case 'energia': return mine.filter(i => !s.acted || s.acted === s.field[i].uid);
+      case 'bota': return mine.length > 1 || s.field.includes(null) ? mine : [];
+      case 'anel': return foes.length ? mine : [];
+      case 'adaga': case 'arco': case 'veneno': case 'isolamento': return foes;
+      case 'amuleto': case 'retirada': return occupied(o).length >= 2 ? foes : [];
+    }
     return null;
   }
-  function itemOk(s, c) {
-    const t = itemTargets(s, c); if (t) return t.length > 0;
-    if (c.effect === 'draw') return s.deck.length > 0;
-    if (c.effect === 'seek') return s.deck.some(isChar);
-    if (c.effect === 'buff') return occupied(s).length > 0;
+  function itemTargets2(g, who, c, first) {
+    if (c.effect === 'bota') return [0, 1, 2, 3, 4, 5].filter(i => i !== first);
+    if (c.effect === 'anel') return visible(g[other(who)]);
+    return null;
+  }
+  function itemOk(g, who, c) {
+    const s = g[who], t = itemTargets(g, who, c); if (t) return t.length > 0;
+    switch (c.effect) {
+      case 'draw': return s.deck.length > 0;
+      case 'seek': return s.deck.some(isChar);
+      case 'passe': return s.deck.some(x => isChar(x) && +C(x).rarity >= 3);
+      case 'buff': case 'vampiro': return occupied(s).length > 0;
+      case 'bomba': return visible(g[other(who)]).length > 0;
+      case 'ampulheta': return ['me', 'op'].some(w => g[w].field.some(x => x && Object.keys(x.st).some(k => hasSt(x, k))));
+      case 'efusao': return s.discard.some(isHealItem);
+      case 'reabastecer': return s.discard.length > 0;
+    }
     return true;
   }
   // ainda dá para fazer alguma coisa no turno? (colocar personagem, usar item ou alguma habilidade)
@@ -714,14 +775,14 @@ const E = (() => {
     const s = g[who], h = s.hand[hi]; if (!h) return false;
     if (g.phase === 'setup') return isChar(h) && canPlaceMore(g, who) && !(g.ready && g.ready[who]);
     if (g.phase !== 'main' || g.cur !== who) return false;
-    return isChar(h) ? canPlaceMore(g, who) : itemOk(s, C(h));
+    return isChar(h) ? canPlaceMore(g, who) : itemOk(g, who, C(h));
   }
 
   /* ---------------- criação da partida ---------------- */
   const mkInst = (g, id) => ({ uid: g.uid++, id, dmg: 0, st: {}, sv: {}, cd: {}, used: [], played: 0 });
   function newSide(g, p) {
     return { name: p.name || '', type: p.type || '', deck: shuffle(g, (p.ids || []).filter(id => cardOf(id)).map(id => mkInst(g, id))),
-      hand: [], field: Array(6).fill(null), discard: [], turns: 0, acts: 0, acted: null, buff: 0 };
+      hand: [], field: Array(6).fill(null), discard: [], turns: 0, acts: 0, acted: null, buff: 0, extra: 0, extraUid: null, vamp: 0 };
   }
   const drawN = (s, n) => { let k = 0; for (; k < n && s.deck.length; k++) s.hand.push(s.deck.shift()); return k; };
   // mão inicial: garante pelo menos 1 personagem
@@ -801,29 +862,64 @@ const E = (() => {
     if (g.ready.me && g.ready.op) return start(g);
     return ok([{ t: 'ready', who }]);
   }
-  // usar item (cartas utilizáveis: à vontade)
-  function useItem(g, who, hi, slot) {
-    const s = g[who], h = s.hand[hi]; if (!h) return fail('Carta inexistente');
+  // dano de item: Adaga e Bomba passam pela defesa (efeitos e Couraça); Arco ignora defesa e bloqueio
+  const itemDmg = (d, n, pierce) => (pierce ? n : Math.max(0, n + modOf(d, 'inc') - pasOf(d, 'couraca')));
+  const fresh = x => Object.assign(x, { dmg: 0, st: {}, sv: {}, cd: {}, used: [] });
+  // usar item (cartas utilizáveis: à vontade). slot = alvo; slot2 = segundo alvo (Bota: para onde vai; Anel: o do adversário)
+  function useItem(g, who, hi, slot, slot2) {
+    const s = g[who], ow = other(who), o = g[ow], h = s.hand[hi]; if (!h) return fail('Carta inexistente');
     const c = C(h);
     if (g.phase !== 'main' || g.cur !== who) return fail('Não é o seu turno');
-    if (isChar(h) || !itemOk(s, c)) return fail('Não há efeito para usar agora');
-    const tt = itemTargets(s, c);
+    if (isChar(h) || !itemOk(g, who, c)) return fail('Não há efeito para usar agora');
+    const tt = itemTargets(g, who, c);
     if (tt && !tt.includes(slot)) return fail('Alvo inválido');
-    s.hand.splice(hi, 1); s.discard.push(h);
-    const t = tt ? s.field[slot] : null, pops = {};
+    const t2 = tt && itemTargets2(g, who, c, slot);
+    if (t2 && !t2.includes(slot2)) return fail('Alvo inválido');
+    s.hand.splice(hi, 1);
+    const n = +c.n || 0, aim = itemSide(c) === 'op' ? o : s;
+    const t = tt ? aim.field[slot] : null, pops = {}, fx = {};
+    const hurt = (d, v) => { d.dmg += v; pops[d.uid] = { txt: `-${v}` }; if (v) fx[d.uid] = 'shake'; };
     switch (c.effect) {
-      case 'draw': drawN(s, c.n); break;
-      case 'heal': { const v = Math.min(t.dmg, c.n); t.dmg -= v; pops[t.uid] = { txt: `+${v}`, heal: true }; break; }
+      case 'draw': drawN(s, n); break;
+      case 'heal': { const v = Math.min(t.dmg, n); t.dmg -= v; pops[t.uid] = { txt: `+${v}`, heal: true }; break; }
       case 'cleanse': negOf(t).forEach(k => delete t.st[k]); pops[t.uid] = { txt: 'Curado', heal: true }; break;
-      case 'buff': s.buff += c.n; break;
+      case 'buff': s.buff += n; break;
       case 'ready': t.cd = {}; pops[t.uid] = { txt: '↻', heal: true }; break;
-      case 'seek': {
-        const pool = s.deck.filter(isChar);
+      case 'seek': case 'passe': {
+        const pool = s.deck.filter(x => isChar(x) && (c.effect === 'seek' || +C(x).rarity >= 3));
         if (pool.length) { const pick = pool[Math.floor(rand(g) * pool.length)]; s.deck.splice(s.deck.indexOf(pick), 1); s.hand.push(pick); shuffle(g, s.deck); }
         break;
       }
+      case 'espada': addStatus(t, 'furia', 1, n); pops[t.uid] = { txt: `+${n} ⚔`, heal: true }; break;
+      case 'machado': addStatus(t, 'furia', 1, n); addStatus(t, 'exposto', 2, half(n)); pops[t.uid] = { txt: `+${n} ⚔`, heal: true }; break;
+      case 'capacete': case 'armadura': addStatus(t, 'escudo', 2, n); pops[t.uid] = { txt: `+${n} 🛡`, heal: true }; break;
+      case 'escudo': addStatus(t, 'protegido', 1); pops[t.uid] = { txt: STATUS.protegido.ic, heal: true }; break;
+      case 'manto': addStatus(t, 'oculto', 1); pops[t.uid] = { txt: STATUS.oculto.ic, heal: true }; break;
+      case 'energia': if (s.extraUid !== t.uid) s.extra = 0; s.extraUid = t.uid; s.extra++; pops[t.uid] = { txt: '+1 ação', heal: true }; break;
+      case 'bota': { const a = s.field[slot]; s.field[slot] = s.field[slot2]; s.field[slot2] = a; break; }
+      case 'anel': {
+        const a = s.field[slot], d = o.field[slot2], ha = hpLeft(a), hd = hpLeft(d);
+        a.dmg = C(a).hp - Math.min(hd, C(a).hp); d.dmg = C(d).hp - Math.min(ha, C(d).hp);
+        pops[a.uid] = { txt: `${hpLeft(a)} PV`, heal: true }; pops[d.uid] = { txt: `${hpLeft(d)} PV` };
+        break;
+      }
+      case 'adaga': hurt(t, itemDmg(t, n, false)); break;
+      case 'arco': hurt(t, itemDmg(t, n, true)); break;
+      case 'bomba': visible(o).forEach(i => hurt(o.field[i], itemDmg(o.field[i], n, false))); break;
+      case 'veneno': pops[t.uid] = { txt: addStatus(t, 'veneno', 2, n) ? STATUS.veneno.ic : 'Imune' }; break;
+      case 'isolamento': addStatus(t, 'isolado', 2); pops[t.uid] = { txt: STATUS.isolado.ic }; break;
+      case 'amuleto': o.field[slot] = null; o.discard.push(t); pops[t.uid] = { txt: 'Descarte' }; break;
+      case 'retirada': o.field[slot] = null; o.hand.push(fresh(t)); pops[t.uid] = { txt: 'Mão' }; break;
+      case 'ampulheta': ['me', 'op'].forEach(w => g[w].field.forEach(x => { if (x && Object.keys(x.st).length) { x.st = {}; x.sv = {}; pops[x.uid] = { txt: '⏳' }; } })); break;
+      case 'vampiro': s.vamp = 2; break;
+      case 'efusao': { const back = s.discard.filter(isHealItem); s.discard = s.discard.filter(x => !back.includes(x)); s.deck.push(...back); shuffle(g, s.deck); break; }
+      case 'reabastecer': { const back = s.discard.splice(Math.max(0, s.discard.length - n), n); s.deck.push(...back); shuffle(g, s.deck); drawN(s, 1); break; }
     }
-    return ok([{ t: 'item', who, name: c.name, pops }]);
+    s.discard.push(h);
+    const ev = [{ t: 'item', who, name: c.name, pops }];
+    if (Object.keys(fx).length) ev.push({ t: 'hits', fx, pops });
+    ev.push(...removeKOs(g, ow, who));
+    return ok(ev);
   }
   // usar uma habilidade (gasta a ação do turno). t = espaço escolhido como alvo (quando há escolha)
   function attack(g, who, idx, ai, t) {
@@ -846,11 +942,11 @@ const E = (() => {
       if (atk.fx.aid) { addStatus(x, ...atk.fx.aid); pops[x.uid] = { txt: STATUS[atk.fx.aid[0]].ic, heal: true }; }
       if (atk.fx.mend) heal(x, atk.fx.mend);
     });
-    let thorns = 0;
+    let thorns = 0, dealt = 0;
     if (!atk.support) hits.forEach(i => {
       const d = o.field[i]; if (!d) return;
       const dmg = land ? calcDmg(g, who, a, atk, d) : 0;
-      d.dmg += dmg;
+      d.dmg += dmg; dealt += dmg;
       if (dmg) thorns += pasOf(d, 'espinhos');   // passiva Espinhos: quem acertou recebe dano de volta
       const stuck = !!(land && atk.fx.hit && addStatus(d, ...atk.fx.hit));
       fx[d.uid] = dmg ? 'shake' : '';
@@ -858,6 +954,8 @@ const E = (() => {
       pops[d.uid] = { txt: dmg ? `-${dmg}${mu >= 15 ? '!' : ''}` : (stuck ? STATUS[atk.fx.hit[0]].ic : land && atk.fx.hit ? 'Imune' : 'Errou') };
     });
     if (thorns) a.dmg += thorns;
+    // Presa de vampiro: cura metade do dano causado
+    if (s.vamp > 0 && dealt) heal(a, Math.floor(dealt / 2));
     if (atk.fx.self) addStatus(a, ...atk.fx.self);
     if (atk.fx.allies) s.field.forEach(x => { if (x) { addStatus(x, ...atk.fx.allies); pops[x.uid] = { txt: STATUS[atk.fx.allies[0]].ic, heal: true }; } });
     if (atk.fx.heal) heal(a, atk.fx.heal);
@@ -868,7 +966,8 @@ const E = (() => {
     ev.push(...removeKOs(g, ow, who));
     if (thorns && g.phase !== 'over') ev.push(...removeKOs(g, who, ow));
     // agir é a última coisa do turno: a vez passa sozinha (e conta como ter jogado a tempo)
-    if (RULES.endTurnOnAct && g.phase === 'main') { if (g.strikes) g.strikes[who] = 0; ev.push(...passTurn(g, who)); }
+    // (com Pote de Energia, o personagem ainda pode usar outra habilidade: a vez passa depois dela ou se não tiver mais o que usar)
+    if (RULES.endTurnOnAct && g.phase === 'main' && (s.acts >= actLimit(s, a) || !canAnyAttack(g, who, idx))) { if (g.strikes) g.strikes[who] = 0; ev.push(...passTurn(g, who)); }
     return ok(ev);
   }
   // tira do campo quem chegou a 0 PV; perde quem ficar sem cartas na mesa
@@ -886,7 +985,8 @@ const E = (() => {
   // as habilidades recarregam (menos as de quem está Enlameado) e compra 1 carta
   function beginTurn(g, who) {
     const s = g[who];
-    g.cur = who; g.turn++; s.turns++; s.buff = 0; s.acts = 0; s.acted = null;
+    g.cur = who; g.turn++; s.turns++; s.buff = 0; s.acts = 0; s.acted = null; s.extra = 0; s.extraUid = null;
+    if (s.vamp > 0) s.vamp--;
     s.field.forEach(x => {
       if (!x) return;
       x.used = []; x.cd = x.cd || {};
@@ -954,7 +1054,7 @@ const E = (() => {
   return {
     setCards, card: C, rand, shuffle, newSeed,
     other, side, occupied, frontRow, hpLeft, stPow, modOf, weakMod, immune, pasOf, cdOf, lvlOf, hasSt, negOf, isChar, atkOf, aimSide, fieldLimit, canPlaceMore,
-    clickTargets, hitsFor, calcDmg, previewDmg, whyNot, canAttack, canAnyAttack, canDoAnything, itemTargets, itemOk, canPlay,
+    clickTargets, hitsFor, calcDmg, previewDmg, whyNot, canAttack, canAnyAttack, canDoAnything, itemTargets, itemTargets2, itemSide, itemOk, canPlay, hidden, actLimit,
     create, place, unplace, ready, start, useItem, attack, endTurn, timeout, concede, waitingFor,
   };
 })();

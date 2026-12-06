@@ -11,7 +11,7 @@ const DRAFT_KEY = 'arcanum-editor-draft';
 const clone = o => JSON.parse(JSON.stringify(o));
 const opt = (v, n, cur) => `<option value="${esc(v)}" ${String(cur) === String(v) ? 'selected' : ''}>${esc(n)}</option>`;
 const sel = (attr, cur, pairs) => `<select class="fi" ${attr}>${pairs.map(([v, n]) => opt(v, n, cur)).join('')}</select>`;
-const stOpts = neg => [['', 'Nenhum'], ...Object.entries(STATUS).filter(([, s]) => s.neg === neg).map(([k, s]) => [k, `${s.ic} ${s.n}`])];
+const stOpts = neg => [['', 'Nenhum'], ...Object.entries(STATUS).filter(([, s]) => s.neg === neg && !s.item).map(([k, s]) => [k, `${s.ic} ${s.n}`])];
 const numIn = (attr, v, min = 0, max = 99, step = 1) => `<input class="fi" type="number" inputmode="numeric" ${attr} value="${esc(v)}" min="${min}" max="${max}" step="${step}">`;
 const txtIn = (attr, v, ph = '') => `<input class="fi" type="text" ${attr} value="${esc(v ?? '')}" placeholder="${esc(ph)}" autocomplete="off">`;
 // campo com rótulo; `chk` = caixinha que mostra/esconde aquele elemento na carta
@@ -302,7 +302,7 @@ function editorFormHTML() {
   <div class="ff-sec"><h4>Teste em batalha</h4><div id="edtest">${testHTML()}</div></div>`
   : `<div class="ff-sec"><h4>Efeito do item</h4>
     <div class="ff-row">${fld('Efeito', sel(G('effect'), d.effect, Object.entries(ITEM_FX).map(([k, f]) => [k, f.n])), { w: 'w3' })}
-      ${ITEM_FX[d.effect].def != null ? fld('Quantidade', numIn(G('effN'), d.effN, 1, 9)) : ''}</div>
+      ${ITEM_FX[d.effect].def != null ? fld('Quantidade', numIn(G('effN'), d.effN, 1, 50)) : ''}</div>
     <p class="ff-hint">Na carta: “${esc(itemText(d.effect, d.effN))}” Itens podem ser usados à vontade.</p>
   </div>`}
 
@@ -509,7 +509,9 @@ Object.assign(SCREENS, {
       const d = ED.def;
       if (t.dataset.l) { edSnap('l:' + t.dataset.l, typing); d.look[t.dataset.l] = val(t);
         if (t.type === 'checkbox') t.closest('.ff-f') && t.closest('.ff-f').classList.toggle('off', !t.checked); return true; }
-      if (t.dataset.g) { edSnap('g:' + t.dataset.g, typing); d[t.dataset.g] = val(t); return true; }
+      if (t.dataset.g) { edSnap('g:' + t.dataset.g, typing); d[t.dataset.g] = val(t);
+        if (t.dataset.g === 'effect') d.effN = (ITEM_FX[d.effect] || {}).def || 0;   // trocou o efeito: começa com a quantidade sugerida dele
+        return true; }
       if (t.dataset.ab != null) { const a = d.abil[+t.dataset.ab]; if (!a) return false; edSnap('ab:' + t.dataset.ab + t.dataset.k, typing); a[t.dataset.k] = val(t);
         // trocou o efeito: começa com a força e a chance sugeridas dele
         if (ST_F.includes(t.dataset.k)) { const s = STATUS[a[t.dataset.k]] || {}; a[t.dataset.k + 'N'] = s.pow || 0; if (t.dataset.k === 'hit') a.hitC = s.spread || 0; }
