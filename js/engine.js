@@ -258,7 +258,7 @@ const E = (() => {
     const t2 = tt && itemTargets2(g, who, c, slot);
     if (t2 && !t2.includes(slot2)) return fail('Alvo inválido');
     s.hand.splice(hi, 1);
-    const n = +c.n || 0, aim = itemSide(c) === 'op' ? o : s;
+    const n = +c.n || 0, T = Math.max(1, +c.t || fxOf(c).turns || 1), aim = itemSide(c) === 'op' ? o : s;
     const t = tt ? aim.field[slot] : null, pops = {}, fx = {};
     const hurt = (d, v) => { d.dmg += v; pops[d.uid] = { txt: `-${v}` }; if (v) fx[d.uid] = 'shake'; };
     switch (c.effect) {
@@ -272,11 +272,11 @@ const E = (() => {
         if (pool.length) { const pick = pool[Math.floor(rand(g) * pool.length)]; s.deck.splice(s.deck.indexOf(pick), 1); s.hand.push(pick); shuffle(g, s.deck); }
         break;
       }
-      case 'espada': addStatus(t, 'furia', 1, n); pops[t.uid] = { txt: `+${n} ⚔`, heal: true }; break;
-      case 'machado': addStatus(t, 'furia', 1, n); addStatus(t, 'exposto', 2, half(n)); pops[t.uid] = { txt: `+${n} ⚔`, heal: true }; break;
-      case 'capacete': case 'armadura': addStatus(t, 'escudo', 2, n); pops[t.uid] = { txt: `+${n} 🛡`, heal: true }; break;
-      case 'escudo': addStatus(t, 'protegido', 1); pops[t.uid] = { txt: STATUS.protegido.ic, heal: true }; break;
-      case 'manto': addStatus(t, 'oculto', 1); pops[t.uid] = { txt: STATUS.oculto.ic, heal: true }; break;
+      case 'espada': addStatus(t, 'furia', T, n); pops[t.uid] = { txt: `+${n} ⚔`, heal: true }; break;
+      case 'machado': addStatus(t, 'furia', T, n); addStatus(t, 'exposto', T + 1, half(n)); pops[t.uid] = { txt: `+${n} ⚔`, heal: true }; break;
+      case 'capacete': case 'armadura': addStatus(t, 'escudo', T, n); pops[t.uid] = { txt: `+${n} 🛡`, heal: true }; break;
+      case 'escudo': addStatus(t, 'protegido', T); pops[t.uid] = { txt: STATUS.protegido.ic, heal: true }; break;
+      case 'manto': addStatus(t, 'oculto', T); pops[t.uid] = { txt: STATUS.oculto.ic, heal: true }; break;
       case 'energia': if (s.extraUid !== t.uid) s.extra = 0; s.extraUid = t.uid; s.extra++; pops[t.uid] = { txt: '+1 ação', heal: true }; break;
       case 'bota': { const a = s.field[slot]; s.field[slot] = s.field[slot2]; s.field[slot2] = a; break; }
       case 'anel': {
@@ -288,12 +288,12 @@ const E = (() => {
       case 'adaga': hurt(t, itemDmg(t, n, false)); break;
       case 'arco': hurt(t, itemDmg(t, n, true)); break;
       case 'bomba': visible(o).forEach(i => hurt(o.field[i], itemDmg(o.field[i], n, false))); break;
-      case 'veneno': pops[t.uid] = { txt: addStatus(t, 'veneno', 2, n) ? STATUS.veneno.ic : 'Imune' }; break;
-      case 'isolamento': addStatus(t, 'isolado', 2); pops[t.uid] = { txt: STATUS.isolado.ic }; break;
+      case 'veneno': pops[t.uid] = { txt: addStatus(t, 'veneno', T, n) ? STATUS.veneno.ic : 'Imune' }; break;
+      case 'isolamento': addStatus(t, 'isolado', T); pops[t.uid] = { txt: STATUS.isolado.ic }; break;
       case 'amuleto': o.field[slot] = null; o.discard.push(t); pops[t.uid] = { txt: 'Descarte' }; break;
       case 'retirada': o.field[slot] = null; o.hand.push(fresh(t)); pops[t.uid] = { txt: 'Mão' }; break;
       case 'ampulheta': ['me', 'op'].forEach(w => g[w].field.forEach(x => { if (x && Object.keys(x.st).length) { x.st = {}; x.sv = {}; pops[x.uid] = { txt: '⏳' }; } })); break;
-      case 'vampiro': s.vamp = 2; break;
+      case 'vampiro': s.vamp = T; break;
       case 'efusao': { const back = s.discard.filter(isHealItem); s.discard = s.discard.filter(x => !back.includes(x)); s.deck.push(...back); shuffle(g, s.deck); break; }
       case 'reabastecer': { const back = s.discard.splice(Math.max(0, s.discard.length - n), n); s.deck.push(...back); shuffle(g, s.deck); drawN(s, 1); break; }
     }

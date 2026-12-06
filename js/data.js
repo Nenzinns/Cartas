@@ -159,22 +159,24 @@ const PASSIVES = {
 const passiveText = p => (PASSIVES[p.k] || PASSIVES.couraca).text(+p.n || 0);
 /* Itens (cartas utilizáveis): efeito + quantidade. O texto da carta sai do efeito.
    aim = em quem se usa ('me' = um personagem seu, 'op' = um do adversário, sem aim = sem escolher alvo);
-   two = segundo alvo ('me' = um espaço do seu campo, 'op' = um personagem do adversário). */
+   two = segundo alvo ('me' = um espaço do seu campo, 'op' = um personagem do adversário).
+   turns = turnos sugeridos (o efeito que dura; no Editor dá para mudar). text(n, turnos) */
 const half = n => Math.ceil(n / 2);
+const thisTurn = t => (t > 1 ? `por ${turns(t)}` : 'neste turno'), untilNext = t => (t > 1 ? `por ${turns(t)}` : 'até o seu próximo turno');
 const ITEM_FX = {
-  espada:     { n:'Espada',             def:7,  aim:'me', text: n => `Um personagem seu ganha +${n} de ataque neste turno.` },
+  espada:     { n:'Espada',             def:7,  aim:'me', turns:1, text: (n, t) => `Um personagem seu ganha +${n} de ataque ${thisTurn(t)}.` },
   adaga:      { n:'Adaga',              def:7,  aim:'op', text: n => `Cause ${n} de dano direto a um personagem do adversário.` },
-  machado:    { n:'Machado',            def:14, aim:'me', text: n => `Um personagem seu ganha +${n} de ataque neste turno e −${half(n)} de defesa até o fim do seu próximo turno.` },
+  machado:    { n:'Machado',            def:14, aim:'me', turns:1, text: (n, t) => `Um personagem seu ganha +${n} de ataque ${thisTurn(t)} e −${half(n)} de defesa ${t > 1 ? `por ${turns(t + 1)}` : 'até o fim do seu próximo turno'}.` },
   arco:       { n:'Arco',               def:7,  aim:'op', text: n => `Cause ${n} de dano a um personagem do adversário, ignorando defesa e bloqueio.` },
   bomba:      { n:'Bomba',              def:7,             text: n => `Cause ${n} de dano a todos os personagens do adversário.` },
-  capacete:   { n:'Capacete',           def:7,  aim:'me', text: n => `Um personagem seu ganha +${n} de defesa por 2 turnos.` },
-  armadura:   { n:'Armadura',           def:7,  aim:'me', text: n => `Um personagem seu ganha +${n} de defesa por 2 turnos.` },
+  capacete:   { n:'Capacete',           def:7,  aim:'me', turns:2, text: (n, t) => `Um personagem seu ganha +${n} de defesa ${untilNext(t)}.` },
+  armadura:   { n:'Armadura',           def:7,  aim:'me', turns:2, text: (n, t) => `Um personagem seu ganha +${n} de defesa ${untilNext(t)}.` },
   bota:       { n:'Bota',                       aim:'me', two:'me', text: () => 'Um personagem seu muda de lugar no campo ou troca de lugar com outro personagem seu.' },
-  escudo:     { n:'Escudo',                     aim:'me', text: () => 'Um personagem seu recebe só metade do dano dos ataques até o seu próximo turno.' },
-  manto:      { n:'Manto',                      aim:'me', text: () => 'Um personagem seu não pode ser alvo de ataques nem de efeitos do adversário até o seu próximo turno.' },
+  escudo:     { n:'Escudo',                     aim:'me', turns:1, text: (n, t) => `Um personagem seu recebe só metade do dano dos ataques ${untilNext(t)}.` },
+  manto:      { n:'Manto',                      aim:'me', turns:1, text: (n, t) => `Um personagem seu não pode ser alvo de ataques nem de efeitos do adversário ${untilNext(t)}.` },
   heal:       { n:'Poção (curar)',      def:21, aim:'me', text: n => `Cure ${n} de dano de um dos seus personagens.` },
   cleanse:    { n:'Elixir (remover efeitos negativos)', aim:'me', text: () => 'Remova todos os efeitos negativos de um dos seus personagens.' },
-  veneno:     { n:'Pote de Veneno',     def:7,  aim:'op', text: n => `Envenena um personagem do adversário: −${n} PV no início de cada turno dele, por 2 turnos.` },
+  veneno:     { n:'Pote de Veneno',     def:7,  aim:'op', turns:2, text: (n, t) => `Envenena um personagem do adversário: −${n} PV no início de cada turno dele, por ${turns(t)}.` },
   energia:    { n:'Pote de Energia',            aim:'me', text: () => 'Um personagem seu pode usar mais uma habilidade neste turno.' },
   seek:       { n:'Pergaminho (buscar personagem)',     text: () => 'Coloque 1 personagem aleatório do seu baralho na sua mão.' },
   amuleto:    { n:'Amuleto',                    aim:'op', text: () => 'Envie um personagem do adversário do campo para o descarte (ele precisa ter pelo menos 2 em campo).' },
@@ -183,17 +185,17 @@ const ITEM_FX = {
   efusao:     { n:'Efusão de cura',                     text: () => 'Os itens de cura da sua pilha de descarte voltam para o baralho.' },
   reabastecer:{ n:'Reabastecimento',    def:3,           text: n => `Embaralhe até ${n} das últimas cartas do seu descarte de volta no baralho e compre 1 carta.` },
   retirada:   { n:'Retirada Forçada',           aim:'op', text: () => 'Devolva um personagem do adversário do campo para a mão dele (ele precisa ter pelo menos 2 em campo).' },
-  isolamento: { n:'Isolamento',                 aim:'op', text: () => 'Um personagem do adversário não pode usar habilidades e perde as passivas por 2 turnos.' },
-  vampiro:    { n:'Presa de vampiro',                   text: () => 'Por 2 turnos, seus personagens curam metade do dano que causam com habilidades.' },
+  isolamento: { n:'Isolamento',                 aim:'op', turns:2, text: (n, t) => `Um personagem do adversário não pode usar habilidades e perde as passivas por ${turns(t)}.` },
+  vampiro:    { n:'Presa de vampiro',           turns:2, text: (n, t) => `Por ${turns(t)}, seus personagens curam metade do dano que causam com habilidades.` },
   passe:      { n:'Passe de Batalha',                   text: () => 'Coloque 1 personagem Ouro ou Colorido aleatório do seu baralho na sua mão.' },
   draw:       { n:'Comprar cartas',     def:2,           text: n => `Compre ${n} ${n === 1 ? 'carta' : 'cartas'}.` },
   buff:       { n:'Mais dano neste turno', def:6,        text: n => `Durante este turno, os ataques dos seus personagens causam +${n} de dano.` },
   ready:      { n:'Recarregar habilidades', aim:'me',    text: () => 'As habilidades de um dos seus personagens ficam prontas para usar.' },
 };
 const ITEM_LEGACY = { draw2:['draw', 2], heal50:['heal', 25], heal20:['heal', 10], buff20:['buff', 6], pa2:['ready', 0], pa:['ready', 0], cleanse:['cleanse', 0], seekBasic:['seek', 0] };
-const itemText = (e, n) => (ITEM_FX[e] || ITEM_FX.draw).text(+n || 0);
-const it = (id, name, effect, n, rarity) =>
-  ({ id, name, kind:'item', effect, n, text: itemText(effect, n), rarity, pack:'todos', img: null });
+const itemText = (e, n, t) => { const f = ITEM_FX[e] || ITEM_FX.draw; return f.text(+n || 0, +t || f.turns || 1); };
+const it = (id, name, effect, n, rarity, t) =>
+  ({ id, name, kind:'item', effect, n, t: t || (ITEM_FX[effect] || {}).turns || 0, text: itemText(effect, n, t), rarity, pack:'todos', img: null });
 const M = 'melee', R = 'ranged';
 
 const CARDS = [

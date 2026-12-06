@@ -302,8 +302,9 @@ function editorFormHTML() {
   <div class="ff-sec"><h4>Teste em batalha</h4><div id="edtest">${testHTML()}</div></div>`
   : `<div class="ff-sec"><h4>Efeito do item</h4>
     <div class="ff-row">${fld('Efeito', sel(G('effect'), d.effect, Object.entries(ITEM_FX).map(([k, f]) => [k, f.n])), { w: 'w3' })}
-      ${ITEM_FX[d.effect].def != null ? fld('Quantidade', numIn(G('effN'), d.effN, 1, 50)) : ''}</div>
-    <p class="ff-hint">Na carta: “${esc(itemText(d.effect, d.effN))}” Itens podem ser usados à vontade.</p>
+      ${ITEM_FX[d.effect].def != null ? fld('Quantidade', numIn(G('effN'), d.effN, 1, 50)) : ''}
+      ${ITEM_FX[d.effect].turns ? fld('Turnos', numIn(G('effT'), d.effT, 1, 9)) : ''}</div>
+    <p class="ff-hint" id="edfxhint">Na carta: “${esc(itemText(d.effect, d.effN, d.effT))}” Itens podem ser usados à vontade.</p>
   </div>`}
 
   <div class="ff-sec"><h4>Avisos</h4><div id="edwarn">${warnHTML()}</div></div>
@@ -362,7 +363,7 @@ function devLockedHTML() {
 // cartas originais: compara com a versão que está no jogo, sem depender da ordem dos campos (o servidor reordena)
 const stable = v => Array.isArray(v) ? v.map(stable) : v && typeof v === 'object' ? Object.fromEntries(Object.keys(v).sort().map(k => [k, stable(v[k])])) : v;
 const baseKey = d => { const { setInfo, ...look } = d.look;
-  return JSON.stringify(stable({ kind: d.kind, look, abil: d.abil, pass: d.pass || [], effect: d.effect, effN: +d.effN || 0, range: d.range, rarity: +d.rarity, pack: d.pack, collection: d.collection || '' })); };
+  return JSON.stringify(stable({ kind: d.kind, look, abil: d.abil, pass: d.pass || [], effect: d.effect, effN: +d.effN || 0, effT: +d.effT || 0, range: d.range, rarity: +d.rarity, pack: d.pack, collection: d.collection || '' })); };
 const baseChanged = d => baseKey(d) !== baseKey(baseDef(d.id));
 function pubStatus(d) {
   const o = typeof OFFICIAL !== 'undefined' && OFFICIAL.get(d.id);
@@ -510,7 +511,7 @@ Object.assign(SCREENS, {
       if (t.dataset.l) { edSnap('l:' + t.dataset.l, typing); d.look[t.dataset.l] = val(t);
         if (t.type === 'checkbox') t.closest('.ff-f') && t.closest('.ff-f').classList.toggle('off', !t.checked); return true; }
       if (t.dataset.g) { edSnap('g:' + t.dataset.g, typing); d[t.dataset.g] = val(t);
-        if (t.dataset.g === 'effect') d.effN = (ITEM_FX[d.effect] || {}).def || 0;   // trocou o efeito: começa com a quantidade sugerida dele
+        if (t.dataset.g === 'effect') { d.effN = (ITEM_FX[d.effect] || {}).def || 0; d.effT = (ITEM_FX[d.effect] || {}).turns || undefined; }   // trocou o efeito: começa com a quantidade sugerida dele
         return true; }
       if (t.dataset.ab != null) { const a = d.abil[+t.dataset.ab]; if (!a) return false; edSnap('ab:' + t.dataset.ab + t.dataset.k, typing); a[t.dataset.k] = val(t);
         // trocou o efeito: começa com a força e a chance sugeridas dele
@@ -525,7 +526,10 @@ Object.assign(SCREENS, {
     const FULL = ['effect', 'rarity', 'range', 'collection', 'pack'], ST_F = ['hit', 'self', 'aid'];
     form.addEventListener('input', e => {
       const t = e.target; if (t.type === 'file' || t.tagName === 'SELECT' || t.type === 'checkbox') return;
-      if (apply(t, true)) edChanged(false);
+      if (apply(t, true)) {
+        edChanged(false);
+        const h = $('#edfxhint', el); if (h && (t.dataset.g === 'effN' || t.dataset.g === 'effT')) h.textContent = `Na carta: “${itemText(ED.def.effect, ED.def.effN, ED.def.effT)}” Itens podem ser usados à vontade.`;
+      }
     });
     form.addEventListener('change', e => {
       const t = e.target;

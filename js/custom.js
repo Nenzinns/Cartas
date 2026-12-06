@@ -93,7 +93,7 @@ function defFromLook(look, id, collection) {
 // carta nova a partir de uma carta de teste (o "Começar de um modelo" do Editor)
 function defFromCard(c, id) {
   const d = { id: id || newCardId(), kind: c.kind === 'criatura' ? 'criatura' : 'item', look: lookFromCard(c, 1, 1), collection: 'Coleção Principal',
-    range: c.range || 'ranged', rarity: c.rarity || 1, pack: 'todos', effect: c.effect || 'draw', effN: c.n,
+    range: c.range || 'ranged', rarity: c.rarity || 1, pack: 'todos', effect: c.effect || 'draw', effN: c.n, effT: c.t || undefined,
     abil: (c.attacks || []).map(abilFromAtk), pass: (c.passives || []).map(p => ({ k: p.k, n: p.n, name: p.name === (PASSIVES[p.k] || {}).n ? '' : p.name })),
     review: false, updatedAt: new Date().toISOString() };
   return normalizeDef(d);
@@ -114,7 +114,7 @@ function baseDef(id, factory) {
    v3 = habilidades e itens em campos, texto gerado. v4 = habilidades de Ataque ou Suporte (sem a área "sem alvo").
    v5 = Vida em torno de 50, sem PA, punhos, Ações e carta ex; passivas (ver normalizeDef em js/cards-core.js). */
 // o que importa para comparar a carta local com a publicada (usado no Editor)
-const pubKey = d => JSON.stringify({ kind: d.kind, look: d.look, abil: d.abil, pass: d.pass, effect: d.effect, effN: d.effN, range: d.range, rarity: d.rarity, pack: d.pack });
+const pubKey = d => JSON.stringify({ kind: d.kind, look: d.look, abil: d.abil, pass: d.pass, effect: d.effect, effN: d.effN, effT: d.effT, range: d.range, rarity: d.rarity, pack: d.pack });
 // a mesma comparação até a v4 (para uma carta publicada não aparecer como alterada só por ter sido convertida)
 const pubKeyV4 = d => JSON.stringify({ kind: d.kind, look: d.look, abil: d.abil, effect: d.effect, effN: d.effN, range: d.range, rarity: d.rarity, pack: d.pack, ex: d.ex });
 function migrateCustom() {

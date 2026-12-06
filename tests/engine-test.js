@@ -207,6 +207,9 @@ const ITT = (() => {
   x = setup(['i_1'], [0], 'isolamento', 0); use(x, 0); E.endTurn(x, 'me'); out.isolamento = E.whyNot(x, 'op', 0, 0) === 'Isolado';
   x = setup(['i_10'], [0], 'vampiro', 0); x.me.field[0].dmg = 20; use(x); hitWith(x, 0, 0); out.vampiro = x.me.field[0].dmg === 15;
   x = setup(['i_1'], [0], 'passe', 0); x.me.deck = [inst('i_1'), inst('i_ouro')]; use(x); out.passe = x.me.hand.some(c => c.id === 'i_ouro');
+  // turnos editáveis: veneno de 3 turnos tira 3 vezes
+  x = setup(['i_1'], [0], 'veneno', 4); CARD[x.me.hand[0].id] = it(x.me.hand[0].id, 'v3', 'veneno', 4, 1, 3); use(x, 0);
+  for (let k = 0; k < 4; k++) { E.endTurn(x, 'me'); E.endTurn(x, 'op'); } out.venenoTurnos = x.op.field[0].dmg === 12 && !E.hasSt(x.op.field[0], 'veneno');
   x = setup(['i_1'], [0], 'bomba', 7); x.op.field[0].dmg = 45; use(x); out.bombaVence = x.phase === 'over' && x.winner === 'me';
   return out;
 })();
