@@ -13,6 +13,22 @@ const INK_PALETTES = {
   sapphire: { name: 'Sapphire', primary: '#1b76b5', secondary: '#0f4770', subbar: '#133b59', statBg: '#19669c', accent: '#48a0dc' },
   steel:    { name: 'Steel',    primary: '#67747d', secondary: '#434d54', subbar: '#384047', statBg: '#58646d', accent: '#909ea8' },
 };
+/* Cores prontas além das tintas acima, e a ordem dos quadrados no Editor. Uma tinta pode ser o nome de uma
+   paleta (amber…) ou uma cor qualquer "#rrggbb" (a cor personalizada): aí as outras cores da paleta saem dela (inkPal). */
+const INK_PRESETS = [['#1f3a8a', 'Marinho'], ['#7a4a24', 'Marrom']];
+const INK_ORDER = ['ruby', 'sapphire', 'amber', '#1f3a8a', 'emerald', '#7a4a24', 'amethyst', 'steel'];
+const isHexInk = k => /^#[0-9a-f]{6}$/i.test(k || '');
+// mistura a cor h com preto (t < 0) ou branco (t > 0)
+function inkMix(h, t) {
+  const n = parseInt(h.slice(1), 16), c = [(n >> 16) & 255, (n >> 8) & 255, n & 255], to = t < 0 ? 0 : 255, a = Math.abs(t);
+  return '#' + c.map(v => Math.round(v + (to - v) * a).toString(16).padStart(2, '0')).join('');
+}
+function inkPal(k) {
+  if (INK_PALETTES[k]) return INK_PALETTES[k];
+  if (!isHexInk(k)) return null;
+  const h = k.toLowerCase();
+  return { name: h, primary: h, secondary: inkMix(h, -.35), subbar: inkMix(h, -.5), statBg: inkMix(h, -.15), accent: inkMix(h, .3) };
+}
 const sid = p => p + '_' + Math.random().toString(36).slice(2, 9);
 const INK_RE = 'amber|amethyst|emerald|ruby|sapphire|steel';
 
@@ -82,12 +98,12 @@ const BORDER_FOIL = ['holo', 'reverse', 'textured', 'confetti', 'cracked', 'pris
 /* desenha a carta. `d` = desenho (look); `ov` = valores que substituem os do desenho */
 function studioCardHTML(d, ov = {}) {
   const card = { ...d, ...ov };
-  const inks = Array.isArray(card.activeInks) && card.activeInks.length ? card.activeInks : ['amethyst'];
-  const p1 = INK_PALETTES[inks[0]] || INK_PALETTES.amethyst;
+  const inks = Array.isArray(card.activeInks) && card.activeInks.filter(inkPal).length ? card.activeInks.filter(inkPal) : ['amethyst'];
+  const p1 = inkPal(inks[0]) || INK_PALETTES.amethyst;
   let grad = `linear-gradient(135deg, ${p1.primary} 0%, ${p1.secondary} 100%)`, sub = p1.subbar;
   if (inks.length > 1) {
-    grad = `linear-gradient(135deg, ${inks.map((k, i) => `${(INK_PALETTES[k] || {}).primary || '#732c7b'} ${i / (inks.length - 1) * 100}%`).join(', ')})`;
-    sub = `linear-gradient(90deg, ${inks.map((k, i) => `${(INK_PALETTES[k] || {}).subbar || '#4a2650'} ${i / (inks.length - 1) * 100}%`).join(', ')})`;
+    grad = `linear-gradient(135deg, ${inks.map((k, i) => `${inkPal(k).primary} ${i / (inks.length - 1) * 100}%`).join(', ')})`;
+    sub = `linear-gradient(90deg, ${inks.map((k, i) => `${inkPal(k).subbar} ${i / (inks.length - 1) * 100}%`).join(', ')})`;
   }
   const border = card.borderStyle || 'default', ch = card.char !== false; // personagem: mostra a Vida
   const foil = card.foil || (BORDER_FOIL.includes(border) ? border : 'none');

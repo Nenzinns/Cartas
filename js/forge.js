@@ -25,6 +25,49 @@ const BORDERS = [['default', 'Padrão (preta)'], ['ink', 'Cor da tinta'], ['gold
   ['confetti', 'Confete'], ['cracked', 'Brilho quebrado'], ['prism', 'Prismática ♢'], ['radiant', 'Radiante'], ['gallery', 'Galeria']];
 const FOILS = [['', 'O da borda'], ['none', 'Sem brilho'], ['holo', 'Holográfico (na arte)'], ['reverse', 'Holo reverso (nome e texto)'], ['textured', 'Texturizado'],
   ['confetti', 'Confete'], ['cracked', 'Quebrado'], ['prism', 'Prismático'], ['radiant', 'Radiante'], ['gallery', 'Galeria'], ['gold', 'Dourado']];
+/* ---------------- cor da carta: quadrados prontos + cor personalizada ---------------- */
+const INK_MAX = 4;
+const hexToRgb = h => { const n = parseInt(h.slice(1), 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; };
+const rgbToHex = (r, g, b) => '#' + [r, g, b].map(v => Math.max(0, Math.min(255, Math.round(+v || 0))).toString(16).padStart(2, '0')).join('');
+const inkName = k => (INK_PALETTES[k] ? INK_PALETTES[k].name : (INK_PRESETS.find(([x]) => x === k) || [k, k.toUpperCase()])[1]);
+function inkPickerHTML(L) {
+  const act = L.activeInks, cur = ED.inkCustom || '#8844cc', rgb = hexToRgb(cur);
+  const sw = k => { const p = inkPal(k), i = act.indexOf(k);
+    return `<button type="button" class="isw ${i >= 0 ? 'on' : ''}" style="--ic:${p.primary};--ia:${p.accent}" data-act="edInk" data-k="${k}" title="${esc(inkName(k))}" aria-label="${esc(inkName(k))}" aria-pressed="${i >= 0}">${i >= 0 ? `<b>${act.length > 1 ? i + 1 : '✓'}</b>` : ''}</button>`; };
+  const extra = [...new Set([...act.filter(isHexInk), ...(ED.inkRecent || [])])].filter(h => !INK_ORDER.includes(h));
+  const chosen = act.map(k => `<span class="ink-chip"><i style="background:${inkPal(k).primary}"></i>${esc(inkName(k))}${act.length > 1 ? `<button type="button" data-act="edInkOnly" data-k="${k}" title="Deixar só esta cor">só esta</button>` : ''}</span>`).join('');
+  return `<div class="ink-grid">${[...INK_ORDER, ...extra].map(sw).join('')}</div>
+    <div class="ink-chosen"><small>Na carta:</small>${chosen}</div>
+    <div class="ink-custom"><small>Personalizada</small>
+      <div class="ic-row">
+        <label class="ic-pick" style="--c:${cur}" title="Escolher no seletor de cores"><input type="color" id="inkc" value="${cur}"></label>
+        <button type="button" class="ic-drop" data-act="edInkDrop" title="Conta-gotas: pegar uma cor da tela" aria-label="Conta-gotas">${DROPPER_SVG}</button>
+        <label class="ic-f ic-hex">HEX<input id="inkhex" value="${cur.toUpperCase()}" maxlength="7" spellcheck="false" autocomplete="off"></label>
+        ${['R', 'G', 'B'].map((n, i) => `<label class="ic-f">${n}<input type="number" min="0" max="255" id="inkrgb${i}" value="${rgb[i]}"></label>`).join('')}
+      </div>
+      <button type="button" class="pill ic-add" data-act="edInkAdd">＋ Usar esta cor</button></div>`;
+}
+const DROPPER_SVG = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m2 22 1-1h3l9-9"/><path d="M3 21v-3l9-9"/><path d="m15 6 3.4-3.4a2.1 2.1 0 1 1 3 3L18 9l.4.4a2.1 2.1 0 1 1-3 3l-3.8-3.8a2.1 2.1 0 1 1 3-3l.4.4Z"/></svg>';
+const inkRefresh = () => { const el = $('#inkpick'); if (el) el.innerHTML = inkPickerHTML(ED.def.look); };
+// muda a cor da área "Personalizada" sem redesenhar o campo que está sendo digitado
+function inkSetCustom(h, from) {
+  if (!isHexInk(h)) return;
+  ED.inkCustom = h.toLowerCase();
+  const rgb = hexToRgb(ED.inkCustom), c = $('#inkc'), x = $('#inkhex'), pk = $('.ic-pick');
+  if (c && from !== 'c') c.value = ED.inkCustom;
+  if (x && from !== 'hex') x.value = ED.inkCustom.toUpperCase();
+  if (from !== 'rgb') rgb.forEach((v, i) => { const el = $('#inkrgb' + i); if (el) el.value = v; });
+  if (pk) pk.style.setProperty('--c', ED.inkCustom);
+}
+document.addEventListener('input', e => {
+  const id = e.target.id || '';
+  if (id === 'inkc') inkSetCustom(e.target.value, 'c');
+  else if (id === 'inkhex') {
+    let v = e.target.value.trim(); if (!v.startsWith('#')) v = '#' + v;
+    if (/^#[0-9a-f]{3}$/i.test(v)) v = '#' + v.slice(1).split('').map(ch => ch + ch).join('');
+    inkSetCustom(v, 'hex');
+  } else if (/^inkrgb[012]$/.test(id)) inkSetCustom(rgbToHex(...[0, 1, 2].map(i => ($('#inkrgb' + i) || {}).value)), 'rgb');
+});
 const NAME_STYLES = [['', 'Só o contorno'], ['glass', 'Translúcida'], ['ink', 'Cor da tinta']];
 const TEXT_STYLES = [['', 'Translúcido escuro'], ['light', 'Translúcido claro'], ['parch', 'Pergaminho'], ['none', 'Sem fundo']];
 const AREA_ORDER = ['single', 'line', 'front', 'all'];
@@ -277,7 +320,7 @@ function editorFormHTML() {
     ${isCr ? `<div class="ff-f"><span>Raça • Classe • Elemento</span><div class="ff-tags">
       ${chips.map(([g, pos, list, cur]) => `<div class="tg"><small>${g}</small>${list.map(n => `<button type="button" class="${n === cur ? 'on' : ''}" data-act="edClass" data-pos="${pos}" data-t="${esc(n)}">${esc(n)}</button>`).join('')}</div>`).join('')}
       <p class="ff-hint">Na ordem do ciclo: atacar quem vem 1 posição depois dá +${AFFINITY[1]} de dano, 2 posições +${AFFINITY[2]}… até +${AFFINITY[0]} contra o mesmo valor. Os três somam; não há defesa por Raça, Classe ou Elemento.</p></div></div>` : ''}
-    <div class="ff-f"><span>Tintas (cor da carta)</span><div class="ink-row">${Object.entries(INK_PALETTES).map(([k, p]) => `<button type="button" class="ink ${L.activeInks.includes(k) ? 'on' : ''}" style="--ic:${p.primary};--ia:${p.accent}" data-act="edInk" data-k="${k}">${p.name}</button>`).join('')}</div></div>
+    <div class="ff-f"><span>Cor da carta <small class="ink-sub">toque para escolher · com 2 ou mais, a carta fica em degradê na ordem dos números</small></span><div id="inkpick">${inkPickerHTML(L)}</div></div>
     <small class="ff-lbl">Formato</small>
     <div class="ff-seg">${[['', 'Padrão', 'arte na parte de cima'], ['full', 'Full art', 'arte na carta inteira']].map(([k, n, h]) => `<button type="button" class="${(L.layout || '') === k ? 'on' : ''}" data-act="edLayout" data-k="${k}">${n}<small>${h}</small></button>`).join('')}</div>
     ${L.layout === 'full' ? `<div class="ff-row">${fld('Faixa do nome', sel(Lk('nameStyle'), L.nameStyle || '', NAME_STYLES), { w: 'w2' })}${fld('Fundo do texto', sel(Lk('textStyle'), L.textStyle || '', TEXT_STYLES), { w: 'w2' })}</div>` : ''}
@@ -650,11 +693,26 @@ Object.assign(ACT, {
   edKind: d => { if (ED.def.kind === d.k) return; edSnap('kind', false); ED.def.kind = d.k; edChanged(true); },
   edInk: d => {
     const L = ED.def.look, i = L.activeInks.indexOf(d.k);
-    if (i >= 0 && L.activeInks.length === 1) { toast('A carta precisa de ao menos 1 tinta'); return; }
+    if (i >= 0 && L.activeInks.length === 1) { toast('A carta precisa de ao menos 1 cor'); return; }
+    if (i < 0 && L.activeInks.length >= INK_MAX) { toast(`No máximo ${INK_MAX} cores por carta`); return; }
     edSnap('ink', false);
     if (i >= 0) L.activeInks.splice(i, 1); else L.activeInks.push(d.k);
-    $$('.ink-row .ink').forEach(b => b.classList.toggle('on', L.activeInks.includes(b.dataset.k)));
-    edChanged(false);
+    inkRefresh(); edChanged(false);
+  },
+  // "só esta": deixa a carta com uma cor só
+  edInkOnly: d => { const L = ED.def.look; edSnap('ink', false); L.activeInks = [d.k]; inkRefresh(); edChanged(false); },
+  // cor personalizada: põe na carta a cor da área "Personalizada"
+  edInkAdd: () => {
+    const h = ED.inkCustom || '#8844cc', L = ED.def.look;
+    if (L.activeInks.includes(h)) { toast('Essa cor já está na carta'); return; }
+    if (L.activeInks.length >= INK_MAX) { toast(`No máximo ${INK_MAX} cores por carta: tire uma antes`); return; }
+    edSnap('ink', false); L.activeInks.push(h);
+    ED.inkRecent = [h, ...(ED.inkRecent || []).filter(x => x !== h)].slice(0, 8); inkRefresh(); edChanged(false);
+  },
+  // conta-gotas: pega uma cor de qualquer lugar da tela (Chrome e Edge no computador)
+  edInkDrop: async () => {
+    if (!window.EyeDropper) { toast('Conta-gotas não disponível neste navegador: use o quadrado de cor ou digite o código'); return; }
+    try { const r = await new EyeDropper().open(); inkSetCustom(r.sRGBHex); } catch (e) { /* cancelado */ }
   },
   // troca a Raça (0), a Classe (1) ou o Elemento (2) do texto "Raça • Classe • Elemento"
   edClass: d => {

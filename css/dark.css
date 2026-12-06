@@ -66,7 +66,14 @@ html.dark .pa-meter{color:#e6ebf2}
 html.dark .pa-meter>span{color:#98a3b4}
 html.dark .forge-go{color:#dde3ec}
 html.dark .fi{border:2px solid #3a4352;background:#2a3240;color:#e6ebf2}
-html.dark .ink{background:#1c222c;color:#98a3b4;border:2px solid #3a4352}
+html.dark .ink-sub{color:#98a3b4}
+html.dark .ink-chosen small{color:#98a3b4}
+html.dark .ink-chip{background:#1c222c;color:#c4ccd8}
+html.dark .ink-custom{background:#1e2430;border:1px dashed #3a4352}
+html.dark .ink-custom>small{color:#98a3b4}
+html.dark .ic-drop{background:#2a3240;border:1px solid #3a4352;color:#c4ccd8}
+html.dark .ic-f{color:#98a3b4}
+html.dark .ic-f input{border:1px solid #3a4352;background:#2a3240;color:#e6ebf2}
 html.dark .av-lbl{color:#98a3b4}
 html.dark .av-grid>button,html.dark .av-up{background:#262d39}
 html.dark .av-up{color:#98a3b4}
