@@ -2,7 +2,7 @@
 -- Open TCG — Área do desenvolvedor: pacotes, progressão, missões e economia editáveis pelo jogo
 -- Rode no SQL Editor depois do economy.sql, cards.sql, missions.sql e pvp-server.sql. Pode rodar de novo sem problema.
 --
--- - Tudo fica na tabela `content` (uma linha por assunto): 'packs', 'opponents', 'missions', 'economy'.
+-- - Tudo fica na tabela `content` (uma linha por assunto): 'packs', 'opponents', 'missions', 'economy', 'arenas' (cenários), 'map' (fundo do mapa).
 -- - Todo jogador logado lê; só contas de desenvolvedor (tabela `devs`) gravam, pela função save_content.
 -- - Enquanto um assunto não foi publicado, valem os padrões (os mesmos de js/data.js).
 -- - As funções do servidor (abrir pacote, presente, batalhas, missões) passam a usar esses valores.
@@ -52,11 +52,11 @@ language plpgsql security definer set search_path = public, pg_temp as $$
 declare t timestamptz := now();
 begin
   if not public.is_dev() then raise exception 'sem_permissao'; end if;
-  if p_key not in ('packs', 'opponents', 'missions', 'economy') then raise exception 'conteudo_invalido'; end if;
+  if p_key not in ('packs', 'opponents', 'missions', 'economy', 'arenas', 'map') then raise exception 'conteudo_invalido'; end if;
   if p_value is null or length(p_value::text) > 300000 then raise exception 'conteudo_grande_demais'; end if;
-  if p_key = 'economy' and jsonb_typeof(p_value) <> 'object' then raise exception 'conteudo_invalido'; end if;
-  if p_key <> 'economy' and jsonb_typeof(p_value) <> 'array' then raise exception 'conteudo_invalido'; end if;
-  if p_key <> 'economy' and exists (select 1 from jsonb_array_elements(p_value) e where coalesce(e->>'id', '') !~ '^[a-z0-9_]{1,40}$') then
+  if p_key in ('economy', 'map') and jsonb_typeof(p_value) <> 'object' then raise exception 'conteudo_invalido'; end if;
+  if p_key not in ('economy', 'map') and jsonb_typeof(p_value) <> 'array' then raise exception 'conteudo_invalido'; end if;
+  if p_key not in ('economy', 'map') and exists (select 1 from jsonb_array_elements(p_value) e where coalesce(e->>'id', '') !~ '^[a-z0-9_]{1,40}$') then
     raise exception 'conteudo_invalido';
   end if;
   if p_key = 'missions' then

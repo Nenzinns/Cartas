@@ -328,10 +328,43 @@ function buildDeck(type) {
   return ids.slice(0, 20);
 }
 
+/* Cenários de batalha (arenas). Cada oponente da Progressão escolhe o seu (campo arena); sem escolha = o primeiro.
+   floor/floor2 = centro e borda do chão · wall = fora da arena · rimOp/rimMe = borda do lado do adversário (em cima) e do seu
+   rimSide = laterais da borda · light = cor da luz · torches = luz nos lados · lines = círculos riscados no chão
+   img = imagem do chão (vazio = só as cores; ela aparece cortada no círculo da arena) */
+const ARENAS = [
+  { id:'coliseu',  name:'Coliseu',        floor:'#b38d5a', floor2:'#5b4227', wall:'#2e241b', rimOp:'#7d3a2a', rimMe:'#2c4f7c', rimSide:'#5d5346', light:'#ffaa46', torches:true,  lines:true, img:'' },
+  { id:'gelo',     name:'Templo de Gelo', floor:'#d4ebf5', floor2:'#5f87a3', wall:'#16222f', rimOp:'#7a4a6a', rimMe:'#3a6ea0', rimSide:'#8aa4b8', light:'#9fe0ff', torches:true,  lines:true, img:'' },
+  { id:'clareira', name:'Clareira',       floor:'#86ad62', floor2:'#3d5a2c', wall:'#1b2715', rimOp:'#7d4a2a', rimMe:'#2f5f6c', rimSide:'#5a4a32', light:'#ffe08a', torches:false, lines:true, img:'' },
+];
+// valores de um cenário novo (e os que valem quando uma cor publicada está errada)
+const ARENAS_DEFAULT = { ...ARENAS[0], id: '', name: '' };
+const arenaOf = id => ARENAS.find(a => a.id === id) || ARENAS[0] || {};
+
+/* Mapa da campanha (Progressão): cada oponente tem posição x, y (0 a 100, em % do mapa) e caminhos (next = ids).
+   Um oponente libera quando nenhum caminho chega nele (é um começo) ou quando quem tem caminho até ele foi vencido
+   (e o nível do jogador basta). Sem nenhum caminho no mapa, vale a ordem da lista. MAP = fundo do mapa. */
+const MAP = { color:'#4f8a4c', img:'' };
+// posições e caminhos que valem (os que faltam são preenchidos em zigue-zague, na ordem da lista)
+function mapNodes(list = OPPONENTS) {
+  const n = list.length, linked = list.some(o => Array.isArray(o.next) && o.next.length);
+  return list.map((o, i) => ({ o, i,
+    x: o.x != null && o.x !== '' ? Math.min(96, Math.max(4, +o.x)) : [24, 62, 78, 46, 18, 40, 74][i % 7],
+    y: o.y != null && o.y !== '' ? Math.min(97, Math.max(3, +o.y)) : Math.round(92 - (n > 1 ? i * 84 / (n - 1) : 0)),
+    next: linked ? (o.next || []).filter(id => list.some(x => x.id === id && x.id !== o.id)) : (i < n - 1 ? [list[i + 1].id] : []) }));
+}
+// o oponente está liberado? (beaten = ids vencidos; level = nível do jogador)
+function oppOpen(o, beaten, level, list = OPPONENTS) {
+  if (level < (o.level || 1)) return false;
+  const from = mapNodes(list).filter(nd => nd.next.includes(o.id));
+  return !from.length || from.some(nd => beaten[nd.o.id]);
+}
+
 /* Conteúdo publicado pela Área do desenvolvedor: troca as listas acima mantendo os mesmos objetos */
-const CONTENT_LISTS = { packs: PACKS, opponents: OPPONENTS, missions: MISSIONS };
+const CONTENT_LISTS = { packs: PACKS, opponents: OPPONENTS, missions: MISSIONS, arenas: ARENAS };
 function applyContent(key, value) {
   if (key === 'economy') { if (value && typeof value === 'object') Object.assign(ECONOMY, value); return; }
+  if (key === 'map') { if (value && typeof value === 'object') Object.assign(MAP, value); return; }
   const list = CONTENT_LISTS[key];
   if (list && Array.isArray(value)) list.splice(0, list.length, ...value);
 }

@@ -355,6 +355,27 @@ function newestCard() {
     .sort((a, b) => new Date(b.updated_at) - new Date(a.updated_at))[0];
   return o ? CARD[o.id] : null;
 }
+/* mapa da campanha: fundo, caminhos (SVG) e um ponto por oponente (posições em mapNodes, js/data.js).
+   opt.beaten/level = progresso do jogador · opt.edit = no editor (sem cadeados, com o ponto escolhido em opt.sel) */
+function mapHTML(list, cfg, opt = {}) {
+  const nodes = mapNodes(list), at = Object.fromEntries(nodes.map(nd => [nd.o.id, nd])), beaten = opt.beaten || {};
+  const img = /^https:\/\//.test((cfg && cfg.img) || '') ? `url("${String(cfg.img).replace(/["\\\s()]/g, encodeURIComponent)}")` : 'none';
+  const color = /^#[0-9a-f]{6}$/i.test((cfg && cfg.color) || '') ? cfg.color : '#4f8a4c';
+  const paths = nodes.flatMap(nd => nd.next.map(id => {
+    const b = at[id]; if (!b) return '';
+    const done = !opt.edit && beaten[nd.o.id], mx = (nd.x + b.x) / 2 + (b.y - nd.y) * .18, my = (nd.y + b.y) / 2 - (b.x - nd.x) * .18;
+    return `<path class="${done ? 'done' : ''}" d="M${nd.x} ${nd.y * 1.5} Q${mx} ${my * 1.5} ${b.x} ${b.y * 1.5}"/>`;
+  })).join('');
+  const dots = nodes.map(nd => {
+    const o = nd.o, T = TYPES[o.type] || TYPES.fogo, won = !opt.edit && beaten[o.id], open = opt.edit || oppOpen(o, beaten, opt.level || 1, list);
+    const cls = [won ? 'won' : '', open ? '' : 'locked', open && !won && !opt.edit ? 'next' : '', opt.sel === o.id ? 'sel' : ''].join(' ');
+    return `<div class="cm-node ${cls}" style="left:${nd.x}%;top:${nd.y}%;--tc:${T.c}" data-mi="${nd.i}" ${opt.edit ? '' : `data-act="mapOpp" data-i="${nd.i}"`}>
+      <div class="cm-dot">${typeIcon(o.type)}${won ? '<span class="cm-ok">✓</span>' : open ? '' : `<span class="cm-lock">${icon('lock')}</span>`}<i>${nd.i + 1}</i></div>
+      <span class="cm-name">${esc(o.name || 'Sem nome')}</span></div>`;
+  }).join('');
+  return `<div class="cmap ${opt.edit ? 'edit' : ''}" id="${opt.edit ? 'devmap' : 'cmap'}" style="--mapc:${color};--mapimg:${img}">
+    <svg class="cm-paths" viewBox="0 0 100 150" preserveAspectRatio="none">${paths}</svg>${dots}</div>`;
+}
 const bossOf = o => CARD[o.boss] || CARD[oppDeck(o).find(id => CARD[id] && CARD[id].kind === 'criatura')] || CARDS[0];
 const rankTxt = () => (RANK_ME ? `${tierOf(RANK_ME.rating)[0]} · ${RANK_ME.rating} pontos${RANK_ME.pos ? ` · ${RANK_ME.pos}º lugar` : ''}` : 'Jogue na Fila e suba de faixa');
 const BANNERS = [
@@ -367,7 +388,7 @@ const BANNERS = [
   () => { const L = shopPacks(); if (!L.length) return null; const i = Math.floor(Date.now() / 864e5) % L.length, p = L[i];   // um pacote por dia
     return { c: p.c1, c2: p.c2, tag: 'Pacote em destaque', title: p.name, text: S.stamina ? (S.stamina > 1 ? `${S.stamina} pacotes prontos para abrir` : '1 pacote pronto para abrir') : `Próximo em ${staminaLeft()} ou ${packPrice(p)} moedas`,
       btn: 'Abrir', act: `data-act="go" data-to="packs" data-i="${i}"`, art: packHTML(p), cls: 'bn-pk' }; },
-  () => { const o = OPPONENTS.find(x => !S.progress[x.id]); if (!o) return null;
+  () => { const o = OPPONENTS.find(x => !S.progress[x.id] && oppOpen(x, S.progress, 999)); if (!o) return null;
     return { c: (TYPES[o.type] || TYPES.fogo).c, tag: 'Progressão', title: o.name, text: S.level < (o.level || 1) ? `Libera no Nv. ${o.level}` : 'Seu próximo oponente', btn: 'Enfrentar', act: 'data-act="go" data-to="prog"', art: cardHTML(bossOf(o)) }; },
   () => (typeof tierOf !== 'function' ? null : { c: '#e9a91f', c2: '#8a4a12', tag: 'Ranking', title: 'Suba no ranking', text: rankTxt(), id: 'bnrank', btn: 'Ver', act: 'data-act="go" data-to="ranking"', art: `<div class="bn-ic">${icon('star')}</div>` }),
 ];
@@ -791,16 +812,11 @@ const SCREENS = {
   }},
 
   prog: { tab: 'battle', render() {
-    return `<div class="prog"><div class="prog-head"><h2>Progressão</h2>
-      <div class="arena"><div class="stage"></div><div class="scr">${icon('sword')}</div></div>
-      <div class="prog-badge">Temporada 1 · Open TCG</div></div>
-      ${OPPONENTS.map((o, i) => { const prevOk = i === 0 || S.progress[OPPONENTS[i - 1].id], lvOk = S.level >= (o.level || 1), un = prevOk && lvOk, dn = S.progress[o.id];
-        const boss = bossOf(o);
-        return `<div class="po ${un ? '' : 'locked'}" style="--tc:${(TYPES[o.type] || TYPES.fogo).c}" data-act="${un ? 'fight' : 'locked'}" data-i="${i}">
-          <div class="po-l"><span class="po-ic">${typeIcon(o.type)}</span><div class="po-card">${cardHTML(boss)}</div><span class="ia">IA</span></div>
-          <div class="po-r"><span class="diff">${esc(o.diff || '')}${(o.level || 1) > 1 ? ` · Nv. ${o.level}` : ''}</span><b>${esc(o.name)}</b>
-            <div class="po-rw">${dn ? '<span class="ok">✓ Vencido</span>' : ''}${o.firstGold && !dn ? `<span class="rw">${icon('coin', 'gold')} ${o.firstGold}</span>` : ''}<span class="rw">${o.expWin ?? ECONOMY.winExp} EXP</span></div></div>
-          ${un ? '' : `<div class="po-lock">${icon('lock')}</div>`}</div>`; }).join('')}
+    const left = OPPONENTS.filter(o => !S.progress[o.id]).length;
+    return `<div class="prog"><div class="prog-top"><h2>Progressão</h2>
+      <div class="prog-badge">${left ? `${OPPONENTS.length - left} de ${OPPONENTS.length} vencidos` : 'Todos vencidos!'}</div></div>
+      ${mapHTML(OPPONENTS, MAP, { beaten: S.progress, level: S.level })}
+      <p class="cmap-tip">Toque num ponto do mapa para ver o oponente. Vencer um oponente abre os caminhos que saem dele.</p>
       <div class="bar-bottom" style="position:sticky;bottom:10px;justify-content:center;gap:14px">
         <button class="pill" data-act="go" data-to="decks">${icon('box')} Baralhos</button></div>
     </div>`;
@@ -988,8 +1004,19 @@ const ACT = {
   reset: () => modal(`<div class="mod"><h3>Redefinir dados?</h3><p style="text-align:center">Isso apaga sua coleção, missões e progresso neste navegador.</p>
       <div class="mod-foot"><button class="pill" data-act="closeModal">Cancelar</button><button class="pill" style="background:#ff5a7a;color:#fff" data-act="doReset">Redefinir</button></div></div>`),
   doReset: () => { try { localStorage.removeItem(SAVE_KEY); } catch (e) {} location.reload(); },
-  locked: d => { const o = OPPONENTS[d.i]; toast(o && S.level < (o.level || 1) ? `Precisa do Nv. ${o.level} para enfrentar este baralho` : 'Vença o baralho anterior para desbloquear'); },
-  fight: d => confirmBattle(OPPONENTS[d.i]),
+  locked: d => { const o = OPPONENTS[d.i]; toast(o && S.level < (o.level || 1) ? `Precisa do Nv. ${o.level} para enfrentar este baralho` : 'Vença um oponente com caminho até este para desbloquear'); },
+  // ponto do mapa: mostra o oponente e, se estiver liberado, o botão de batalhar
+  mapOpp: d => {
+    const o = OPPONENTS[+d.i]; if (!o) return;
+    const open = oppOpen(o, S.progress, S.level), won = S.progress[o.id];
+    modal(`<div class="mod cm-mod"><button class="mod-close" data-act="closeModal" aria-label="Fechar">${icon('close')}</button>
+      <div class="cm-mod-card">${cardHTML(bossOf(o))}</div>
+      <h3>${esc(o.name)}</h3><p style="text-align:center">${esc(o.diff || '')} · ${typeIcon(o.type)} ${(TYPES[o.type] || { n: '' }).n}${(o.level || 1) > 1 ? ` · Nv. ${o.level}` : ''}</p>
+      <p style="text-align:center;color:#7d889a">${won ? '✓ Vencido · ' : ''}${o.expWin ?? ECONOMY.winExp} EXP na vitória${o.firstGold && !won ? ` · ${o.firstGold} moedas na 1ª vitória` : ''}</p>
+      <div class="mod-foot">${open ? `<button class="btn-main" style="min-width:150px" data-act="fight" data-i="${d.i}">Enfrentar</button>`
+        : `<p style="margin:0;color:#7d889a">${S.level < (o.level || 1) ? `Libera no Nv. ${o.level}` : 'Vença um oponente com caminho até este para liberar'}</p>`}</div></div>`);
+  },
+  fight: d => { closeModal(); confirmBattle(OPPONENTS[d.i]); },
   versus: () => go('pvp'),   // Contra: partida online com um amigo (js/pvp.js)
   battleDeck: d => { S.deckSel = d.id; save(); confirmBattle(PENDING_OPP); },
   startFight: () => {

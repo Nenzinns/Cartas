@@ -1,11 +1,11 @@
 /* =========================================================
    ÁREA DO DESENVOLVEDOR (contas de desenvolvedor)
-   Abas: Cartas (o Editor, em js/forge.js) · Pacotes · Progressão · Missões · Economia.
+   Abas: Cartas (o Editor, em js/forge.js) · Pacotes · Progressão (lista e mapa da campanha) · Cenários · Missões · Economia.
    Cada aba edita uma cópia (rascunho na memória) e "Publicar" manda para o servidor (save_content, ver
    supabase/dev-content.sql). Os jogadores recebem a versão nova ao abrir o jogo (loadContent em js/online.js).
    ========================================================= */
 const DEV = { d: {}, dirty: {}, q: '', pick: null };
-const DEV_LIVE = { packs: PACKS, opponents: OPPONENTS, missions: MISSIONS, economy: ECONOMY };
+const DEV_LIVE = { packs: PACKS, opponents: OPPONENTS, missions: MISSIONS, economy: ECONOMY, arenas: ARENAS, map: MAP };
 const devGet = k => { if (!DEV.d[k]) DEV.d[k] = clone(DEV_LIVE[k]); return DEV.d[k]; };
 const devNewId = p => p + Date.now().toString(36) + Math.floor(Math.random() * 1296).toString(36);
 const DIFFS = ['Iniciante', 'Intermediário', 'Avançado', 'Especialista'];
@@ -34,15 +34,17 @@ const cardName = id => (CARD[id] ? CARD[id].name : id);
 
 /* ---------------- partes da tela ---------------- */
 function devTabsHTML(cur) {
-  const T = [['forge', 'Cartas'], ['devPacks', 'Pacotes', 'packs'], ['devProg', 'Progressão', 'opponents'], ['devMiss', 'Missões', 'missions'], ['devEcon', 'Economia', 'economy']];
-  return `<div class="dev-tabs">${T.map(([s, n, k]) => `<button class="${cur === s ? 'on' : ''}" data-act="go" data-to="${s}">${n}${k && DEV.dirty[k] ? '<i></i>' : ''}</button>`).join('')}</div>`;
+  const T = [['forge', 'Cartas'], ['devPacks', 'Pacotes', 'packs'], ['devProg', 'Progressão', 'opponents', 'map'], ['devArenas', 'Cenários', 'arenas'], ['devMiss', 'Missões', 'missions'], ['devEcon', 'Economia', 'economy']];
+  return `<div class="dev-tabs">${T.map(([s, n, k, k2]) => `<button class="${cur === s ? 'on' : ''}" data-act="go" data-to="${s}">${n}${(k && DEV.dirty[k]) || (k2 && DEV.dirty[k2]) ? '<i></i>' : ''}</button>`).join('')}</div>`;
 }
 const devHead = cur => `<div class="top-back"><button class="round" data-act="go" data-to="menu">${icon('back')}</button></div>
   <h1 class="sec-title">Área do desenvolvedor</h1><div class="rainbow"></div>${devTabsHTML(cur)}`;
 const devSubHead = (back, title) => `<div class="top-back"><button class="round" data-act="go" data-to="${back}">${icon('back')}</button></div>
   <h1 class="sec-title">${title}</h1><div class="rainbow"></div>`;
+// k pode juntar assuntos publicados juntos ('map+opponents', no editor do mapa)
+const devDirty = k => k.split('+').some(x => DEV.dirty[x]);
 function devPubHTML(k) {
-  return DEV.dirty[k]
+  return devDirty(k)
     ? `<div class="dev-pub"><span>Alterações ainda não publicadas</span><button class="pill" data-act="devDiscard" data-k="${k}">Descartar</button><button class="btn-main" data-act="devPublish" data-k="${k}">Publicar</button></div>`
     : `<div class="dev-pub ok"><span>✓ Os jogadores veem esta versão</span></div>`;
 }
@@ -66,6 +68,7 @@ function devBind(el, after) {
     const k = t.dataset.dk, data = devGet(k), obj = t.dataset.di == null ? data : data[+t.dataset.di];
     if (!obj) return;
     let v = t.type === 'checkbox' ? t.checked : t.value;
+    if (t.dataset.dt === 'file') return;
     if (t.dataset.dt === 'num') v = Math.max(0, Math.round(+v || 0));
     setPath(obj, t.dataset.df, v);
     DEV.dirty[k] = true;
@@ -133,13 +136,15 @@ Object.assign(SCREENS, {
     if (devGuard()) return devGuard();
     const list = devGet('opponents');
     return `<div class="col forge">${devHead('devProg')}
-      <div class="col-panel"><p class="ff-intro">A <b>Progressão</b>, em ordem: vencer um baralho libera o próximo.
-        Cada um tem nível mínimo, baralho e recompensas.</p><div id="devpub">${devPubHTML('opponents')}</div></div>
+      <div class="col-panel"><p class="ff-intro">A <b>Progressão</b> é um mapa: vencer um oponente libera os que têm caminho saindo dele.
+        Cada um tem nível mínimo, baralho, cenário e recompensas. A ordem da lista é a numeração dos pontos.</p>
+        <button class="btn-main dev-add" style="margin:8px 0" data-act="go" data-to="devMap">${icon('star')} Editar o mapa da campanha</button>
+        <div id="devpub">${devPubHTML('opponents')}</div></div>
       <div class="list">${list.map((o, i) => `<div class="li dev-li">
           <span class="dev-ord"><button class="round sm" data-act="devMove" data-k="opponents" data-i="${i}" data-d="-1" ${i ? '' : 'disabled'}>▲</button><b>${i + 1}</b>
             <button class="round sm" data-act="devMove" data-k="opponents" data-i="${i}" data-d="1" ${i < list.length - 1 ? '' : 'disabled'}>▼</button></span>
           <div class="grow" data-act="go" data-to="devOpp" data-i="${i}"><b>${typeIcon(o.type)} ${esc(o.name || 'Sem nome')}</b>
-            <small>${esc(o.diff || '')} · Nv. ${o.level || 1} · ${o.deck && o.deck.length ? `${o.deck.length} cartas` : 'baralho automático'} · ${o.expWin ?? ECONOMY.winExp}/${o.expLose ?? ECONOMY.loseExp} EXP${o.firstGold ? ` · ${o.firstGold} moedas` : ''}</small></div>
+            <small>${esc(o.diff || '')} · ${esc(arenaOf(o.arena).name || '')} · Nv. ${o.level || 1} · ${o.deck && o.deck.length ? `${o.deck.length} cartas` : 'baralho automático'} · ${o.expWin ?? ECONOMY.winExp}/${o.expLose ?? ECONOMY.loseExp} EXP${o.firstGold ? ` · ${o.firstGold} moedas` : ''}</small></div>
           <span data-act="go" data-to="devOpp" data-i="${i}">${icon('chev')}</span></div>`).join('')}
         <button class="btn-main dev-add" data-act="devAdd" data-k="opponents">＋ Novo oponente</button></div></div>`;
   }},
@@ -156,6 +161,8 @@ Object.assign(SCREENS, {
           ${row(dFld('Nome', dIn(k, i, 'name', o.name, 'Baralho Serpe'), 'w2'))}
           ${row(dFld('Dificuldade', dSel(k, i, 'diff', o.diff, [...new Set([...DIFFS, o.diff || DIFFS[0]])].map(x => [x, x]))), dFld('Elemento', dSel(k, i, 'type', o.type, elOpts())))}
           ${row(dFld('Carta de capa', dSel(k, i, 'boss', o.boss, chars.map(c => [c.id, c.name])), 'w2'))}
+          ${row(dFld('Cenário da batalha', dSel(k, i, 'arena', o.arena || '', [['', `Padrão (${esc((devGet('arenas')[0] || {}).name || '')})`], ...devGet('arenas').map(a => [a.id, a.name || 'Sem nome'])]), 'w2'))}
+          <p class="dev-note">Os cenários são criados na aba Cenários. A posição no mapa e os caminhos ficam em “Editar o mapa da campanha”.</p>
         </div>
         <div class="ff-sec"><h4>Nível e recompensas</h4>
           ${row(dFld('Nível mínimo do jogador', dNum(k, i, 'level', o.level || 1, 1, 999)), dFld('Moedas na 1ª vitória', dNum(k, i, 'firstGold', o.firstGold || 0, 0, 9999)))}
@@ -172,6 +179,91 @@ Object.assign(SCREENS, {
         <button class="pill dev-del" data-act="devDel" data-k="${k}" data-i="${i}">Excluir oponente</button>
       </div></div>`;
   }, bind(el) { devBind(el); }},
+
+  devArenas: { tab: 'menu', render() {
+    if (devGuard()) return devGuard();
+    const list = devGet('arenas');
+    return `<div class="col forge">${devHead('devArenas')}
+      <div class="col-panel"><p class="ff-intro">Os <b>cenários</b> das batalhas. Cada oponente da Progressão escolhe o seu (no editor do oponente);
+        o <b>primeiro</b> da lista é o padrão (online e oponentes sem escolha).</p><div id="devpub">${devPubHTML('arenas')}</div></div>
+      <div class="list">${list.map((a, i) => `<div class="li dev-li">
+          <span class="dev-ord"><button class="round sm" data-act="devMove" data-k="arenas" data-i="${i}" data-d="-1" ${i ? '' : 'disabled'}>▲</button><b>${i + 1}</b>
+            <button class="round sm" data-act="devMove" data-k="arenas" data-i="${i}" data-d="1" ${i < list.length - 1 ? '' : 'disabled'}>▼</button></span>
+          <div class="ar-sw"><div class="bt" style="${esc(arenaStyle(a))}"><div class="bt-ring"></div></div></div>
+          <div class="grow" data-act="go" data-to="devArena" data-i="${i}"><b>${esc(a.name || 'Sem nome')}</b>
+            <small>${i ? '' : 'Padrão · '}${a.img ? 'com imagem' : 'só cores'}${a.torches === false ? '' : ' · tochas'} · usado por ${devGet('opponents').filter(o => (o.arena || (list[0] || {}).id) === a.id).length} oponente(s)</small></div>
+          <span data-act="go" data-to="devArena" data-i="${i}">${icon('chev')}</span></div>`).join('')}
+        <button class="btn-main dev-add" data-act="devAdd" data-k="arenas">＋ Novo cenário</button></div></div>`;
+  }},
+
+  devArena: { tab: 'menu', render(p) {
+    if (devGuard()) return devGuard();
+    const i = +p.i, k = 'arenas', a = devGet(k)[i];
+    if (!a) return SCREENS.devArenas.render();
+    const color = (f, n) => dFld(n, `<input class="fi dev-color" type="color" ${bindAttr(k, i, f)} value="${esc(a[f] || '#888888')}">`);
+    return `<div class="col forge">${devSubHead('devArenas', 'Cenário')}
+      <div class="arena-pv" id="devprev">${arenaPreviewHTML(a)}</div>
+      <div class="ff-form">
+        <div class="ff-sec"><h4>Cenário</h4>${row(dFld('Nome', dIn(k, i, 'name', a.name, 'Coliseu'), 'w3'))}</div>
+        <div class="ff-sec"><h4>Chão</h4>
+          ${row(color('floor', 'Centro do chão'), color('floor2', 'Borda do chão'))}
+          <div class="ff-row ff-art"><label class="pill ff-up">${icon('frame')} ${a.img ? 'Trocar imagem' : 'Imagem do chão'}<input type="file" accept="image/*" id="arimg" hidden></label>
+            ${a.img ? '<button class="pill" data-act="devArenaImgDel">Tirar imagem</button>' : ''}</div>
+          <p class="dev-note">A imagem cobre o chão da arena e aparece cortada no círculo (o centro dela fica no meio da tela). Sem imagem, o chão usa as cores.</p>
+          <label class="ff-ck"><input type="checkbox" ${bindAttr(k, i, 'lines')} ${a.lines !== false ? 'checked' : ''}>Círculos riscados no chão</label>
+        </div>
+        <div class="ff-sec"><h4>Borda e muralha</h4>
+          ${row(color('rimOp', 'Borda do adversário'), color('rimMe', 'Sua borda'))}
+          ${row(color('rimSide', 'Laterais da borda'), color('wall', 'Muralha (fora da arena)'))}
+        </div>
+        <div class="ff-sec"><h4>Luz</h4>
+          ${row(color('light', 'Cor da luz'))}
+          <label class="ff-ck"><input type="checkbox" ${bindAttr(k, i, 'torches')} ${a.torches !== false ? 'checked' : ''}>Tochas nos lados</label>
+        </div>
+        <div id="devpub" class="dev-pub-w">${devPubHTML(k)}</div>
+        ${devGet(k).length > 1 ? `<button class="pill dev-del" data-act="devDel" data-k="${k}" data-i="${i}">Excluir cenário</button>` : ''}
+      </div></div>`;
+  }, bind(el, p) {
+    devBind(el, () => { const a = devGet('arenas')[+p.i], pv = $('#devprev', el); if (a && pv) pv.innerHTML = arenaPreviewHTML(a); });
+    const f = $('#arimg', el); if (f) f.addEventListener('change', async () => {
+      const file = f.files[0]; if (!file) return;
+      try { toast('Enviando imagem…'); const url = await devUpload(file, 'arenas'); devGet('arenas')[+p.i].img = url; DEV.dirty.arenas = true; rerender(); toast('Imagem pronta: publique para valer no jogo'); }
+      catch (e) { toast(typeof pubErr === 'function' ? pubErr(e) : 'Não deu para enviar a imagem'); }
+    });
+  }},
+
+  // mapa da campanha: arrastar os pontos e tocar em dois pontos para ligar (ou desligar) um caminho
+  devMap: { tab: 'menu', render() {
+    if (devGuard()) return devGuard();
+    const list = devGet('opponents'), m = devGet('map'), sel = list.find(o => o.id === DEV.msel);
+    return `<div class="col forge">${devSubHead('devProg', 'Mapa da campanha')}
+      <div class="col-panel"><p class="ff-intro"><b>Arraste</b> um ponto para mudar de lugar. <b>Toque</b> num ponto e depois em outro para criar (ou apagar) o caminho
+        do primeiro até o segundo. Vencer um oponente libera os pontos aonde os caminhos dele chegam; pontos sem caminho chegando ficam liberados desde o começo.</p></div>
+      <p class="dev-note" id="dmsel" style="text-align:center;min-height:18px">${sel ? `Escolhido: <b>${esc(sel.name)}</b>. Toque em outro ponto para ligar ou desligar o caminho; toque nele de novo para soltar.` : 'Nenhum ponto escolhido.'}</p>
+      ${mapHTML(list, m, { edit: true, sel: DEV.msel })}
+      <div class="ff-form">
+        <div class="ff-sec"><h4>Fundo do mapa</h4>
+          ${row(dFld('Cor', `<input class="fi dev-color" type="color" ${bindAttr('map', null, 'color')} value="${esc(m.color || '#4f8a4c')}">`))}
+          <div class="ff-row ff-art"><label class="pill ff-up">${icon('frame')} ${m.img ? 'Trocar imagem' : 'Imagem do mapa'}<input type="file" accept="image/*" id="mapimg" hidden></label>
+            ${m.img ? '<button class="pill" data-act="devMapImgDel">Tirar imagem</button>' : ''}</div>
+          <p class="dev-note">A imagem cobre o mapa (formato em pé, 2 de largura por 3 de altura).</p>
+        </div>
+        <div class="ff-sec"><h4>Atalhos</h4>
+          <button class="pill" data-act="devMapLine">Ligar em ordem (1 → 2 → 3…)</button>
+          <button class="pill" data-act="devMapZig">Organizar em zigue-zague</button>
+          <p class="dev-note">Novos oponentes entram na aba Progressão (botão “Novo oponente”) e aparecem aqui para posicionar.</p>
+        </div>
+        <div id="devpub" class="dev-pub-w">${devPubHTML('map+opponents')}</div>
+      </div></div>`;
+  }, bind(el) {
+    devBind(el, () => { const pub = $('#devpub', el); if (pub) pub.innerHTML = devPubHTML('map+opponents'); const mp = $('#devmap', el); if (mp) mp.style.setProperty('--mapc', devGet('map').color); });
+    const f = $('#mapimg', el); if (f) f.addEventListener('change', async () => {
+      const file = f.files[0]; if (!file) return;
+      try { toast('Enviando imagem…'); devGet('map').img = await devUpload(file, 'mapa'); DEV.dirty.map = true; rerender(); toast('Imagem pronta: publique para valer no jogo'); }
+      catch (e) { toast(typeof pubErr === 'function' ? pubErr(e) : 'Não deu para enviar a imagem'); }
+    });
+    devMapDrag(el);
+  }},
 
   devMiss: { tab: 'menu', render() {
     if (devGuard()) return devGuard();
@@ -247,6 +339,63 @@ function devPickOpen(k, i, f = 'cards') {
   devPickRows();
 }
 
+/* ---------------- imagens (cenários e mapa) ---------------- */
+// envia para o Storage (mesmo lugar das artes das cartas) e devolve o endereço público
+async function devUpload(file, folder) {
+  if (typeof SB === 'undefined' || !SB || !ONLINE.user) throw new Error('Entre com a conta de desenvolvedor para enviar imagens');
+  if (file.size > 5 * 1024 * 1024) throw new Error('Imagem grande demais (máximo 5 MB)');
+  const ext = ({ 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'image/gif': 'gif' })[file.type] || 'png';
+  const path = `${folder}/${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}.${ext}`;
+  const { error } = await SB.storage.from('card-art').upload(path, file, { contentType: file.type || 'image/png', upsert: false });
+  if (error) throw error;
+  return SB.storage.from('card-art').getPublicUrl(path).data.publicUrl;
+}
+// prévia do cenário: uma arena pequena com os espaços vazios
+const arenaPreviewHTML = a => `<div class="bt" style="${esc(arenaStyle(a))}"><div class="bt-ring"></div><div class="bt-line"></div>
+  <div class="bt-field"><div class="fside">${[0, 1].map(() => `<div class="frow">${[0, 1, 2].map(() => '<div class="sl"><div class="ph"></div></div>').join('')}</div>`).join('')}</div>
+  <div class="fside">${[0, 1].map(() => `<div class="frow">${[0, 1, 2].map(() => '<div class="sl"><div class="ph"></div></div>').join('')}</div>`).join('')}</div></div></div>`;
+
+/* ---------------- mapa da campanha: arrastar e ligar ---------------- */
+// grava em cada oponente a posição e os caminhos que o mapa mostra (inclusive os automáticos)
+function devMapFix() { const l = devGet('opponents'); mapNodes(l).forEach(nd => { nd.o.x = nd.x; nd.o.y = nd.y; nd.o.next = nd.next.slice(); }); }
+function devMapDrag(el) {
+  const map = $('#devmap', el); if (!map) return;
+  let drag = null;
+  const redraw = () => { const tmp = document.createElement('div'); tmp.innerHTML = mapHTML(devGet('opponents'), devGet('map'), { edit: true, sel: DEV.msel });
+    $('.cm-paths', map).innerHTML = $('.cm-paths', tmp).innerHTML; };
+  map.addEventListener('pointerdown', e => {
+    const n = e.target.closest('.cm-node'); if (!n) return;
+    drag = { i: +n.dataset.mi, n, x0: e.clientX, y0: e.clientY, moved: false };
+    map.setPointerCapture(e.pointerId); e.preventDefault();
+  });
+  map.addEventListener('pointermove', e => {
+    if (!drag) return;
+    if (!drag.moved && Math.hypot(e.clientX - drag.x0, e.clientY - drag.y0) < 6) return;
+    if (!drag.moved) { devMapFix(); drag.moved = true; }
+    const r = map.getBoundingClientRect(), o = devGet('opponents')[drag.i];
+    o.x = Math.round(Math.min(96, Math.max(4, (e.clientX - r.left) / r.width * 100)));
+    o.y = Math.round(Math.min(97, Math.max(3, (e.clientY - r.top) / r.height * 100)));
+    drag.n.style.left = o.x + '%'; drag.n.style.top = o.y + '%'; redraw();
+  });
+  const end = () => {
+    if (!drag) return;
+    const d = drag; drag = null;
+    if (d.moved) { DEV.dirty.opponents = true; const pub = $('#devpub', el); if (pub) pub.innerHTML = devPubHTML('map+opponents'); return; }
+    // toque: escolhe o ponto; com um escolhido, liga ou desliga o caminho dele até o tocado
+    const l = devGet('opponents'), o = l[d.i];
+    if (!DEV.msel || !l.some(x => x.id === DEV.msel)) DEV.msel = o.id;
+    else if (DEV.msel === o.id) DEV.msel = null;
+    else {
+      devMapFix();
+      const a = l.find(x => x.id === DEV.msel), j = a.next.indexOf(o.id);
+      if (j >= 0) a.next.splice(j, 1); else { a.next.push(o.id); o.next = o.next.filter(id => id !== a.id); }   // sem ida e volta entre os dois
+      DEV.dirty.opponents = true;
+    }
+    rerender();
+  };
+  map.addEventListener('pointerup', end); map.addEventListener('pointercancel', () => { drag = null; });
+}
+
 /* ---------------- publicar ---------------- */
 // confere e arruma antes de mandar (números inteiros, textos sem espaços sobrando)
 function devClean(k, v) {
@@ -261,7 +410,16 @@ function devClean(k, v) {
       if (ev.from && ev.until && ev.until < ev.from) return { why: 'O evento termina antes de começar.' };
     }
     return { v }; }
+  const hex = (x, d) => (/^#[0-9a-f]{6}$/i.test(x || '') ? x : d), url = x => (/^https:\/\//.test(x || '') ? String(x).slice(0, 500) : '');
+  if (k === 'map') { return { v: { color: hex(v.color, '#4f8a4c'), img: url(v.img) } }; }
+  if (k === 'arenas' && !v.length) return { why: 'Precisa de pelo menos 1 cenário.' };
   for (const it of v) {
+    if (k === 'arenas') {
+      it.name = String(it.name || '').trim().slice(0, 40); if (!it.name) return { why: 'Todo cenário precisa de nome.' };
+      const D = ARENAS_DEFAULT;
+      ['floor', 'floor2', 'wall', 'rimOp', 'rimMe', 'rimSide', 'light'].forEach(f => { it[f] = hex(it[f], D[f]); });
+      it.torches = it.torches !== false; it.lines = it.lines !== false; it.img = url(it.img);
+    }
     if (k === 'packs') {
       it.name = String(it.name || '').trim(); if (!it.name) return { why: 'Todo pacote precisa de nome.' };
       it.lines = (it.lines || []).map(x => String(x || '').trim()).filter(Boolean); if (!it.lines.length) it.lines = [it.name.toUpperCase()];
@@ -272,6 +430,9 @@ function devClean(k, v) {
       it.name = String(it.name || '').trim(); if (!it.name) return { why: 'Todo oponente precisa de nome.' };
       ['level', 'expWin', 'expLose', 'firstGold'].forEach(f => { it[f] = int(it[f]); }); it.level = Math.max(1, it.level);
       it.deck = (it.deck || []).filter(id => CARD[id]);
+      if (it.x != null) { it.x = Math.min(96, Math.max(4, Math.round(+it.x || 0))); it.y = Math.min(97, Math.max(3, Math.round(+it.y || 0))); }
+      if (it.next) it.next = it.next.filter(id => v.some(o => o.id === id && o.id !== it.id));
+      it.arena = String(it.arena || '');
       if (it.deck.length && !it.deck.some(id => CARD[id].kind === 'criatura')) return { why: `O baralho de "${it.name}" precisa de pelo menos 1 personagem.` };
     }
     if (k === 'missions') {
@@ -283,6 +444,7 @@ function devClean(k, v) {
 }
 async function devPublish(k) {
   if (typeof SB === 'undefined' || !SB || !ONLINE.user || !isDev()) { toast('Entre com uma conta de desenvolvedor para publicar.'); return; }
+  if (k.includes('+')) { for (const x of k.split('+')) if (DEV.dirty[x] && !(await devPublish(x))) return false; return true; }
   const { v, why } = devClean(k, devGet(k));
   if (why) { toast(why); return; }
   try {
@@ -291,22 +453,25 @@ async function devPublish(k) {
     applyContent(k, clone(v));
     DEV.d[k] = null; DEV.dirty[k] = false;
     toast('Publicado! Os jogadores recebem ao abrir o jogo.'); rerender();
+    return true;
   } catch (e) {
     const m = String((e && (e.message || e.code)) || e);
-    toast(/save_content|could not find the function|schema cache/i.test(m) ? 'Falta rodar supabase/dev-content.sql no Supabase.' : econErr(e));
+    toast(/save_content|could not find the function|schema cache|conteudo_invalido/i.test(m) ? 'Falta rodar supabase/dev-content.sql no Supabase.' : econErr(e));
+    return false;
   }
 }
 
-const DEV_LIST_SCR = { packs: 'devPacks', opponents: 'devProg', missions: 'devMiss', economy: 'devEcon' };
-const DEV_EDIT_SCR = { packs: 'devPack', opponents: 'devOpp', missions: 'devMis' };
+const DEV_LIST_SCR = { packs: 'devPacks', opponents: 'devProg', missions: 'devMiss', economy: 'devEcon', arenas: 'devArenas', map: 'devMap', 'map+opponents': 'devMap' };
+const DEV_EDIT_SCR = { packs: 'devPack', opponents: 'devOpp', missions: 'devMis', arenas: 'devArena' };
 Object.assign(ACT, {
   devPublish: d => devPublish(d.k),
-  devDiscard: d => { DEV.d[d.k] = null; DEV.dirty[d.k] = false; toast('Alterações descartadas'); go(DEV_LIST_SCR[d.k]); },
+  devDiscard: d => { d.k.split('+').forEach(x => { DEV.d[x] = null; DEV.dirty[x] = false; }); toast('Alterações descartadas'); go(DEV_LIST_SCR[d.k]); },
   devAdd: d => {
     const k = d.k, list = devGet(k);
     if (k === 'packs') list.push({ id: devNewId('p'), name: 'Novo pacote', lines: ['NOVO', 'PACOTE'], type: 'fogo', code: nextPackCode(list), c1: '#ff8a3d', c2: '#b8231f', c3: '#ffd36b', price: ECONOMY.packGold, cards: [], active: false });
     if (k === 'opponents') list.push({ id: devNewId('o'), name: 'Novo oponente', type: 'fogo', diff: DIFFS[0], boss: (CARDS.find(c => c.kind === 'criatura') || {}).id, level: 1, deck: [], expWin: ECONOMY.winExp, expLose: ECONOMY.loseExp, firstGold: 0 });
     if (k === 'missions') list.push({ id: devNewId('m_'), tab: 'dia', title: 'Nova missão', stat: 'wins', goal: 1, reward: { gold: 5, exp: 0 } });
+    if (k === 'arenas') list.push({ ...clone(ARENAS_DEFAULT), id: devNewId('a'), name: 'Novo cenário' });
     DEV.dirty[k] = true;
     go(DEV_EDIT_SCR[k], { i: list.length - 1 });
     if (k === 'packs') toast('Pacote novo começa desativado: marque "À venda" quando estiver pronto.');
@@ -317,7 +482,17 @@ Object.assign(ACT, {
     modal(`<div class="mod"><h3>Excluir "${esc(it.name || it.title || '')}"?</h3>${tip}<p style="text-align:center">Só vale para os jogadores depois de <b>Publicar</b>.</p>
       <div class="mod-foot"><button class="pill" data-act="closeModal">Cancelar</button><button class="pill" style="background:#ff5a7a;color:#fff" data-act="devDelOk" data-k="${k}" data-i="${d.i}">Excluir</button></div></div>`);
   },
-  devDelOk: d => { devGet(d.k).splice(+d.i, 1); DEV.dirty[d.k] = true; closeModal(); go(DEV_LIST_SCR[d.k]); },
+  devDelOk: d => {
+    const list = devGet(d.k), gone = list[+d.i]; list.splice(+d.i, 1); DEV.dirty[d.k] = true;
+    // oponente excluído: os caminhos que chegavam nele somem do mapa
+    if (d.k === 'opponents' && gone) list.forEach(o => { if (o.next) o.next = o.next.filter(id => id !== gone.id); });
+    closeModal(); go(DEV_LIST_SCR[d.k]);
+  },
+  devArenaImgDel: () => { const a = devGet('arenas')[+currentParams.i]; if (a) { a.img = ''; DEV.dirty.arenas = true; rerender(); } },
+  devMapImgDel: () => { devGet('map').img = ''; DEV.dirty.map = true; rerender(); },
+  // atalhos do mapa: caminhos em ordem e pontos em zigue-zague (na ordem da lista)
+  devMapLine: () => { const l = devGet('opponents'); devMapFix(); l.forEach((o, i) => { o.next = i < l.length - 1 ? [l[i + 1].id] : []; }); DEV.dirty.opponents = true; rerender(); },
+  devMapZig: () => { const l = devGet('opponents'); devMapFix(); l.forEach(o => { delete o.x; delete o.y; }); mapNodes(l).forEach(nd => { nd.o.x = nd.x; nd.o.y = nd.y; }); DEV.dirty.opponents = true; rerender(); },
   devMove: d => {
     const list = devGet(d.k), i = +d.i, j = i + +d.d; if (j < 0 || j >= list.length) return;
     [list[i], list[j]] = [list[j], list[i]]; DEV.dirty[d.k] = true; rerender();

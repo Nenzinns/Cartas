@@ -164,7 +164,7 @@ SQL do servidor num Postgres de verdade, sem o Supabase: `npm install --no-save 
    zera a contagem. A partida guarda quem precisa jogar (`waiting_for`), e a tela inicial avisa "É a sua vez".
 9. `supabase/dev-content.sql` — **Área do desenvolvedor** (Menu → Área do desenvolvedor, só para contas na tabela `devs`):
    abas **Cartas** (o Editor), **Pacotes** (criar, editar aparência e preço, escolher as cartas da estampa, os destaques e as cartas que saem, ativar/desativar,
-   excluir), **Progressão** (ordem dos oponentes, nível mínimo, baralho, EXP da vitória/derrota e moedas na 1ª vitória),
+   excluir), **Progressão** (ordem dos oponentes, nível mínimo, baralho, EXP da vitória/derrota, moedas na 1ª vitória, cenário da batalha e o **mapa da campanha**: arrastar os pontos e tocar em dois para ligar o caminho; vencer um oponente libera os pontos aonde os caminhos dele chegam), **Cenários** (as arenas da batalha: cores do chão, borda, muralha, luz, imagem de fundo, linhas e tochas; o primeiro é o padrão),
    **Missões** e **Economia** (presente diário, preço padrão do pacote, EXP padrão e das partidas online).
    Cada aba edita um rascunho e **Publicar** grava na tabela `content` (função `save_content`); os jogadores recebem
    ao abrir o jogo, e o servidor passa a usar esses valores em `open_pack`, `claim_gift`, `battle_start/finish`,

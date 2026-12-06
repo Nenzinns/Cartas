@@ -488,8 +488,21 @@ function muBadge(st, view, inst) {
   if (!m.total) return '';
   return `<div class="mu ${m.total >= 15 ? 'up' : m.total <= 8 ? 'low' : 'mid'}" title="${m.parts.map(p => `${p.n} ${p.v > 0 ? '+' : ''}${p.v}`).join(' · ')}">${m.total > 0 ? '+' : ''}${m.total}</div>`;
 }
+/* cenário: as cores e a imagem do cenário (ARENAS em js/data.js) viram variáveis do CSS da arena (.bt) */
+const hexOk = (v, d) => (/^#[0-9a-f]{6}$/i.test(v || '') ? v : d);
+const rgbOf = h => { const n = parseInt(h.slice(1), 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255].join(','); };
+function arenaStyle(a) {
+  a = a || {};
+  const L = rgbOf(hexOk(a.light, '#ffaa46')), img = /^(https:\/\/|blob:)/.test(a.img || '') ? `url("${String(a.img).replace(/["\\\s()]/g, encodeURIComponent)}")` : 'none';
+  return [['--floor', hexOk(a.floor, '#b38d5a')], ['--floor2', hexOk(a.floor2, '#5b4227')], ['--wall', hexOk(a.wall, '#2e241b')], ['--rim-op', hexOk(a.rimOp, '#7d3a2a')],
+    ['--rim-me', hexOk(a.rimMe, '#2c4f7c')], ['--rim-side', hexOk(a.rimSide, '#5d5346')], ['--torch', `rgba(${L},${a.torches === false ? 0 : .38})`], ['--glow', `rgba(${L},.22)`],
+    ['--ln', a.lines === false ? 0 : 1], ['--img', img]].map(([k, v]) => `${k}:${v}`).join(';');
+}
+// cenário da batalha atual: o do oponente da Progressão; online e aleatório, o primeiro
+const battleArena = st => arenaOf(st && !st.pvp && st.opp && st.opp.arena);
 function renderBattle() {
   const st = B.st, root = $('#bt'); if (!st || !root) return;
+  root.setAttribute('style', arenaStyle(battleArena(st)));
   const g = st.g, me = g[myK()], op = g[opK()], tg = selTargets();
   const n = me.hand.length, ov = n <= 5 ? -4 : -Math.min(30, 4 + (n - 5) * 5);
   const iAmReady = g.phase === 'setup' && g.ready && g.ready[myK()];
