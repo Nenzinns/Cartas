@@ -32,7 +32,7 @@ function bot(g, who, log) {
     if (!r.ok) throw new Error('jogada válida recusada: ' + r.why);
     log.push(['attack', who, best.idx, best.ai, best.t]);
   }
-  if (g.phase === 'main') { const r = E.endTurn(g, who); if (!r.ok) throw new Error(r.why); log.push(['end', who]); }
+  if (g.phase === 'main' && g.cur === who) { const r = E.endTurn(g, who); if (!r.ok) throw new Error(r.why); log.push(['end', who]); }
 }
 function game(seed, typeA, typeB) {
   const g = E.create({ seed, me: { name: 'A', type: typeA, ids: buildDeck(typeA) }, op: { name: 'B', type: typeB, ids: buildDeck(typeB) } });
@@ -105,18 +105,23 @@ console.log(`limite de personagens (1, 1, 2… até 6): ${limitOk} ${JSON.string
 if (!limitOk) process.exit(1);
 // efeitos com força, turnos e chance próprios de cada carta
 const FXT = (() => {
-  const { CARD, A, cr } = vm.runInContext('({ CARD, A, cr })', ctx);
-  const mkC = (id, type, hit, dmg = 0) => { const c = cr(id, id, type + '/fauna/vanguarda', 50, 'ranged', [A('x', 1, dmg, 'single', hit ? { hit } : {})], 1, 'todos'); c.act = 0; c.react = 0; CARD[id] = c; };
+  const { CARD, A, cr, STATUS, RULES } = vm.runInContext('({ CARD, A, cr, STATUS, RULES })', ctx);
+  RULES.endTurnOnAct = false;   // aqui se testam os efeitos, vários golpes no mesmo turno (a troca de turno é testada no fim)
+  // sem Raça e Classe (e 'neutro' fora do ciclo): a afinidade é 0, então o dano é só o da habilidade
+  const mkC = (id, type, hit, dmg = 0, lvl = 1, passives) => { CARD[id] = cr(id, id, type + '//', 50, 'ranged', [A('x', lvl, dmg, 'single', hit ? { hit } : {})], 1, 'todos', passives); };
   mkC('t_ven', 'neutro', ['veneno', 2, 4]); mkC('t_fogo', 'neutro', ['queimado', 2, 3, 100]); mkC('t_fogo0', 'neutro', ['queimado', 2]);
-  mkC('t_agua', 'neutro', ['molhado', 3, 5]); mkC('t_lama', 'neutro', ['enlameado', 2, 2]); mkC('t_raio', 'eletricidade', null, 3); mkC('t_alvo', 'neutro', null, 1);
-  // atacantes em 'me', alvos em 'op' nos espaços pedidos; vez de 'me' com PA de sobra
+  mkC('t_agua', 'neutro', ['molhado', 3, 5]); mkC('t_lama', 'neutro', ['enlameado', 2]); mkC('t_raio', 'eletricidade', null, 3); mkC('t_alvo', 'neutro', null, 1);
+  mkC('t_amber', 'neutro', null, 2, 2); mkC('t_arm', 'neutro', null, 0, 1, [{ k: 'couraca', n: 2 }, { k: 'espinhos', n: 3 }, { k: 'vigor', n: 4 }]);
+  mkC('t_lider', 'neutro', null, 0, 1, [{ k: 'lider', n: 5 }]);
+  // atacantes em 'me', alvos em 'op' nos espaços pedidos; vez de 'me'
   const setup = (atk, slots) => {
     const x = E.create({ seed: 3, me: { ids: [...atk, ...Array(10).fill('t_alvo')] }, op: { ids: Array(16).fill('t_alvo') } });
     const take = (s, id) => { for (const l of [s.hand, s.deck]) { const i = l.findIndex(c => c.id === id); if (i >= 0) return l.splice(i, 1)[0]; } };
     atk.forEach((id, i) => { x.me.field[i] = take(x.me, id); }); slots.forEach(i => { x.op.field[i] = take(x.op, 't_alvo'); });
-    x.phase = 'main'; x.cur = 'me'; x.me.pa = 9; return x;
+    x.phase = 'main'; x.cur = 'me'; return x;
   };
-  const hit = (x, i, t) => { const r = E.attack(x, 'me', i, 0, t); if (!r.ok) throw new Error(r.why); return r; };
+  // aqui o que se testa são os efeitos: cada golpe começa como se ninguém tivesse agido no turno
+  const hit = (x, i, t) => { x.me.acts = 0; x.me.acted = null; const r = E.attack(x, 'me', i, 0, t); if (!r.ok) throw new Error(r.why); return r; };
   const round = x => { E.endTurn(x, 'me'); E.endTurn(x, 'op'); }, dmg = (x, i) => x.op.field[i].dmg, out = {};
   let x = setup(['t_ven'], [0]); hit(x, 0, 0); round(x); round(x); round(x);
   out.veneno = dmg(x, 0) === 8 && !E.hasSt(x.op.field[0], 'veneno');
@@ -125,19 +130,42 @@ const FXT = (() => {
   E.endTurn(x, 'op'); round(x); round(x); round(x);
   out.fogoAcaba = [0, 1, 5].every(i => !E.hasSt(x.op.field[i], 'queimado'));
   x = setup(['t_fogo0'], [0, 1]); hit(x, 0, 0); const rng = x.rng; E.endTurn(x, 'me');
-  out.fogoPadrao = dmg(x, 0) === 2 && dmg(x, 1) === 0 && x.rng === rng;           // sem chance: não espalha nem gasta sorteio
+  out.fogoPadrao = dmg(x, 0) === STATUS.queimado.pow && dmg(x, 1) === 0 && x.rng === rng;   // sem chance: não espalha nem gasta sorteio
   x = setup(['t_agua', 't_fogo', 't_raio', 't_alvo'], [0, 1]); hit(x, 1, 0); hit(x, 0, 0);
   out.aguaApaga = E.hasSt(x.op.field[0], 'molhado') && !E.hasSt(x.op.field[0], 'queimado');
   hit(x, 2, 0); const eletrico = dmg(x, 0); hit(x, 3, 0);
   out.aguaRaio = eletrico === 8 && dmg(x, 0) === 9;                               // 3 + 5 de Eletricidade; os outros, normal
   x = setup(['t_agua', 't_fogo'], [0]); hit(x, 0, 0); hit(x, 1, 0);
   out.aguaImune = !E.hasSt(x.op.field[0], 'queimado');
-  x = setup(['t_lama'], [0, 1, 2]); hit(x, 0, 0); E.endTurn(x, 'me'); const pa1 = x.op.pa; E.endTurn(x, 'op'); E.endTurn(x, 'me'); E.endTurn(x, 'op'); E.endTurn(x, 'me');
-  out.lama = pa1 === 1 && x.op.pa === 3;
-  x = setup(['t_lama'], [0]); hit(x, 0, 0); E.endTurn(x, 'me'); out.lamaZero = x.op.pa === 0;
+  // Enlameado (2 turnos): as habilidades não recarregam nos 2 turnos seguintes de quem sofre
+  x = setup(['t_lama'], [0]); x.op.field[0].cd = { 0: 2 }; hit(x, 0, 0); E.endTurn(x, 'me'); const cd1 = E.cdOf(x.op.field[0], 0);
+  E.endTurn(x, 'op'); E.endTurn(x, 'me'); const cd2 = E.cdOf(x.op.field[0], 0); E.endTurn(x, 'op'); E.endTurn(x, 'me');
+  out.lama = cd1 === 2 && cd2 === 2 && E.cdOf(x.op.field[0], 0) === 1;
+  // só 1 personagem age por turno, e 1 habilidade
+  x = setup(['t_alvo', 't_alvo'], [0]); const a1 = E.attack(x, 'me', 0, 0, 0), a2 = E.attack(x, 'me', 1, 0, 0);
+  out.umaAcao = a1.ok && !a2.ok && dmg(x, 0) === 1;
+  // recarga: nível 2 volta 2 turnos depois
+  x = setup(['t_amber'], [0]); E.attack(x, 'me', 0, 0, 0); round(x); const r1 = E.whyNot(x, 'me', 0, 0); round(x);
+  out.recarga = /Recarregando/.test(r1) && E.whyNot(x, 'me', 0, 0) === '';
+  // passivas: Couraça reduz, Espinhos devolve, Vigor cura no início do turno, Liderança soma no dano dos outros
+  x = setup(['t_raio'], [0]); x.op.field[0] = E.create({ seed: 1, me: { ids: ['t_arm'] }, op: { ids: [] } }).me.hand[0];
+  hit(x, 0, 0); const armDmg = dmg(x, 0), thorn = x.me.field[0].dmg; E.endTurn(x, 'me');
+  out.passivas = armDmg === 1 && thorn === 3 && dmg(x, 0) === 0;
+  x = setup(['t_lider', 't_alvo'], [0]); hit(x, 1, 0); out.lider = dmg(x, 0) === 6;
+  // agir encerra o turno (e zera os tempos esgotados seguidos)
+  RULES.endTurnOnAct = true;
+  x = setup(['t_alvo'], [0]); x.strikes = { me: 2, op: 0 }; const pass = E.attack(x, 'me', 0, 0, 0);
+  out.agirPassa = pass.ok && x.cur === 'op' && pass.events.some(e => e.t === 'turn') && x.strikes.me === 0;
   return out;
 })();
-console.log('efeitos:', JSON.stringify(FXT));
+console.log('efeitos e regras:', JSON.stringify(FXT));
+// afinidade: +7 a +1 por eixo, sem penalidade
+const AF = vm.runInContext(`(() => { const m = (a, d) => matchup({ type: a[0], race: a[1], cls: a[2] }, { type: d[0], race: d[1], cls: d[2] }).total;
+  return [m(['fogo', 'arcanos', 'vanguarda'], ['ar', 'abissais', 'furtivos']), m(['fogo', 'arcanos', 'vanguarda'], ['fogo', 'arcanos', 'vanguarda']),
+    m(['fogo', 'arcanos', 'vanguarda'], ['vazio', 'terrenos', 'artifices'])]; })()`, ctx);
+const afOk = AF[0] === 21 && AF[1] === 3 && AF[2] === 6;
+console.log(`afinidade (21, 3, 6): ${afOk} ${JSON.stringify(AF)}`);
+if (!afOk) process.exit(1);
 if (!Object.values(FXT).every(Boolean)) process.exit(1);
 console.log(`partidas: ${total} · terminaram: ${ended} · maior duração: ${maxTurns} turnos · falhas: ${fails}`);
 console.log(`sementes diferentes dão partidas diferentes: ${differs} · jogadas inválidas recusadas sem mudar o estado: ${unchanged}`);

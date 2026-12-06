@@ -2,7 +2,7 @@
    CARTAS CRIADAS NO EDITOR
    Cada carta guarda o DESENHO (`look`, os mesmos campos do CardStudio) e o que só
    existe no jogo (alcance, pacote, efeitos das habilidades…). Tipos: Personagem ou Item (utilizável).
-   Os números de jogo saem do desenho: PV, PA, punhos, Raça • Classe • Elemento e as
+   Os números de jogo saem do desenho: PV, Raça • Classe • Elemento, passivas e as
    habilidades escritas no texto de regras. Tudo fica no navegador; as artes ficam no
    IndexedDB (cabe muito mais que no localStorage).
    ========================================================= */
@@ -87,14 +87,14 @@ function setInfoOf(d) {
 function defFromLook(look, id, collection) {
   const d = { id: id || newCardId(), kind: 'criatura', look, collection: collection || 'Coleção Principal',
     range: /warrior|fighter|knight|beast|guerreir|cavaleir|lutador|vanguard|furtiv/i.test((look && look.cardClass) || '') ? 'melee' : 'ranged',
-    rarity: 1, ex: false, pack: 'todos', effect: 'draw', review: true, updatedAt: new Date().toISOString() };
+    rarity: 1, pack: 'todos', effect: 'draw', review: true, updatedAt: new Date().toISOString() };
   return normalizeDef(d);
 }
 // carta nova a partir de uma carta de teste (o "Começar de um modelo" do Editor)
 function defFromCard(c, id) {
   const d = { id: id || newCardId(), kind: c.kind === 'criatura' ? 'criatura' : 'item', look: lookFromCard(c, 1, 1), collection: 'Coleção Principal',
-    range: c.range || 'ranged', rarity: c.rarity || 1, ex: !!c.ex, pack: 'todos', effect: c.effect || 'draw', effN: c.n,
-    abil: (c.attacks || []).map(abilFromAtk),
+    range: c.range || 'ranged', rarity: c.rarity || 1, pack: 'todos', effect: c.effect || 'draw', effN: c.n,
+    abil: (c.attacks || []).map(abilFromAtk), pass: (c.passives || []).map(p => ({ k: p.k, n: p.n, name: p.name === (PASSIVES[p.k] || {}).n ? '' : p.name })),
     review: false, updatedAt: new Date().toISOString() };
   return normalizeDef(d);
 }
@@ -111,7 +111,12 @@ function baseDef(id, factory) {
 
 /* ---------------- migração das versões anteriores ----------------
    v1 = Oficina + CardStudio separado (cs_cards). v2 = desenho dentro da carta, habilidades escritas no texto.
-   v3 = habilidades e itens em campos, texto gerado. v4 = habilidades de Ataque ou Suporte (sem a área "sem alvo"). */
+   v3 = habilidades e itens em campos, texto gerado. v4 = habilidades de Ataque ou Suporte (sem a área "sem alvo").
+   v5 = Vida em torno de 50, sem PA, punhos, Ações e carta ex; passivas (ver normalizeDef em js/cards-core.js). */
+// o que importa para comparar a carta local com a publicada (usado no Editor)
+const pubKey = d => JSON.stringify({ kind: d.kind, look: d.look, abil: d.abil, pass: d.pass, effect: d.effect, effN: d.effN, range: d.range, rarity: d.rarity, pack: d.pack });
+// a mesma comparação até a v4 (para uma carta publicada não aparecer como alterada só por ter sido convertida)
+const pubKeyV4 = d => JSON.stringify({ kind: d.kind, look: d.look, abil: d.abil, effect: d.effect, effN: d.effN, range: d.range, rarity: d.rarity, pack: d.pack, ex: d.ex });
 function migrateCustom() {
   let studioLib = [];
   try { studioLib = JSON.parse(localStorage.getItem('cs_cards') || '[]'); } catch (e) {}
@@ -119,7 +124,15 @@ function migrateCustom() {
   const srcs = new Set(CUSTOM.map(d => d.src).filter(Boolean));
   let changed = false;
   // o texto da carta é sempre gerado de novo ao abrir (assim pega mudanças no jeito de escrever)
-  CUSTOM = CUSTOM.map(d => { if (d.v === 4) return syncLook(d); changed = true; return d.v >= 2 ? normalizeDef(d) : migrateDef(d, studioLib); });
+  CUSTOM = CUSTOM.map(d => {
+    if (d.v === 5) return syncLook(d);
+    changed = true;
+    if (d.v < 2 || d.v == null) return migrateDef(d, studioLib);
+    const same = d.v === 4 && d.pubKey && d.pubKey === pubKeyV4(d);
+    normalizeDef(d);
+    if (same) d.pubKey = pubKey(d);
+    return d;
+  });
   // cartas que estavam só na Biblioteca do CardStudio antigo
   studioLib.forEach(it => {
     if (!it || !it.data || srcs.has(it.id) || CUSTOM.some(d => d.id === it.id)) return;
@@ -140,7 +153,7 @@ function migrateDef(d, studioLib = []) {
     cardClass: [d.race || '', d.cls || '', TYPES[typeKey(d.type)].n].join(' • '),
     hp: String(d.hp || 10), acts: +d.pa || 1, act: String(d.act || 0), react: String(d.react || 0), artSrc: d.art || '', chkArtist: false };
   const n = { id: d.id, kind: d.kind || 'criatura', look, collection: (live && live.collection) || 'Coleção Principal',
-    range: d.range || 'ranged', rarity: +d.rarity || 1, ex: !!d.ex, pack: d.pack || 'todos', effect: d.effect || 'draw2',
+    range: d.range || 'ranged', rarity: +d.rarity || 1, pack: d.pack || 'todos', effect: d.effect || 'draw2',
     abil: attacks.map(a => ({ ...newAbility(), name: a.name || 'Habilidade', lvl: Math.min(3, Math.max(1, +a.lvl || +a.pa || 1)), area: a.area || 'single',
       dmg: +a.dmg || 0, ...Object.fromEntries(FX_KEYS.filter(k => a[k] != null).map(k => [k, a[k]])) })),
     elem: d.type && typeKey(d.type), review: !!d.review, updatedAt: new Date().toISOString(), srcId: d.src || null };

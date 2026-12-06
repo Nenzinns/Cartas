@@ -167,26 +167,27 @@ function typeIcon(t, cls = '') {
   const T = TYPES[t]; if (!T) return '';
   return `<i class="ti ${cls} ${t === 'neutro' ? 'tn' : ''}" style="--tc:${T.c}" title="${T.n}"><svg viewBox="0 0 24 24"><path fill-rule="evenodd" d="${T.p}"/></svg></i>`;
 }
-// lvl = nível da habilidade (cor em LEVELS); sem nível usa o dourado das cartas de teste
-const paHTML = (n, lvl) => LEVELS[lvl] ? `<span class="pa lv" style="--lc:${LEVELS[lvl].c}" title="Nível ${lvl} (${LEVELS[lvl].n}) · custa ${n} PA">${n}</span>` : `<span class="pa" title="${n} PA">${n}</span>`;
+// lvl = nível da habilidade (cor em LEVELS) = recarga em turnos; sem nível usa o dourado das cartas de teste
+const recharge = l => (+l > 1 ? `recarrega a cada ${l} turnos` : 'pode ser usada todo turno');
+const paHTML = (n, lvl) => LEVELS[lvl] ? `<span class="pa lv" style="--lc:${LEVELS[lvl].c}" title="Nível ${lvl} (${LEVELS[lvl].n}) · ${recharge(lvl)}">${lvl}</span>` : `<span class="pa" title="Nível ${n} · ${recharge(n)}">${n}</span>`;
 const areaHTML = (a, lvl) => !AREAS[a] || a === 'none' ? `<span class="ar none" ${LEVELS[lvl] ? `style="color:${LEVELS[lvl].c}"` : ''} title="Suporte">✦</span>` : `<span class="ar" ${LEVELS[lvl] ? `style="--lc:${LEVELS[lvl].c}"` : ''} title="${AREAS[a].n}">${[3, 4, 5, 0, 1, 2].map(i => `<i class="${AREAS[a].cells.includes(i) ? 'on' : ''}"></i>`).join('')}</span>`;
 const raceName = c => RACES[c.race] || '', clsName = c => CLASSES[c.cls] || '';
 const lineage = c => [raceName(c), clsName(c), c.type && TYPES[c.type] ? TYPES[c.type].n : ''].filter(Boolean).map(esc).join(' • ');
-const rangeHTML = r => `<span class="rg">${r === 'ranged' ? '🏹 Distância' : '⚔ Corpo a corpo'}</span>`;
+const rangeHTML = r => `<span class="rg">${r === 'ranged' ? '▲▲ Distância' : '▲ Corpo a corpo'}</span>`;
 const artHTML = c => c.art ? `<div class="cart" style="background-image:url('${artURL(c.art)}');background-position:50% ${c.artY == null ? 50 : c.artY}%"></div>` : '<div class="cart"></div>';
 function cardHTML(c, extra = '') {
   if (!c) return '';
-  const cls = `card ${c.ex ? 'ex' : ''} ${extra}`;
+  const cls = `card ${extra}`;
   const style = `--tc:${c.type ? TYPES[c.type].c : '#c8ccd3'}`;
   if (c.img) return `<div class="${cls}" style="${style}"><img class="cimg" src="${c.img}" alt="${esc(c.name)}" draggable="false"></div>`;
   if (c.studio) return `<div class="${cls} sc">${cardStudioHTML(c)}</div>`; // layout do CardStudio
   let body;
   if (c.kind === 'criatura') {
-    body = `<div class="ch"><span class="cst">PERSONAGEM</span><b class="cn">${esc(c.name)}${c.ex ? ' <em>ex</em>' : ''}</b><span class="chp"><small>PV</small>${c.hp}</span>${typeIcon(c.type)}</div>
+    body = `<div class="ch"><span class="cst">PERSONAGEM</span><b class="cn">${esc(c.name)}</b><span class="chp"><small>PV</small>${c.hp}</span>${typeIcon(c.type)}</div>
       <div class="cev">${lineage(c) || '&nbsp;'}</div>
       ${artHTML(c)}
       <div class="catks">${c.attacks.map(a => `<div class="ca">${paHTML(a.pa, a.lvl)}<b>${esc(a.name)}</b>${areaHTML(a.area, a.lvl)}<span class="cd">${a.dmg || ''}</span></div>${a.text ? `<div class="ct">${esc(a.text)}</div>` : ''}`).join('')}</div>
-      <div class="cf"><span class="fists" title="✊ Ação · ✋ Reação">✊${c.act} ✋${c.react}</span><span class="cpa" title="Ações: quantas vezes a carta age por turno">Ações ${c.acts}</span>${rangeHTML(c.range)}</div>`;
+      <div class="cf">${rangeHTML(c.range)}</div>`;
   } else {
     body = `<div class="ch"><span class="cst">ITEM</span><b class="cn">${esc(c.name)}</b><span class="ctr">UTILIZÁVEL</span></div>
       ${artHTML(c)}<div class="ctext">${esc(c.text)}</div>
@@ -864,14 +865,14 @@ function showRules() {
     <p>• Você começa com ${RULES.hand} cartas e compra 1 por turno. Cada lado tem <b>2 linhas de 3 espaços</b>: a <b>linha de frente</b> (perto do meio) e a <b>linha de trás</b>.</p>
     <p>• Existem dois tipos de carta: <b>Personagens</b> e <b>Itens</b> (cartas utilizáveis). Colocar personagens em campo e usar Itens é <b>grátis</b>.</p>
     <p>• <b>Limite de personagens em campo:</b> 1 na preparação e no seu 1º turno, 2 no 2º turno, e assim por diante até ${RULES.fieldMax}.</p>
-    <p>• A cada turno você recebe <b>${RULES.paBase ? RULES.paBase + ' + ' : ''}${RULES.paPerCard} PA</b> (Pontos de Ação, do jogador) <b>por personagem seu em campo</b> (colocar um personagem durante o turno dá +${RULES.paPerCard} na hora). Cada habilidade custa PA igual ao seu <b>nível</b> (cor: ${Object.entries(LEVELS).map(([k, l]) => `<b style="color:${l.c}">${l.n}</b> ${k}`).join(', ')}). PA que sobra não acumula.</p>
-    <p>• Cada carta tem as suas <b>Ações</b>: quantas vezes ela pode agir por turno. Cada habilidade só pode ser usada <b>1 vez por turno</b> (a ✊ Ação pode repetir).</p>
-    <p>• Todo personagem tem <b>Elemento, Raça e Classe</b>. Em cada lista, quem vem antes vence os 3 seguintes (o ciclo fecha no fim):<br>
+    <p>• <b>Só 1 personagem age por turno</b>, usando <b>1 habilidade</b>, e <b>agir encerra o turno</b>: primeiro coloque personagens e use Itens (à vontade), por último use um personagem do campo. Não há botão de passar a vez.${RULES.turnSeconds ? ` Cada turno tem <b>${RULES.turnSeconds} segundos</b>: a linha no meio do campo vai encolhendo e, quando some, o turno passa (deixar o tempo acabar ${RULES.strikesToLose} vezes seguidas é derrota).` : ''}</p>
+    <p>• O <b>nível</b> da habilidade (cor: ${Object.entries(LEVELS).map(([k, l]) => `<b style="color:${l.c}">${l.n}</b> ${k}`).join(', ')}) é a <b>recarga</b>: depois de usada, ela volta daqui a tantos turnos seus (nível 1 = todo turno).</p>
+    <p>• Todo personagem tem <b>Elemento, Raça e Classe</b>. Cada lista é um ciclo (depois do último vem o primeiro):<br>
       ${AXES.map(x => `<b>${x.n}:</b> ${x.list.map(x.name).join(' → ')} → ${x.name(x.list[0])}`).join('<br>')}<br>
-      Contra quem está 1 posição depois: <b>+${AFFINITY[1]}</b> de dano; 2 posições: <b>+${AFFINITY[2]}</b>; 3 posições: <b>+${AFFINITY[3]}</b>. Ao contrário vira penalidade (ex.: Suporte atacando Conjuradores: −2). Os três somam.</p>
-    <p>• <b>✊ Ação</b> (punho esquerdo): todo personagem pode atacar causando ✊ de dano a um alvo. Custa <b>0 PA</b>, gasta 1 das Ações da carta e pode repetir. Habilidades com <b>“✊ +n de dano”</b> causam ✊ + n.<br>• <b>✋ Reação</b> (punho direito): o personagem sempre recebe ✋ de dano a menos.</p>
-    <p>• O símbolo no rodapé da carta mostra o alcance (<b>espada</b> = corpo a corpo, <b>arco</b> = distância, <b>poção</b> = item) e, pela cor, a raridade: bronze, prata, ouro ou colorido.</p>
-    <p>• <b>⚔ Corpo a corpo</b>: ataques de alvo único só acertam a linha de frente do oponente (se ela estiver vazia, a de trás vira a frente). <b>🏹 Distância</b>: acertam qualquer personagem. Ao escolher o alvo, quem está fora do alcance fica escurecido.</p>
+      Contra quem está 1 posição depois: <b>+${AFFINITY[1]}</b> de dano; 2 posições: <b>+${AFFINITY[2]}</b>; e assim por diante até 6 posições: <b>+${AFFINITY[6]}</b>. Contra o mesmo valor: <b>+${AFFINITY[0]}</b>. Os três somam (de +3 a +21) e não há defesa por Raça, Classe ou Elemento.</p>
+    <p>• <b>Passivas</b> valem o tempo todo, sem gastar a ação: ${Object.values(PASSIVES).map(p => `<b>${p.n}</b> (${p.text('N').toLowerCase()})`).join('; ')}</p>
+    <p>• O símbolo no rodapé da carta mostra o alcance (<b>1 triângulo</b> = corpo a corpo, <b>2 triângulos</b> = distância, <b>poção</b> = item) e, pela cor, a raridade: bronze, prata, ouro ou colorido.</p>
+    <p>• <b>▲ Corpo a corpo</b>: ataques de alvo único só acertam a linha de frente do oponente (se ela estiver vazia, a de trás vira a frente). <b>▲▲ Distância</b>: acertam qualquer personagem. Ao escolher o alvo, quem está fora do alcance fica escurecido.</p>
     <p>• Área da habilidade (mapa ao lado do nome): <b>alvo único</b>, <b>fila</b> (o alvo e quem está na mesma fila, frente e trás), <b>linha de frente</b> inteira ou <b>todos</b>. Habilidades de <b>Ataque</b> miram o oponente; as de <b>Suporte</b> (cura e efeitos positivos) miram os seus personagens, com a mesma área.</p>
     <p>• Efeitos: ${Object.values(STATUS).map(x => `${x.ic} <b>${x.n}</b> ${x.d}`).join('; ')}. A força, os turnos e a chance de espalhar estão escritos em cada carta.</p>
     <p>• Personagem com 0 PV é nocauteado e sai da mesa.</p>

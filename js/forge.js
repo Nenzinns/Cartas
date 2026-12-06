@@ -147,11 +147,13 @@ const stValue = e => (e ? (STATUS[e[0]].pow ? (e[2] || STATUS[e[0]].pow) / STATU
 function atkValue(a) {
   const f = a.fx || {};
   const m = AREA_MULT[a.area] ?? 1, c = f.coin ? .5 : 1;
-  if (a.support) return ((f.mend || 0) + 2 * stValue(f.aid)) * m * c / Math.max(1, a.pa || 1);
-  return ((a.dmg || 0) * m * c + 2 * stValue(f.hit) + stValue(f.self) + 2 * stValue(f.allies) + (f.heal || 0) + (f.healAll || 0) * 2) / Math.max(1, a.pa || 1);
+  // o nível é a recarga: uma habilidade de nível 3 rende 1/3 por turno. Curas valem 1/5 (a Vida é ~5× o dano).
+  if (a.support) return ((f.mend || 0) / 5 + 2 * stValue(f.aid)) * m * c / Math.max(1, a.lvl || a.pa || 1);
+  return ((a.dmg || 0) * m * c + 2 * stValue(f.hit) + stValue(f.self) + 2 * stValue(f.allies) + (f.heal || 0) / 5 + (f.healAll || 0) * 2 / 5) / Math.max(1, a.lvl || a.pa || 1);
 }
+const PAS_VALUE = { couraca: 1, espinhos: .6, vigor: .4, lider: 1 };
 // estimativa simples para comparar cartas (não é regra do jogo)
-const cardPower = c => Math.round(c.hp + 2 * (c.act || 0) + 2 * (c.react || 0) + 4 * ((c.acts || 1) - 1) + 2 * c.attacks.reduce((s, a) => s + atkValue(a), 0));
+const cardPower = c => Math.round(c.hp / 5 + 2 * c.attacks.reduce((s, a) => s + atkValue(a), 0) + (c.passives || []).reduce((s, p) => s + (PAS_VALUE[p.k] || 1) * (+p.n || 0), 0));
 function powerHTML(c) {
   const ref = CARDS.filter(x => !x.custom && x.kind === 'criatura' && x.rarity === c.rarity);
   const avg = ref.length ? ref.reduce((s, x) => s + cardPower(x), 0) / ref.length : cardPower(c);
@@ -167,9 +169,10 @@ function warningsOf(d, c) {
   if (!I.race) w.push('Escolha a Raça.');
   if (!I.cls) w.push('Escolha a Classe.');
   if (!ELEMENTS.includes(I.type)) w.push('Escolha o Elemento.');
-  if (I.hp < 5 || I.hp > 20) w.push(`Vida ${I.hp}: o normal é em torno de 10.`);
-  if (!d.abil.length && !I.act) w.push('A carta não causa dano: sem habilidades e com ✊ 0.');
-  if (d.abil.length > 3) w.push('Mais de 3 habilidades: o texto pode não caber na carta.');
+  if (I.hp < 30 || I.hp > 80) w.push(`Vida ${I.hp}: o normal é em torno de 50.`);
+  if (!d.abil.length) w.push('A carta não pode agir: adicione uma habilidade.');
+  if (d.abil.length + (d.pass || []).length > 3) w.push('Mais de 3 habilidades e passivas: o texto pode não caber na carta.');
+  (d.pass || []).forEach((p, i) => { if (!+p.n) w.push(`A passiva ${i + 1} está com valor 0.`); });
   const names = d.abil.map(a => nrm(a.name));
   d.abil.forEach((a, i) => {
     const n = `“${a.name || 'sem nome'}”`;
@@ -177,7 +180,7 @@ function warningsOf(d, c) {
     else if (names.indexOf(nrm(a.name)) !== i) w.push(`Duas habilidades com o nome ${n}.`);
     const fx = abilFx(a);
     if (a.kind === 'support' && !fx.mend && !fx.aid) w.push(`${n} é de suporte mas não cura nem dá efeito.`);
-    if (a.kind !== 'support' && !+a.dmg && !a.plus && !fx.hit) w.push(`${n} não causa dano nem efeito no alvo.`);
+    if (a.kind !== 'support' && !+a.dmg && !fx.hit) w.push(`${n} não causa dano nem efeito no alvo.`);
   });
   return w;
 }
@@ -188,12 +191,13 @@ function testHTML() {
   if (!vs) return '';
   const m = matchup(me, vs);
   const sg = v => `${v > 0 ? '+' : ''}${v}`;
-  const rows = atksOf(me).map(a => `<tr><td>${a.basic ? '✊ Ação' : esc(a.name)}</td><td>${a.pa} PA</td><td><b>${a.support ? (a.fx.mend ? `cura ${a.fx.mend}` : 'suporte') : E.previewDmg(me, a, vs)}</b></td></tr>`).join('');
-  const back = vs.act > 0 ? E.previewDmg(vs, basicAtk(vs), me) : 0;
+  const rows = atksOf(me).map(a => `<tr><td>${esc(a.name)}</td><td>${LEVELS[a.lvl] ? LEVELS[a.lvl].n : ''} · ${a.lvl > 1 ? `a cada ${a.lvl} turnos` : 'todo turno'}</td><td><b>${a.support ? (a.fx.mend ? `cura ${a.fx.mend}` : 'suporte') : E.previewDmg(me, a, vs)}</b></td></tr>`).join('');
+  const back = atksOf(vs).filter(a => !a.support).reduce((v, a) => Math.max(v, E.previewDmg(vs, a, me)), 0);
+  const arm = c => (c.passives || []).reduce((v, p) => v + (p.k === 'couraca' ? +p.n || 0 : 0), 0);
   return `<div class="ff-row">${fld('Contra', sel('id="edvs"', vs.id, pool.map(c => [c.id, `${c.name}${c.custom ? ' ★' : ''} — ${lineage(c)}`])), { w: 'w3' })}</div>
-    <table class="ff-tbl"><tr><th>Ataque</th><th>Custo</th><th>Dano em ${esc(vs.name)}</th></tr>${rows || '<tr><td colspan="3">Sem ataques.</td></tr>'}</table>
-    <p class="ff-hint">Afinidade: ${m.parts.map(p => `${p.n} <b>${sg(p.v)}</b>`).join(' · ')} = <b>${sg(m.total)}</b> · ✋ Reação de ${esc(vs.name)}: <b>${vs.react}</b><br>
-      ✊ Ação de ${esc(vs.name)} em você: <b>${back}</b> de dano (você tem ✋ ${me.react} e ${me.hp} de Vida).</p>
+    <table class="ff-tbl"><tr><th>Habilidade</th><th>Recarga</th><th>Dano em ${esc(vs.name)}</th></tr>${rows || '<tr><td colspan="3">Sem habilidades.</td></tr>'}</table>
+    <p class="ff-hint">Afinidade: ${m.parts.map(p => `${p.n} <b>${sg(p.v)}</b>`).join(' · ')} = <b>${sg(m.total)}</b>${arm(vs) ? ` · Couraça de ${esc(vs.name)}: <b>−${arm(vs)}</b>` : ''}<br>
+      O golpe mais forte de ${esc(vs.name)} em você: <b>${back}</b> de dano (você tem ${me.hp} de Vida).</p>
     ${powerHTML(me)}`;
 }
 function warnHTML() {
@@ -230,15 +234,14 @@ function abilityHTML(a, i, n) {
       <button type="button" class="ff-x" data-act="edAbMove" data-i="${i}" data-d="-1" ${i ? '' : 'disabled'} title="Subir">↑</button>
       <button type="button" class="ff-x" data-act="edAbMove" data-i="${i}" data-d="1" ${i < n - 1 ? '' : 'disabled'} title="Descer">↓</button>
       <button type="button" class="ff-x" data-act="edAbDel" data-i="${i}" title="Remover">${icon('close')}</button></div>
-    <small class="ff-lbl">Nível (custo em PA do jogador)</small>
-    <div class="ff-seg">${[1, 2, 3].map(l => `<button type="button" class="${a.lvl == l ? 'on' : ''}" style="--lc:${LEVELS[l].c}" data-act="edAb" data-i="${i}" data-k="lvl" data-v="${l}">${LEVELS[l].n} · ${l} PA</button>`).join('')}</div>
+    <small class="ff-lbl">Nível (recarga: de quantos em quantos turnos pode ser usada)</small>
+    <div class="ff-seg">${[1, 2, 3].map(l => `<button type="button" class="${a.lvl == l ? 'on' : ''}" style="--lc:${LEVELS[l].c}" data-act="edAb" data-i="${i}" data-k="lvl" data-v="${l}">${LEVELS[l].n} · ${l === 1 ? 'todo turno' : `a cada ${l}`}</button>`).join('')}</div>
     <small class="ff-lbl">Área</small>
     <div class="ff-seg ff-areas">${AREA_ORDER.map(ar => `<button type="button" class="${a.area === ar ? 'on' : ''}" data-act="edAb" data-i="${i}" data-k="area" data-v="${ar}">${areaHTML(ar, a.lvl)}<small>${AREAS[ar].n}</small></button>`).join('')}</div>
     <small class="ff-lbl">Mira</small>
     <div class="ff-seg ff-aim">${[['attack', '⚔ Ataque', 'nos inimigos'], ['support', '✚ Suporte', 'nos seus personagens']].map(([k, n, h]) => `<button type="button" class="${a.kind === k ? 'on' : ''}" data-act="edAb" data-i="${i}" data-k="kind" data-v="${k}">${n}<small>${h}</small></button>`).join('')}</div>
-    ${sup ? `<div class="ff-row">${fld('Cura', numIn(A_('mend'), a.mend, 0, 20))}</div>${stFields(A_, a, 'aid', 'Efeito nos aliados', false)}`
-    : `<div class="ff-row">${fld('Dano', numIn(A_('dmg'), a.dmg, 0, 20))}
-      <label class="ff-f ff-chk"><input type="checkbox" ${A_('plus')} ${a.plus ? 'checked' : ''}><span>Somar o ✊ Ação</span></label></div>
+    ${sup ? `<div class="ff-row">${fld('Cura', numIn(A_('mend'), a.mend, 0, 60))}</div>${stFields(A_, a, 'aid', 'Efeito nos aliados', false)}`
+    : `<div class="ff-row">${fld('Dano', numIn(A_('dmg'), a.dmg, 0, 30))}</div>
     ${stFields(A_, a, 'hit', 'Efeito no alvo', true)}`}
     <details class="ff-more" ${extra ? 'open' : ''}><summary>Mais opções</summary>
       ${sup ? '' : `${stFields(A_, a, 'self', 'Em si mesmo', false)}<div class="ff-row">${fld('Cura (este)', numIn(A_('heal'), a.heal))}</div>`}
@@ -246,11 +249,20 @@ function abilityHTML(a, i, n) {
       <div class="ff-row">${fld('Texto extra (só aparece na carta)', txtIn(A_('note'), a.note, 'Opcional'), { w: 'w3' })}</div>
     </details></div>`;
 }
+// habilidade passiva: qual é, o valor e um nome opcional (sem nome, usa o da passiva)
+function passiveHTML(p, i) {
+  const P_ = k => `data-pv="${i}" data-k="${k}"`, P = PASSIVES[p.k] || PASSIVES.couraca;
+  return `<div class="ff-atk ff-pas">
+    <div class="ff-atk-h">${txtIn(`class="fi ff-an" ${P_('name')}`, p.name, P.n)}
+      <button type="button" class="ff-x" data-act="edPasDel" data-i="${i}" title="Remover">${icon('close')}</button></div>
+    <div class="ff-row">${fld('Passiva', sel(P_('k'), p.k, Object.entries(PASSIVES).map(([k, f]) => [k, f.n])), { w: 'w2' })}${fld('Valor', numIn(P_('n'), p.n, 0, 30))}</div>
+  </div>`;
+}
 function editorFormHTML() {
   const d = ED.def, L = d.look, I = cardInfo(d), isCr = d.kind === 'criatura';
   const Lk = k => `data-l="${k}"`, G = k => `data-g="${k}"`;
   const cols = [...new Set(CUSTOM.map(x => x.collection).filter(Boolean))];
-  const sug = CLASS_FISTS[I.cls];
+  const sug = CLASS_RANGE[I.cls];
   const chips = [['Raça', 0, Object.values(RACES), RACES[I.race]], ['Classe', 1, Object.values(CLASSES), CLASSES[I.cls]], ['Elemento', 2, ELEMENTS.map(k => TYPES[k].n), TYPES[I.type] && ELEMENTS.includes(I.type) ? TYPES[I.type].n : '']];
   const models = CARDS.filter(c => !c.custom && c.kind === d.kind).sort((a, b) => a.name.localeCompare(b.name));
   return `
@@ -264,34 +276,34 @@ function editorFormHTML() {
     <div class="ff-row">${fld('Subtítulo', txtIn(Lk('cardSubtitle'), L.cardSubtitle, 'Ex.: Senhor das fagulhas'), { chk: 'chkSubtitle', w: 'w3' })}</div>
     ${isCr ? `<div class="ff-f"><span>Raça • Classe • Elemento</span><div class="ff-tags">
       ${chips.map(([g, pos, list, cur]) => `<div class="tg"><small>${g}</small>${list.map(n => `<button type="button" class="${n === cur ? 'on' : ''}" data-act="edClass" data-pos="${pos}" data-t="${esc(n)}">${esc(n)}</button>`).join('')}</div>`).join('')}
-      <p class="ff-hint">Na ordem do ciclo: cada um vence os 3 seguintes (±${AFFINITY[1]}, ±${AFFINITY[2]}, ±${AFFINITY[3]} de dano).</p></div></div>` : ''}
+      <p class="ff-hint">Na ordem do ciclo: atacar quem vem 1 posição depois dá +${AFFINITY[1]} de dano, 2 posições +${AFFINITY[2]}… até +${AFFINITY[0]} contra o mesmo valor. Os três somam; não há defesa por Raça, Classe ou Elemento.</p></div></div>` : ''}
     <div class="ff-f"><span>Tintas (cor da carta)</span><div class="ink-row">${Object.entries(INK_PALETTES).map(([k, p]) => `<button type="button" class="ink ${L.activeInks.includes(k) ? 'on' : ''}" style="--ic:${p.primary};--ia:${p.accent}" data-act="edInk" data-k="${k}">${p.name}</button>`).join('')}</div></div>
     <small class="ff-lbl">Formato</small>
     <div class="ff-seg">${[['', 'Padrão', 'arte na parte de cima'], ['full', 'Full art', 'arte na carta inteira']].map(([k, n, h]) => `<button type="button" class="${(L.layout || '') === k ? 'on' : ''}" data-act="edLayout" data-k="${k}">${n}<small>${h}</small></button>`).join('')}</div>
     ${L.layout === 'full' ? `<div class="ff-row">${fld('Faixa do nome', sel(Lk('nameStyle'), L.nameStyle || '', NAME_STYLES), { w: 'w2' })}${fld('Fundo do texto', sel(Lk('textStyle'), L.textStyle || '', TEXT_STYLES), { w: 'w2' })}</div>` : ''}
     <div class="ff-row" style="margin-top:8px">${fld('Borda', sel(Lk('borderStyle'), L.borderStyle, BORDERS), { w: 'w2' })}${fld('Brilho', sel(Lk('foil'), L.foil || '', FOILS), { w: 'w2' })}</div>
-    <div class="ff-row">${isCr ? `<label class="ff-f ff-chk"><input type="checkbox" ${G('ex')} ${d.ex ? 'checked' : ''}><span>Carta ex</span></label>` : ''}</div>
   </div>
 
   ${isCr ? `<div class="ff-sec"><h4>Números</h4>
-    <div class="ff-row">${fld('❤ Pontos de Vida', numIn(Lk('hp'), L.hp, 1, 30))}${fld('✦ Ações por turno', numIn(Lk('acts'), L.acts, 1, 3))}</div>
-    <div class="ff-row">${fld('✊ Ação', numIn(Lk('act'), L.act, 0, 9))}${fld('✋ Reação', numIn(Lk('react'), L.react, 0, 9))}
-      ${fld('Alcance', sel(G('range'), d.range, [['melee', '⚔ Corpo a corpo'], ['ranged', '🏹 Distância']]), { w: 'w2' })}</div>
-    <p class="ff-hint">Vida em torno de 10. ✊ Ação é o dano do ataque básico (0 PA, gasta 1 das Ações) e soma nas habilidades marcadas; ✋ Reação reduz todo dano recebido.
-      ${sug ? `<br>Sugestão para ${CLASSES[I.cls]}: ✊ ${sug[0]} · ✋ ${sug[1]} · ${CLASS_RANGE[I.cls] === 'melee' ? '⚔ Corpo a corpo' : '🏹 Distância'}. <button type="button" class="lnk" data-act="edSuggest">Usar sugestão</button>` : ''}</p>
+    <div class="ff-row">${fld('❤ Pontos de Vida', numIn(Lk('hp'), L.hp, 1, 200))}
+      ${fld('Alcance', sel(G('range'), d.range, [['melee', '▲ Corpo a corpo'], ['ranged', '▲▲ Distância']]), { w: 'w2' })}</div>
+    <p class="ff-hint">Vida em torno de 50 (de 40 a 65 nas cartas de teste).
+      ${sug ? `<br>Sugestão para ${CLASSES[I.cls]}: ${sug === 'melee' ? '▲ Corpo a corpo' : '▲▲ Distância'}. <button type="button" class="lnk" data-act="edSuggest">Usar sugestão</button>` : ''}</p>
   </div>
 
   <div class="ff-sec"><h4>Habilidades</h4>
-    ${d.abil.map((a, i) => abilityHTML(a, i, d.abil.length)).join('') || '<p class="ff-hint">Nenhuma habilidade: a carta só usa a ✊ Ação.</p>'}
-    <button type="button" class="pill ff-add" data-act="edAbAdd">＋ Habilidade</button>
-    <p class="ff-hint">O jogador recebe ${RULES.paPerCard} PA por personagem em campo; cada habilidade custa o seu nível em PA e só pode ser usada 1 vez por turno.</p>
+    ${(d.pass || []).map(passiveHTML).join('')}
+    ${d.abil.map((a, i) => abilityHTML(a, i, d.abil.length)).join('') || '<p class="ff-hint">Nenhuma habilidade: a carta não pode agir.</p>'}
+    <div class="ff-row"><button type="button" class="pill ff-add" data-act="edAbAdd">＋ Habilidade</button><button type="button" class="pill ff-add" data-act="edPasAdd">＋ Passiva</button></div>
+    <p class="ff-hint">Por turno só 1 personagem age, usando 1 habilidade. Depois de usada, a habilidade recarrega: nível 1 volta no turno seguinte, nível 2 a cada 2 turnos, nível 3 a cada 3.
+      Passivas valem o tempo todo, sem gastar a ação: ${Object.values(PASSIVES).map(p => `<b>${p.n}</b> (${esc(p.text('N'))})`).join(' · ')}</p>
   </div>
 
   <div class="ff-sec"><h4>Teste em batalha</h4><div id="edtest">${testHTML()}</div></div>`
   : `<div class="ff-sec"><h4>Efeito do item</h4>
     <div class="ff-row">${fld('Efeito', sel(G('effect'), d.effect, Object.entries(ITEM_FX).map(([k, f]) => [k, f.n])), { w: 'w3' })}
       ${ITEM_FX[d.effect].def != null ? fld('Quantidade', numIn(G('effN'), d.effN, 1, 9)) : ''}</div>
-    <p class="ff-hint">Na carta: “${esc(itemText(d.effect, d.effN))}” Itens não custam PA e podem ser usados à vontade.</p>
+    <p class="ff-hint">Na carta: “${esc(itemText(d.effect, d.effN))}” Itens podem ser usados à vontade.</p>
   </div>`}
 
   <div class="ff-sec"><h4>Avisos</h4><div id="edwarn">${warnHTML()}</div></div>
@@ -309,7 +321,7 @@ function editorFormHTML() {
       ${fld('Aparece no pacote', sel(G('pack'), d.pack, [['todos', 'Todos os pacotes'], ...PACKS.map(p => [p.id, p.name])]), { w: 'w2' })}</div>
     <div class="ff-row">${fld('Coleção', `${txtIn(`${G('collection')} list="edcols"`, d.collection || '', 'Coleção Principal')}<datalist id="edcols">${cols.map(c => `<option value="${esc(c)}">`).join('')}</datalist>`, { w: 'w2' })}
       ${fld('Artista', txtIn(Lk('artistName'), L.artistName), { chk: 'chkArtist', w: 'w2' })}</div>
-    <p class="ff-hint">Numeração automática: <b>${esc(setInfoOf(d))}</b> (posição na coleção). O símbolo no rodapé mostra o alcance (espada, arco ou poção para itens) na cor da raridade.</p>
+    <p class="ff-hint">Numeração automática: <b>${esc(setInfoOf(d))}</b> (posição na coleção). O símbolo no rodapé mostra o alcance (1 triângulo = corpo a corpo, 2 = distância, poção para itens) na cor da raridade.</p>
   </div>`;
 }
 function refreshPreview() {
@@ -346,12 +358,11 @@ function devLockedHTML() {
 }
 
 /* ---------------- publicar (cartas oficiais) ---------------- */
-// o que importa para comparar a carta local com a publicada
-const pubKey = d => JSON.stringify({ kind: d.kind, look: d.look, abil: d.abil, effect: d.effect, effN: d.effN, range: d.range, rarity: d.rarity, pack: d.pack, ex: d.ex });
+// pubKey (o que importa para comparar a carta local com a publicada) fica em js/custom.js
 // cartas originais: compara com a versão que está no jogo, sem depender da ordem dos campos (o servidor reordena)
 const stable = v => Array.isArray(v) ? v.map(stable) : v && typeof v === 'object' ? Object.fromEntries(Object.keys(v).sort().map(k => [k, stable(v[k])])) : v;
 const baseKey = d => { const { setInfo, ...look } = d.look;
-  return JSON.stringify(stable({ kind: d.kind, look, abil: d.abil, effect: d.effect, effN: +d.effN || 0, range: d.range, rarity: +d.rarity, pack: d.pack, ex: !!d.ex, collection: d.collection || '' })); };
+  return JSON.stringify(stable({ kind: d.kind, look, abil: d.abil, pass: d.pass || [], effect: d.effect, effN: +d.effN || 0, range: d.range, rarity: +d.rarity, pack: d.pack, collection: d.collection || '' })); };
 const baseChanged = d => baseKey(d) !== baseKey(baseDef(d.id));
 function pubStatus(d) {
   const o = typeof OFFICIAL !== 'undefined' && OFFICIAL.get(d.id);
@@ -503,6 +514,9 @@ Object.assign(SCREENS, {
         // trocou o efeito: começa com a força e a chance sugeridas dele
         if (ST_F.includes(t.dataset.k)) { const s = STATUS[a[t.dataset.k]] || {}; a[t.dataset.k + 'N'] = s.pow || 0; if (t.dataset.k === 'hit') a.hitC = s.spread || 0; }
         return true; }
+      if (t.dataset.pv != null) { const p = (d.pass || [])[+t.dataset.pv]; if (!p) return false; edSnap('pv:' + t.dataset.pv + t.dataset.k, typing); p[t.dataset.k] = val(t);
+        if (t.dataset.k === 'k') p.n = PASSIVES[p.k].def;   // trocou a passiva: começa com o valor sugerido dela
+        return true; }
       return false;
     };
     // campos que mudam o próprio formulário (ex.: o efeito do item mostra ou esconde a quantidade)
@@ -523,7 +537,7 @@ Object.assign(SCREENS, {
       if (t.id === 'edtpl') { if (t.value) useModel(t.value); return; }
       if (t.id === 'edvs') { ED.vs = t.value; refreshPreview(); return; }
       if (t.tagName === 'SELECT' || t.type === 'checkbox') { if (!apply(t, false)) return; }
-      edChanged(FULL.includes(t.dataset.g) || ST_F.includes(t.dataset.k));
+      edChanged(FULL.includes(t.dataset.g) || (t.dataset.ab != null && ST_F.includes(t.dataset.k)) || (t.dataset.pv != null && t.dataset.k === 'k'));
     });
     // arrastar a arte na prévia para enquadrar
     const pv = $('#fpv', el); let drag = null;
@@ -643,14 +657,15 @@ Object.assign(ACT, {
     edChanged(true);
   },
   edSuggest: () => {
-    const I = cardInfo(ED.def), s = CLASS_FISTS[I.cls]; if (!s) return;
-    edSnap('sug', false);
-    Object.assign(ED.def.look, { act: String(s[0]), react: String(s[1]) }); ED.def.range = CLASS_RANGE[I.cls];
+    const I = cardInfo(ED.def), s = CLASS_RANGE[I.cls]; if (!s) return;
+    edSnap('sug', false); ED.def.range = s;
     edChanged(true); toast('Sugestão da classe aplicada');
   },
   edAb: d => { const a = abilAt(d.i); if (!a) return; edSnap('abb', false); a[d.k] = d.k === 'lvl' ? +d.v : d.v; edChanged(true); },
   edAbAdd: () => { edSnap('abadd', false); ED.def.abil.push(newAbility()); edChanged(true); },
   edAbDel: d => { edSnap('abdel', false); ED.def.abil.splice(+d.i, 1); edChanged(true); },
+  edPasAdd: () => { edSnap('pasadd', false); (ED.def.pass = ED.def.pass || []).push(newPassive()); edChanged(true); },
+  edPasDel: d => { edSnap('pasdel', false); ED.def.pass.splice(+d.i, 1); edChanged(true); },
   edAbMove: d => {
     const i = +d.i, j = i + +d.d, L = ED.def.abil; if (j < 0 || j >= L.length) return;
     edSnap('abmv', false); [L[i], L[j]] = [L[j], L[i]]; edChanged(true);

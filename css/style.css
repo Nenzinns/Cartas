@@ -499,7 +499,12 @@ button:disabled{cursor:default}
   --bw:min(19vw,7.9vh,78px); --hw:min(16vw,64px)}
 .bt-ring{position:absolute;left:50%;top:50%;width:150%;aspect-ratio:1;transform:translate(-50%,-50%);border-radius:50%;border:34px solid;border-color:#ffb998 #e8ecfa #5fc0f6 #e8ecfa;background:#e9edfb}
 .bt-center{position:absolute;left:50%;top:50%;width:34%;aspect-ratio:1;transform:translate(-50%,-50%);border-radius:50%;border:12px solid rgba(255,255,255,.95)}
-.bt-line{position:absolute;left:0;right:0;top:calc(50% - 6px);height:12px;background:rgba(255,255,255,.95)}
+.bt-line{position:absolute;left:0;right:0;top:calc(50% - 2px);height:4px;background:rgba(255,255,255,.95)}
+/* a linha é o tempo do turno: fina, encolhe da esquerda para o botão de encerrar o turno (à direita) */
+.bt-line.timed{background:rgba(255,255,255,.28)}
+.bt-line i{position:absolute;inset:0;background:rgba(255,255,255,.95);transform-origin:right center;transition:transform .2s linear,background .3s}
+.bt-line i.mine{background:#6ff5ff;box-shadow:0 0 6px #39d9ff}
+.bt-line i.low{background:#ff5a7a;box-shadow:0 0 6px #ff5a7a}
 .bt-field{position:absolute;left:0;right:0;top:56px;bottom:128px;display:flex;flex-direction:column;justify-content:space-between;align-items:center}
 .fside{display:flex;flex-direction:column;gap:20px}
 .frow{display:flex;gap:min(4vw,18px);justify-content:center}
@@ -641,8 +646,8 @@ button:disabled{cursor:default}
 .sl .sts i.pos{background:#dcf8ec}
 .sl .sts b{font-size:9px;color:#3a4558}
 /* alcance: símbolo ao lado dos punhos no menu de ataque */
-.atk-fists .atk-rg{padding:4px 12px}
-.atk-rg .rar{font-size:24px}
+.atk-fists .atk-rg{display:flex;filter:drop-shadow(0 2px 4px rgba(0,0,0,.35))}
+.atk-rg .rar{font-size:34px}
 /* fora do alcance da habilidade escolhida (camada escura em vez de filter: mais leve no celular) */
 .sl.out .card::after{content:'';position:absolute;inset:0;border-radius:inherit;background:rgba(8,11,20,.72);z-index:6;pointer-events:none}
 .sl.out .hp,.sl.out .sts{opacity:.4}
@@ -673,10 +678,6 @@ button:disabled{cursor:default}
 .pa-meter.o{left:auto;right:8px;top:36px;transform:scale(.8);transform-origin:right top}
 
 /* barra de PA na placa do jogador (direto no fundo da placa, sem número nem texto) */
-.pabar{display:flex;align-items:center;gap:4px}
-.pabar i{width:8px;height:15px;border-radius:3px;background:#5b6880;box-shadow:inset 0 1px 2px rgba(0,0,0,.4)}
-.pabar i.on{background:linear-gradient(#fff3a6,#f5c518);box-shadow:none}
-.pabar.on i.on{box-shadow:0 0 6px #f5c518}
 
 /* ---------- OFICINA DE CARTAS ---------- */
 .cart{background-size:cover;background-repeat:no-repeat}
@@ -739,8 +740,6 @@ select.fi{padding:8px 6px}
 .col-tools{flex-wrap:wrap;row-gap:8px}
 .ar i.on{background:var(--lc,#ff6b5c)}
 .ca .pa.lv{background:var(--lc);color:#fff;text-shadow:0 1px 1px rgba(0,0,0,.35)}
-.cf .fists{font-weight:800;color:#e8ecf2;white-space:nowrap}
-.cf .cpa{font-weight:900;color:#ffd75a;white-space:nowrap}
 .ff-atk{border-left:6px solid var(--lc,#e4e9f1)}
 .atk-btn .pa.lv{background:var(--lc);color:#fff;text-shadow:0 1px 1px rgba(0,0,0,.35)}
 
@@ -776,11 +775,10 @@ select.fi{padding:8px 6px}
 .cf .cevo{font-size:3.2cqw;color:#8d96a6;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
 .sl .mu{position:absolute;right:-6px;top:4px;z-index:3;font-weight:900;font-size:12px;line-height:1;padding:3px 6px;border-radius:999px;color:#fff;box-shadow:0 1px 3px rgba(0,0,0,.35);pointer-events:none}
 .sl .mu.up{background:#1fb96b}
-.sl .mu.down{background:#e0435f}
+.sl .mu.mid{background:#5b8def}
+.sl .mu.low{background:#7d889a}
 .atk-fists{display:flex;justify-content:center;gap:10px}
-.atk-fist,.atk-def{display:flex;align-items:center;gap:6px;border-radius:999px;padding:8px 18px;font-size:18px;background:rgba(248,250,252,.85)}
-.atk-fist{box-shadow:0 0 0 3px #6ff5ff,0 0 14px #39d9ff,0 6px 14px rgba(0,0,0,.2)}
-.atk-fist:disabled{box-shadow:0 6px 14px rgba(0,0,0,.2);background:rgba(217,222,231,.85);color:#8a93a3}
+.atk-def{display:flex;align-items:center;gap:6px;border-radius:999px;padding:8px 18px;font-size:18px;background:rgba(248,250,252,.85)}
 .atk-def{color:#5b6576;box-shadow:0 6px 14px rgba(0,0,0,.15)}
 .ff-pair.even .fi,.ff-pair.even .fi:last-child{flex:1 1 0;min-width:0;text-align:left}
 
@@ -893,11 +891,6 @@ select.fi{padding:8px 6px}
 .miss-bar .tabs button{padding:9px 2px;font-size:12px;white-space:nowrap}
 
 /* relógio do turno (partidas online) e aviso de "sua vez" */
-.bt-clock{position:absolute;right:10px;top:calc(50% + 22px);z-index:4;display:flex;flex-direction:column;align-items:flex-end;gap:1px;pointer-events:none}
-.bt-clock span{font:900 15px/1 ui-monospace,Consolas,monospace;background:rgba(255,255,255,.92);color:#556073;padding:5px 10px;border-radius:999px;box-shadow:var(--shadow-s)}
-.bt-clock span.mine{color:#1ea4b8}
-.bt-clock span.low{background:#ff5a7a;color:#fff;animation:clockPulse 1s ease-in-out infinite}
-.bt-clock small{font-size:10px;font-weight:800;color:#7d889a;background:rgba(255,255,255,.75);padding:1px 6px;border-radius:999px}
 @keyframes clockPulse{50%{transform:scale(1.08)}}
 .pvp-turn{display:flex;align-items:center;gap:10px;margin:10px 14px 0;padding:10px 14px;border-radius:16px;background:linear-gradient(90deg,#1ea4b8,#4fd0c1);color:#fff;font-weight:800;font-size:14px;cursor:pointer;box-shadow:var(--shadow)}
 .pvp-turn span{flex:1}.pvp-turn .i{width:20px;height:20px}

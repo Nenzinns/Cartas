@@ -1,6 +1,6 @@
 # Open TCG — protótipo de jogo de cartas
 
-Uma mecânica simples para uma vastidão de personagens: Elemento, Raça e Classe, Vida, Ações, ✊ Ação e ✋ Reação.
+Uma mecânica simples para uma vastidão de personagens: Elemento, Raça e Classe, Vida, habilidades e passivas.
 
 Protótipo para navegador (HTML/CSS/JS puro, sem dependências).
 
@@ -39,19 +39,20 @@ Tudo num só lugar, dentro do jogo (sem programas à parte). O formulário segue
 1. **Tipo de carta**: Personagem ou Item (carta utilizável). Numa carta nova dá para **começar de um modelo** (uma carta de teste).
 2. **Carta**: nome, subtítulo, Raça • Classe • Elemento (botões, na ordem do ciclo), tintas (cor),
    formato **Padrão** ou **Full art** (a arte ocupa a carta inteira, com qualquer borda; escolha a faixa do nome e o fundo do texto), borda,
-   brilho (independente da borda) e carta ex.
-3. **Números** (personagem): ❤ Pontos de Vida (hexágono, em torno de 10), ✦ Ações por turno (estrelas), ✊ Ação e
-   ✋ Reação (punhos) e alcance. "Usar sugestão" preenche ✊, ✋ e alcance pela classe (`CLASS_FISTS`, `CLASS_RANGE`).
-4. **Habilidades** (personagem): montadas em campos — nome, nível (Emerald 1, Amber 2, Ruby 3 = custo em PA), área
+   brilho (independente da borda).
+3. **Números** (personagem): ❤ Pontos de Vida (na caixa escura ao lado do nome, em torno de 50) e alcance.
+   "Usar sugestão" preenche o alcance pela classe (`CLASS_RANGE`).
+4. **Habilidades** (personagem): montadas em campos — nome, nível (Emerald 1, Amber 2, Ruby 3 = recarga em turnos), área
    (alvo único, fila, linha de frente ou todos), mira (**Ataque** nos inimigos ou **Suporte** nos seus personagens),
-   dano (fixo ou somando o ✊) e efeito no alvo (com força, turnos e, no Queimado, chance de espalhar), ou cura e efeito positivo nos aliados, moeda e um texto extra opcional. **O texto da carta é gerado a partir disso**, então o que está
-   escrito é sempre o que acontece no jogo.
+   dano e efeito no alvo (com força, turnos e, no Queimado, chance de espalhar), ou cura e efeito positivo nos aliados, moeda e um texto extra opcional. **O texto da carta é gerado a partir disso**, então o que está
+   escrito é sempre o que acontece no jogo. **＋ Passiva** adiciona uma habilidade passiva (`PASSIVES` em `js/data.js`):
+   Couraça, Espinhos, Vigor ou Liderança, com valor e nome opcional.
 5. **Efeito do item** (item): efeito + quantidade (`ITEM_FX` em `js/data.js`); o texto também é gerado.
-6. **Teste em batalha**: escolha uma carta e veja o dano de cada ataque contra ela (afinidade e ✋ já contados), o
-   dano que ela causa em você e um medidor de **força** comparado com a média das cartas de teste da mesma raridade.
+6. **Teste em batalha**: escolha uma carta e veja o dano de cada habilidade contra ela (afinidade e Couraça já contadas), o
+   golpe mais forte dela em você e um medidor de **força** comparado com a média das cartas de teste da mesma raridade.
 7. **Avisos**: falta de nome, raça/classe/elemento, habilidade sem efeito, nomes repetidos, vida fora do normal…
 8. **Arte**: imagem, zoom, posição (arraste na prévia, use a rodinha ou "Preencher a área") e texto de ambientação.
-9. **Coleção**: raridade (Bronze, Prata, Ouro ou Colorido: a cor do símbolo do rodapé; a forma é o alcance — espada, arco ou poção para itens), pacote, coleção e artista. A numeração é automática.
+9. **Coleção**: raridade (Bronze, Prata, Ouro ou Colorido: a cor do símbolo do rodapé; a forma é o alcance — 1 triângulo para corpo a corpo, 2 para distância, poção para itens), pacote, coleção e artista. A numeração é automática.
 
 A prévia fica fixa no topo enquanto você rola. Desfazer (Ctrl+Z) e Refazer (Ctrl+Y), ampliar, baixar **PNG** e
 **.json**, duplicar. Uma carta nova não salva fica guardada como **rascunho** e volta ao abrir "Nova carta".
@@ -84,10 +85,10 @@ jogadas dá sempre o mesmo resultado (base para a batalha online). `js/battle.js
 Teste do motor: `node tests/engine-test.js` (60 partidas de robô contra robô, mesma semente = mesmo resultado).
 
 
-Cada lado tem 2 linhas de 3 espaços. O jogador recebe **1 PA por personagem em campo** a cada turno
-(`RULES.paPerCard`, mais `RULES.paBase` = 0; colocar um personagem durante o turno dá +1 na hora) para todas as cartas:
-cada habilidade custa PA igual ao seu **nível**. Cada carta tem as suas **Ações** = quantas vezes ela pode agir
-no turno, e cada habilidade só pode ser usada 1 vez por turno.
+Cada lado tem 2 linhas de 3 espaços. **Por turno só 1 personagem age**, usando 1 habilidade (`RULES.actionsPerTurn`);
+colocar personagens e usar itens continua à vontade, mas **agir encerra o turno** (`RULES.endTurnOnAct`): não há botão de
+passar a vez; o turno passa depois da ação, quando o tempo acaba ou quando não sobra nada para fazer. Não há mais PA, ✊ Ação, ✋ Reação, Ações nem carta ex.
+O **nível** da habilidade é a recarga: depois de usada, ela volta daqui a tantos turnos do jogador (nível 1 = todo turno).
 **Limite de personagens em campo** (`RULES.fieldMax` = 6): 1 na preparação e no 1º turno do jogador, +1 a cada
 turno dele, até 6 — evita derrotas muito rápidas. Na preparação, tocar num personagem colocado abre a carta com
 "Devolver à mão" (antes devolvia direto).
@@ -97,20 +98,20 @@ turno dele, até 6 — evita derrotas muito rápidas. Na preparação, tocar num
 - Raças: Arcanos → Abissais → Elementares → Titânicos → Bestiais → Fauna → Terrenos
 - Classes: Vanguarda → Furtivos → Atiradores → Conjuradores → Canalizadores → Suporte → Artífices
 
-Quem vem antes vence os 3 seguintes (o ciclo fecha: Vazio vence Fogo). Contra quem está 1 posição depois: **+3** de
-dano; 2 posições: **+2**; 3 posições: **+1** (`AFFINITY`). Ao contrário vira penalidade (Suporte atacando
-Conjuradores: −2). Os três eixos somam no dano de quem ataca.
-**✊ Ação** (punho esquerdo): todo personagem pode atacar um alvo causando ✊ de dano (0 PA, gasta 1 das Ações da
-carta, pode repetir). Habilidades marcadas com "somar o ✊" causam ✊ + n; as outras têm dano fixo.
-**✋ Reação** (punho direito): o personagem sempre recebe ✋ de dano a menos. As cartas de teste tiram os punhos da
-classe (`CLASS_FISTS`). Na escolha do alvo, cada inimigo mostra o bônus (+/−) contra ele.
+Cada lista é um ciclo. O bônus de dano depende de quantas posições o alvo está depois de quem ataca: 1 posição **+7**,
+2 **+6**, 3 **+5**, 4 **+4**, 5 **+3**, 6 **+2** e o mesmo valor **+1** (`AFFINITY`). Os três eixos somam (de +3 a +21)
+e não há defesa por Raça, Classe ou Elemento. Na escolha do alvo, cada inimigo mostra o bônus contra ele.
+**Passivas** (`PASSIVES`): Couraça (recebe N a menos), Espinhos (quem acerta recebe N), Vigor (cura N no início do
+turno) e Liderança (os outros personagens causam +N).
 Corpo a corpo só acerta a linha de frente; à distância acerta qualquer um. Ao escolher o alvo, quem está fora do alcance fica escurecido.
 Efeitos (`STATUS`): cada habilidade diz a força e os turnos, `hit: ['queimado', turnos, força, chance]`.
 **Envenenado** perde PV por turno. **Queimado** também e, no início do turno, tem a chance escrita na carta de passar para
 um aliado vizinho (lado, frente ou trás), que queima pelos turnos que faltam. **Molhado** não pega fogo (e apaga o que
-tiver), mas recebe mais dano de personagens de Eletricidade. **Enlameado** tira PA do jogador no início do turno.
+tiver), mas recebe mais dano de personagens de Eletricidade. **Enlameado**: as habilidades não recarregam enquanto durar.
 Áreas: alvo único, fila, linha de frente, todos. Efeitos em `STATUS`, níveis em `LEVELS`, números em `RULES`.
-A vida das cartas de teste fica em torno de 10 (8 a 13).
+A vida das cartas de teste fica em torno de 50 (40 a 65). Cartas do Editor salvas antes (v4) são convertidas sozinhas:
+Vida, curas e forças ×5 (ou na proporção da força nova), e "somar o ✊" vira dano fixo.
+Todas as partidas (contra a IA e online): cada turno tem **30 segundos** (`RULES.turnSeconds`); a linha fina no meio do campo encolhe em direção ao botão "Encerrar turno" e, quando some, o turno passa. Contra a IA quem confere é o próprio aparelho (`battleClock`); online, o servidor.
 
 O progresso fica salvo no `localStorage` do navegador (Menu → Redefinir dados para apagar).
 

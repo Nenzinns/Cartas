@@ -1,7 +1,7 @@
 -- =========================================================
 -- Open TCG — tempo por turno nas partidas online
 -- Rode no SQL Editor ANTES de publicar de novo a função pvp-move. Pode rodar de novo sem problema.
--- - Cada turno (e a preparação) tem 1 minuto (RULES.turnSeconds em js/data.js).
+-- - Cada turno (e a preparação) tem RULES.turnSeconds segundos (30, em js/data.js).
 -- - Quando o tempo acaba, qualquer um dos dois aparelhos avisa a função pvp-move, que confere o relógio e
 --   registra "tempo esgotado": passa a vez. Quem deixar o tempo acabar 3 vezes seguidas perde.
 -- - waiting_for guarda quem precisa agir (para o aviso de "sua vez" na tela inicial).

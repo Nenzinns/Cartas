@@ -339,39 +339,6 @@
   filter: drop-shadow(0 3px 4px rgba(0, 0, 0, 0.95)) drop-shadow(0 1px 2px rgba(0, 0, 0, 0.9));
 }
 
-/* CUSTO E LORE */
-.lorcana-card .cost-and-lore-stack {
-  position: absolute;
-  top: 8px;
-  left: 8px;
-  width: 76px;
-  z-index: 40;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  pointer-events: none;
-}
-
-.lorcana-card .hp-wrapper {
-  width: 76px;
-  height: 76px;
-  filter: drop-shadow(0 4px 6px rgba(0, 0, 0, 0.95)) drop-shadow(0 1px 3px rgba(0, 0, 0, 0.9));
-}
-
-.lorcana-card .lore-under-cost {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 3px;
-  margin-top: 2px;
-}
-
-.lorcana-card .lore-icon-svg {
-  width: 24px;
-  height: 30px;
-  filter: drop-shadow(0 3px 5px rgba(0, 0, 0, 0.95)) drop-shadow(0 1px 2px rgba(0, 0, 0, 0.9));
-}
-
 /* SEÇÃO INFERIOR */
 .lorcana-card .card-lower-section {
   position: absolute;
@@ -429,6 +396,32 @@
   text-shadow: 0 1px 3px rgba(0, 0, 0, 0.8);
 }
 
+/* VIDA: caixa escura ao lado do nome, com a borda esquerda inclinada */
+.lorcana-card .hp-box {
+  position: absolute;
+  top: -2px;
+  bottom: 0;
+  right: -12px;
+  width: 112px;
+  background: linear-gradient(180deg, #1d1d20 0%, #0c0c0e 100%);
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 22% 100%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding-left: 18px;
+  z-index: 35;
+}
+
+.lorcana-card .hp-box span {
+  font-family: 'Barlow Condensed', sans-serif;
+  font-weight: 800;
+  font-style: italic;
+  font-size: 44px;
+  line-height: 1;
+  color: #ffffff;
+  text-shadow: 0 2px 4px rgba(0, 0, 0, 0.8);
+}
+
 /* BARRA DE CLASSIFICAÇÃO DUAL-INK */
 .lorcana-card .classification-bar {
   height: 25px;
@@ -455,35 +448,6 @@
   gap: 5px;
 }
 
-.lorcana-card .stats-container {
-  position: absolute;
-  right: 8px;
-  top: 4px;
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  z-index: 35;
-}
-
-.lorcana-card .dice-box-left {
-  position: absolute;
-  left: 8px;
-  top: 4px;
-  z-index: 35;
-}
-
-.lorcana-card .dice-box-right {
-  position: absolute;
-  right: 8px;
-  top: 4px;
-  z-index: 35;
-}
-
-.lorcana-card .stat-svg-box {
-  width: 58px;
-  height: 58px;
-  filter: drop-shadow(0 4px 6px rgba(0, 0, 0, 0.95)) drop-shadow(0 1px 3px rgba(0, 0, 0, 0.9));
-}
 
 /* PERGAMINHO / CAIXA DE REGRAS */
 .lorcana-card .parchment-box {

@@ -74,14 +74,14 @@ function pvpStop() {
   if (PVP.waitChan) { try { SB.removeChannel(PVP.waitChan); } catch (e) {} PVP.waitChan = null; }
   clearTimeout(PVP.gapT); clearInterval(PVP.poll); clearInterval(PVP.tick);
 }
-// relógio: atualiza a contagem e, quando o tempo acaba, avisa o servidor (que confere a hora de verdade)
+// relógio: encolhe a linha do meio e, quando o tempo acaba, avisa o servidor (que confere a hora de verdade)
 function pvpClock() {
   clearInterval(PVP.tick);
   PVP.tick = setInterval(() => {
     if (current !== 'battleScr' || !B.st || !isPvp()) { clearInterval(PVP.tick); return; }
-    const el = $('#btclock'); if (el) el.innerHTML = clockHTML();
+    tickTimeBar();
     if (turnLeft() <= 0 && Date.now() - PVP.claimAt > 5000) pvpClaimTimeout();
-  }, 500);
+  }, 200);
 }
 async function pvpClaimTimeout() {
   PVP.claimAt = Date.now();
@@ -91,7 +91,7 @@ async function pvpClaimTimeout() {
     if (!error) return data;   // as jogadas de "tempo esgotado" chegam pelo tempo real
     let body = null; try { body = error.context && typeof error.context.json === 'function' ? await error.context.json() : null; } catch (e) {}
     // ainda não deu o tempo no relógio do servidor: acerta o relógio daqui
-    if (body && body.error === 'cedo' && B.st === st) st.turnT0 = Date.now() - ((RULES.turnSeconds || 60) - (body.wait || 1)) * 1000;
+    if (body && body.error === 'cedo' && B.st === st) st.turnT0 = Date.now() - ((RULES.turnSeconds || 20) - (body.wait || 1)) * 1000;
   } catch (e) {}
 }
 // jogadas chegam numeradas; aplica em ordem (as deste aparelho já foram aplicadas quando foram feitas;
