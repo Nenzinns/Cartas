@@ -435,13 +435,13 @@ Object.assign(ACT, {
   socPerson: d => personModal(personById(d.id) || { id: d.id, name: '' }),   // perfil de amigos, pedidos e desafios (igual ao da guilda)
   socChallenge: async d => {
     const ids = pvpDeck();
-    if (!ids.some(id => CARD[id].kind === 'criatura')) { toast('Seu baralho precisa de pelo menos 1 personagem'); return; }
+    const why = deckProblem(ids); if (why) { toast(why); return; }
     closeModal();
     try { const r = await sRpc('friend_challenge', { p_other: d.id, p_name: S.name, p_deck: ids }); toast('Desafio enviado!'); go('pvpWait', { id: r.id, code: r.code }); } catch (e) { sFail(e); }
   },
   socChYes: async d => {
     const ids = pvpDeck();
-    if (!ids.some(id => CARD[id].kind === 'criatura')) { toast('Seu baralho precisa de pelo menos 1 personagem'); return; }
+    const why = deckProblem(ids); if (why) { toast(why); return; }
     try { const r = await sRpc('pvp_join', { p_code: d.code, p_name: S.name, p_deck: ids }); pvpEnter(r.id); } catch (e) { sFail(e); friendsLoad(); }
   },
   socChNo: async d => { try { await sRpc('challenge_decline', { p_id: d.id }); friendsLoad(); } catch (e) { sFail(e); } },

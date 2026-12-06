@@ -557,7 +557,20 @@ async function wonderStart(el) {
 }
 
 /* ---------------- coleção, favoritas e baralho ---------------- */
-const DECK_MAX = 30;
+// limites do baralho (ECONOMY em js/data.js, editáveis na Área do desenvolvedor → Economia)
+const deckMin = () => Math.max(1, +ECONOMY.deckMin || 20);
+const deckMax = () => Math.max(deckMin(), +ECONOMY.deckMax || 30);
+const copiesMax = () => Math.max(1, +ECONOMY.copiesMax || 3);
+// o que impede o baralho de ir para a batalha ('' = pode)
+function deckProblem(ids) {
+  ids = knownIds(ids);
+  if (!ids.some(id => CARD[id].kind === 'criatura')) return 'Seu baralho precisa de pelo menos 1 personagem';
+  if (ids.length < deckMin()) return `Seu baralho precisa de pelo menos ${deckMin()} cartas (tem ${ids.length})`;
+  if (ids.length > deckMax()) return `Seu baralho pode ter no máximo ${deckMax()} cartas (tem ${ids.length})`;
+  const n = {}; ids.forEach(id => { n[id] = (n[id] || 0) + 1; });
+  const over = Object.keys(n).find(id => n[id] > copiesMax());
+  return over ? `No máximo ${copiesMax()} cópias de cada carta (${CARD[over].name} tem ${n[over]})` : '';
+}
 const favIds = () => Object.keys(S.favs || {}).filter(id => S.favs[id] && CARD[id]);
 const isFav = id => !!(S.favs && S.favs[id]);
 const DECKS_MAX = 10;
@@ -593,20 +606,22 @@ function deckEditorHTML(p) {
   const groups = [...new Set(ids)].sort((a, b) => {
     const A = CARD[a], B = CARD[b], ka = A.kind === 'criatura' ? 0 : 1, kb = B.kind === 'criatura' ? 0 : 1;
     return ka - kb || (A.type || '').localeCompare(B.type || '') || A.name.localeCompare(B.name); });
-  const status = !basics ? `<span class="bad">Coloque pelo menos 1 personagem</span>` : n < DECK_MAX ? `<span>Pode colocar mais ${DECK_MAX - n}</span>` : `<span class="ok">Baralho completo</span>`;
+  const prob = deckProblem(ids);
+  const status = !basics ? `<span class="bad">Coloque pelo menos 1 personagem</span>` : n < deckMin() ? `<span class="bad">Faltam ${deckMin() - n} para o mínimo de ${deckMin()} cartas</span>`
+    : prob ? `<span class="bad">${esc(prob)}</span>` : n < deckMax() ? `<span class="ok">Pronto para batalhar · pode colocar mais ${deckMax() - n}</span>` : `<span class="ok">Baralho completo</span>`;
   const cur = curDeck();
   return `
-        <div class="dk-decks">${S.decks.map(d => `<button class="${d.id === cur.id ? 'on' : ''}" data-act="deckSel" data-id="${d.id}"><b>${esc(d.name)}</b><small>${d.ids.length}/${DECK_MAX}</small></button>`).join('')}
+        <div class="dk-decks">${S.decks.map(d => `<button class="${d.id === cur.id ? 'on' : ''}" data-act="deckSel" data-id="${d.id}"><b>${esc(d.name)}</b><small>${d.ids.length}/${deckMax()}</small></button>`).join('')}
           ${S.decks.length < DECKS_MAX ? `<button class="new" data-act="deckNew" title="Novo baralho">＋<small>Novo</small></button>` : ''}</div>
         <div class="dk-name"><b>${esc(cur.name)}</b><span>usado na batalha</span></div>
         <div class="dk-head">
-          <div class="dk-count ${n >= DECK_MAX ? 'full' : ''}"><b>${n}</b>/${DECK_MAX}</div>
-          <div class="dk-bar"><i style="width:${n / DECK_MAX * 100}%"></i></div>
+          <div class="dk-count ${n >= deckMax() ? 'full' : ''}"><b>${n}</b>/${deckMax()}</div>
+          <div class="dk-bar"><i style="width:${n / deckMax() * 100}%"></i></div>
           <button class="dk-menu" data-act="deckMenu" title="Opções do baralho">${icon('menu')}</button>
         </div>
         <div class="dk-status">${status}</div>
         <div class="dk-list">${groups.length ? groups.map(id => `<div class="dk-c" data-act="deckRem" data-id="${id}">${cardHTML(CARD[id])}<span class="cnt">×${inDeck(id)}</span><span class="rem">−</span></div>`).join('') : '<p class="empty-msg">Baralho vazio. Toque nas cartas abaixo para colocar.</p>'}</div>
-        <div class="dk-hint">Toque numa carta do baralho para tirar · nas suas cartas abaixo para colocar</div>
+        <div class="dk-hint">De ${deckMin()} a ${deckMax()} cartas, até ${copiesMax()} cópias de cada · toque numa carta do baralho para tirar, nas suas cartas abaixo para colocar</div>
       </div>
       <div class="col-panel dk-pick">
         <h3>Suas cartas</h3>
@@ -766,7 +781,7 @@ const SCREENS = {
       <div class="col-head"><h1 class="sec-title">${title}</h1><button class="help" data-act="news">${icon('help')}</button></div>
       <div class="rainbow"></div>
       <div class="col-panel">
-        <div class="col-btns">${tabs.map(([k, ic, n]) => `<button class="${view === k ? 'on' : ''}" data-act="colView" data-v="${k}">${icon(ic)}${n}${k === 'deck' ? `<small>${deckIds().length}/${DECK_MAX}</small>` : k === 'fav' ? `<small>${favIds().length}</small>` : `<small>${uniqueCount()}</small>`}</button>`).join('')}</div>
+        <div class="col-btns">${tabs.map(([k, ic, n]) => `<button class="${view === k ? 'on' : ''}" data-act="colView" data-v="${k}">${icon(ic)}${n}${k === 'deck' ? `<small>${deckIds().length}/${deckMax()}</small>` : k === 'fav' ? `<small>${favIds().length}</small>` : `<small>${uniqueCount()}</small>`}</button>`).join('')}</div>
         ${body}
     </div>`;
   }, bind(el) {
@@ -863,7 +878,7 @@ const SCREENS = {
       </div></div>`;
   }},
 
-  battleScr: { nonav: true, render() { return '<div class="bt" id="bt"></div>'; }, bind() { renderBattle(); } },
+  battleScr: { nonav: true, render() { return '<div class="bt-bg" id="btscene"></div><div class="bt" id="bt"></div>'; }, bind() { renderBattle(); } },
 };
 
 const today = () => new Date().toISOString().slice(0, 10);
@@ -882,7 +897,7 @@ function showRules() {
     <p>• Você começa com ${RULES.hand} cartas e compra 1 por turno. Cada lado tem <b>2 linhas de 3 espaços</b>: a <b>linha de frente</b> (perto do meio) e a <b>linha de trás</b>.</p>
     <p>• Existem dois tipos de carta: <b>Personagens</b> e <b>Itens</b> (cartas utilizáveis). Colocar personagens em campo e usar Itens é <b>grátis</b>.</p>
     <p>• <b>Limite de personagens em campo:</b> 1 na preparação e no seu 1º turno, 2 no 2º turno, e assim por diante até ${RULES.fieldMax}.</p>
-    <p>• <b>Só 1 personagem age por turno</b>, usando <b>1 habilidade</b>, e <b>agir encerra o turno</b>: primeiro coloque personagens e use Itens (à vontade), por último use um personagem do campo. Não há botão de passar a vez.${RULES.turnSeconds ? ` Cada turno tem <b>${RULES.turnSeconds} segundos</b>: a linha no meio do campo vai encolhendo e, quando some, o turno passa (deixar o tempo acabar ${RULES.strikesToLose} vezes seguidas é derrota).` : ''}</p>
+    <p>• <b>Só 1 personagem ataca por turno</b>, usando <b>1 habilidade de ataque</b>, e <b>atacar encerra o turno</b>: primeiro coloque personagens, use Itens e habilidades de <b>cura, defesa e suporte</b> (essas não passam a vez), por último ataque. Para passar a vez sem atacar, toque em <b>Encerrar turno</b>.${RULES.turnSeconds ? ` Cada turno tem <b>${RULES.turnSeconds} segundos</b> (contra a IA e online): a linha no meio do campo vai encolhendo e, quando some, a vez passa para o outro jogador (deixar o tempo acabar ${RULES.strikesToLose} vezes seguidas é derrota).` : ''}</p>
     <p>• O <b>nível</b> da habilidade (cor: ${Object.entries(LEVELS).map(([k, l]) => `<b style="color:${l.c}">${l.n}</b> ${k}`).join(', ')}) é a <b>recarga</b>: depois de usada, ela volta daqui a tantos turnos seus (nível 1 = todo turno).</p>
     <p>• Todo personagem tem <b>Elemento, Raça e Classe</b>. Cada lista é um ciclo (depois do último vem o primeiro):<br>
       ${AXES.map(x => `<b>${x.n}:</b> ${x.list.map(x.name).join(' → ')} → ${x.name(x.list[0])}`).join('<br>')}<br>
@@ -957,7 +972,8 @@ const ACT = {
   },
   deckAdd: d => {
     const ids = deckIds();
-    if (ids.length >= DECK_MAX) { toast(`O baralho já tem ${DECK_MAX} cartas`); return; }
+    if (ids.length >= deckMax()) { toast(`O baralho já tem ${deckMax()} cartas`); return; }
+    if (inDeck(d.id) >= copiesMax()) { toast(`No máximo ${copiesMax()} cópias de cada carta no baralho`); return; }
     if (inDeck(d.id) >= owned(d.id)) { toast('Você não tem mais cópias desta carta'); return; }
     ids.push(d.id); save(); deckRefresh();
   },
@@ -986,11 +1002,14 @@ const ACT = {
   deckDelOk: () => { if (S.decks.length < 2) return; S.decks = S.decks.filter(d => d.id !== S.deckSel); S.deckSel = S.decks[0].id; save(); closeModal(); deckRefresh(); },
   deckAuto: d => {
     const left = { ...S.collection }, out = [];
-    const take = id => { if (out.length < DECK_MAX && (left[id] || 0) > 0) { left[id]--; out.push(id); } };
+    const take = id => { if (out.length < deckMax() && (left[id] || 0) > 0 && out.filter(x => x === id).length < copiesMax()) { left[id]--; out.push(id); } };
     buildDeck(d.t).forEach(take);
     CARDS.filter(c => c.type === d.t).forEach(c => { take(c.id); take(c.id); });
     CARDS.filter(c => c.kind !== 'criatura').forEach(c => take(c.id));
-    curDeck().ids = out; S.deck = d.t; save(); closeModal(); deckRefresh(); toast(`Baralho montado: ${out.length} cartas`);
+    // poucas cartas do elemento: completa com as outras que você tem, até o mínimo
+    CARDS.filter(c => c.type !== d.t).forEach(c => { if (out.length < deckMin()) take(c.id); });
+    curDeck().ids = out; S.deck = d.t; save(); closeModal(); deckRefresh();
+    toast(out.length < deckMin() ? `Baralho montado com ${out.length} cartas: faltam cartas para o mínimo de ${deckMin()}` : `Baralho montado: ${out.length} cartas`);
   },
   deckClear: () => { curDeck().ids = []; save(); closeModal(); deckRefresh(); },
   gift: async () => {
@@ -1020,7 +1039,7 @@ const ACT = {
   versus: () => go('pvp'),   // Contra: partida online com um amigo (js/pvp.js)
   battleDeck: d => { S.deckSel = d.id; save(); confirmBattle(PENDING_OPP); },
   startFight: () => {
-    if (!deckBasics()) { toast('Seu baralho precisa de pelo menos 1 personagem'); return; }
+    const why = deckProblem(deckIds()); if (why) { toast(why); return; }
     closeModal(); startBattle(PENDING_OPP);
   },
 };
@@ -1059,7 +1078,7 @@ function confirmBattle(o) {
   modal(`<div class="mod"><button class="mod-close" data-act="closeModal" title="Voltar" aria-label="Fechar">${icon('close')}</button><h3>vs. ${esc(o.name)}</h3>
     <p style="text-align:center">${esc(o.diff || '')} · ${typeIcon(o.type)} ${(TYPES[o.type] || { n: '' }).n}</p>
     <p style="text-align:center;color:#7d889a;margin:14px 0 6px">Escolha o baralho:</p>
-    <div class="list dk-pickb" style="padding:0">${S.decks.map(d => `<div class="li ${d.id === S.deckSel ? 'on' : ''}" data-act="battleDeck" data-id="${d.id}">${icon('box')}<div class="grow"><b>${esc(d.name)}</b><small>${d.ids.length} cartas · ${deckPersonagens(d)} personagens</small></div>${d.id === S.deckSel ? '✓' : ''}</div>`).join('')}</div>
+    <div class="list dk-pickb" style="padding:0">${S.decks.map(d => `<div class="li ${d.id === S.deckSel ? 'on' : ''}" data-act="battleDeck" data-id="${d.id}">${icon('box')}<div class="grow"><b>${esc(d.name)}</b><small>${d.ids.length} cartas · ${deckPersonagens(d)} personagens${deckProblem(d.ids) ? ` · <span style="color:#e2445c">${esc(deckProblem(d.ids))}</span>` : ''}</small></div>${d.id === S.deckSel ? '✓' : ''}</div>`).join('')}</div>
     <div class="mod-foot"><button class="pill" data-act="go" data-to="decks">Editar baralho</button><button class="btn-main" style="min-width:150px;padding:12px 28px;font-size:17px" data-act="startFight">Batalhar</button></div></div>`);
 }
 

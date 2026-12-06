@@ -458,7 +458,6 @@ button:disabled{cursor:default}
 .arena-pv .bt-field{top:14px;bottom:14px}
 .arena-pv .fside{gap:8px}
 .arena-pv .frow{gap:8px}
-.arena-pv .bt-ring{border-width:16px}
 
 /* ---------- RESULTADO ---------- */
 .res{position:absolute;inset:0;background:#eef2f8;display:flex;flex-direction:column}
@@ -506,28 +505,37 @@ button:disabled{cursor:default}
 .wp-foot{position:absolute;left:0;right:0;bottom:36px}
 
 /* ---------- BATALHA ---------- */
-/* cenário: arena de duelo. As cores vêm do cenário escolhido (ARENAS em js/data.js, variáveis em arenaStyle, js/battle.js):
-   fora do círculo, a muralha; dentro, o chão (cor ou imagem) com os círculos riscados, luz de tochas nos lados
-   e a borda do adversário (em cima) e a sua (embaixo) */
-.bt{position:absolute;inset:0;overflow:hidden;user-select:none;isolation:isolate;
-  --floor:#b38d5a;--floor2:#5b4227;--wall:#2e241b;--rim-op:#7d3a2a;--rim-me:#2c4f7c;--rim-side:#5d5346;--torch:rgba(255,170,70,.38);--glow:rgba(255,170,70,.22);--ln:1;--img:none;
-  background:radial-gradient(ellipse at 50% 50%,color-mix(in srgb,var(--wall) 84%,#fff) 0%,var(--wall) 55%,color-mix(in srgb,var(--wall) 45%,#000) 100%);
+/* cenário (sceneHTML em js/battle.js, tipos em SCENES de js/data.js): um desenho ou uma imagem cobrindo a tela inteira,
+   atrás do campo (#btscene); a tela da batalha (.bt) fica transparente por cima */
+.bt-bg{position:absolute;inset:0;overflow:hidden;background:#3a4a2a}
+.bt-scene{position:absolute;inset:0;overflow:hidden;background:center/cover no-repeat;--light:#fff}
+.bt-scene .sc-art{position:absolute;inset:0;width:100%;height:100%;display:block}
+/* textura e sombra nas bordas: o meio fica mais claro, para as cartas aparecerem bem */
+.bt-scene::before{content:'';position:absolute;inset:0;pointer-events:none;opacity:.35;mix-blend-mode:multiply;
+  background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .2 0 0 0 0 .16 0 0 0 0 .1 0 0 0 .55 0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E")}
+.bt-scene::after{content:'';position:absolute;inset:0;pointer-events:none;
+  background:radial-gradient(ellipse 75% 60% at 50% 50%,transparent 45%,rgba(0,0,0,.42) 100%),linear-gradient(rgba(0,0,0,.22),transparent 14%,transparent 86%,rgba(0,0,0,.28))}
+/* animações (só com fx ligado) */
+.bt-scene.fx .lf{animation:scFall 9s linear infinite;animation-delay:var(--d)}
+@keyframes scFall{0%{transform:translate(0,0) rotate(0)}100%{transform:translate(var(--x),830px) rotate(540deg)}}
+.bt-scene .lf,.bt-scene .sn,.bt-scene .em{transform-box:fill-box;transform-origin:center}
+.bt-scene:not(.fx) .sc-fall,.bt-scene:not(.fx) .sc-snow,.bt-scene:not(.fx) .sc-ember,.bt-scene:not(.fx) .sc-dust{display:none}
+.bt-scene.fx .sc-rays{animation:scRays 6s ease-in-out infinite alternate}
+@keyframes scRays{from{opacity:.55}to{opacity:1}}
+.bt-scene.fx .sc-flow path{animation:scFlow 2.4s linear infinite;animation-delay:var(--d)}
+@keyframes scFlow{to{stroke-dashoffset:-80}}
+.bt-scene.fx .sc-torch{animation:torch 1.6s ease-in-out infinite alternate}
+@keyframes torch{0%{opacity:.75}35%{opacity:1}55%{opacity:.82}100%{opacity:1}}
+.bt-scene.fx .sn{animation:scFall 10s linear infinite;animation-delay:var(--d)}
+.bt-scene.fx .em{animation:scRise 7s linear infinite;animation-delay:var(--d)}
+@keyframes scRise{0%{transform:translate(0,0);opacity:0}10%{opacity:1}100%{transform:translate(var(--x),-830px);opacity:0}}
+.bt-scene.fx .ds{animation:scDrift 8s ease-in-out infinite alternate;animation-delay:var(--d)}
+@keyframes scDrift{to{transform:translate(30px,-12px);opacity:.1}}
+.bt-scene.fx .sc-lava,.bt-scene.fx .sc-pool{animation:scLava 2.8s ease-in-out infinite alternate}
+@keyframes scLava{from{opacity:.75}to{opacity:1}}
+@media (prefers-reduced-motion:reduce){.bt-scene *{animation:none!important}}
+.bt{position:absolute;inset:0;overflow:hidden;user-select:none;isolation:isolate;background:transparent;
   --bw:min(19vw,7.9vh,78px); --hw:min(16vw,64px)}
-.bt-ring{position:absolute;left:50%;top:50%;width:150%;aspect-ratio:1;transform:translate(-50%,-50%);border-radius:50%;
-  border:30px solid;border-color:var(--rim-op) var(--rim-side) var(--rim-me) var(--rim-side);
-  box-shadow:0 0 0 5px color-mix(in srgb,var(--wall) 75%,#000),0 0 0 9px var(--rim-side),0 0 60px 20px rgba(0,0,0,.7),inset 0 0 0 4px rgba(0,0,0,.35),inset 0 0 70px rgba(0,0,0,.55);
-  background-image:
-    radial-gradient(circle at 50% 50%,transparent 0 10.5%,rgba(255,236,200,calc(.24*var(--ln))) 10.6% 11%,transparent 11.1%),
-    radial-gradient(circle at 50% 50%,transparent 0 21%,rgba(255,236,200,calc(.13*var(--ln))) 21.1% 21.5%,transparent 21.6%),
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .2 0 0 0 0 .14 0 0 0 0 .07 0 0 0 .55 0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E"),
-    var(--img),
-    radial-gradient(circle at 50% 50%,var(--floor) 0%,color-mix(in srgb,var(--floor) 70%,var(--floor2)) 35%,color-mix(in srgb,var(--floor) 35%,var(--floor2)) 60%,var(--floor2) 70%);
-  background-size:100% 100%,100% 100%,160px 160px,cover,100% 100%;background-repeat:no-repeat,no-repeat,repeat,no-repeat,no-repeat;background-position:center}
-/* luz das tochas (lados) e do centro, tremendo um pouco */
-.bt-ring::after{content:'';position:absolute;inset:-30px;border-radius:50%;pointer-events:none;
-  background:radial-gradient(circle at 21% 50%,var(--torch),transparent 9%),radial-gradient(circle at 79% 50%,var(--torch),transparent 9%),
-    radial-gradient(circle at 50% 50%,var(--glow),transparent 24%);animation:torch 3.2s ease-in-out infinite alternate}
-@keyframes torch{0%{opacity:.8}35%{opacity:1}55%{opacity:.85}100%{opacity:1}}
 .bt-center{position:absolute;left:50%;top:50%;width:34%;aspect-ratio:1;transform:translate(-50%,-50%);border-radius:50%;border:12px solid rgba(255,255,255,.95)}
 .bt-line{position:absolute;left:0;right:0;top:calc(50% - 2px);height:4px;background:rgba(255,255,255,.95)}
 /* a linha é o tempo do turno: fina, encolhe da esquerda para o botão de encerrar o turno (à direita) */
@@ -1178,6 +1186,4 @@ select.fi{padding:8px 6px}
 #upd span{flex:1}
 #upd button{padding:8px 16px;border-radius:999px;background:#2fc6b8;color:#06302c;font-weight:800}
 #app.nonav #upd{display:none}
-.ar-sw{position:relative;width:46px;height:62px;border-radius:10px;overflow:hidden;flex:none;box-shadow:0 2px 6px rgba(0,0,0,.25)}
-.ar-sw .bt-ring{border-width:6px;width:180%}
-.ar-sw .bt-ring::after{display:none}
+.ar-sw{position:relative;width:46px;height:78px;border-radius:10px;overflow:hidden;flex:none;box-shadow:0 2px 6px rgba(0,0,0,.25)}

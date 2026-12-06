@@ -13,7 +13,8 @@ const MISS_TABS = [['dia', 'Diária'], ['semana', 'Semanal'], ['mes', 'Mensal'],
 const MISS_STATS = [['packs', 'Pacotes abertos'], ['wonder', 'Escolhas Misteriosas'], ['battles', 'Batalhas jogadas'], ['wins', 'Vitórias'], ['unique', 'Cartas diferentes na coleção']];
 const ECON_FIELDS = [['giftGold', 'Presente diário (moedas)'], ['packGold', 'Preço padrão do pacote (moedas)'], ['winExp', 'EXP padrão por vitória'], ['loseExp', 'EXP padrão por derrota'],
   ['pvpWinExp', 'EXP da vitória online'], ['pvpLoseExp', 'EXP da derrota online'],
-  ['guildGoal', 'Guilda: vitórias da missão semanal'], ['guildGold', 'Guilda: moedas da missão (cada membro)'], ['guildMax', 'Guilda: limite de membros']];
+  ['guildGoal', 'Guilda: vitórias da missão semanal'], ['guildGold', 'Guilda: moedas da missão (cada membro)'], ['guildMax', 'Guilda: limite de membros'],
+  ['deckMin', 'Baralho: mínimo de cartas'], ['deckMax', 'Baralho: máximo de cartas (até 40)'], ['copiesMax', 'Baralho: cópias de uma mesma carta']];
 // evento da tela inicial (fica junto da Economia; ver BANNERS em js/app.js)
 function devEventHTML(e) {
   const ev = e.event || {}, at = f => bindAttr('economy', null, 'event.' + f);
@@ -182,49 +183,54 @@ Object.assign(SCREENS, {
 
   devArenas: { tab: 'menu', render() {
     if (devGuard()) return devGuard();
-    const list = devGet('arenas');
+    const list = devArenasFix();
     return `<div class="col forge">${devHead('devArenas')}
-      <div class="col-panel"><p class="ff-intro">Os <b>cenários</b> das batalhas. Cada oponente da Progressão escolhe o seu (no editor do oponente);
+      <div class="col-panel"><p class="ff-intro">Os <b>cenários</b> das batalhas (floresta, cânion, rio, castelo…), cobrindo a tela inteira. Cada oponente da Progressão escolhe o seu (no editor do oponente);
         o <b>primeiro</b> da lista é o padrão (online e oponentes sem escolha).</p><div id="devpub">${devPubHTML('arenas')}</div></div>
       <div class="list">${list.map((a, i) => `<div class="li dev-li">
           <span class="dev-ord"><button class="round sm" data-act="devMove" data-k="arenas" data-i="${i}" data-d="-1" ${i ? '' : 'disabled'}>▲</button><b>${i + 1}</b>
             <button class="round sm" data-act="devMove" data-k="arenas" data-i="${i}" data-d="1" ${i < list.length - 1 ? '' : 'disabled'}>▼</button></span>
-          <div class="ar-sw"><div class="bt" style="${esc(arenaStyle(a))}"><div class="bt-ring"></div></div></div>
+          <div class="ar-sw">${sceneHTML(a)}</div>
           <div class="grow" data-act="go" data-to="devArena" data-i="${i}"><b>${esc(a.name || 'Sem nome')}</b>
-            <small>${i ? '' : 'Padrão · '}${a.img ? 'com imagem' : 'só cores'}${a.torches === false ? '' : ' · tochas'} · usado por ${devGet('opponents').filter(o => (o.arena || (list[0] || {}).id) === a.id).length} oponente(s)</small></div>
+            <small>${i ? '' : 'Padrão · '}${esc((SCENES[a.scene] || {}).n || '')}${a.img ? ' · com imagem' : ''}${a.fx === false ? '' : ' · animado'} · usado por ${devGet('opponents').filter(o => (o.arena || (list[0] || {}).id) === a.id).length} oponente(s)</small></div>
           <span data-act="go" data-to="devArena" data-i="${i}">${icon('chev')}</span></div>`).join('')}
         <button class="btn-main dev-add" data-act="devAdd" data-k="arenas">＋ Novo cenário</button></div></div>`;
   }},
 
   devArena: { tab: 'menu', render(p) {
     if (devGuard()) return devGuard();
+    devArenasFix();
     const i = +p.i, k = 'arenas', a = devGet(k)[i];
     if (!a) return SCREENS.devArenas.render();
-    const color = (f, n) => dFld(n, `<input class="fi dev-color" type="color" ${bindAttr(k, i, f)} value="${esc(a[f] || '#888888')}">`);
+    const T = SCENES[a.scene] || SCENES.floresta;
+    const color = (f, n) => dFld(n, `<input class="fi dev-color" type="color" ${bindAttr(k, i, f)} value="${esc(a[f] || T[f] || '#888888')}">`);
     return `<div class="col forge">${devSubHead('devArenas', 'Cenário')}
       <div class="arena-pv" id="devprev">${arenaPreviewHTML(a)}</div>
       <div class="ff-form">
-        <div class="ff-sec"><h4>Cenário</h4>${row(dFld('Nome', dIn(k, i, 'name', a.name, 'Coliseu'), 'w3'))}</div>
-        <div class="ff-sec"><h4>Chão</h4>
-          ${row(color('floor', 'Centro do chão'), color('floor2', 'Borda do chão'))}
-          <div class="ff-row ff-art"><label class="pill ff-up">${icon('frame')} ${a.img ? 'Trocar imagem' : 'Imagem do chão'}<input type="file" accept="image/*" id="arimg" hidden></label>
+        <div class="ff-sec"><h4>Cenário</h4>${row(dFld('Nome', dIn(k, i, 'name', a.name, 'Floresta'), 'w3'))}
+          ${row(dFld('Tipo', dSel(k, i, 'scene', a.scene, Object.entries(SCENES).map(([id, x]) => [id, x.n])), 'w3'))}
+          <p class="dev-note">O tipo é o desenho que cobre a tela da batalha. Trocar o tipo põe as cores dele.</p></div>
+        <div class="ff-sec"><h4>Cores</h4>
+          ${row(color('ground', T.lbl.ground), color('ground2', T.lbl.ground2))}
+          ${row(color('accent', T.lbl.accent), color('accent2', T.lbl.accent2))}
+          ${row(color('light', 'Luz'))}
+          <button class="pill" data-act="devArenaReset">Voltar às cores do tipo</button>
+          <label class="ff-ck"><input type="checkbox" ${bindAttr(k, i, 'fx')} ${a.fx !== false ? 'checked' : ''}>Animado (folhas, água, tochas, neve, brasas)</label>
+        </div>
+        <div class="ff-sec"><h4>Imagem de fundo</h4>
+          <div class="ff-row ff-art"><label class="pill ff-up">${icon('frame')} ${a.img ? 'Trocar imagem' : 'Usar uma imagem'}<input type="file" accept="image/*" id="arimg" hidden></label>
             ${a.img ? '<button class="pill" data-act="devArenaImgDel">Tirar imagem</button>' : ''}</div>
-          <p class="dev-note">A imagem cobre o chão da arena e aparece cortada no círculo (o centro dela fica no meio da tela). Sem imagem, o chão usa as cores.</p>
-          <label class="ff-ck"><input type="checkbox" ${bindAttr(k, i, 'lines')} ${a.lines !== false ? 'checked' : ''}>Círculos riscados no chão</label>
-        </div>
-        <div class="ff-sec"><h4>Borda e muralha</h4>
-          ${row(color('rimOp', 'Borda do adversário'), color('rimMe', 'Sua borda'))}
-          ${row(color('rimSide', 'Laterais da borda'), color('wall', 'Muralha (fora da arena)'))}
-        </div>
-        <div class="ff-sec"><h4>Luz</h4>
-          ${row(color('light', 'Cor da luz'))}
-          <label class="ff-ck"><input type="checkbox" ${bindAttr(k, i, 'torches')} ${a.torches !== false ? 'checked' : ''}>Tochas nos lados</label>
+          <p class="dev-note">A imagem cobre a tela inteira da batalha (de cima a baixo), no lugar do desenho. Use uma imagem em pé (retrato), com o meio mais limpo para as cartas aparecerem.</p>
         </div>
         <div id="devpub" class="dev-pub-w">${devPubHTML(k)}</div>
         ${devGet(k).length > 1 ? `<button class="pill dev-del" data-act="devDel" data-k="${k}" data-i="${i}">Excluir cenário</button>` : ''}
       </div></div>`;
   }, bind(el, p) {
-    devBind(el, () => { const a = devGet('arenas')[+p.i], pv = $('#devprev', el); if (a && pv) pv.innerHTML = arenaPreviewHTML(a); });
+    devBind(el, t => {
+      const a = devGet('arenas')[+p.i], pv = $('#devprev', el); if (!a) return;
+      if (t && t.dataset.df === 'scene') { Object.assign(a, scenePreset(a.scene, { fx: a.fx, img: a.img })); rerender(); return; }   // tipo novo: cores dele
+      if (pv) pv.innerHTML = arenaPreviewHTML(a);
+    });
     const f = $('#arimg', el); if (f) f.addEventListener('change', async () => {
       const file = f.files[0]; if (!file) return;
       try { toast('Enviando imagem…'); const url = await devUpload(file, 'arenas'); devGet('arenas')[+p.i].img = url; DEV.dirty.arenas = true; rerender(); toast('Imagem pronta: publique para valer no jogo'); }
@@ -320,7 +326,7 @@ function devPickRows() {
   // na estampa e nos destaques só entram cartas que os outros jogadores também têm no jogo (publicadas)
   const cards = CARDS.filter(c => c.active !== false && !(max && localOnly(c.id)) && (!q || c.name.toLowerCase().includes(q)))
     .sort((a, b) => (a.kind === b.kind ? 0 : a.kind === 'criatura' ? -1 : 1) || b.rarity - a.rarity || a.name.localeCompare(b.name));
-  $('#dpcount').textContent = deck ? `${sel.length}/${DECK_MAX} cartas` : max ? `${sel.length}/${max} · na ordem em que você tocar${P.f === 'art' ? '; a 1ª fica na frente' : ''}` : `${sel.length} escolhida(s)`;
+  $('#dpcount').textContent = deck ? `${sel.length}/${deckMax()} cartas` : max ? `${sel.length}/${max} · na ordem em que você tocar${P.f === 'art' ? '; a 1ª fica na frente' : ''}` : `${sel.length} escolhida(s)`;
   $('#dpl').innerHTML = cards.map(c => {
     const n = cnt(c.id), meta = `<span class="dev-rar">${reachHTML(c)}</span><b>${esc(c.name)}</b><small>${c.kind === 'criatura' ? typeIcon(c.type) : 'Item'}</small>`;
     return deck
@@ -351,7 +357,9 @@ async function devUpload(file, folder) {
   return SB.storage.from('card-art').getPublicUrl(path).data.publicUrl;
 }
 // prévia do cenário: uma arena pequena com os espaços vazios
-const arenaPreviewHTML = a => `<div class="bt" style="${esc(arenaStyle(a))}"><div class="bt-ring"></div><div class="bt-line"></div>
+// cenários publicados antes (arena redonda) viram um tipo novo no rascunho
+const devArenasFix = () => { const l = devGet('arenas'); l.forEach((a, i) => { if (!SCENES[a.scene]) { const f = arenaFix(a); ['floor', 'floor2', 'wall', 'rimOp', 'rimMe', 'rimSide', 'torches', 'lines'].forEach(x => delete f[x]); l[i] = f; } }); return l; };
+const arenaPreviewHTML = a => `${sceneHTML(a)}<div class="bt"><div class="bt-line"></div>
   <div class="bt-field"><div class="fside">${[0, 1].map(() => `<div class="frow">${[0, 1, 2].map(() => '<div class="sl"><div class="ph"></div></div>').join('')}</div>`).join('')}</div>
   <div class="fside">${[0, 1].map(() => `<div class="frow">${[0, 1, 2].map(() => '<div class="sl"><div class="ph"></div></div>').join('')}</div>`).join('')}</div></div></div>`;
 
@@ -402,6 +410,8 @@ function devClean(k, v) {
   v = clone(v);
   const int = (x, d = 0) => Math.max(0, Math.round(+x || d));
   if (k === 'economy') { ECON_FIELDS.forEach(([f]) => { v[f] = int(v[f], ECONOMY[f]); }); v.packGold = Math.max(1, v.packGold);
+    // baralho: o servidor aceita até 40 cartas por partida online
+    v.deckMax = Math.min(40, Math.max(1, v.deckMax)); v.deckMin = Math.min(v.deckMax, Math.max(1, v.deckMin)); v.copiesMax = Math.max(1, v.copiesMax);
     const ev = v.event;
     if (ev) {
       ev.title = String(ev.title || '').trim().slice(0, 40); ev.text = String(ev.text || '').trim().slice(0, 90); ev.on = !!ev.on;
@@ -417,8 +427,10 @@ function devClean(k, v) {
     if (k === 'arenas') {
       it.name = String(it.name || '').trim().slice(0, 40); if (!it.name) return { why: 'Todo cenário precisa de nome.' };
       const D = ARENAS_DEFAULT;
-      ['floor', 'floor2', 'wall', 'rimOp', 'rimMe', 'rimSide', 'light'].forEach(f => { it[f] = hex(it[f], D[f]); });
-      it.torches = it.torches !== false; it.lines = it.lines !== false; it.img = url(it.img);
+      if (!SCENES[it.scene]) it.scene = 'floresta';
+      SCENE_COLORS.forEach(f => { it[f] = hex(it[f], SCENES[it.scene][f] || D[f]); });
+      it.fx = it.fx !== false; it.img = url(it.img);
+      ['floor', 'floor2', 'wall', 'rimOp', 'rimMe', 'rimSide', 'torches', 'lines'].forEach(f => delete it[f]);
     }
     if (k === 'packs') {
       it.name = String(it.name || '').trim(); if (!it.name) return { why: 'Todo pacote precisa de nome.' };
@@ -488,6 +500,7 @@ Object.assign(ACT, {
     if (d.k === 'opponents' && gone) list.forEach(o => { if (o.next) o.next = o.next.filter(id => id !== gone.id); });
     closeModal(); go(DEV_LIST_SCR[d.k]);
   },
+  devArenaReset: () => { const a = devGet('arenas')[+currentParams.i]; if (a) { Object.assign(a, scenePreset(a.scene, { fx: a.fx, img: a.img })); DEV.dirty.arenas = true; rerender(); } },
   devArenaImgDel: () => { const a = devGet('arenas')[+currentParams.i]; if (a) { a.img = ''; DEV.dirty.arenas = true; rerender(); } },
   devMapImgDel: () => { devGet('map').img = ''; DEV.dirty.map = true; rerender(); },
   // atalhos do mapa: caminhos em ordem e pontos em zigue-zague (na ordem da lista)
@@ -509,7 +522,7 @@ Object.assign(ACT, {
   },
   devPickN: d => {
     const it = devGet('opponents')[DEV.pick.i]; it.deck = it.deck || [];
-    if (+d.n > 0) { if (it.deck.length >= DECK_MAX) { toast(`O baralho já tem ${DECK_MAX} cartas`); return; } it.deck.push(d.id); }
+    if (+d.n > 0) { if (it.deck.length >= deckMax()) { toast(`O baralho já tem ${deckMax()} cartas`); return; } it.deck.push(d.id); }
     else { const j = it.deck.lastIndexOf(d.id); if (j >= 0) it.deck.splice(j, 1); }
     DEV.dirty.opponents = true; devPickRows();
   },

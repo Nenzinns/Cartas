@@ -156,6 +156,13 @@ const FXT = (() => {
   RULES.endTurnOnAct = true;
   x = setup(['t_alvo'], [0]); x.strikes = { me: 2, op: 0 }; const pass = E.attack(x, 'me', 0, 0, 0);
   out.agirPassa = pass.ok && x.cur === 'op' && pass.events.some(e => e.t === 'turn') && x.strikes.me === 0;
+  // cura/defesa (suporte) não passa a vez nem gasta o ataque: depois dela, outro personagem ainda ataca
+  const { Sp } = vm.runInContext('({ Sp })', ctx);
+  CARD.t_cura = cr('t_cura', 't_cura', 'neutro//', 50, 'ranged', [Sp('cura', 1, 'single', { mend: 5 })], 1, 'todos');
+  x = setup(['t_cura', 't_alvo'], [0]); x.me.field[1].dmg = 8;
+  const heal = E.attack(x, 'me', 0, 0, 1), still = x.cur === 'me' && !heal.events.some(e => e.t === 'turn') && x.me.field[1].dmg === 3;
+  const then = E.attack(x, 'me', 1, 0, 0);
+  out.suporteNaoPassa = heal.ok && still && then.ok && x.cur === 'op';
   return out;
 })();
 console.log('efeitos e regras:', JSON.stringify(FXT));

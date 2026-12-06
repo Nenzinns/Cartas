@@ -288,7 +288,7 @@ function pvpQueueLeave(id) {
 Object.assign(ACT, {
   pvpQueue: async () => {
     const ids = pvpDeck();
-    if (!ids.some(id => CARD[id].kind === 'criatura')) { toast('Seu baralho precisa de pelo menos 1 personagem'); return; }
+    const why = deckProblem(ids); if (why) { toast(why); return; }
     try {
       const { data, error } = await withTimeout(SB.rpc('pvp_queue', { p_name: S.name, p_deck: ids }));
       if (error) throw error;
@@ -298,7 +298,7 @@ Object.assign(ACT, {
   pvpQueueCancel: () => { const id = PVP.queueId; if (id) pvpQueueLeave(id); toast('Você saiu da fila'); go('fila'); },
   pvpCreate: async () => {
     const ids = pvpDeck();
-    if (!ids.some(id => CARD[id].kind === 'criatura')) { toast('Seu baralho precisa de pelo menos 1 personagem'); return; }
+    const why = deckProblem(ids); if (why) { toast(why); return; }
     try {
       const { data, error } = await withTimeout(SB.rpc('pvp_create', { p_name: S.name, p_deck: ids }));
       if (error) throw error;
@@ -313,7 +313,7 @@ Object.assign(ACT, {
     const code = (($('#pvpcode') || {}).value || '').trim().toUpperCase();
     if (code.length < 4) { toast('Digite o código'); return; }
     const ids = pvpDeck();
-    if (!ids.some(id => CARD[id].kind === 'criatura')) { toast('Seu baralho precisa de pelo menos 1 personagem'); return; }
+    const why = deckProblem(ids); if (why) { toast(why); return; }
     try {
       const { data, error } = await withTimeout(SB.rpc('pvp_join', { p_code: code, p_name: S.name, p_deck: ids }));
       if (error) throw error;

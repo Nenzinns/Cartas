@@ -86,9 +86,13 @@ jogadas dá sempre o mesmo resultado (base para a batalha online). `js/battle.js
 Teste do motor: `node tests/engine-test.js` (60 partidas de robô contra robô, mesma semente = mesmo resultado).
 
 
-Cada lado tem 2 linhas de 3 espaços. **Por turno só 1 personagem age**, usando 1 habilidade (`RULES.actionsPerTurn`);
-colocar personagens e usar itens continua à vontade, mas **agir encerra o turno** (`RULES.endTurnOnAct`): não há botão de
-passar a vez; o turno passa depois da ação, quando o tempo acaba ou quando não sobra nada para fazer. Não há mais PA, ✊ Ação, ✋ Reação, Ações nem carta ex.
+**Baralho:** de 20 a 30 cartas, com até 3 cópias de uma mesma carta (`ECONOMY.deckMin`, `deckMax`, `copiesMax`, editáveis na
+Área do desenvolvedor → Economia; `deckProblem` em js/app.js confere antes de batalhar, contra a IA e online).
+
+Cada lado tem 2 linhas de 3 espaços. **Por turno só 1 personagem ataca**, usando 1 habilidade de ataque (`RULES.actionsPerTurn`);
+colocar personagens, usar itens e habilidades de **cura, defesa e suporte** (suporte ou sem alvo: `E.isOffense` falso) é à vontade
+e não passa a vez, mas **atacar encerra o turno** (`RULES.endTurnOnAct`). O botão "Encerrar turno" fica no lado direito
+durante todo o seu turno; o turno também passa quando o tempo acaba ou quando não sobra nada para fazer. Vale igual contra a IA e online. Não há mais PA, ✊ Ação, ✋ Reação, Ações nem carta ex.
 O **nível** da habilidade é a recarga: depois de usada, ela volta daqui a tantos turnos do jogador (nível 1 = todo turno).
 **Limite de personagens em campo** (`RULES.fieldMax` = 6): 1 na preparação e no 1º turno do jogador, +1 a cada
 turno dele, até 6 — evita derrotas muito rápidas. Na preparação, tocar num personagem colocado abre a carta com
@@ -112,7 +116,7 @@ tiver), mas recebe mais dano de personagens de Eletricidade. **Enlameado**: as h
 Áreas: alvo único, fila, linha de frente, todos. Efeitos em `STATUS`, níveis em `LEVELS`, números em `RULES`.
 A vida das cartas de teste fica em torno de 50 (40 a 65). Cartas do Editor salvas antes (v4) são convertidas sozinhas:
 Vida, curas e forças ×5 (ou na proporção da força nova), e "somar o ✊" vira dano fixo.
-Todas as partidas (contra a IA e online): cada turno tem **30 segundos** (`RULES.turnSeconds`); a linha fina no meio do campo encolhe em direção ao botão "Encerrar turno" e, quando some, o turno passa. Contra a IA quem confere é o próprio aparelho (`battleClock`); online, o servidor.
+Todas as partidas (contra a IA e online): cada turno tem **60 segundos** (`RULES.turnSeconds`); a linha fina no meio do campo encolhe em direção ao botão "Encerrar turno" e, quando some, o turno passa. Contra a IA quem confere é o próprio aparelho (`battleClock`); online, o servidor.
 
 O progresso fica salvo no `localStorage` do navegador (Menu → Redefinir dados para apagar).
 

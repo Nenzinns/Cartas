@@ -7,8 +7,9 @@
      sempre o mesmo resultado (no seu aparelho, no do oponente e no servidor).
    Depende só de js/data.js (RULES, STATUS, PASSIVES, matchup, atksOf…). Funciona no navegador e no Node.
    Campo de cada lado: índices 0-2 = linha de frente, 3-5 = linha de trás (índice % 3 = a fila).
-   Por turno o jogador coloca personagens e usa itens à vontade, mas só 1 personagem age (RULES.actionsPerTurn
-   habilidades) e, com RULES.endTurnOnAct, agir encerra o turno. Depois de usada, a habilidade recarrega por tantos turnos do jogador quanto o seu nível (x.cd).
+   Por turno o jogador coloca personagens e usa itens à vontade, mas só 1 personagem ataca (RULES.actionsPerTurn
+   ataques) e, com RULES.endTurnOnAct, atacar encerra o turno. Habilidades que não atacam (cura, defesa, efeitos nos
+   seus personagens: suporte ou sem alvo) não gastam o ataque nem passam a vez. Depois de usada, a habilidade recarrega por tantos turnos do jogador quanto o seu nível (x.cd).
    ========================================================= */
 const E = (() => {
   /* ---------------- cartas ---------------- */
@@ -63,6 +64,8 @@ const E = (() => {
   const atkOf = (x, ai) => atksOf(C(x))[ai];
   // lado que a habilidade mira: ataque = oponente, suporte = os seus personagens
   const aimSide = (g, who, atk) => (atk.support ? g[who] : g[other(who)]);
+  // é ataque? (mira o oponente). Suporte e habilidades sem alvo (defesa, cura em si) não são
+  const isOffense = atk => !!atk && !atk.support && atk.area !== 'none';
   // espaços que o jogador pode tocar como alvo (null = sem escolha)
   function clickTargets(g, who, idx, ai) {
     const a = g[who].field[idx]; if (!a) return [];
@@ -95,8 +98,8 @@ const E = (() => {
     const s = g[who], a = s.field[idx]; if (!a) return 'Sem personagem';
     const atk = atkOf(a, ai); if (!atk) return 'Habilidade inexistente';
     if (g.phase !== 'main' || g.cur !== who) return 'Não é o seu turno';
-    if (s.acted && s.acted !== a.uid) return 'Outro personagem já agiu neste turno';
-    if ((s.acts || 0) >= actLimit(s, a)) return 'Já agiu neste turno';
+    if (isOffense(atk) && s.acted && s.acted !== a.uid) return 'Outro personagem já atacou neste turno';
+    if (isOffense(atk) && (s.acts || 0) >= actLimit(s, a)) return 'Já atacou neste turno';
     if ((a.used || []).includes(ai)) return 'Já usada neste turno';
     const cd = cdOf(a, ai); if (cd > 0) return `Recarregando (${cd === 1 ? '1 turno' : cd + ' turnos'})`;
     const stun = stFlag(a, 'stun'); if (stun) return STATUS[stun].n;
@@ -303,13 +306,15 @@ const E = (() => {
     ev.push(...removeKOs(g, ow, who));
     return ok(ev);
   }
-  // usar uma habilidade (gasta a ação do turno). t = espaço escolhido como alvo (quando há escolha)
+  // usar uma habilidade. Ataque gasta a ação do turno (e passa a vez); cura/defesa não. t = espaço escolhido como alvo (quando há escolha)
   function attack(g, who, idx, ai, t) {
     const why = whyNot(g, who, idx, ai); if (why) return fail(why);
     const s = g[who], ow = other(who), o = g[ow], a = s.field[idx], atk = atkOf(a, ai);
     const aim = aimSide(g, who, atk), ct = clickTargets(g, who, idx, ai);
     if (ct) { if (t == null) t = ct[0]; if (!ct.includes(t)) return fail('Alvo fora de alcance'); }
-    s.acts = (s.acts || 0) + 1; s.acted = a.uid; (a.used = a.used || []).push(ai);
+    const off = isOffense(atk);
+    if (off) { s.acts = (s.acts || 0) + 1; s.acted = a.uid; }
+    (a.used = a.used || []).push(ai);
     (a.cd = a.cd || {})[ai] = lvlOf(atk);   // recarga: volta daqui a "nível" turnos do jogador
     const ev = [];
     let land = true;
@@ -347,9 +352,9 @@ const E = (() => {
     ev.push({ t: 'hits', fx, pops });
     ev.push(...removeKOs(g, ow, who));
     if (thorns && g.phase !== 'over') ev.push(...removeKOs(g, who, ow));
-    // agir é a última coisa do turno: a vez passa sozinha (e conta como ter jogado a tempo)
-    // (com Pote de Energia, o personagem ainda pode usar outra habilidade: a vez passa depois dela ou se não tiver mais o que usar)
-    if (RULES.endTurnOnAct && g.phase === 'main' && (s.acts >= actLimit(s, a) || !canAnyAttack(g, who, idx))) { if (g.strikes) g.strikes[who] = 0; ev.push(...passTurn(g, who)); }
+    // atacar é a última coisa do turno: a vez passa sozinha (e conta como ter jogado a tempo). Cura e defesa não passam a vez
+    // (com Pote de Energia, o personagem ainda pode atacar de novo: a vez passa depois disso ou se não tiver mais o que usar)
+    if (RULES.endTurnOnAct && off && g.phase === 'main' && (s.acts >= actLimit(s, a) || !canAnyAttack(g, who, idx))) { if (g.strikes) g.strikes[who] = 0; ev.push(...passTurn(g, who)); }
     return ok(ev);
   }
   // tira do campo quem chegou a 0 PV; perde quem ficar sem cartas na mesa
@@ -435,7 +440,7 @@ const E = (() => {
 
   return {
     setCards, card: C, rand, shuffle, newSeed,
-    other, side, occupied, frontRow, hpLeft, stPow, modOf, weakMod, immune, pasOf, cdOf, lvlOf, hasSt, negOf, isChar, atkOf, aimSide, fieldLimit, canPlaceMore,
+    other, side, isOffense, occupied, frontRow, hpLeft, stPow, modOf, weakMod, immune, pasOf, cdOf, lvlOf, hasSt, negOf, isChar, atkOf, aimSide, fieldLimit, canPlaceMore,
     clickTargets, hitsFor, calcDmg, previewDmg, whyNot, canAttack, canAnyAttack, canDoAnything, itemTargets, itemTargets2, itemSide, itemOk, canPlay, hidden, actLimit,
     create, place, unplace, ready, start, useItem, attack, endTurn, timeout, concede, waitingFor,
   };

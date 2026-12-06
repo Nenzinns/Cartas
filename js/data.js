@@ -66,11 +66,11 @@ function axisKey(map, txt) {
 
 /* ---------------- regras da batalha (números para balancear) ---------------- */
 const RULES = {
-  actionsPerTurn: 1, // habilidades por turno: só 1 personagem age por turno (colocar personagens e usar itens é à vontade)
-  endTurnOnAct: true, // usar a habilidade encerra o turno: primeiro colocar personagens e usar itens, por último agir
+  actionsPerTurn: 1, // ataques por turno: só 1 personagem ataca por turno (colocar personagens, usar itens e habilidades de cura/defesa é à vontade)
+  endTurnOnAct: true, // atacar encerra o turno (cura, defesa e outros suportes não): primeiro colocar, usar itens e suportes, por último atacar
   hand: 5,          // cartas na mão inicial
   fieldMax: 6,      // limite de personagens em campo: 1 na preparação e no 1º turno, +1 a cada turno seu, até fieldMax
-  turnSeconds: 30,  // partidas online: tempo de cada turno (e da preparação)
+  turnSeconds: 60,  // tempo de cada turno (e da preparação); acabou, a vez passa para o outro jogador
   strikesToLose: 3, // partidas online: quem deixar o tempo acabar tantas vezes seguidas perde
 };
 
@@ -267,6 +267,7 @@ const nextPackCode = list => { let n = 1; while ((list || PACKS).some(p => Strin
 // valores gerais (o servidor usa os mesmos quando nada foi publicado)
 const ECONOMY = { giftGold: 6, packGold: 12, winExp: 25, loseExp: 10, pvpWinExp: 25, pvpLoseExp: 10,
   guildGoal: 50, guildGold: 20, guildMax: 20,
+  deckMin: 20, deckMax: 30, copiesMax: 3,   // baralho do jogador: mínimo e máximo de cartas, cópias de uma mesma carta
   event: null };   // banner de evento da tela inicial: { on, title, text, type, card, to, from, until }
 
 const DECK_TYPES = ELEMENTS;
@@ -328,18 +329,46 @@ function buildDeck(type) {
   return ids.slice(0, 20);
 }
 
-/* Cenários de batalha (arenas). Cada oponente da Progressão escolhe o seu (campo arena); sem escolha = o primeiro.
-   floor/floor2 = centro e borda do chão · wall = fora da arena · rimOp/rimMe = borda do lado do adversário (em cima) e do seu
-   rimSide = laterais da borda · light = cor da luz · torches = luz nos lados · lines = círculos riscados no chão
-   img = imagem do chão (vazio = só as cores; ela aparece cortada no círculo da arena) */
+/* Cenários de batalha. Cada oponente da Progressão escolhe o seu (campo arena); sem escolha = o primeiro.
+   scene = tipo do cenário (SCENES): o desenho que cobre a tela inteira da batalha (sem círculo no meio)
+   ground/ground2 = chão e detalhes do chão · accent/accent2 = o elemento do tipo (árvores, rochas, água, tapete…)
+   light = cor da luz · fx = animação (folhas, água correndo, tochas, neve, brasas)
+   img = imagem de fundo (cobre a tela toda, no lugar do desenho; vazio = o desenho do tipo) */
+const SCENES = {
+  floresta: { n:'Floresta',         ground:'#6f9a4a', ground2:'#3f6a2c', accent:'#2f6b2a', accent2:'#1d4520', light:'#fff2b0',
+              lbl:{ ground:'Grama', ground2:'Grama escura', accent:'Copas das árvores', accent2:'Sombra das copas' } },
+  canion:   { n:'Cânion',           ground:'#d59a5c', ground2:'#a8683a', accent:'#b05a2f', accent2:'#6e3219', light:'#ffd9a0',
+              lbl:{ ground:'Areia', ground2:'Manchas da areia', accent:'Paredões', accent2:'Fendas e sombras' } },
+  rio:      { n:'Rio',              ground:'#79a856', ground2:'#c8b07a', accent:'#3d9ad1', accent2:'#1f5f9a', light:'#ffffff',
+              lbl:{ ground:'Margens (grama)', ground2:'Areia da margem', accent:'Água', accent2:'Fundo do rio' } },
+  castelo:  { n:'Castelo',          ground:'#8a8f99', ground2:'#5d626c', accent:'#9c2a2a', accent2:'#e0b44a', light:'#ffb050',
+              lbl:{ ground:'Piso de pedra', ground2:'Juntas e muralhas', accent:'Tapete e estandartes', accent2:'Dourado' } },
+  gelo:     { n:'Montanha gelada',  ground:'#e6f2fa', ground2:'#b4d2e6', accent:'#8cc6e8', accent2:'#2f5a6e', light:'#d8f4ff',
+              lbl:{ ground:'Neve', ground2:'Sombras da neve', accent:'Gelo', accent2:'Pinheiros' } },
+  vulcao:   { n:'Vulcão',           ground:'#3a2a26', ground2:'#1e1513', accent:'#ff6a1a', accent2:'#ffcf4a', light:'#ff8a3a',
+              lbl:{ ground:'Rocha', ground2:'Rocha escura', accent:'Lava', accent2:'Brilho da lava' } },
+};
+const SCENE_COLORS = ['ground', 'ground2', 'accent', 'accent2', 'light'];
+const scenePreset = (scene, o = {}) => { const S0 = SCENES[scene] || SCENES.floresta; return { scene: SCENES[scene] ? scene : 'floresta', ...Object.fromEntries(SCENE_COLORS.map(f => [f, S0[f]])), fx: true, img: '', ...o }; };
 const ARENAS = [
-  { id:'coliseu',  name:'Coliseu',        floor:'#b38d5a', floor2:'#5b4227', wall:'#2e241b', rimOp:'#7d3a2a', rimMe:'#2c4f7c', rimSide:'#5d5346', light:'#ffaa46', torches:true,  lines:true, img:'' },
-  { id:'gelo',     name:'Templo de Gelo', floor:'#d4ebf5', floor2:'#5f87a3', wall:'#16222f', rimOp:'#7a4a6a', rimMe:'#3a6ea0', rimSide:'#8aa4b8', light:'#9fe0ff', torches:true,  lines:true, img:'' },
-  { id:'clareira', name:'Clareira',       floor:'#86ad62', floor2:'#3d5a2c', wall:'#1b2715', rimOp:'#7d4a2a', rimMe:'#2f5f6c', rimSide:'#5a4a32', light:'#ffe08a', torches:false, lines:true, img:'' },
+  { id:'floresta', name:'Floresta',        ...scenePreset('floresta') },
+  { id:'canion',   name:'Cânion',          ...scenePreset('canion') },
+  { id:'rio',      name:'Rio',             ...scenePreset('rio') },
+  { id:'castelo',  name:'Castelo',         ...scenePreset('castelo') },
+  { id:'gelo',     name:'Montanha gelada', ...scenePreset('gelo') },
+  { id:'vulcao',   name:'Vulcão',          ...scenePreset('vulcao') },
 ];
-// valores de um cenário novo (e os que valem quando uma cor publicada está errada)
-const ARENAS_DEFAULT = { ...ARENAS[0], id: '', name: '' };
-const arenaOf = id => ARENAS.find(a => a.id === id) || ARENAS[0] || {};
+// valores de um cenário novo
+const ARENAS_DEFAULT = { id: '', name: '', ...scenePreset('floresta') };
+// cenário pronto para desenhar: tipo válido e cores (os cenários antigos, de arena redonda, viram um tipo novo)
+function arenaFix(a) {
+  a = a || {};
+  const old = { coliseu: 'castelo', gelo: 'gelo', clareira: 'floresta' };
+  const scene = SCENES[a.scene] ? a.scene : old[a.id] || 'castelo', S0 = SCENES[scene];
+  const hex = v => /^#[0-9a-f]{6}$/i.test(v || '');
+  return { ...a, scene, ...Object.fromEntries(SCENE_COLORS.map(f => [f, a.scene && hex(a[f]) ? a[f] : S0[f]])), fx: a.fx !== false };
+}
+const arenaOf = id => arenaFix(ARENAS.find(a => a.id === id) || ARENAS[0]);
 
 /* Mapa da campanha (Progressão): cada oponente tem posição x, y (0 a 100, em % do mapa) e caminhos (next = ids).
    Um oponente libera quando nenhum caminho chega nele (é um começo) ou quando quem tem caminho até ele foi vencido

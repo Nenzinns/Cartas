@@ -40,7 +40,7 @@ function battleClock() {
     if (B.st !== st || current !== 'battleScr' || st.ended) { clearInterval(B.tick); return; }
     tickTimeBar();
     const g = st.g;
-    if (isPvp() || st.busy || st.auto || turnLeft() > 0) return;
+    if (isPvp() || st.busy || turnLeft() > 0) return;
     if (g.phase === 'setup' && !(g.ready && g.ready[myK()])) {
       if (!(g.ready && g.ready[opK()])) E.ready(g, opK());
       clearSel(); closeModal(); doMove('timeout', []);
@@ -132,7 +132,7 @@ async function run(res, { chain = true } = {}) {
   if (g.phase === 'main' && chain && res.events.some(e => e.t === 'turn')) {
     if (!isPvp() && g.cur === opK()) { await sleep(900); aiTurn(opK()); }
     else if (st.auto && g.cur === myK()) { await sleep(900); aiTurn(myK()); }
-  }
+  } else if (g.phase === 'main' && st.auto && g.cur === myK() && !st.aiOn && !st.busy) aiTurn(myK());   // Auto ligado no meio de uma animação
   autoEndCheck(st);
   return true;
 }
@@ -241,11 +241,13 @@ function aiItem(g, who, c) {
   }
   return tt ? [tt[0], null] : [null, null];
 }
-function bestMove(g, who) {
+// off = true só ataques, false só cura/defesa (que não passam a vez), undefined = qualquer
+function bestMove(g, who, off) {
   const s = g[who];
   let best = null;
   E.occupied(s).forEach(idx => {
     atksOf(C(s.field[idx])).forEach((atk, ai) => {
+      if (off != null && E.isOffense(atk) !== off) return;
       if (!E.canAttack(g, who, idx, ai)) return;
       (E.clickTargets(g, who, idx, ai) || [null]).forEach(t => {
         const v = scoreAttack(g, who, idx, ai, t);
@@ -259,6 +261,10 @@ function bestMove(g, who) {
 // a IA joga pelo lado `who` (o adversário contra a IA, ou este jogador com o "Auto" ligado)
 async function aiTurn(who) {
   const st = B.st, g = st.g; if (g.phase !== 'main' || g.cur !== who) return;
+  const tok = {}; st.aiOn = tok;   // a IA está jogando (para o Auto não começar outra vez por cima)
+  try { await aiPlay(st, g, who); } finally { if (st.aiOn === tok) st.aiOn = null; }
+}
+async function aiPlay(st, g, who) {
   const s = g[who], mine = who === myK();
   // com o "Auto" deste jogador numa partida online, as jogadas também vão para o outro aparelho
   const act = (a, args, opts) => (mine ? doMove(a, args, opts) : run(E[a](g, who, ...args), opts));
@@ -283,10 +289,10 @@ async function aiTurn(who) {
     i = s.hand.length;
   }
   if (stillAuto() && s.hand.some(E.isChar) && E.canPlaceMore(g, who)) { placeAll(); await step(); }
-  // 3. Por último, a ação do turno (só 1 personagem age, e agir passa a vez)
+  // 3. Cura e defesa (não passam a vez); por último o ataque (só 1 personagem ataca, e atacar passa a vez)
   for (let guard = 0; guard < 12 && stillAuto(); guard++) {
-    const m = bestMove(g, who); if (!m) break;
-    await act('attack', [m.idx, m.ai, m.t], { chain: !RULES.endTurnOnAct });
+    const m = bestMove(g, who, false) || bestMove(g, who, true); if (!m) break;
+    await act('attack', [m.idx, m.ai, m.t]);   // se o ataque passou a vez, run chama o outro lado
     if (g.phase !== 'main' || g.cur !== who) return;
     st.busy = true; await sleep(250);
   }
@@ -320,8 +326,8 @@ function onBattle(el) {
   if (k === 'quit') { closeModal(); if (g.phase !== 'over') doMove('concede', []); return; }
   if (g.phase === 'over') return;
   if (k === 'auto') {
-    st.auto = !st.auto; clearSel(); renderBattle();
-    if (st.auto && g.cur === myK() && g.phase === 'main' && !st.busy) aiTurn(myK());
+    st.auto = !st.auto; clearSel(); closeModal(); renderBattle();
+    if (st.auto && g.cur === myK() && g.phase === 'main' && !st.busy && !st.aiOn) aiTurn(myK());
     return;
   }
   if (k === 'cancel') { clearSel(); renderBattle(); return; }
@@ -488,29 +494,141 @@ function muBadge(st, view, inst) {
   if (!m.total) return '';
   return `<div class="mu ${m.total >= 15 ? 'up' : m.total <= 8 ? 'low' : 'mid'}" title="${m.parts.map(p => `${p.n} ${p.v > 0 ? '+' : ''}${p.v}`).join(' · ')}">${m.total > 0 ? '+' : ''}${m.total}</div>`;
 }
-/* cenário: as cores e a imagem do cenário (ARENAS em js/data.js) viram variáveis do CSS da arena (.bt) */
+/* cenário: o desenho do tipo (SCENES em js/data.js) cobrindo a tela inteira da batalha, com as cores do cenário.
+   Tela de 400 × 800 (cortada nas bordas se a proporção mudar): os personagens ficam no meio (x 60 a 340), então
+   árvores, paredões, muralhas etc. ficam nos lados; a faixa do meio (y ≈ 400) é a linha do tempo do turno. */
 const hexOk = (v, d) => (/^#[0-9a-f]{6}$/i.test(v || '') ? v : d);
-const rgbOf = h => { const n = parseInt(h.slice(1), 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255].join(','); };
-function arenaStyle(a) {
-  a = a || {};
-  const L = rgbOf(hexOk(a.light, '#ffaa46')), img = /^(https:\/\/|blob:)/.test(a.img || '') ? `url("${String(a.img).replace(/["\\\s()]/g, encodeURIComponent)}")` : 'none';
-  return [['--floor', hexOk(a.floor, '#b38d5a')], ['--floor2', hexOk(a.floor2, '#5b4227')], ['--wall', hexOk(a.wall, '#2e241b')], ['--rim-op', hexOk(a.rimOp, '#7d3a2a')],
-    ['--rim-me', hexOk(a.rimMe, '#2c4f7c')], ['--rim-side', hexOk(a.rimSide, '#5d5346')], ['--torch', `rgba(${L},${a.torches === false ? 0 : .38})`], ['--glow', `rgba(${L},.22)`],
-    ['--ln', a.lines === false ? 0 : 1], ['--img', img]].map(([k, v]) => `${k}:${v}`).join(';');
+const imgUrl = v => (/^(https:\/\/|blob:)/.test(v || '') ? `url("${String(v).replace(/["\\\s()]/g, encodeURIComponent)}")` : '');
+// sorteio fixo (o mesmo desenho toda vez)
+const seeded = n => () => { n = (n * 16807) % 2147483647; return (n - 1) / 2147483646; };
+const f1 = v => Math.round(v * 10) / 10;
+const SCENE_ART = {
+  floresta(c) {
+    const r = seeded(7); let o = '';
+    for (let k = 0; k < 140; k++) { const x = f1(r() * 400), y = f1(r() * 800); o += `<path d="M${x} ${y}l2 -7l2 7m1 0l3 -5" stroke="${c.ground2}" stroke-width="1.4" fill="none" opacity=".55"/>`; }
+    for (let k = 0; k < 26; k++) o += `<circle cx="${f1(r() * 400)}" cy="${f1(r() * 800)}" r="${f1(1.5 + r() * 1.5)}" fill="${['#fff', '#ffe36b', '#ff9ec0'][k % 3]}" opacity=".8"/>`;
+    o += `<path d="M200 -20 C 170 200 240 300 200 400 S 160 650 200 820" stroke="${c.ground2}" stroke-width="46" fill="none" opacity=".22" stroke-linecap="round"/>`;
+    const tree = (x, y, s) => { let t = `<ellipse cx="${x + s * .25}" cy="${y + s * .35}" rx="${s * 1.05}" ry="${s * .8}" fill="#000" opacity=".25"/>`;
+      [[-.45, .1, .62], [.4, .15, .6], [0, -.35, .62], [-.1, .35, .55], [.1, 0, .7]].forEach(([dx, dy, rr]) => { t += `<circle cx="${f1(x + dx * s)}" cy="${f1(y + dy * s)}" r="${f1(rr * s)}" fill="${c.accent2}"/>`; });
+      [[-.3, -.05, .45], [.25, -.1, .42], [-.05, -.35, .38]].forEach(([dx, dy, rr]) => { t += `<circle cx="${f1(x + dx * s)}" cy="${f1(y + dy * s)}" r="${f1(rr * s)}" fill="${c.accent}"/>`; });
+      return t + `<circle cx="${f1(x - .25 * s)}" cy="${f1(y - .3 * s)}" r="${f1(.2 * s)}" fill="${c.light}" opacity=".18"/>`; };
+    for (let y = -30; y < 860; y += 70 + r() * 30) { o += tree(f1(-10 + r() * 40), f1(y), 38 + r() * 18); o += tree(f1(370 + r() * 40), f1(y + 35), 38 + r() * 18); }
+    [[90, -25], [310, -30], [100, 830], [300, 828]].forEach(([x, y]) => { o += tree(x, y, 44); });
+    o += `<g class="sc-rays">${[40, 150, 260].map(x => `<path d="M${x} -20 L${x + 70} -20 L${x + 190} 820 L${x + 110} 820Z" fill="${c.light}" opacity=".07"/>`).join('')}</g>`;
+    o += `<g class="sc-fall">${Array.from({ length: 10 }, (_, k) => `<ellipse class="lf" style="--d:${(k * 1.3) % 9}s;--x:${f1(r() * 60 - 30)}px" cx="${f1(r() * 400)}" cy="-10" rx="4" ry="2" fill="${k % 2 ? c.accent : '#c9a23a'}"/>`).join('')}</g>`;
+    return o;
+  },
+  canion(c) {
+    const r = seeded(11); let o = '';
+    for (let k = 0; k < 30; k++) o += `<ellipse cx="${f1(r() * 400)}" cy="${f1(r() * 800)}" rx="${f1(20 + r() * 50)}" ry="${f1(6 + r() * 14)}" fill="${c.ground2}" opacity=".28"/>`;
+    // rachaduras no chão
+    for (let k = 0; k < 9; k++) { let x = 70 + r() * 260, y = r() * 800, d = `M${f1(x)} ${f1(y)}`; for (let q = 0; q < 4; q++) { x += r() * 40 - 20; y += 12 + r() * 18; d += ` L${f1(x)} ${f1(y)}`; } o += `<path d="${d}" stroke="${c.accent2}" stroke-width="1.6" fill="none" opacity=".45"/>`; }
+    // paredões: bordas recortadas nos dois lados, com camadas de rocha
+    const wall = side => { const pts = [], L = side < 0; for (let y = -20; y <= 820; y += 40) pts.push([f1(L ? 34 + r() * 30 : 366 - r() * 30), y]);
+      const edge = pts.map(([x, y]) => `${x},${y}`).join(' '), base = L ? '-10,820 -10,-20' : '410,820 410,-20';
+      let w = `<polygon points="${edge} ${base}" fill="${c.accent2}" transform="translate(${L ? 8 : -8} 6)" opacity=".55"/><polygon points="${edge} ${base}" fill="${c.accent}"/>`;
+      for (let k = 1; k <= 3; k++) w += `<polyline points="${pts.map(([x, y]) => `${f1(L ? x - k * 9 : x + k * 9)},${y}`).join(' ')}" stroke="${k % 2 ? c.accent2 : c.light}" stroke-width="${k % 2 ? 3 : 1.5}" fill="none" opacity="${k % 2 ? .35 : .25}"/>`;
+      return w + `<polyline points="${edge}" stroke="${c.light}" stroke-width="2" fill="none" opacity=".35"/>`; };
+    o += wall(-1) + wall(1);
+    const rock = (x, y, s) => `<ellipse cx="${x + 3}" cy="${y + 4}" rx="${s}" ry="${s * .6}" fill="#000" opacity=".2"/><ellipse cx="${x}" cy="${y}" rx="${s}" ry="${s * .65}" fill="${c.accent}"/><ellipse cx="${x - s * .3}" cy="${y - s * .25}" rx="${s * .4}" ry="${s * .22}" fill="${c.light}" opacity=".3"/>`;
+    for (let k = 0; k < 10; k++) o += rock(f1(k % 2 ? 60 + r() * 30 : 310 + r() * 30), f1(r() * 800), 8 + r() * 10);
+    o += `<g class="sc-dust">${Array.from({ length: 12 }, (_, k) => `<circle class="ds" style="--d:${(k * .9) % 8}s" cx="${f1(r() * 400)}" cy="${f1(r() * 800)}" r="${f1(1 + r() * 2)}" fill="${c.light}" opacity=".5"/>`).join('')}</g>`;
+    return o;
+  },
+  rio(c) {
+    const r = seeded(5); let o = '';
+    for (let k = 0; k < 120; k++) { const x = f1(r() * 400), y = f1(r() * 800); if (y > 320 && y < 480) continue; o += `<path d="M${x} ${y}l2 -7l2 7" stroke="#000" stroke-width="1.3" fill="none" opacity=".18"/>`; }
+    const wave = (y0, amp) => { let d = `M-20 ${y0}`; for (let x = -20; x <= 420; x += 40) d += ` Q${x + 20} ${f1(y0 + (x / 40 % 2 ? amp : -amp))} ${x + 40} ${y0}`; return d; };
+    // margens de areia, água e o fundo mais escuro no meio
+    const band = (top, bot, amp, fill, op = 1) => `<path d="${wave(top, amp)} L420 ${bot} ${(() => { let d = ''; for (let x = 420; x >= -20; x -= 40) d += ` Q${x - 20} ${f1(bot + ((x / 40) % 2 ? -amp : amp))} ${x - 40} ${bot}`; return d; })()} Z" fill="${fill}" opacity="${op}"/>`;
+    o += band(326, 474, 9, c.ground2) + band(340, 460, 8, c.accent) + band(372, 428, 6, c.accent2, .55);
+    o += `<g class="sc-flow">${[352, 388, 412, 446].map((y, k) => `<path d="${wave(y, 4)}" stroke="${c.light}" stroke-width="${k % 2 ? 1.5 : 2}" stroke-dasharray="14 26" fill="none" opacity=".5" style="--d:${k * .7}s"/>`).join('')}</g>`;
+    const stone = (x, y, s) => `<ellipse cx="${x}" cy="${y}" rx="${s}" ry="${s * .6}" fill="#7d8186"/><ellipse cx="${x - s * .3}" cy="${y - s * .2}" rx="${s * .4}" ry="${s * .2}" fill="#fff" opacity=".35"/>`;
+    [[30, 336, 9], [70, 466, 7], [360, 332, 8], [330, 470, 10], [16, 470, 6], [388, 466, 7]].forEach(a => { o += stone(...a); });
+    const reed = (x, y) => [-6, 0, 6].map(dx => `<path d="M${x + dx} ${y} q${dx / 2} -18 ${dx} -30" stroke="#4d6b2a" stroke-width="2" fill="none"/><ellipse cx="${x + dx * 2}" cy="${y - 30}" rx="2.4" ry="6" fill="#6b4a2a"/>`).join('');
+    [[14, 320], [384, 318], [24, 500], [374, 502], [200, 312]].forEach(([x, y]) => { if (x !== 200) o += reed(x, y); });
+    const bush = (x, y, s) => `<circle cx="${x}" cy="${y}" r="${s}" fill="#2f5a22"/><circle cx="${x + s * .7}" cy="${y + s * .2}" r="${s * .8}" fill="#3d7030"/><circle cx="${x - s * .2}" cy="${y - s * .4}" r="${s * .5}" fill="${c.light}" opacity=".12"/>`;
+    for (let y = 0; y < 820; y += 110) { if (y > 280 && y < 500) continue; o += bush(f1(4 + r() * 20), f1(y + r() * 40), 22) + bush(f1(380 + r() * 20), f1(y + 50 + r() * 40), 22); }
+    return o;
+  },
+  castelo(c) {
+    const r = seeded(3); let o = `<defs><pattern id="sc-tile" width="50" height="34" patternUnits="userSpaceOnUse"><rect width="50" height="34" fill="${c.ground}"/><path d="M0 .5H50M.5 0V17M25.5 17V34M0 17.5H50" stroke="${c.ground2}" stroke-width="2"/></pattern></defs>
+      <rect width="400" height="800" fill="url(#sc-tile)"/>`;
+    for (let k = 0; k < 40; k++) o += `<rect x="${Math.floor(r() * 8) * 50 + (k % 2) * 25}" y="${Math.floor(r() * 24) * 34}" width="25" height="17" fill="${k % 3 ? '#000' : '#fff'}" opacity=".07"/>`;
+    // tapete no meio, com borda dourada
+    o += `<rect x="140" y="-10" width="120" height="820" fill="${c.accent}"/><rect x="148" y="-10" width="104" height="820" fill="none" stroke="${c.accent2}" stroke-width="3" opacity=".9"/>
+      <rect x="140" y="-10" width="120" height="820" fill="url(#sc-sh)" opacity=".5"/>`;
+    for (let y = 30; y < 800; y += 90) o += `<path d="M200 ${y} l12 14 l-12 14 l-12 -14Z" fill="${c.accent2}" opacity=".55"/>`;
+    // muralhas nos lados, com pilares, tochas e estandartes
+    const side = L => { const x0 = L ? 0 : 352; let w = `<rect x="${x0}" y="-10" width="48" height="820" fill="${c.ground2}"/>`;
+      for (let y = 0; y < 800; y += 20) w += `<path d="M${x0} ${y}.5H${x0 + 48}M${x0 + ((y / 20) % 2 ? 16 : 32)}.5 ${y}V${y + 20}" stroke="#000" stroke-width="1.2" opacity=".3"/>`;
+      w += `<rect x="${L ? 46 : 350}" y="-10" width="4" height="820" fill="#000" opacity=".3"/>`;
+      for (let y = 60; y < 800; y += 170) {
+        const px = L ? 32 : 344;
+        w += `<rect x="${px}" y="${y}" width="24" height="56" rx="3" fill="${c.ground}" stroke="#000" stroke-opacity=".3" stroke-width="2"/>`;
+        w += `<g class="sc-torch"><circle cx="${px + 12}" cy="${y - 4}" r="34" fill="url(#sc-glow)"/><path d="M${px + 12} ${y - 16} q8 10 0 16 q-8 -6 0 -16Z" fill="${c.light}"/><path d="M${px + 12} ${y - 8} q3 4 0 7 q-3 -3 0 -7Z" fill="#fff6c8"/></g>`;
+        w += `<rect x="${px + 7}" y="${y - 2}" width="10" height="8" fill="#3a2a1a"/>`;
+      }
+      [130, 470].forEach(y => { const bx = L ? 6 : 360; w += `<path d="M${bx} ${y} h34 v70 l-17 -12 l-17 12Z" fill="${c.accent}" stroke="${c.accent2}" stroke-width="2"/><circle cx="${bx + 17}" cy="${y + 28}" r="7" fill="${c.accent2}"/>`; });
+      return w; };
+    o = o.replace('<rect width="400"', `<defs><radialGradient id="sc-glow"><stop offset="0" stop-color="${c.light}" stop-opacity=".55"/><stop offset="1" stop-color="${c.light}" stop-opacity="0"/></radialGradient>
+      <linearGradient id="sc-sh" x1="0" x2="1"><stop offset="0" stop-color="#000"/><stop offset=".15" stop-color="#000" stop-opacity="0"/><stop offset=".85" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000"/></linearGradient></defs><rect width="400"`);
+    return o + side(true) + side(false);
+  },
+  gelo(c) {
+    const r = seeded(13); let o = '';
+    for (let k = 0; k < 24; k++) o += `<ellipse cx="${f1(r() * 400)}" cy="${f1(r() * 800)}" rx="${f1(20 + r() * 50)}" ry="${f1(8 + r() * 16)}" fill="${c.ground2}" opacity=".35"/>`;
+    // placas de gelo com rachaduras
+    [[120, 130, 70], [290, 660, 80], [250, 250, 50], [140, 560, 55]].forEach(([x, y, s]) => {
+      o += `<ellipse cx="${x}" cy="${y}" rx="${s}" ry="${s * .45}" fill="${c.accent}" opacity=".55"/><ellipse cx="${x - s * .3}" cy="${y - s * .12}" rx="${s * .35}" ry="${s * .1}" fill="#fff" opacity=".6"/>
+        <path d="M${x - s * .6} ${y} l${s * .3} ${-s * .1} l${s * .2} ${s * .15} l${s * .4} ${-s * .12}" stroke="${c.accent2}" stroke-width="1.2" fill="none" opacity=".4"/>`; });
+    const pine = (x, y, s) => `<ellipse cx="${x + 4}" cy="${y + s * 1.05}" rx="${s * .7}" ry="${s * .2}" fill="${c.accent2}" opacity=".25"/>` +
+      [0, 1, 2].map(k => { const w = s * (.75 - k * .18), yy = y + s * (.9 - k * .38); return `<path d="M${x - w} ${yy} L${x} ${yy - s * .55} L${x + w} ${yy}Z" fill="${c.accent2}"/><path d="M${x - w * .55} ${yy - s * .2} L${x} ${yy - s * .55} L${x + w * .45} ${yy - s * .23} q-${w * .3} 6 -${w * .5} 0Z" fill="#fff" opacity=".9"/>`; }).join('');
+    for (let y = -20; y < 840; y += 80 + r() * 30) { o += pine(f1(12 + r() * 26), f1(y), 40 + r() * 14); o += pine(f1(362 + r() * 26), f1(y + 40), 40 + r() * 14); }
+    for (let k = 0; k < 14; k++) o += `<circle cx="${f1(k % 2 ? r() * 50 : 350 + r() * 50)}" cy="${f1(r() * 800)}" r="${f1(14 + r() * 16)}" fill="#fff" opacity=".85"/>`;
+    o += `<g class="sc-snow">${Array.from({ length: 26 }, (_, k) => `<circle class="sn" style="--d:${f1((k * .77) % 10)}s;--x:${f1(r() * 40 - 20)}px" cx="${f1(r() * 400)}" cy="-6" r="${f1(1.5 + r() * 2)}" fill="#fff"/>`).join('')}</g>`;
+    return o;
+  },
+  vulcao(c) {
+    const r = seeded(17); let o = `<defs><filter id="sc-blur" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="4"/></filter></defs>`;
+    for (let k = 0; k < 30; k++) o += `<ellipse cx="${f1(r() * 400)}" cy="${f1(r() * 800)}" rx="${f1(20 + r() * 40)}" ry="${f1(8 + r() * 14)}" fill="${c.ground2}" opacity=".5"/>`;
+    // rios de lava (com brilho)
+    let lava = '';
+    for (let k = 0; k < 7; k++) { let x = r() * 400, y = r() * 800, d = `M${f1(x)} ${f1(y)}`; for (let q = 0; q < 5; q++) { x += r() * 60 - 30; y += 18 + r() * 26; d += ` L${f1(x)} ${f1(y)}`; } lava += `<path d="${d}" stroke-width="${f1(2 + r() * 2.5)}"/>`; }
+    o += `<g class="sc-lava"><g stroke="${c.accent}" fill="none" filter="url(#sc-blur)" opacity=".9">${lava}</g><g stroke="${c.accent2}" fill="none">${lava}</g></g>`;
+    // poças de lava nos lados e rochas
+    [[10, 150, 50], [392, 420, 56], [16, 660, 46], [386, 40, 40]].forEach(([x, y, s]) => {
+      o += `<ellipse cx="${x}" cy="${y}" rx="${s + 12}" ry="${s * .6 + 10}" fill="#120c0a"/><ellipse class="sc-pool" cx="${x}" cy="${y}" rx="${s}" ry="${s * .6}" fill="${c.accent}"/><ellipse cx="${x - s * .2}" cy="${y - s * .1}" rx="${s * .5}" ry="${s * .25}" fill="${c.accent2}" opacity=".8"/>`; });
+    for (let k = 0; k < 12; k++) { const x = f1(k % 2 ? 20 + r() * 40 : 340 + r() * 40), y = f1(r() * 800), s = 10 + r() * 12;
+      o += `<path d="M${x - s} ${y + s * .5} L${x - s * .5} ${y - s * .6} L${x + s * .3} ${y - s * .7} L${x + s} ${y + s * .5}Z" fill="#241816"/><path d="M${x - s * .5} ${y - s * .6} L${x + s * .3} ${y - s * .7} L${x} ${y - s * .1}Z" fill="${c.light}" opacity=".18"/>`; }
+    o += `<g class="sc-ember">${Array.from({ length: 16 }, (_, k) => `<circle class="em" style="--d:${f1((k * .63) % 7)}s;--x:${f1(r() * 40 - 20)}px" cx="${f1(r() * 400)}" cy="810" r="${f1(1.2 + r() * 1.6)}" fill="${k % 2 ? c.accent2 : c.light}"/>`).join('')}</g>`;
+    return o;
+  },
+};
+// o cenário inteiro (desenho ou imagem), atrás de tudo na tela da batalha
+function sceneHTML(a) {
+  a = arenaFix(a);
+  const c = Object.fromEntries(SCENE_COLORS.map(f => [f, hexOk(a[f], SCENES[a.scene][f])])), img = imgUrl(a.img);
+  const art = img ? '' : `<svg class="sc-art" viewBox="0 0 400 800" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><rect width="400" height="800" fill="${c.ground}"/>${SCENE_ART[a.scene](c)}</svg>`;
+  return `<div class="bt-scene sc-${a.scene} ${a.fx ? 'fx' : ''}" style="--light:${c.light}${img ? `;background-image:${img}` : ''}">${art}</div>`;
 }
 // cenário da batalha atual: o do oponente da Progressão; online e aleatório, o primeiro
 const battleArena = st => arenaOf(st && !st.pvp && st.opp && st.opp.arena);
 function renderBattle() {
   const st = B.st, root = $('#bt'); if (!st || !root) return;
-  root.setAttribute('style', arenaStyle(battleArena(st)));
+  // o cenário fica numa camada à parte (#btscene): só é desenhado de novo quando muda, para as animações seguirem
+  const host = $('#btscene'), ar = battleArena(st), key = JSON.stringify(ar);
+  if (host && host.dataset.k !== key) { host.dataset.k = key; host.innerHTML = sceneHTML(ar); }
   const g = st.g, me = g[myK()], op = g[opK()], tg = selTargets();
   const n = me.hand.length, ov = n <= 5 ? -4 : -Math.min(30, 4 + (n - 5) * 5);
   const iAmReady = g.phase === 'setup' && g.ready && g.ready[myK()];
   let mid = '';
   if (g.phase === 'setup') mid = `<button class="endbtn" data-b="ready" ${E.occupied(me).length && !iAmReady ? '' : 'disabled'}>${iAmReady ? 'Esperando…' : 'Pronto'}</button>`;
+  // no seu turno, dá para encerrar a qualquer momento (atacar também encerra)
+  else if (g.phase === 'main' && g.cur === myK() && !st.auto) mid = `<button class="endbtn" data-b="end" ${myMain() ? '' : 'disabled'}>Encerrar turno</button>`;
   const row = (view, ids) => `<div class="frow">${ids.map(i => slotHTML(view, i, tg[view])).join('')}</div>`;
   root.innerHTML = `
-    <div class="bt-ring"></div><div class="bt-line timed">${timeBarHTML()}</div>
+    <div class="bt-line timed">${timeBarHTML()}</div>
     <div class="bt-oppbar"><span>${esc(isPvp() ? op.name || 'Adversário' : 'Oponente')}</span></div>
     <div class="bt-ohand">${op.hand.map((_, i) => `<div class="cback" style="--r:${(i - (op.hand.length - 1) / 2) * 7}deg"></div>`).join('')}</div>
     <div class="pile o"><div class="cback"></div><span>${op.deck.length}</span></div>
