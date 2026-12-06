@@ -8,7 +8,26 @@
    ========================================================= */
 const SB_URL = 'https://xpxfylnvhvcqciopupdp.supabase.co';
 const SB_KEY = 'sb_publishable_yY7KTxCps7jxI1V_l5W5Jw_xTWCPru8';
-const SB = window.supabase && window.supabase.createClient ? window.supabase.createClient(SB_URL, SB_KEY) : null;
+/* Login vencido ("JWT expired"): o Supabase renova o login sozinho, mas com o aparelho dormindo ou a aba
+   em segundo plano a renovação pode atrasar. Se o servidor recusar o login (401), renova uma vez e repete o pedido. */
+let jwtRenew = null;
+const renewLogin = () => jwtRenew || (jwtRenew = SB.auth.refreshSession().finally(() => { jwtRenew = null; }));
+async function sbFetch(input, init = {}) {
+  const res = await fetch(input, init);
+  const url = String(input && input.url || input);
+  if (res.status !== 401 || url.includes('/auth/v1/') || !SB) return res;
+  const txt = await res.clone().text().catch(() => '');
+  if (!/jwt|token/i.test(txt)) return res;
+  const { data } = await renewLogin().catch(() => ({ data: null }));
+  const tok = data && data.session && data.session.access_token;
+  if (!tok) return res;
+  const h = new Headers(init.headers || (input && input.headers) || {});
+  h.set('Authorization', 'Bearer ' + tok);
+  return fetch(input, { ...init, headers: h });
+}
+const SB = window.supabase && window.supabase.createClient ? window.supabase.createClient(SB_URL, SB_KEY, { global: { fetch: sbFetch } }) : null;
+// voltando para o jogo: retoma a renovação automática do login (ela para com a aba em segundo plano)
+if (SB) document.addEventListener('visibilitychange', () => { if (document.hidden) SB.auth.stopAutoRefresh(); else SB.auth.startAutoRefresh(); });
 const ONLINE = { user: null, state: 'off', at: 0, timer: null, pending: false, cloudAt: undefined, last: '', busy: false, econ: false, dev: false };
 const BACKUP_KEY = SAVE_KEY + '-antes-da-conta';
 
