@@ -1,6 +1,6 @@
 // @ts-nocheck
 // GERADO por supabase/build-function.js a partir de js/data.js, js/cards-core.js, js/engine.js e supabase/function-handler.js.
-// Não edite à mão: mude os arquivos do jogo e gere de novo. (tamanho das regras: 73823)
+// Não edite à mão: mude os arquivos do jogo e gere de novo. (tamanho das regras: 75365)
 import { createClient } from 'npm:@supabase/supabase-js@2.45.4';
 
 // ===== js/data.js =====
@@ -258,9 +258,18 @@ const CARDS = [
    na tela de abrir (até 5; vazio = as mais raras). */
 const PACKS = [
   { id:'dragao',     name:'Fúria do Dragão',   lines:['FÚRIA DO','DRAGÃO'],      mascot:'Dragão Rubro',    type:'fogo',     code:'A1', c1:'#ff8a3d', c2:'#b8231f', c3:'#ffd36b', price:12, cards:[], active:true },
-  { id:'pacto',      name:'Pacto Sombrio',     lines:['PACTO','SOMBRIO'],        mascot:'Espectro Astral', type:'vazio',    code:'A1', c1:'#9a6bff', c2:'#33238a', c3:'#f0a6ff', price:12, cards:[], active:true },
-  { id:'tempestade', name:'Tempestade Arcana', lines:['TEMPESTADE','ARCANA'],    mascot:'Grifo Trovão',    type:'eletricidade', code:'A1', c1:'#33c9dc', c2:'#2051c4', c3:'#ffe45c', price:12, cards:[], active:true },
+  { id:'pacto',      name:'Pacto Sombrio',     lines:['PACTO','SOMBRIO'],        mascot:'Espectro Astral', type:'vazio',    code:'A2', c1:'#9a6bff', c2:'#33238a', c3:'#f0a6ff', price:12, cards:[], active:true },
+  { id:'tempestade', name:'Tempestade Arcana', lines:['TEMPESTADE','ARCANA'],    mascot:'Grifo Trovão',    type:'eletricidade', code:'A3', c1:'#33c9dc', c2:'#2051c4', c3:'#ffe45c', price:12, cards:[], active:true },
 ];
+/* código do pacote no rodapé da carta ("003/040 • PT • A2"). Carta de todos os pacotes = TD.
+   Se dois pacotes têm o mesmo código (ou nenhum), o que vem depois ganha o próximo livre (A1, A2…). */
+function packCodes() {
+  const used = new Set(), out = {};
+  PACKS.forEach(p => { let c = String(p.code || '').trim().toUpperCase(); if (!c || used.has(c)) { let n = 1; while (used.has('A' + n)) n++; c = 'A' + n; } used.add(c); out[p.id] = c; });
+  return out;
+}
+const packCode = id => (!id || id === 'todos' ? 'TD' : packCodes()[id] || 'TD');
+const nextPackCode = list => { let n = 1; while ((list || PACKS).some(p => String(p.code || '').toUpperCase() === 'A' + n)) n++; return 'A' + n; };
 // valores gerais (o servidor usa os mesmos quando nada foi publicado)
 const ECONOMY = { giftGold: 6, packGold: 12, winExp: 25, loseExp: 10, pvpWinExp: 25, pvpLoseExp: 10,
   guildGoal: 50, guildGold: 20, guildMax: 20,
@@ -503,7 +512,8 @@ function parseAbility(line) {
 }
 
 /* ---------------- carta do editor (def) ----------------
-   def = { id, kind: 'criatura'|'item', look, abil: [...], pass: [...], effect, effN, effT, range, rarity, pack, collection }
+   def = { id, kind: 'criatura'|'item', look, abil: [...], pass: [...], effect, effN, effT, range, rarity, pack, collection, num }
+   num = número fixo da carta na coleção (ver setInfoOf em js/custom.js)
    v5 = Vida em torno de 50, sem PA, punhos, Ações e carta ex (as versões 2 a 4 são convertidas abaixo). */
 // força padrão dos efeitos até a v4 (para converter a força escrita nas cartas antigas)
 const OLD_POW = { veneno: 1, queimado: 2, molhado: 2, fraco: 2, exposto: 2, furia: 2, escudo: 2, regen: 2 };
@@ -599,14 +609,14 @@ function customToCard(d) {
    As cartas de data.js ganham o mesmo desenho das cartas do Editor.
    Como no Editor, o nível de cada habilidade (tinta) é a recarga: Emerald 1, Amber 2, Ruby 3. */
 function lookFromCard(c, num, total) {
-  const cr = c.kind === 'criatura', pack = PACKS.find(p => p.id === c.pack);
+  const cr = c.kind === 'criatura';
   return { ...defaultLook(),
     activeInks: [cr ? INK_OF_TYPE[c.type] || 'steel' : 'steel'], borderStyle: 'default',
     cardTitle: c.name, cardSubtitle: cr ? 'Personagem' : 'Item',
     cardClass: cr ? [RACES[c.race], CLASSES[c.cls], TYPES[c.type].n].join(' • ') : 'Utilizável',
     char: cr, hp: String(c.hp || ''),
     rulesText: cr ? [...(c.passives || []).map(passiveLine), ...c.attacks.map(a => abilityLine(abilFromAtk(a)))].join('\n') : c.text,
-    setInfo: `${String(num).padStart(3, '0')}/${total} • PT • ${pack ? pack.code : 'A1'}`,
+    setInfo: `${String(num).padStart(3, '0')}/${String(total).padStart(3, '0')} • PT • ${packCode(c.pack)}`,
     rarityType: RARITY_LOOK[c.rarity] || RARITY_LOOK[1], chkFlavor: false, chkArtist: false };
 }
 CARDS.forEach((c, i, all) => {

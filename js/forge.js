@@ -322,7 +322,7 @@ function editorFormHTML() {
       ${fld('Aparece no pacote', sel(G('pack'), d.pack, [['todos', 'Todos os pacotes'], ...PACKS.map(p => [p.id, p.name])]), { w: 'w2' })}</div>
     <div class="ff-row">${fld('Coleção', `${txtIn(`${G('collection')} list="edcols"`, d.collection || '', 'Coleção Principal')}<datalist id="edcols">${cols.map(c => `<option value="${esc(c)}">`).join('')}</datalist>`, { w: 'w2' })}
       ${fld('Artista', txtIn(Lk('artistName'), L.artistName), { chk: 'chkArtist', w: 'w2' })}</div>
-    <p class="ff-hint">Numeração automática: <b>${esc(setInfoOf(d))}</b> (posição na coleção). O símbolo no rodapé mostra o alcance (1 triângulo = corpo a corpo, 2 = distância, poção para itens) na cor da raridade.</p>
+    <p class="ff-hint">Numeração: <b>${esc(setInfoOf(d))}</b> (número da carta na coleção, que não muda; o total conta todas as cartas da coleção; no fim, o código do pacote, TD = todos). O símbolo no rodapé mostra o alcance (1 triângulo = corpo a corpo, 2 = distância, poção para itens) na cor da raridade.</p>
   </div>`;
 }
 function refreshPreview() {
@@ -347,6 +347,7 @@ function openEditor(id) {
     else ED.def = blankDef();
   }
   ED.isNew = !d; ED.hist = []; ED.fut = []; ED.lastKey = '';
+  ED.col0 = colOf(ED.def); ED.num0 = +ED.def.num || 0;   // para voltar ao número dela se a coleção voltar a ser a mesma
   go('forgeEdit');
   if (ED.fromDraft) toast('Rascunho recuperado');
 }
@@ -363,7 +364,7 @@ function devLockedHTML() {
 // cartas originais: compara com a versão que está no jogo, sem depender da ordem dos campos (o servidor reordena)
 const stable = v => Array.isArray(v) ? v.map(stable) : v && typeof v === 'object' ? Object.fromEntries(Object.keys(v).sort().map(k => [k, stable(v[k])])) : v;
 const baseKey = d => { const { setInfo, ...look } = d.look;
-  return JSON.stringify(stable({ kind: d.kind, look, abil: d.abil, pass: d.pass || [], effect: d.effect, effN: +d.effN || 0, effT: +d.effT || 0, range: d.range, rarity: +d.rarity, pack: d.pack, collection: d.collection || '' })); };
+  return JSON.stringify(stable({ kind: d.kind, look, abil: d.abil, pass: d.pass || [], effect: d.effect, effN: +d.effN || 0, effT: +d.effT || 0, range: d.range, rarity: +d.rarity, pack: d.pack, collection: colOf(d), num: +d.num || 0 })); };
 const baseChanged = d => baseKey(d) !== baseKey(baseDef(d.id));
 function pubStatus(d) {
   const o = typeof OFFICIAL !== 'undefined' && OFFICIAL.get(d.id);
@@ -417,6 +418,7 @@ async function publishDef() {
       const k = CUSTOM.findIndex(x => x.id === d.id); if (k >= 0) CUSTOM[k] = clone(d);
       registerCustom(d); CARD[d.id].official = true; CARD[d.id].active = active;
     }
+    renumberCards();
     saveCustom(); artGC();
     rerender(); toast(active ? 'Carta publicada! Ela já vale para todos os jogadores.' : 'Mudanças publicadas (a carta continua fora dos pacotes).');
   } catch (e) { toast(pubErr(e)); }
@@ -511,6 +513,7 @@ Object.assign(SCREENS, {
       if (t.dataset.l) { edSnap('l:' + t.dataset.l, typing); d.look[t.dataset.l] = val(t);
         if (t.type === 'checkbox') t.closest('.ff-f') && t.closest('.ff-f').classList.toggle('off', !t.checked); return true; }
       if (t.dataset.g) { edSnap('g:' + t.dataset.g, typing); d[t.dataset.g] = val(t);
+        if (t.dataset.g === 'collection') d.num = BASE_CARDS[d.id] && colOf(d) === BASE_COL ? baseNum(d.id) : colOf(d) === ED.col0 ? ED.num0 : 0;   // outra coleção: ganha o próximo número de lá ao salvar
         if (t.dataset.g === 'effect') { d.effN = (ITEM_FX[d.effect] || {}).def || 0; d.effT = (ITEM_FX[d.effect] || {}).turns || undefined; }   // trocou o efeito: começa com a quantidade sugerida dele
         return true; }
       if (t.dataset.ab != null) { const a = d.abil[+t.dataset.ab]; if (!a) return false; edSnap('ab:' + t.dataset.ab + t.dataset.k, typing); a[t.dataset.k] = val(t);
@@ -586,14 +589,15 @@ function pubBarHTML() {
 function useModel(cid) {
   const c = CARD[cid]; if (!c) return;
   edSnap('model', false);
-  const n = defFromCard(c, ED.def.id); n.collection = ED.def.collection;
+  const n = defFromCard(c, ED.def.id); n.collection = ED.def.collection; n.num = ED.def.num;
   ED.def = n; edChanged(true); toast(`Modelo: ${c.name}`);
 }
 function saveDef() {
   const d = ED.def;
   if (!String(d.look.cardTitle || '').trim()) { toast('Dê um nome para a carta'); return false; }
   syncLook(d);
-  d.review = false; d.updatedAt = new Date().toISOString(); d.collection = String(d.collection || '').trim() || 'Coleção Principal';
+  d.review = false; d.updatedAt = new Date().toISOString(); d.collection = colOf(d);
+  if (!(+d.num > 0)) d.num = nextNum(d.collection, d.id);   // número fixo: o próximo livre da coleção
   const k = CUSTOM.findIndex(x => x.id === d.id), prev = k >= 0 ? CUSTOM[k] : null, saved = clone(d);
   const isBase = !!BASE_CARDS[d.id];
   if (isBase && !baseChanged(d)) {   // carta original igual à que está no jogo: não precisa de rascunho
@@ -603,7 +607,7 @@ function saveDef() {
   }
   if (k >= 0) CUSTOM[k] = saved; else CUSTOM.push(saved);
   if (!saveCustom()) { if (prev) CUSTOM[k] = prev; else CUSTOM.pop(); return false; }
-  CUSTOM.forEach(registerCustom); // a numeração das outras cartas da coleção pode mudar
+  CUSTOM.forEach(registerCustom); renumberCards(); // o total da coleção pode mudar
   const gave = !isBase && !owned(d.id); if (gave) S.collection[d.id] = 2;
   if (ED.isNew) clearDraft();
   save(); artGC();
@@ -639,7 +643,7 @@ Object.assign(ACT, {
   // carta oficial publicada em outro aparelho: copia para o Editor deste
   forgeFetch: d => {
     const o = OFFICIAL.get(d.id); if (!o) return;
-    const def = normalizeDef(clone(o.def)); def.id = o.id; def.pubKey = pubKey(def); def.pubAt = o.updated_at; def.review = false;
+    const def = fixNum(normalizeDef(clone(o.def))); def.id = o.id; def.pubKey = pubKey(def); def.pubAt = o.updated_at; def.review = false;
     CUSTOM.push(def); saveCustom(); registerCustom(def); openEditor(def.id);
   },
   edDraftDiscard: () => { clearDraft(); ED.def = blankDef(); ED.hist = []; ED.fut = []; rerender(); toast('Rascunho descartado'); },
@@ -689,8 +693,8 @@ Object.assign(ACT, {
   edJSON: () => exportDefs([ED.def], slug(ED.def.look.cardTitle) + '.json'),
   edDup: () => {
     if (edDirty() && !saveDef()) return;
-    const c = clone(ED.def); c.id = newCardId(); c.look.cardTitle = (c.look.cardTitle || 'Carta') + ' (cópia)'; c.review = false;
-    ED.def = c; ED.isNew = true; ED.fromDraft = false; ED.hist = []; ED.fut = []; saveDraft(); go('forgeEdit'); toast('Cópia criada: salve para guardar');
+    const c = clone(ED.def); c.id = newCardId(); c.look.cardTitle = (c.look.cardTitle || 'Carta') + ' (cópia)'; c.review = false; c.num = 0;
+    ED.def = c; ED.isNew = true; ED.fromDraft = false; ED.hist = []; ED.fut = []; ED.num0 = 0; saveDraft(); go('forgeEdit'); toast('Cópia criada: salve para guardar');
   },
   forgeDel: () => BASE_CARDS[ED.def.id] ? modal(`<div class="mod"><h3>Descartar rascunho?</h3><p style="text-align:center">As mudanças não publicadas de “${esc(ED.def.look.cardTitle || 'Sem nome')}” serão perdidas. A carta que está no jogo não muda.</p>
       <div class="mod-foot"><button class="pill" data-act="closeModal">Cancelar</button><button class="pill" style="background:#ff5a7a;color:#fff" data-act="forgeDelOk">Descartar</button></div></div>`) : modal(`<div class="mod"><h3>Excluir carta?</h3><p style="text-align:center">“${esc(ED.def.look.cardTitle || 'Sem nome')}” sai do Editor deste aparelho${typeof OFFICIAL !== 'undefined' && OFFICIAL.has(ED.def.id) ? '. A versão publicada continua no jogo (use “Tirar dos pacotes” para ela parar de sair)' : ', da sua coleção e do seu baralho'}. Não dá para desfazer (a não ser que você tenha um backup).</p>
@@ -701,7 +705,7 @@ Object.assign(ACT, {
     if (BASE_CARDS[id]) { artGC(); ED.def = null; closeModal(); toast('Rascunho descartado'); go('forge'); return; }
     const o = typeof OFFICIAL !== 'undefined' && OFFICIAL.get(id);
     if (o) registerOfficial(o); else unregisterCustom(id);   // a publicada continua no jogo
-    CUSTOM.forEach(registerCustom); save(); artGC();
+    CUSTOM.forEach(registerCustom); renumberCards(); save(); artGC();
     ED.def = null; closeModal(); toast('Carta excluída'); go('forge');
   },
 });

@@ -252,9 +252,18 @@ const CARDS = [
    na tela de abrir (até 5; vazio = as mais raras). */
 const PACKS = [
   { id:'dragao',     name:'Fúria do Dragão',   lines:['FÚRIA DO','DRAGÃO'],      mascot:'Dragão Rubro',    type:'fogo',     code:'A1', c1:'#ff8a3d', c2:'#b8231f', c3:'#ffd36b', price:12, cards:[], active:true },
-  { id:'pacto',      name:'Pacto Sombrio',     lines:['PACTO','SOMBRIO'],        mascot:'Espectro Astral', type:'vazio',    code:'A1', c1:'#9a6bff', c2:'#33238a', c3:'#f0a6ff', price:12, cards:[], active:true },
-  { id:'tempestade', name:'Tempestade Arcana', lines:['TEMPESTADE','ARCANA'],    mascot:'Grifo Trovão',    type:'eletricidade', code:'A1', c1:'#33c9dc', c2:'#2051c4', c3:'#ffe45c', price:12, cards:[], active:true },
+  { id:'pacto',      name:'Pacto Sombrio',     lines:['PACTO','SOMBRIO'],        mascot:'Espectro Astral', type:'vazio',    code:'A2', c1:'#9a6bff', c2:'#33238a', c3:'#f0a6ff', price:12, cards:[], active:true },
+  { id:'tempestade', name:'Tempestade Arcana', lines:['TEMPESTADE','ARCANA'],    mascot:'Grifo Trovão',    type:'eletricidade', code:'A3', c1:'#33c9dc', c2:'#2051c4', c3:'#ffe45c', price:12, cards:[], active:true },
 ];
+/* código do pacote no rodapé da carta ("003/040 • PT • A2"). Carta de todos os pacotes = TD.
+   Se dois pacotes têm o mesmo código (ou nenhum), o que vem depois ganha o próximo livre (A1, A2…). */
+function packCodes() {
+  const used = new Set(), out = {};
+  PACKS.forEach(p => { let c = String(p.code || '').trim().toUpperCase(); if (!c || used.has(c)) { let n = 1; while (used.has('A' + n)) n++; c = 'A' + n; } used.add(c); out[p.id] = c; });
+  return out;
+}
+const packCode = id => (!id || id === 'todos' ? 'TD' : packCodes()[id] || 'TD');
+const nextPackCode = list => { let n = 1; while ((list || PACKS).some(p => String(p.code || '').toUpperCase() === 'A' + n)) n++; return 'A' + n; };
 // valores gerais (o servidor usa os mesmos quando nada foi publicado)
 const ECONOMY = { giftGold: 6, packGold: 12, winExp: 25, loseExp: 10, pvpWinExp: 25, pvpLoseExp: 10,
   guildGoal: 50, guildGold: 20, guildMax: 20,

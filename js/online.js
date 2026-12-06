@@ -198,7 +198,6 @@ function registerOfficial(r) {
   const d = normalizeDef(clone(r.def)); d.id = r.id;
   const c = customToCard(d);
   c.official = true; c.active = r.active;
-  if (r.def.look && r.def.look.setInfo) c.studio.setInfo = r.def.look.setInfo;  // numeração de quando foi publicada
   const k = CARDS.findIndex(x => x.id === r.id);
   if (k >= 0) CARDS[k] = c; else CARDS.push(c);
   CARD[r.id] = c;
@@ -238,7 +237,7 @@ async function onlineReady() {
   try {
     const { data } = await withTimeout(SB.auth.getSession(), 4000);
     ONLINE.user = data && data.session ? data.session.user : null;
-    if (ONLINE.user) { await loadOfficial(); await loadContent(); await pullSave(); await econLoad(); await loadDev(); }
+    if (ONLINE.user) { await loadOfficial(); await loadContent(); renumberCards(); await pullSave(); await econLoad(); await loadDev(); }
   } catch (e) { ONLINE.state = 'err'; console.warn('online:', e); }
 }
 

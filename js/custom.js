@@ -72,15 +72,42 @@ function artURL(src) {
   } catch (e) { return src; }
 }
 
-function setInfoOf(d) {
-  if (BASE_CARDS[d.id]) {   // carta original: mantém o número dela
-    const p = PACKS.find(x => x.id === d.pack);
-    return `${BASE_CARDS[d.id].studio.setInfo.split(' • ')[0]} • PT • ${p ? p.code : 'A1'}`;
-  }
-  const col = d.collection || 'Coleção Principal', list = CUSTOM.filter(x => !BASE_CARDS[x.id] && (x.collection || 'Coleção Principal') === col);
-  let i = list.findIndex(x => x.id === d.id); const total = list.length + (i < 0 ? 1 : 0); if (i < 0) i = total - 1;
-  const pack = PACKS.find(p => p.id === d.pack), pad = n => String(n).padStart(3, '0');
-  return `${pad(i + 1)}/${pad(total)} • PT • ${pack ? pack.code : 'A1'}`;
+/* ---------------- numeração: "003/040 • PT • A2" ----------------
+   Cada carta guarda o seu número na coleção (num), dado ao salvar pela primeira vez (o próximo livre) e
+   trocado só se ela mudar de coleção. O total é contado na hora (cartas originais, publicadas e do Editor),
+   então todas as cartas da coleção mostram o mesmo total. As originais começam na Coleção Base, na ordem de data.js. */
+const DEF_COL = 'Coleção Principal', BASE_COL = 'Coleção Base';
+const colOf = d => String((d && d.collection) || '').trim() || DEF_COL;
+const baseNum = id => Object.keys(BASE_CARDS).indexOf(id) + 1;
+const numFromInfo = s => parseInt(String(s || '').split('/')[0], 10) || 0;
+// carta sem número (salva antes da numeração fixa): original = Coleção Base e a posição de data.js;
+// as outras = o número com que foi publicada, ou a posição que o Editor mostrava (pos)
+function fixNum(d, pos) {
+  if (+d.num > 0) return d;
+  if (BASE_CARDS[d.id]) { d.collection = BASE_COL; d.num = baseNum(d.id); }
+  else d.num = pos || numFromInfo(d.look && d.look.setInfo) || 0;
+  return d;
+}
+// todas as cartas numeradas: { id, collection, num }. game = como o jogo mostra (sem os rascunhos de cartas originais)
+function allNumbered(game) {
+  const m = new Map();
+  Object.keys(BASE_CARDS).forEach(id => m.set(id, { id, collection: BASE_COL, num: baseNum(id) }));
+  if (typeof OFFICIAL !== 'undefined') OFFICIAL.forEach((r, id) => { const x = fixNum({ id, collection: r.def.collection, num: r.def.num, look: r.def.look }); m.set(id, { id, collection: colOf(x), num: +x.num || 0 }); });
+  CUSTOM.forEach(d => { if (!(game && BASE_CARDS[d.id])) m.set(d.id, { id: d.id, collection: colOf(d), num: +d.num || 0 }); });
+  return [...m.values()];
+}
+// próximo número livre da coleção
+const nextNum = (col, except) => allNumbered().filter(x => x.collection === col && x.id !== except).reduce((v, x) => Math.max(v, x.num), 0) + 1;
+function setInfoOf(d, game) {
+  const col = colOf(d), others = allNumbered(game).filter(x => x.collection === col && x.id !== d.id);
+  const num = +d.num > 0 ? +d.num : nextNum(col, d.id), pad = n => String(n).padStart(3, '0');
+  const total = Math.max(others.length + 1, num, ...others.map(x => x.num));
+  return `${pad(num)}/${pad(total)} • PT • ${packCode(d.pack)}`;
+}
+// atualiza o número no rodapé de todas as cartas do jogo (depois de salvar, publicar ou baixar as cartas oficiais)
+function renumberCards() {
+  const m = new Map(allNumbered(true).map(x => [x.id, x]));
+  CARDS.forEach(c => { const x = m.get(c.id); if (x && c.studio) c.studio.setInfo = setInfoOf({ ...x, pack: c.pack }, true); });
 }
 
 /* ---------------- carta nova a partir de um desenho (ex.: arquivo do CardStudio) ---------------- */
@@ -92,7 +119,7 @@ function defFromLook(look, id, collection) {
 }
 // carta nova a partir de uma carta de teste (o "Começar de um modelo" do Editor)
 function defFromCard(c, id) {
-  const d = { id: id || newCardId(), kind: c.kind === 'criatura' ? 'criatura' : 'item', look: lookFromCard(c, 1, 1), collection: 'Coleção Principal',
+  const d = { id: id || newCardId(), kind: c.kind === 'criatura' ? 'criatura' : 'item', look: lookFromCard(c, 1, 1), collection: BASE_CARDS[id] ? BASE_COL : DEF_COL,
     range: c.range || 'ranged', rarity: c.rarity || 1, pack: 'todos', effect: c.effect || 'draw', effN: c.n, effT: c.t || undefined,
     abil: (c.attacks || []).map(abilFromAtk), pass: (c.passives || []).map(p => ({ k: p.k, n: p.n, name: p.name === (PASSIVES[p.k] || {}).n ? '' : p.name })),
     review: false, updatedAt: new Date().toISOString() };
@@ -105,6 +132,7 @@ function baseDef(id, factory) {
   const d = o ? normalizeDef(JSON.parse(JSON.stringify(o.def))) : defFromCard(BASE_CARDS[id], id);
   d.id = id; d.review = false;
   if (!o) d.pack = BASE_CARDS[id].pack || 'todos';
+  fixNum(d);
   d.look.setInfo = setInfoOf(d);
   return d;
 }
@@ -113,8 +141,11 @@ function baseDef(id, factory) {
    v1 = Oficina + CardStudio separado (cs_cards). v2 = desenho dentro da carta, habilidades escritas no texto.
    v3 = habilidades e itens em campos, texto gerado. v4 = habilidades de Ataque ou Suporte (sem a área "sem alvo").
    v5 = Vida em torno de 50, sem PA, punhos, Ações e carta ex; passivas (ver normalizeDef em js/cards-core.js). */
-// o que importa para comparar a carta local com a publicada (usado no Editor)
-const pubKey = d => JSON.stringify({ kind: d.kind, look: d.look, abil: d.abil, pass: d.pass, effect: d.effect, effN: d.effN, effT: d.effT, range: d.range, rarity: d.rarity, pack: d.pack });
+// o que importa para comparar a carta local com a publicada (usado no Editor). A numeração do rodapé é calculada, não entra.
+const pubKey = d => { const { setInfo, ...look } = d.look || {};
+  return JSON.stringify({ kind: d.kind, look, abil: d.abil, pass: d.pass, effect: d.effect, effN: d.effN, effT: d.effT, range: d.range, rarity: d.rarity, pack: d.pack, collection: colOf(d), num: +d.num || 0 }); };
+// a mesma comparação antes da numeração fixa
+const pubKeyV5 = d => JSON.stringify({ kind: d.kind, look: d.look, abil: d.abil, pass: d.pass, effect: d.effect, effN: d.effN, effT: d.effT, range: d.range, rarity: d.rarity, pack: d.pack });
 // a mesma comparação até a v4 (para uma carta publicada não aparecer como alterada só por ter sido convertida)
 const pubKeyV4 = d => JSON.stringify({ kind: d.kind, look: d.look, abil: d.abil, effect: d.effect, effN: d.effN, range: d.range, rarity: d.rarity, pack: d.pack, ex: d.ex });
 function migrateCustom() {
@@ -132,6 +163,14 @@ function migrateCustom() {
     normalizeDef(d);
     if (same) d.pubKey = pubKey(d);
     return d;
+  });
+  // numeração fixa: as cartas sem número ficam com o que o Editor já mostrava (publicadas continuam "Publicadas")
+  const pos = {};
+  CUSTOM.forEach(d => {
+    const p = BASE_CARDS[d.id] ? 0 : (pos[colOf(d)] = (pos[colOf(d)] || 0) + 1);
+    if (+d.num > 0) return;
+    const same = d.pubKey && d.pubKey === pubKeyV5(d);
+    fixNum(d, p); if (same) d.pubKey = pubKey(d); changed = true;
   });
   // cartas que estavam só na Biblioteca do CardStudio antigo
   studioLib.forEach(it => {
@@ -163,6 +202,7 @@ migrateCustom();
 
 // rascunhos de cartas originais ficam só no Editor: no jogo elas só mudam depois de publicadas
 CUSTOM.forEach(d => { if (!BASE_CARDS[d.id]) CARDS.push(customToCard(d)); });
+renumberCards();
 
 const saveCustom = () => {
   try { localStorage.setItem(CUSTOM_KEY, JSON.stringify(CUSTOM)); return true; }

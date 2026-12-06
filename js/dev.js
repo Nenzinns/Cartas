@@ -304,7 +304,7 @@ Object.assign(ACT, {
   devDiscard: d => { DEV.d[d.k] = null; DEV.dirty[d.k] = false; toast('Alterações descartadas'); go(DEV_LIST_SCR[d.k]); },
   devAdd: d => {
     const k = d.k, list = devGet(k);
-    if (k === 'packs') list.push({ id: devNewId('p'), name: 'Novo pacote', lines: ['NOVO', 'PACOTE'], type: 'fogo', code: 'A1', c1: '#ff8a3d', c2: '#b8231f', c3: '#ffd36b', price: ECONOMY.packGold, cards: [], active: false });
+    if (k === 'packs') list.push({ id: devNewId('p'), name: 'Novo pacote', lines: ['NOVO', 'PACOTE'], type: 'fogo', code: nextPackCode(list), c1: '#ff8a3d', c2: '#b8231f', c3: '#ffd36b', price: ECONOMY.packGold, cards: [], active: false });
     if (k === 'opponents') list.push({ id: devNewId('o'), name: 'Novo oponente', type: 'fogo', diff: DIFFS[0], boss: (CARDS.find(c => c.kind === 'criatura') || {}).id, level: 1, deck: [], expWin: ECONOMY.winExp, expLose: ECONOMY.loseExp, firstGold: 0 });
     if (k === 'missions') list.push({ id: devNewId('m_'), tab: 'dia', title: 'Nova missão', stat: 'wins', goal: 1, reward: { gold: 5, exp: 0 } });
     DEV.dirty[k] = true;
