@@ -201,6 +201,14 @@ SQL do servidor num Postgres de verdade, sem o Supabase: `npm install --no-save 
     recarga infinita do protótipo. Quem sai antes de escolher continua a mesma escolha sem gastar outra. Pacotes também não
     saem mais de graça: o preço mínimo é 1 moeda. Se rodar o `economy.sql` ou o `missions.sql` de novo, rode este por último.
 
+15. `supabase/family.sql` — **login e Família (controle parental)**. Toda conta tem um **login** único e entra com o e-mail
+    ou o login (`login_email` confere a senha e devolve o e-mail; 8 erros seguidos bloqueiam por 10 min). Criar conta pede
+    login, senha, confirmar senha, e-mail e a confirmação de 18 anos ou mais. Em Menu → Conta → **Família** a conta principal
+    cria até 20 logins (login + senha, sem e-mail) para os filhos, troca a senha e apaga. **Emancipar** (só a conta principal) dá e-mail e senha
+    próprios a um login da família e o desliga da conta principal. Contas antigas escolhem o login em Menu → Conta.
+    Precisa também da função **account** (`supabase/functions/account/index.ts`: Edge Functions → account → colar → Deploy),
+    que cria, troca a senha, apaga e emancipa com a chave de serviço. Teste: `node tests/family-sql-test.mjs`.
+
 **Banners da tela inicial** (`BANNERS` em `js/app.js`): até 3, preenchidos sozinhos nesta ordem — evento (Área do desenvolvedor →
 Economia, com datas), carta publicada ou editada nos últimos 14 dias, pacote do dia, próximo oponente da Progressão e Ranking.
 

@@ -649,7 +649,7 @@ const SCREENS = {
       ${feat.map(([l,t,w,r,id]) => `<div class="feat" style="left:${l}%;top:${t}%;--w:${w}%;--r:${r}deg">${cardHTML(CARD[id], 'foil')}</div>`).join('')}
       ${logoHTML()}
       <div class="tap">Toque para iniciar</div>
-      ${typeof ONLINE !== 'undefined' && ONLINE.user ? `<div class="acc-tag">${esc(accEmail())}</div>` : ''}
+      ${typeof ONLINE !== 'undefined' && ONLINE.user ? `<div class="acc-tag">${esc(accName())}</div>` : ''}
       <div class="copy">© Jabuticaba</div>
     </div>`;
   }},

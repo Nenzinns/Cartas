@@ -28,20 +28,27 @@ async function sbFetch(input, init = {}) {
 const SB = window.supabase && window.supabase.createClient ? window.supabase.createClient(SB_URL, SB_KEY, { global: { fetch: sbFetch } }) : null;
 // voltando para o jogo: retoma a renovação automática do login (ela para com a aba em segundo plano)
 if (SB) document.addEventListener('visibilitychange', () => { if (document.hidden) SB.auth.stopAutoRefresh(); else SB.auth.startAutoRefresh(); });
-const ONLINE = { user: null, state: 'off', at: 0, timer: null, pending: false, cloudAt: undefined, last: '', busy: false, econ: false, dev: false };
+const ONLINE = { user: null, acc: null, state: 'off', at: 0, timer: null, pending: false, cloudAt: undefined, last: '', busy: false, econ: false, dev: false };
 const BACKUP_KEY = SAVE_KEY + '-antes-da-conta';
 
-const accEmail = () => (ONLINE.user && ONLINE.user.email) || '';
 function accountLine() {
   if (!SB) return 'Sem conexão com o servidor';
   if (!ONLINE.user) return '';
   const st = { sync: 'salvando…', ok: 'salvo na nuvem', err: 'erro ao salvar (tentando de novo)' }[ONLINE.state] || 'conectado';
-  return `${esc(accEmail())} · ${st}`;
+  return `${esc(accName())} · ${st}`;
 }
 // mensagens do Supabase em português
 function errText(e) {
   const m = String((e && (e.message || e.error_description || e.code)) || e || '');
   if (/invalid login credentials/i.test(m)) return 'E-mail ou senha incorretos.';
+  const CODES = { login_em_uso: 'Este login já está em uso. Escolha outro.', login_invalido: 'Login inválido: use 3 a 20 letras (sem acento), números, ponto, hífen ou _.',
+    senha_curta: 'A senha precisa ter pelo menos 6 caracteres.', email_invalido: 'E-mail inválido.', email_em_uso: 'Este e-mail já tem conta. Use outro.',
+    limite_familia: 'Limite de logins da família atingido.', nao_adulto: 'É preciso confirmar que tem 18 anos ou mais.', muitas_tentativas: 'Muitas tentativas erradas. Espere 10 minutos e tente de novo.',
+    conta_vinculada: 'Um login da família não pode criar outros logins.', sem_login: 'Escolha o seu login primeiro (Menu → Conta).', sem_permissao: 'Você não pode mexer neste login.',
+    nao_vinculada: 'Esta conta já é independente.', precisa_entrar: 'Entre na conta de novo.' };
+  const code = Object.keys(CODES).find(k => m.includes(k)); if (code) return CODES[code];
+  if (/database error saving new user/i.test(m)) return 'Este login já está em uso. Escolha outro.';
+  if (/PGRST202|could not find the function.*(login|account)/i.test(m) || /Failed to send a request to the Edge Function|404/i.test(m)) return 'O servidor ainda não tem as contas da família (rode o supabase/family.sql e publique a função account).';
   if (/already registered|already exists/i.test(m)) return 'Este e-mail já tem conta. Use “Entrar”.';
   if (/password.*(6|characters|short)/i.test(m)) return 'A senha precisa ter pelo menos 6 caracteres.';
   if (/email.*not.*confirmed/i.test(m)) return 'Confirme o seu e-mail (veja a caixa de entrada) e depois entre.';
@@ -80,11 +87,20 @@ function useCloud(row) {
   ONLINE.cloudAt = row.updated_at; ONLINE.last = snap(); ONLINE.state = 'ok'; ONLINE.at = Date.now();
 }
 const cloudRow = cols => withTimeout(SB.from('saves').select(cols).eq('user_id', ONLINE.user.id).maybeSingle());
-// traz o save da conta. Se a conta ainda não tem save, envia o deste navegador.
+// o progresso deste navegador volta ao começo (conta nova ou saindo da conta)
+function freshLocal() {
+  S = fixState({});
+  try { localStorage.setItem(SAVE_KEY, JSON.stringify(S)); } catch (e) {}
+}
+// traz o save da conta. Conta nova (ainda sem save) começa do zero: o progresso que está neste navegador
+// é de outra conta (por exemplo, a conta principal que criou um login da Família), então não é enviado.
 async function pullSave() {
   const { data, error } = await cloudRow('data, updated_at');
   if (error) throw error;
-  if (!data) { ONLINE.cloudAt = null; await pushSave(); return 'up'; }
+  if (!data) {
+    try { localStorage.setItem(BACKUP_KEY, localStorage.getItem(SAVE_KEY) || ''); } catch (e) {}
+    freshLocal(); ONLINE.cloudAt = null; await pushSave(); return 'up';
+  }
   try { localStorage.setItem(BACKUP_KEY, localStorage.getItem(SAVE_KEY) || ''); } catch (e) {} // guarda o progresso local, por segurança
   useCloud(data);
   return 'down';
@@ -237,83 +253,257 @@ async function onlineReady() {
   try {
     const { data } = await withTimeout(SB.auth.getSession(), 4000);
     ONLINE.user = data && data.session ? data.session.user : null;
-    if (ONLINE.user) { await loadOfficial(); await loadContent(); renumberCards(); await pullSave(); await econLoad(); await loadDev(); }
+    if (ONLINE.user) { await accLoad(); await loadOfficial(); await loadContent(); renumberCards(); await pullSave(); await econLoad(); await loadDev(); }
   } catch (e) { ONLINE.state = 'err'; console.warn('online:', e); }
 }
 
-/* ---------------- entrar / criar conta (obrigatório para jogar) ---------------- */
+/* ---------------- entrar / criar conta (obrigatório para jogar) ----------------
+   Entra-se com o e-mail ou com o login. A conta principal é criada com login, senha, e-mail e a confirmação
+   de 18 anos. No Menu → Conta → Família ela cria logins (sem e-mail) para os filhos (supabase/family.sql e a
+   função account). A conta principal pode emancipar um login da família: ele ganha e-mail e senha e vira uma conta
+   independente. O próprio login da família não se emancipa. */
+const KID_DOMAIN = '@familia.opentcg.invalid';
 const loginFormHTML = (msg = '') => `
-    <input class="inp" id="accmail" type="email" autocomplete="email" placeholder="E-mail">
-    <input class="inp" id="accpass" type="password" autocomplete="current-password" placeholder="Senha (mínimo 6 caracteres)" style="margin-top:8px">
+    <input class="inp" id="accmail" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="E-mail ou login">
+    <input class="inp" id="accpass" type="password" autocomplete="current-password" placeholder="Senha" style="margin-top:8px">
     <p class="acc-msg" id="accmsg" ${msg ? '' : 'hidden'}>${esc(msg)}</p>
-    <div class="login-btns"><button class="btn-next" data-act="accSignIn">Entrar</button><button class="pill" data-act="accSignUp">Criar conta</button></div>
+    <div class="login-btns"><button class="btn-next" data-act="accSignIn">Entrar</button><button class="pill" data-act="accSignUpForm">Criar conta</button></div>
     ${isApp() ? '' : `<button class="app-get" data-act="install">${icon('download')} Instalar aplicativo</button>`}`;
 SCREENS.login = { nonav: true, render(p = {}) {
   return `<div class="login-scr">
     ${logoHTML()}
     <div class="login-box">
-      ${SB ? `<h3>Entrar</h3><p class="acc-note">Entre ou crie uma conta para jogar. Seu progresso fica salvo e volta em qualquer aparelho.</p>${loginFormHTML(p.msg || '')}`
+      ${SB ? `<h3>Entrar</h3><p class="acc-note">Entre com o seu e-mail ou login. Seu progresso fica salvo e volta em qualquer aparelho.</p>${loginFormHTML(p.msg || '')}`
         : `<h3>Sem conexão</h3><p class="acc-note">Não foi possível falar com o servidor. Verifique a internet e tente de novo.</p>
            <div class="login-btns"><button class="btn-next" onclick="location.reload()">Tentar de novo</button></div>`}
     </div>
     <div class="copy">© Jabuticaba</div>
   </div>`;
 }};
-// mensagem de erro/aviso no lugar certo (tela de entrar ou janela da conta)
+// mensagem de erro/aviso no lugar certo (janela aberta, tela de entrar ou janela da conta)
 function accSay(msg) {
-  const m = $('#accmsg');
+  const m = $('#ov-msg') || $('#accmsg');
   if (m) { m.textContent = msg; m.hidden = !msg; } else accountModal(msg);
 }
+const val = id => (($('#' + id) || {}).value || '').trim();
+const ckd = id => !!($('#' + id) || {}).checked;
+const MOD_X = `<button class="mod-close" data-act="closeModal" aria-label="Fechar">${icon('close')}</button>`;
+const msgP = (msg = '') => `<p class="acc-msg" id="ov-msg" ${msg ? '' : 'hidden'}>${esc(msg)}</p>`;
+const LOGIN_HINT = '3 a 20 letras (sem acento), números, ponto, hífen ou _';
+// campos de cadastro: login (ou travado), e-mail, senha, confirmar e 18 anos
+const regFields = (lockLogin = '') => `
+    ${lockLogin ? `<input class="inp" value="${esc(lockLogin)}" disabled aria-label="Login">`
+      : `<input class="inp" id="rglogin" type="text" maxlength="20" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="Login">
+         <p class="acc-note small">${LOGIN_HINT}</p>`}
+    <input class="inp" id="rgpass" type="password" autocomplete="new-password" placeholder="Senha (mínimo 6 caracteres)">
+    <input class="inp" id="rgpass2" type="password" autocomplete="new-password" placeholder="Confirmar senha">
+    <input class="inp" id="rgmail" type="email" autocomplete="email" placeholder="E-mail">
+    <label class="acc-ck"><input type="checkbox" id="rgadult">Confirmo que tenho 18 anos ou mais</label>`;
+// confere os campos de senha (e de e-mail e 18 anos, se houver); devolve a mensagem do problema
+function regProblem(o = {}) {
+  const p = ($('#rgpass') || {}).value || '', p2 = ($('#rgpass2') || {}).value || '';
+  if (o.login !== undefined && !/^[A-Za-z0-9._-]{3,20}$/.test(o.login)) return 'Login inválido: ' + LOGIN_HINT + '.';
+  if (p.length < 6) return 'A senha precisa ter pelo menos 6 caracteres.';
+  if (p !== p2) return 'As senhas não são iguais.';
+  if ($('#rgmail') && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(val('rgmail'))) return 'E-mail inválido.';
+  if ($('#rgadult') && !ckd('rgadult')) return 'Marque a confirmação de que você tem 18 anos ou mais.';
+  return '';
+}
+function signUpModal(msg = '') {
+  modal(`<div class="mod acc">${MOD_X}<h3>Criar conta</h3>
+    <p class="acc-note">A conta principal é de um adulto. Depois, em Menu → Conta → Família, ela pode criar logins para os filhos.</p>
+    <div class="acc-form">${regFields()}</div>${msgP(msg)}
+    <div class="login-btns"><button class="btn-next" data-act="accSignUp">Criar conta</button><button class="pill" data-act="closeModal">Voltar</button></div></div>`);
+}
 
-/* ---------------- janela da conta (no Menu) ---------------- */
+/* ---------------- conta e Família ---------------- */
+const isKidMail = m => String(m || '').toLowerCase().endsWith(KID_DOMAIN);
+const accEmail = () => { const m = (ONLINE.user && ONLINE.user.email) || ''; return isKidMail(m) ? '' : m; };
+const accName = () => (ONLINE.acc && ONLINE.acc.login) || accEmail();
+// a minha conta no servidor (login, família); sem o family.sql no banco fica null e a Família some
+async function accLoad() {
+  ONLINE.acc = null;
+  if (!SB || !ONLINE.user) return null;
+  try { const { data, error } = await withTimeout(SB.rpc('account_me')); if (!error) ONLINE.acc = data; } catch (e) {}
+  return ONLINE.acc;
+}
+// pedido para a função account (servidor); devolve a resposta ou lança o código do erro
+async function accFn(body) {
+  const { data, error } = await withTimeout(SB.functions.invoke('account', { body }), 15000);
+  if (error) {
+    let j = null; try { j = await error.context.json(); } catch (e) {}
+    throw new Error((j && j.error) || error.message);
+  }
+  return data;
+}
+const ago = t => {
+  if (!t) return 'nunca jogou';
+  const m = (Date.now() - new Date(t)) / 60000;
+  return m < 3 ? 'online agora' : m < 60 ? `há ${Math.round(m)} min` : m < 1440 ? `há ${Math.round(m / 60)} h` : `há ${Math.round(m / 1440)} dia(s)`;
+};
 function accountModal(msg = '') {
-  const head = `<div class="mod acc"><button class="mod-close" data-act="closeModal" aria-label="Fechar">${icon('close')}</button><h3>Conta</h3>`;
-  modal(`${head}
-    <p class="acc-mail">${esc(accEmail())}</p>
+  const A = ONLINE.acc;
+  let fam = '';
+  if (A && !A.login) fam = `<div class="acc-sec"><h4>Escolha o seu login</h4>
+      <p class="acc-note small">Com ele você também entra no jogo (no lugar do e-mail). ${LOGIN_HINT}.</p>
+      <input class="inp" id="rglogin" type="text" maxlength="20" autocapitalize="none" spellcheck="false" placeholder="Login">
+      <label class="acc-ck"><input type="checkbox" id="rgadult">Confirmo que tenho 18 anos ou mais</label>
+      <button class="pill" data-act="accSetLogin">Salvar login</button></div>`;
+  else if (A && A.kid) fam = `<div class="acc-sec"><p class="acc-note">Login da família de <b>${esc(A.parent_login || '')}</b>.
+      Senha, emancipação e exclusão deste login ficam com a conta principal.</p></div>`;
+  else if (A) fam = `<button class="acc-fam" data-act="accFamily">${icon('user')}<span><b>Família</b><small>Logins para os filhos · ${A.kids.length}/${A.max}</small></span></button>`;
+  modal(`<div class="mod acc">${MOD_X}<h3>Conta</h3>
+    <p class="acc-mail">${esc(accName())}</p>
+    ${A && A.login && accEmail() ? `<p class="acc-sub">${esc(accEmail())}</p>` : ''}
     <p class="acc-st">${accountLine().split(' · ').slice(1).join(' · ')}${ONLINE.at ? ` · ${new Date(ONLINE.at).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}` : ''}</p>
     <p class="acc-note">Seu progresso (coleção, moedas, baralhos, foto e missões) é salvo na nuvem e volta em qualquer aparelho em que você entrar com esta conta.</p>
-    ${msg ? `<p class="acc-msg">${esc(msg)}</p>` : ''}
+    ${fam}${msgP(msg)}
     <div class="mod-foot"><button class="pill" data-act="accSync">Salvar agora</button><button class="pill" style="background:#ff5a7a;color:#fff" data-act="accSignOut">Sair da conta</button></div></div>`);
 }
-const accFields = () => ({ email: (($('#accmail') || {}).value || '').trim(), password: ($('#accpass') || {}).value || '' });
+function familyModal(msg = '') {
+  const A = ONLINE.acc || { kids: [], max: 20 };
+  const full = A.kids.length >= A.max;
+  const list = A.kids.length ? A.kids.map(k => `<div class="fam-row">
+      <div class="fam-who"><b>${esc(k.login)}</b><small>${k.name ? esc(k.name) + ' · ' : ''}Nv. ${k.level || 1} · ${ago(k.seen)}</small></div>
+      <div class="fam-btns"><button class="pill sm" data-act="famPass" data-id="${k.id}">Senha</button><button class="pill sm" data-act="accEmancipate" data-id="${k.id}">Emancipar</button><button class="pill sm" style="background:#ff5a7a;color:#fff" data-act="famDel" data-id="${k.id}">Apagar</button></div></div>`).join('')
+    : `<p class="acc-note">Nenhum login criado ainda.</p>`;
+  const add = !A.adult ? `<div class="acc-sec"><p class="acc-note">Para criar logins para os filhos, confirme que você é adulto.</p>
+      <label class="acc-ck"><input type="checkbox" id="rgadult">Confirmo que tenho 18 anos ou mais</label>
+      <button class="pill" data-act="accSetLogin">Confirmar</button></div>`
+    : full ? `<p class="acc-note">Limite de ${A.max} logins atingido.</p>`
+    : `<div class="acc-sec"><h4>Novo login</h4>
+      <input class="inp" id="rglogin" type="text" maxlength="20" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="Login">
+      <p class="acc-note small">${LOGIN_HINT}</p>
+      <input class="inp" id="rgpass" type="password" autocomplete="new-password" placeholder="Senha (mínimo 6 caracteres)">
+      <input class="inp" id="rgpass2" type="password" autocomplete="new-password" placeholder="Confirmar senha">
+      <button class="btn-next" data-act="famAdd">Criar login</button></div>`;
+  modal(`<div class="mod acc">${MOD_X}<h3>Família</h3>
+    <p class="acc-note">Logins para os filhos: cada um tem a própria coleção, baralhos e progresso, e entra no jogo com login e senha (sem e-mail). ${A.kids.length}/${A.max}</p>
+    <div class="fam-list">${list}</div>${add}${msgP(msg)}
+    <div class="mod-foot"><button class="pill" data-act="account">Voltar</button></div></div>`);
+}
+const kidOf = id => ((ONLINE.acc && ONLINE.acc.kids) || []).find(k => k.id === id);
+// só a conta principal emancipa um dos seus logins
+function emancipateModal(kid, msg = '') {
+  if (!kid) return;
+  const login = kid.login;
+  modal(`<div class="mod acc">${MOD_X}<h3>Emancipar conta</h3>
+    <p class="acc-note">O login <b>${esc(login)}</b> ganha e-mail e senha próprios e deixa de ser ligado a esta conta. A coleção e o progresso continuam com ele.</p>
+    <div class="acc-form">${regFields(login)}</div>${msgP(msg)}
+    <div class="login-btns"><button class="btn-next" data-act="accEmancipateGo" data-id="${kid.id}">Emancipar</button><button class="pill" data-act="accFamily">Voltar</button></div></div>`);
+}
+
 async function afterLogin(user, isNew) {
   ONLINE.user = user;
+  await accLoad();
   await loadOfficial();
   await loadContent();
   await pullSave();
   await econLoad();
   await loadDev();
   closeModal(); go('home');
-  toast(isNew ? 'Conta criada! Bem-vindo ao Open TCG.' : 'Bem-vindo de volta!');
+  toast(isNew ? 'Conta criada! Bem-vindo ao Open TCG.' : `Bem-vindo de volta${ONLINE.acc && ONLINE.acc.login ? ', ' + ONLINE.acc.login : ''}!`);
+}
+// botão ocupado enquanto espera o servidor (evita clicar duas vezes)
+async function busy(btn, fn) {
+  if (btn) { if (btn.disabled) return; btn.disabled = true; }
+  try { await fn(); } finally { if (btn && btn.isConnected) btn.disabled = false; }
 }
 Object.assign(ACT, {
   account: () => accountModal(),
-  accSignIn: async () => {
-    const f = accFields(); if (!f.email || !f.password) { accSay('Preencha o e-mail e a senha.'); return; }
+  accSignIn: async (d, el) => busy(el, async () => {
+    const id = val('accmail'), password = ($('#accpass') || {}).value || '';
+    if (!id || !password) { accSay('Preencha o e-mail (ou login) e a senha.'); return; }
     accSay('Entrando…');
     try {
-      const { data, error } = await withTimeout(SB.auth.signInWithPassword(f));
+      let email = id;
+      if (!id.includes('@')) {
+        const { data, error } = await withTimeout(SB.rpc('login_email', { p_login: id, p_pass: password }));
+        if (error) throw error;
+        if (!data) { accSay('Login ou senha incorretos.'); return; }
+        email = data;
+      }
+      const { data, error } = await withTimeout(SB.auth.signInWithPassword({ email, password }));
       if (error) throw error;
       await afterLogin(data.user, false);
     } catch (e) { accSay(errText(e)); }
-  },
-  accSignUp: async () => {
-    const f = accFields(); if (!f.email || !f.password) { accSay('Preencha o e-mail e a senha.'); return; }
+  }),
+  accSignUpForm: () => signUpModal(),
+  accSignUp: async (d, el) => busy(el, async () => {
+    const login = val('rglogin'), why = regProblem({ login });
+    if (why) { accSay(why); return; }
     accSay('Criando conta…');
     try {
-      const { data, error } = await withTimeout(SB.auth.signUp(f));
+      const { data: free, error: e1 } = await withTimeout(SB.rpc('login_free', { p_login: login }));
+      if (e1) throw e1;
+      if (free === 'em_uso') { accSay('Este login já está em uso. Escolha outro.'); return; }
+      if (free !== 'ok') { accSay('Login inválido: ' + LOGIN_HINT + '.'); return; }
+      const { data, error } = await withTimeout(SB.auth.signUp({ email: val('rgmail'), password: $('#rgpass').value, options: { data: { login, adult: true } } }));
       if (error) throw error;
-      if (!data.session) { accSay('Conta criada! Confirme o seu e-mail (veja a caixa de entrada) e depois toque em “Entrar”.'); return; }
+      if (!data.session) { closeModal(); accSay('Conta criada! Confirme o seu e-mail (veja a caixa de entrada) e depois entre com o e-mail ou o login.'); return; }
       await afterLogin(data.user, true);
     } catch (e) { accSay(errText(e)); }
+  }),
+  accSetLogin: async (d, el) => busy(el, async () => {
+    const A = ONLINE.acc || {}, login = A.login ? '' : val('rglogin');
+    if (!A.login && !/^[A-Za-z0-9._-]{3,20}$/.test(login)) { accSay('Login inválido: ' + LOGIN_HINT + '.'); return; }
+    if (A.login && !ckd('rgadult')) { accSay('Marque a confirmação de que você tem 18 anos ou mais.'); return; }
+    try {
+      const { data, error } = await withTimeout(SB.rpc('account_set_login', { p_login: login, p_adult: ckd('rgadult') }));
+      if (error) throw error;
+      ONLINE.acc = data;
+      if (A.login) familyModal('Pronto! Agora você pode criar logins.'); else accountModal('Login salvo.');
+    } catch (e) { accSay(errText(e)); }
+  }),
+  accFamily: async () => { familyModal(); await accLoad(); if ($('.fam-list')) familyModal(); },
+  famAdd: async (d, el) => busy(el, async () => {
+    const login = val('rglogin'), why = regProblem({ login });
+    if (why) { accSay(why); return; }
+    accSay('Criando login…');
+    try {
+      await accFn({ action: 'kid_create', login, password: $('#rgpass').value });
+      await accLoad(); familyModal(`Login “${login}” criado. Ele entra no jogo com este login e a senha.`);
+    } catch (e) { accSay(errText(e)); }
+  }),
+  famPass: (d) => {
+    const k = kidOf(d.id); if (!k) return;
+    modal(`<div class="mod acc">${MOD_X}<h3>Nova senha</h3><p class="acc-note">Nova senha para o login <b>${esc(k.login)}</b>.</p>
+      <div class="acc-form"><input class="inp" id="rgpass" type="password" autocomplete="new-password" placeholder="Senha (mínimo 6 caracteres)">
+      <input class="inp" id="rgpass2" type="password" autocomplete="new-password" placeholder="Confirmar senha"></div>${msgP()}
+      <div class="login-btns"><button class="btn-next" data-act="famPassGo" data-id="${k.id}">Trocar senha</button><button class="pill" data-act="accFamily">Voltar</button></div></div>`);
   },
+  famPassGo: async (d, el) => busy(el, async () => {
+    const why = regProblem(); if (why) { accSay(why); return; }
+    try { await accFn({ action: 'kid_password', kid: d.id, password: $('#rgpass').value }); familyModal('Senha trocada.'); }
+    catch (e) { accSay(errText(e)); }
+  }),
+  famDel: (d) => {
+    const k = kidOf(d.id); if (!k) return;
+    modal(`<div class="mod acc">${MOD_X}<h3>Apagar login</h3>
+      <p class="acc-note">Apagar o login <b>${esc(k.login)}</b>? A coleção, os baralhos e todo o progresso dele serão apagados. <b>Não dá para desfazer.</b></p>${msgP()}
+      <div class="login-btns"><button class="btn-next" style="background:#ff5a7a;color:#fff;border-color:#ff5a7a" data-act="famDelGo" data-id="${k.id}">Apagar</button><button class="pill" data-act="accFamily">Cancelar</button></div></div>`);
+  },
+  famDelGo: async (d, el) => busy(el, async () => {
+    try { await accFn({ action: 'kid_delete', kid: d.id }); await accLoad(); familyModal('Login apagado.'); }
+    catch (e) { accSay(errText(e)); }
+  }),
+  accEmancipate: (d) => emancipateModal(kidOf(d.id)),
+  accEmancipateGo: async (d, el) => busy(el, async () => {
+    const why = regProblem(); if (why) { accSay(why); return; }
+    const kid = d.id, email = val('rgmail').toLowerCase(), password = $('#rgpass').value;
+    accSay('Emancipando…');
+    try {
+      const r = await accFn({ action: 'emancipate', kid, email, password, adult: true });
+      await accLoad(); familyModal(`O login “${r.login}” agora é uma conta independente (${email}).`);
+    } catch (e) { accSay(errText(e)); }
+  }),
   accSync: async () => {
     try { ONLINE.last = ''; await pushSave(); accountModal(ONLINE.state === 'ok' ? 'Progresso salvo na nuvem.' : ''); } catch (e) { accountModal(errText(e)); }
   },
   accSignOut: async () => {
     try { if (ONLINE.pending) await pushSave(); } catch (e) {}
     try { await SB.auth.signOut(); } catch (e) {}
-    ONLINE.user = null; ONLINE.state = 'off'; ONLINE.econ = false; ONLINE.dev = false; ONLINE.cloudAt = undefined; ONLINE.last = '';
+    ONLINE.user = null; ONLINE.acc = null; freshLocal(); ONLINE.state = 'off'; ONLINE.econ = false; ONLINE.dev = false; ONLINE.cloudAt = undefined; ONLINE.last = '';
     closeModal(); go('login'); toast('Você saiu da conta.');
   },
 });

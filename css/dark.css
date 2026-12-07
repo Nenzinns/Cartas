@@ -85,6 +85,13 @@ html.dark .mod-close{background:#1c222c;color:#c4ccd8}
 html.dark .acc-note{color:#c4ccd8}
 html.dark .acc-note.small{color:#7f8a9b}
 html.dark .acc-msg{background:#3a2f1f}
+html.dark .acc-sub{color:#98a3b4}
+html.dark .acc-ck{color:#e6ebf2}
+html.dark .acc-sec{background:#262d39}
+html.dark .acc-fam{background:#262d39}
+html.dark .acc-fam small{color:#98a3b4}
+html.dark .fam-row{background:#2a3240;border:2px solid #3a4352}
+html.dark .fam-who small{color:#98a3b4}
 html.dark .acc-tag{color:#98a3b4}
 html.dark .login-box{background:#232a36}
 html.dark .pvp-intro{color:#c4ccd8}
