@@ -544,6 +544,8 @@ function batchEditHTML(list) {
       ${row('Borda', s('bx-border', [keep, ...BORDERS]))}
       ${row('Brilho', s('bx-foil', [keep, ...FOILS]))}
       ${row('Layout', s('bx-layout', [keep, ['', 'Padrão (arte em cima)'], ['full', 'Full art (carta inteira)']]))}
+      ${row('Faixa do nome <small>(full art)</small>', s('bx-name', [keep, ...NAME_STYLES]))}
+      ${row('Fundo do texto <small>(full art)</small>', s('bx-text', [keep, ...TEXT_STYLES]))}
       ${row('Ilustrador', `<input class="fi" id="bx-artist" placeholder="Não mudar" autocomplete="off">`)}
       ${row('Mostrar ilustrador', s('bx-chkartist', [keep, ['1', 'Mostrar'], ['0', 'Esconder']]))}
       ${row('Texto de ambientação', s('bx-chkflavor', [keep, ['1', 'Mostrar'], ['0', 'Esconder']]))}
@@ -554,7 +556,7 @@ function batchEditHTML(list) {
 function batchEditApply() {
   const v = id => { const el = $('#' + id); return el ? el.value : KEEP; }, set = x => x !== KEEP && x !== '';
   const f = { rar: v('bx-rar'), pack: v('bx-pack'), col: v('bx-col').trim(), ink: v('bx-ink'), border: v('bx-border'), foil: v('bx-foil'), layout: v('bx-layout'),
-    artist: v('bx-artist').trim(), chkArtist: v('bx-chkartist'), chkFlavor: v('bx-chkflavor'), turns: v('bx-turns') };
+    nameStyle: v('bx-name'), textStyle: v('bx-text'), artist: v('bx-artist').trim(), chkArtist: v('bx-chkartist'), chkFlavor: v('bx-chkflavor'), turns: v('bx-turns') };
   const list = selDefs();
   let n = 0;
   for (const d of list) {
@@ -566,6 +568,9 @@ function batchEditApply() {
     if (set(f.border)) L.borderStyle = f.border;
     if (f.foil !== KEEP) { if (f.foil) L.foil = f.foil; else delete L.foil; }
     if (f.layout !== KEEP) { if (f.layout) L.layout = f.layout; else delete L.layout; }
+    // faixa do nome e fundo do texto só aparecem na full art, mas ficam guardados para quando a carta virar full art
+    if (f.nameStyle !== KEEP) { if (f.nameStyle) L.nameStyle = f.nameStyle; else delete L.nameStyle; }
+    if (f.textStyle !== KEEP) { if (f.textStyle) L.textStyle = f.textStyle; else delete L.textStyle; }
     if (f.artist) { L.artistName = f.artist; L.chkArtist = true; }
     if (set(f.chkArtist)) L.chkArtist = f.chkArtist === '1';
     if (set(f.chkFlavor)) L.chkFlavor = f.chkFlavor === '1';
