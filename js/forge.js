@@ -123,6 +123,8 @@ async function importFile(file) {
     }
     if (d.look.artSrc && d.look.artSrc.startsWith('data:')) { try { d.look.artSrc = await artPutDataURL(d.look.artSrc); } catch (e) {} }
     const k = CUSTOM.findIndex(x => x.id === d.id);
+    // carta nova sem número, ou com um número que outra carta da coleção já usa: fica com o próximo livre
+    if (k < 0 && (!(+d.num > 0) || allNumbered().some(x => x.id !== d.id && x.collection === colOf(d) && x.num === +d.num))) d.num = nextNum(colOf(d), d.id);
     if (k >= 0) { CUSTOM[k] = d; updated++; } else { CUSTOM.push(d); added++; last = d.id; }
   }
   CUSTOM.forEach(registerCustom);
