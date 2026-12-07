@@ -963,6 +963,28 @@ select.fi{padding:8px 6px}
 .ff-pubbar.pub{box-shadow:0 0 0 2px #1fb96b,var(--shadow)}.ff-pubbar.changed{box-shadow:0 0 0 2px #f2a516,var(--shadow)}
 .ff-pubbar .btn-main{margin:0;min-width:0;padding:12px 22px;font-size:16px}
 
+/* Editor: seleção de várias cartas (publicar, alterar e excluir em lote) */
+.ff-selbar{position:sticky;top:0;z-index:6;margin:10px 14px 4px;padding:10px 12px;border-radius:16px;background:#fff;box-shadow:0 0 0 2px #3d4b63,var(--shadow)}
+.ff-selbar .chips{margin-top:0}
+.ff-selact{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:8px}
+.ff-selact b{margin-right:auto;font-size:13px;color:#3d4b63}
+.ff-selact .btn-main{margin:0;min-width:0;padding:8px 16px;font-size:14px}
+.ff-selact .pill{margin:0}
+.ff-selact button:disabled{opacity:.45;pointer-events:none}
+.ff-selc{transition:transform .12s}
+.ff-selc .card{transition:opacity .12s}
+.ff-selc:not(.on) .card{opacity:.55}
+.ff-selc.on{transform:scale(.96)}
+.ff-selc.on::after{content:'';position:absolute;inset:-3px;border-radius:9px;box-shadow:0 0 0 3px #3fa0e8;pointer-events:none}
+.ff-ck-mark{position:absolute;top:-6px;right:-6px;z-index:5;width:22px;height:22px;border-radius:50%;background:#fff;box-shadow:0 0 0 2px #9aa5b5;display:grid;place-items:center;font-size:13px;font-weight:900;color:#fff}
+.ff-selc.on .ff-ck-mark{background:#3fa0e8;box-shadow:0 0 0 2px #fff}
+.ff-batch{max-width:520px}
+.ff-batch-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px 10px;margin:12px 0}
+.ff-batch-grid .ff-f{display:flex;flex-direction:column;gap:3px;font-size:12px;font-weight:700;color:#7d889a}
+.ff-batch-grid .fi{width:100%}
+@media (max-width:420px){.ff-batch-grid{grid-template-columns:1fr}}
+.ff-errs{margin:8px 0 0;padding-left:18px;font-size:13px;max-height:180px;overflow:auto}
+
 /* partidas online (Contra) */
 .pvp-intro{color:#556073;font-size:14px;line-height:1.45;text-align:center;margin:0 0 12px}
 .pvp-intro.small{font-size:12px;color:#9aa5b5;margin-top:12px}

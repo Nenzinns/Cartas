@@ -440,33 +440,152 @@ function pubErr(e) {
   if (/PGRST202|function .* does not exist|schema cache/i.test(m)) return 'O servidor ainda não tem as cartas oficiais (rode o supabase/cards.sql).';
   return typeof errText === 'function' ? errText(e) : m;
 }
+const canPublish = () => typeof SB !== 'undefined' && SB && ONLINE.user && isDev();
+// manda uma carta para o servidor (a arte vai antes para o Storage). Devolve se ela está nos pacotes.
+// Quem chama guarda depois: renumberCards(), saveCustom() e artGC().
+async function publishOne(d) {
+  const url = await uploadArt(d);
+  if (url !== d.look.artSrc) { d.look.artSrc = url; }
+  syncLook(d);
+  const def = clone(d); delete def.pubKey; delete def.pubAt; delete def.review;
+  def.look.setInfo = setInfoOf(d);
+  const { data, error } = await withTimeout(SB.rpc('publish_card', { p_id: d.id, p_kind: d.kind, p_rarity: +d.rarity, p_pack: d.pack, p_def: def }), 15000);
+  if (error) throw error;
+  const was = OFFICIAL.get(d.id), active = was ? was.active : true;   // publicar de novo não devolve aos pacotes
+  OFFICIAL.set(d.id, { id: d.id, def, active, updated_at: data.updated_at });
+  if (BASE_CARDS[d.id]) {   // carta original: o rascunho acabou, vale a versão do servidor
+    CUSTOM = CUSTOM.filter(x => x.id !== d.id);
+    registerOfficial(OFFICIAL.get(d.id));
+  } else {
+    d.pubKey = pubKey(d); d.pubAt = data.updated_at;
+    const k = CUSTOM.findIndex(x => x.id === d.id); if (k >= 0) CUSTOM[k] = clone(d);
+    registerCustom(d); CARD[d.id].official = true; CARD[d.id].active = active;
+  }
+  return active;
+}
 async function publishDef() {
-  if (typeof SB === 'undefined' || !SB || !ONLINE.user || !isDev()) { toast('Entre com uma conta de desenvolvedor para publicar.'); return; }
+  if (!canPublish()) { toast('Entre com uma conta de desenvolvedor para publicar.'); return; }
   if (!saveDef()) return;
-  const d = ED.def;
   toast('Publicando…');
   try {
-    const url = await uploadArt(d);
-    if (url !== d.look.artSrc) { d.look.artSrc = url; }
-    syncLook(d);
-    const def = clone(d); delete def.pubKey; delete def.pubAt; delete def.review;
-    def.look.setInfo = setInfoOf(d);
-    const { data, error } = await withTimeout(SB.rpc('publish_card', { p_id: d.id, p_kind: d.kind, p_rarity: +d.rarity, p_pack: d.pack, p_def: def }), 15000);
-    if (error) throw error;
-    const was = OFFICIAL.get(d.id), active = was ? was.active : true;   // publicar de novo não devolve aos pacotes
-    OFFICIAL.set(d.id, { id: d.id, def, active, updated_at: data.updated_at });
-    if (BASE_CARDS[d.id]) {   // carta original: o rascunho acabou, vale a versão do servidor
-      CUSTOM = CUSTOM.filter(x => x.id !== d.id);
-      registerOfficial(OFFICIAL.get(d.id));
-    } else {
-      d.pubKey = pubKey(d); d.pubAt = data.updated_at;
-      const k = CUSTOM.findIndex(x => x.id === d.id); if (k >= 0) CUSTOM[k] = clone(d);
-      registerCustom(d); CARD[d.id].official = true; CARD[d.id].active = active;
-    }
+    const active = await publishOne(ED.def);
     renumberCards();
     saveCustom(); artGC();
     rerender(); toast(active ? 'Carta publicada! Ela já vale para todos os jogadores.' : 'Mudanças publicadas (a carta continua fora dos pacotes).');
   } catch (e) { toast(pubErr(e)); }
+}
+
+/* ---------------- seleção: publicar, alterar e excluir várias cartas de uma vez ----------------
+   ED.sel = null fora do modo de seleção, ou o conjunto de ids marcados. Só entram as cartas do Editor deste aparelho. */
+const KEEP = '__keep';
+const selDefs = () => ED.sel ? CUSTOM.filter(d => ED.sel.has(d.id) && !BASE_CARDS[d.id]) : [];
+// cartas que aparecem na lista agora (mesma busca e coleção da tela)
+function visibleDefs() {
+  const q = nrm(ED.q);
+  return CUSTOM.filter(d => !BASE_CARDS[d.id] && CARD[d.id] && (!ED.col || d.collection === ED.col) &&
+    (!q || nrm([CARD[d.id].name, d.look.cardSubtitle, d.look.cardClass, d.look.rulesText, d.collection].join(' ')).includes(q)));
+}
+const SEL_PICKS = [['all', 'Todas'], ['criatura', 'Personagens'], ['item', 'Itens'], ['draft', 'Rascunhos'], ['changed', 'Alteradas'], ['noart', 'Sem imagem'], ['none', 'Nenhuma']];
+function selPick(k) {
+  const vis = visibleDefs(), st = d => pubStatus(d).k;
+  const pick = { all: () => true, criatura: d => d.kind === 'criatura', item: d => d.kind === 'item', draft: d => st(d) === 'draft',
+    changed: d => st(d) === 'changed', noart: d => !d.look.artSrc }[k];
+  ED.sel = new Set(k === 'none' ? [] : vis.filter(pick).map(d => d.id));
+}
+function selBarHTML() {
+  if (!ED.sel) return '';
+  const n = selDefs().length, dis = n ? '' : 'disabled';
+  return `<div class="ff-selbar" id="edselbar">
+    <div class="chips ff-selpick">${SEL_PICKS.map(([k, t]) => `<button data-act="edSelPick" data-k="${k}">${t}</button>`).join('')}</div>
+    <div class="ff-selact"><b>${n} ${n === 1 ? 'selecionada' : 'selecionadas'}</b>
+      <button class="btn-main" data-act="edBatchPub" ${dis}>⬆ Publicar</button>
+      <button class="pill" data-act="edBatchEdit" ${dis}>✎ Alterar</button>
+      <button class="pill ff-del" data-act="edBatchDel" ${dis}>Excluir</button>
+      <button class="pill" data-act="edSelEnd" title="Sair da seleção">✕ Sair</button></div></div>`;
+}
+const selRefresh = () => { const g = $('#edgrid'), b = $('#edselbar'); if (g) g.innerHTML = forgeGridHTML(); if (b) b.outerHTML = selBarHTML(); };
+
+async function batchPublish() {
+  const list = selDefs();
+  if (!canPublish()) { toast('Entre com uma conta de desenvolvedor para publicar.'); return; }
+  const ok = [], bad = [];
+  for (const d of list) {
+    toast(`Publicando ${ok.length + bad.length + 1}/${list.length}…`);
+    try {
+      if (!String(d.look.cardTitle || '').trim()) throw new Error('A carta está sem nome.');
+      d.collection = colOf(d); if (!(+d.num > 0)) d.num = nextNum(d.collection, d.id);
+      d.review = false;
+      await publishOne(d); ok.push(d);
+    } catch (e) { bad.push([d, pubErr(e)]); }
+  }
+  renumberCards(); saveCustom(); artGC();
+  ED.sel = new Set(bad.map(([d]) => d.id));   // as que deram erro continuam marcadas, para tentar de novo
+  rerender();
+  modal(`<div class="mod"><h3>Publicação em lote</h3>
+    <p style="text-align:center"><b>${ok.length}</b> ${ok.length === 1 ? 'carta publicada' : 'cartas publicadas'}${bad.length ? ` · <b>${bad.length}</b> com erro (continuam marcadas)` : ''}.</p>
+    ${bad.length ? `<ul class="ff-errs">${bad.map(([d, m]) => `<li><b>${esc(d.look.cardTitle || 'Sem nome')}</b>: ${esc(m)}</li>`).join('')}</ul>` : ''}
+    <div class="mod-foot"><button class="btn-next" style="min-width:120px" data-act="closeModal">OK</button></div></div>`);
+}
+
+// janela "Alterar em lote": cada campo começa em "Não mudar"
+function batchEditHTML(list) {
+  const keep = [KEEP, '— Não mudar —'], items = list.filter(d => d.kind === 'item' && ITEM_FX[d.effect] && ITEM_FX[d.effect].turns).length;
+  const row = (label, html) => `<label class="ff-f"><span>${label}</span>${html}</label>`;
+  const s = (id, pairs) => `<select class="fi" id="${id}">${pairs.map(([v, n]) => opt(v, n, KEEP)).join('')}</select>`;
+  const inks = [...new Set([...INK_ORDER, ...list.flatMap(d => d.look.activeInks || [])])];
+  const cols = [...new Set(CUSTOM.map(colOf))];
+  return `<div class="mod ff-batch"><h3>Alterar ${list.length} ${list.length === 1 ? 'carta' : 'cartas'}</h3>
+    <p class="ff-hint" style="text-align:center">Só muda o que você escolher. As cartas ficam como rascunho: publique depois para valer no jogo.</p>
+    <div class="ff-batch-grid">
+      ${row('Raridade', s('bx-rar', [keep, [1, 'Bronze'], [2, 'Prata'], [3, 'Ouro'], [4, 'Colorida']]))}
+      ${row('Aparece no pacote', s('bx-pack', [keep, ['todos', 'Todos os pacotes'], ...PACKS.map(p => [p.id, p.name])]))}
+      ${row('Coleção', `<input class="fi" id="bx-col" list="bx-cols" placeholder="Não mudar" autocomplete="off"><datalist id="bx-cols">${cols.map(c => `<option value="${esc(c)}">`).join('')}</datalist>`)}
+      ${row('Cor da carta', s('bx-ink', [keep, ...inks.map(k => [k, inkName(k)])]))}
+      ${row('Borda', s('bx-border', [keep, ...BORDERS]))}
+      ${row('Brilho', s('bx-foil', [keep, ...FOILS]))}
+      ${row('Layout', s('bx-layout', [keep, ['', 'Padrão (arte em cima)'], ['full', 'Full art (carta inteira)']]))}
+      ${row('Ilustrador', `<input class="fi" id="bx-artist" placeholder="Não mudar" autocomplete="off">`)}
+      ${row('Mostrar ilustrador', s('bx-chkartist', [keep, ['1', 'Mostrar'], ['0', 'Esconder']]))}
+      ${row('Texto de ambientação', s('bx-chkflavor', [keep, ['1', 'Mostrar'], ['0', 'Esconder']]))}
+      ${items ? row(`Turnos dos efeitos (${items} ${items === 1 ? 'item' : 'itens'})`, `<input class="fi" id="bx-turns" type="number" min="1" max="9" placeholder="Não mudar">`) : ''}
+    </div>
+    <div class="mod-foot"><button class="pill" data-act="closeModal">Cancelar</button><button class="btn-next" style="min-width:120px" data-act="edBatchEditOk">Aplicar</button></div></div>`;
+}
+function batchEditApply() {
+  const v = id => { const el = $('#' + id); return el ? el.value : KEEP; }, set = x => x !== KEEP && x !== '';
+  const f = { rar: v('bx-rar'), pack: v('bx-pack'), col: v('bx-col').trim(), ink: v('bx-ink'), border: v('bx-border'), foil: v('bx-foil'), layout: v('bx-layout'),
+    artist: v('bx-artist').trim(), chkArtist: v('bx-chkartist'), chkFlavor: v('bx-chkflavor'), turns: v('bx-turns') };
+  const list = selDefs();
+  let n = 0;
+  for (const d of list) {
+    const before = JSON.stringify(d), L = d.look;
+    if (set(f.rar)) d.rarity = +f.rar;
+    if (set(f.pack)) d.pack = f.pack;
+    if (f.col && f.col !== colOf(d)) { d.collection = f.col; d.num = nextNum(f.col, d.id); }   // outra coleção: o próximo número de lá
+    if (set(f.ink)) L.activeInks = [f.ink];
+    if (set(f.border)) L.borderStyle = f.border;
+    if (f.foil !== KEEP) { if (f.foil) L.foil = f.foil; else delete L.foil; }
+    if (f.layout !== KEEP) { if (f.layout) L.layout = f.layout; else delete L.layout; }
+    if (f.artist) { L.artistName = f.artist; L.chkArtist = true; }
+    if (set(f.chkArtist)) L.chkArtist = f.chkArtist === '1';
+    if (set(f.chkFlavor)) L.chkFlavor = f.chkFlavor === '1';
+    if (set(f.turns) && d.kind === 'item' && ITEM_FX[d.effect] && ITEM_FX[d.effect].turns) d.effT = Math.min(9, Math.max(1, Math.round(+f.turns || 1)));
+    syncLook(d);
+    if (JSON.stringify(d) !== before) { d.updatedAt = new Date().toISOString(); n++; }
+  }
+  if (!saveCustom()) return;
+  CUSTOM.forEach(registerCustom); renumberCards(); save();
+  closeModal(); rerender();
+  toast(n ? `${n} ${n === 1 ? 'carta alterada' : 'cartas alteradas'}. Publique para valer no jogo.` : 'Nada mudou.');
+}
+function batchDelete() {
+  const list = selDefs(), ids = new Set(list.map(d => d.id));
+  CUSTOM = CUSTOM.filter(x => !ids.has(x.id));
+  if (!saveCustom()) return;
+  list.forEach(d => { const o = typeof OFFICIAL !== 'undefined' && OFFICIAL.get(d.id); if (o) registerOfficial(o); else unregisterCustom(d.id); });
+  CUSTOM.forEach(registerCustom); renumberCards(); save(); artGC();
+  ED.sel = new Set(); closeModal(); rerender();
+  toast(`${list.length} ${list.length === 1 ? 'carta excluída' : 'cartas excluídas'} do Editor`);
 }
 async function setActive(on) {
   const d = ED.def;
@@ -492,6 +611,9 @@ function forgeGridHTML() {
   const base = Object.keys(BASE_CARDS).map(id => CUSTOM.find(d => d.id === id) || baseDef(id)).filter(d => (!ED.col || d.collection === ED.col) &&
     (!q || nrm([d.look.cardTitle, d.look.cardSubtitle, d.look.cardClass, d.look.rulesText, d.collection].join(' ')).includes(q)));
   if (!list.length && !remote.length && !base.length) return '<p class="empty-msg" style="padding:0 30px">Nenhuma carta encontrada.</p>';
+  if (ED.sel) return list.map(d => { const st = pubStatus(d), on = ED.sel.has(d.id);   // modo de seleção: tocar marca ou desmarca
+      return `<div class="gc ff-selc ${on ? 'on' : ''}" data-act="edSelTog" data-id="${d.id}">${cardHTML(CARD[d.id])}<span class="ff-ck-mark">${on ? '✓' : ''}</span><span class="ff-pub ${st.k}">${st.n}</span></div>`; }).join('')
+    || '<p class="empty-msg" style="padding:0 30px">Nenhuma carta do Editor nesta busca.</p>';
   return list.map(d => { const st = pubStatus(d);
       return `<div class="gc" data-act="forgeEdit" data-id="${d.id}">${cardHTML(CARD[d.id])}<span class="ff-pub ${st.k}">${st.n}</span></div>`; }).join('')
     + remote.map(o => `<div class="gc" data-act="forgeFetch" data-id="${o.id}">${cardHTML(CARD[o.id])}<span class="ff-pub remote">Oficial · tocar para editar</span></div>`).join('')
@@ -513,11 +635,13 @@ Object.assign(SCREENS, {
           <div class="ff-actions2">
             <label class="pill ff-up">Importar .json<input type="file" accept=".json,application/json" id="ffimp" hidden></label>
             <button class="pill" data-act="forgeExport" ${CUSTOM.length ? '' : 'disabled'}>Salvar backup</button>
+            <button class="pill ${ED.sel ? 'on' : ''}" data-act="${ED.sel ? 'edSelEnd' : 'edSelStart'}" ${CUSTOM.length ? '' : 'disabled'}>☑ ${ED.sel ? 'Sair da seleção' : 'Selecionar'}</button>
           </div>
         </div>
         <div class="col-search-w">${icon('search')}<input class="col-search" id="edq" placeholder="Buscar cartas…" value="${esc(ED.q)}" autocomplete="off"></div>
         ${cols.length > 1 ? `<div class="chips">${[['', 'Todas'], ...cols.map(c => [c, c])].map(([k, n]) => `<button class="${ED.col === k ? 'on' : ''}" data-act="edCol" data-c="${esc(k)}">${esc(n)}</button>`).join('')}</div>` : ''}
       </div>
+      ${selBarHTML()}
       <div class="grid" id="edgrid">${forgeGridHTML()}</div>
     </div>`;
   }, bind(el) {
@@ -673,6 +797,31 @@ Object.assign(ACT, {
   // carta original: volta aos valores de fábrica (só vale para os jogadores depois de publicar)
   edFactory: () => { edSnap('factory', false); ED.def = baseDef(ED.def.id, true); edChanged(true); toast('Versão original carregada: publique para valer no jogo'); },
   forgeExport: () => exportDefs(CUSTOM, 'open_tcg_cartas.json'),
+  // seleção de várias cartas
+  edSelStart: () => { ED.sel = new Set(); rerender(); },
+  edSelEnd: () => { ED.sel = null; rerender(); },
+  edSelTog: d => { if (!ED.sel) return; if (ED.sel.has(d.id)) ED.sel.delete(d.id); else ED.sel.add(d.id); selRefresh(); },
+  edSelPick: d => { selPick(d.k); selRefresh(); },
+  edBatchPub: () => {
+    const list = selDefs(); if (!list.length) return;
+    if (!canPublish()) { toast('Entre com uma conta de desenvolvedor para publicar.'); return; }
+    const noArt = list.filter(d => !d.look.artSrc).length;
+    modal(`<div class="mod"><h3>Publicar ${list.length} ${list.length === 1 ? 'carta' : 'cartas'}?</h3>
+      <p style="text-align:center">Elas vão para o servidor e passam a valer para <b>todos os jogadores</b>${list.some(d => !(typeof OFFICIAL !== 'undefined' && OFFICIAL.has(d.id))) ? ' (as novas já podem sair nos pacotes)' : ''}.</p>
+      ${noArt ? `<p class="ff-hint" style="text-align:center">⚠ ${noArt} ${noArt === 1 ? 'está' : 'estão'} sem imagem.</p>` : ''}
+      <div class="mod-foot"><button class="pill" data-act="closeModal">Cancelar</button><button class="btn-next" style="min-width:120px" data-act="edBatchPubOk">Publicar</button></div></div>`);
+  },
+  edBatchPubOk: () => { closeModal(); batchPublish(); },
+  edBatchEdit: () => { const list = selDefs(); if (list.length) modal(batchEditHTML(list)); },
+  edBatchEditOk: () => batchEditApply(),
+  edBatchDel: () => {
+    const list = selDefs(); if (!list.length) return;
+    const pub = list.filter(d => typeof OFFICIAL !== 'undefined' && OFFICIAL.has(d.id)).length;
+    modal(`<div class="mod"><h3>Excluir ${list.length} ${list.length === 1 ? 'carta' : 'cartas'}?</h3>
+      <p style="text-align:center">Elas saem do Editor deste aparelho${pub < list.length ? ', da sua coleção e do seu baralho' : ''}.${pub ? ` ${pub === 1 ? 'A que já foi publicada continua' : `As ${pub} já publicadas continuam`} no jogo (use “Tirar dos pacotes” para pararem de sair).` : ''} Não dá para desfazer (a não ser que você tenha um backup).</p>
+      <div class="mod-foot"><button class="pill" data-act="closeModal">Cancelar</button><button class="pill" style="background:#ff5a7a;color:#fff" data-act="edBatchDelOk">Excluir</button></div></div>`);
+  },
+  edBatchDelOk: () => batchDelete(),
   edCol: d => { ED.col = d.c; go('forge'); },
   forgeBack: () => {
     if (!edDirty()) { if (ED.isNew) clearDraft(); go('forge'); return; }
