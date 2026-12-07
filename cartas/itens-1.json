@@ -4,7 +4,7 @@
   "version": 3,
   "cards": [
     {
-      "id": "u_adaga_enferrujada",
+      "id": "u_adagaenferrujada",
       "kind": "item",
       "collection": "Coleção Principal",
       "num": 0,
@@ -14,7 +14,7 @@
       "effect": "adaga",
       "effN": 7,
       "review": true,
-      "updatedAt": "2026-12-07T02:25:40.575Z",
+      "updatedAt": "2026-12-07T02:49:38.166Z",
       "abil": [],
       "pass": [],
       "look": {
@@ -44,7 +44,7 @@
       "v": 5
     },
     {
-      "id": "u_arco_elfico",
+      "id": "u_arcoelfico",
       "kind": "item",
       "collection": "Coleção Principal",
       "num": 0,
@@ -54,7 +54,7 @@
       "effect": "arco",
       "effN": 7,
       "review": true,
-      "updatedAt": "2026-12-07T02:25:40.575Z",
+      "updatedAt": "2026-12-07T02:49:38.166Z",
       "abil": [],
       "pass": [],
       "look": {
@@ -84,7 +84,7 @@
       "v": 5
     },
     {
-      "id": "u_bomba_de_polvora",
+      "id": "u_bombadepolvora",
       "kind": "item",
       "collection": "Coleção Principal",
       "num": 0,
@@ -94,7 +94,7 @@
       "effect": "bomba",
       "effN": 5,
       "review": true,
-      "updatedAt": "2026-12-07T02:25:40.575Z",
+      "updatedAt": "2026-12-07T02:49:38.166Z",
       "abil": [],
       "pass": [],
       "look": {
@@ -124,7 +124,7 @@
       "v": 5
     },
     {
-      "id": "u_espada_curta",
+      "id": "u_espadacurta",
       "kind": "item",
       "collection": "Coleção Principal",
       "num": 0,
@@ -135,7 +135,7 @@
       "effN": 7,
       "effT": 1,
       "review": true,
-      "updatedAt": "2026-12-07T02:25:40.575Z",
+      "updatedAt": "2026-12-07T02:49:38.166Z",
       "abil": [],
       "pass": [],
       "look": {
@@ -165,7 +165,7 @@
       "v": 5
     },
     {
-      "id": "u_machado_de_guerra",
+      "id": "u_machadodeguerra",
       "kind": "item",
       "collection": "Coleção Principal",
       "num": 0,
@@ -176,7 +176,7 @@
       "effN": 14,
       "effT": 1,
       "review": true,
-      "updatedAt": "2026-12-07T02:25:40.575Z",
+      "updatedAt": "2026-12-07T02:49:38.166Z",
       "abil": [],
       "pass": [],
       "look": {
@@ -206,7 +206,7 @@
       "v": 5
     },
     {
-      "id": "u_tambor_de_guerra",
+      "id": "u_tambordeguerra",
       "kind": "item",
       "collection": "Coleção Principal",
       "num": 0,
@@ -216,7 +216,7 @@
       "effect": "buff",
       "effN": 6,
       "review": true,
-      "updatedAt": "2026-12-07T02:25:40.575Z",
+      "updatedAt": "2026-12-07T02:49:38.166Z",
       "abil": [],
       "pass": [],
       "look": {
@@ -246,7 +246,7 @@
       "v": 5
     },
     {
-      "id": "u_capacete_de_ferro",
+      "id": "u_capacetedeferro",
       "kind": "item",
       "collection": "Coleção Principal",
       "num": 0,
@@ -257,7 +257,7 @@
       "effN": 5,
       "effT": 2,
       "review": true,
-      "updatedAt": "2026-12-07T02:25:40.575Z",
+      "updatedAt": "2026-12-07T02:49:38.166Z",
       "abil": [],
       "pass": [],
       "look": {
@@ -287,7 +287,7 @@
       "v": 5
     },
     {
-      "id": "u_armadura_de_placas",
+      "id": "u_armaduradeplacas",
       "kind": "item",
       "collection": "Coleção Principal",
       "num": 0,
@@ -298,7 +298,7 @@
       "effN": 10,
       "effT": 2,
       "review": true,
-      "updatedAt": "2026-12-07T02:25:40.575Z",
+      "updatedAt": "2026-12-07T02:49:38.166Z",
       "abil": [],
       "pass": [],
       "look": {
@@ -328,7 +328,7 @@
       "v": 5
     },
     {
-      "id": "u_escudo_de_torre",
+      "id": "u_escudodetorre",
       "kind": "item",
       "collection": "Coleção Principal",
       "num": 0,
@@ -339,7 +339,7 @@
       "effN": 0,
       "effT": 1,
       "review": true,
-      "updatedAt": "2026-12-07T02:25:40.575Z",
+      "updatedAt": "2026-12-07T02:49:38.166Z",
       "abil": [],
       "pass": [],
       "look": {
@@ -369,7 +369,7 @@
       "v": 5
     },
     {
-      "id": "u_manto_das_sombras",
+      "id": "u_mantodassombras",
       "kind": "item",
       "collection": "Coleção Principal",
       "num": 0,
@@ -380,7 +380,7 @@
       "effN": 0,
       "effT": 1,
       "review": true,
-      "updatedAt": "2026-12-07T02:25:40.575Z",
+      "updatedAt": "2026-12-07T02:49:38.166Z",
       "abil": [],
       "pass": [],
       "look": {
@@ -410,7 +410,7 @@
       "v": 5
     },
     {
-      "id": "u_pocao_de_cura",
+      "id": "u_pocaodecura",
       "kind": "item",
       "collection": "Coleção Principal",
       "num": 0,
@@ -420,7 +420,7 @@
       "effect": "heal",
       "effN": 20,
       "review": true,
-      "updatedAt": "2026-12-07T02:25:40.575Z",
+      "updatedAt": "2026-12-07T02:49:38.166Z",
       "abil": [],
       "pass": [],
       "look": {
@@ -450,7 +450,7 @@
       "v": 5
     },
     {
-      "id": "u_elixir_purificador",
+      "id": "u_elixirpurificador",
       "kind": "item",
       "collection": "Coleção Principal",
       "num": 0,
@@ -460,7 +460,7 @@
       "effect": "cleanse",
       "effN": 0,
       "review": true,
-      "updatedAt": "2026-12-07T02:25:40.575Z",
+      "updatedAt": "2026-12-07T02:49:38.166Z",
       "abil": [],
       "pass": [],
       "look": {
@@ -490,7 +490,7 @@
       "v": 5
     },
     {
-      "id": "u_presa_de_vampiro",
+      "id": "u_presadevampiro",
       "kind": "item",
       "collection": "Coleção Principal",
       "num": 0,
@@ -501,7 +501,7 @@
       "effN": 0,
       "effT": 2,
       "review": true,
-      "updatedAt": "2026-12-07T02:25:40.575Z",
+      "updatedAt": "2026-12-07T02:49:38.166Z",
       "abil": [],
       "pass": [],
       "look": {
@@ -531,7 +531,7 @@
       "v": 5
     },
     {
-      "id": "u_efusao_de_cura",
+      "id": "u_efusaodecura",
       "kind": "item",
       "collection": "Coleção Principal",
       "num": 0,
@@ -541,7 +541,7 @@
       "effect": "efusao",
       "effN": 0,
       "review": true,
-      "updatedAt": "2026-12-07T02:25:40.575Z",
+      "updatedAt": "2026-12-07T02:49:38.166Z",
       "abil": [],
       "pass": [],
       "look": {
@@ -571,7 +571,7 @@
       "v": 5
     },
     {
-      "id": "u_botas_ligeiras",
+      "id": "u_botasligeiras",
       "kind": "item",
       "collection": "Coleção Principal",
       "num": 0,
@@ -581,7 +581,7 @@
       "effect": "bota",
       "effN": 0,
       "review": true,
-      "updatedAt": "2026-12-07T02:25:40.575Z",
+      "updatedAt": "2026-12-07T02:49:38.166Z",
       "abil": [],
       "pass": [],
       "look": {
@@ -611,7 +611,7 @@
       "v": 5
     },
     {
-      "id": "u_correntes_do_silencio",
+      "id": "u_correntesdosilencio",
       "kind": "item",
       "collection": "Coleção Principal",
       "num": 0,
@@ -622,7 +622,7 @@
       "effN": 0,
       "effT": 2,
       "review": true,
-      "updatedAt": "2026-12-07T02:25:40.575Z",
+      "updatedAt": "2026-12-07T02:49:38.166Z",
       "abil": [],
       "pass": [],
       "look": {
@@ -652,7 +652,7 @@
       "v": 5
     },
     {
-      "id": "u_ordem_de_retirada",
+      "id": "u_ordemderetirada",
       "kind": "item",
       "collection": "Coleção Principal",
       "num": 0,
@@ -662,7 +662,7 @@
       "effect": "retirada",
       "effN": 0,
       "review": true,
-      "updatedAt": "2026-12-07T02:25:40.575Z",
+      "updatedAt": "2026-12-07T02:49:38.166Z",
       "abil": [],
       "pass": [],
       "look": {
@@ -692,7 +692,7 @@
       "v": 5
     },
     {
-      "id": "u_amuleto_do_exilio",
+      "id": "u_amuletodoexilio",
       "kind": "item",
       "collection": "Coleção Principal",
       "num": 0,
@@ -702,7 +702,7 @@
       "effect": "amuleto",
       "effN": 0,
       "review": true,
-      "updatedAt": "2026-12-07T02:25:40.575Z",
+      "updatedAt": "2026-12-07T02:49:38.166Z",
       "abil": [],
       "pass": [],
       "look": {
@@ -732,7 +732,7 @@
       "v": 5
     },
     {
-      "id": "u_anel_da_troca",
+      "id": "u_aneldatroca",
       "kind": "item",
       "collection": "Coleção Principal",
       "num": 0,
@@ -742,7 +742,7 @@
       "effect": "anel",
       "effN": 0,
       "review": true,
-      "updatedAt": "2026-12-07T02:25:40.575Z",
+      "updatedAt": "2026-12-07T02:49:38.166Z",
       "abil": [],
       "pass": [],
       "look": {
@@ -772,7 +772,7 @@
       "v": 5
     },
     {
-      "id": "u_ampulheta_do_tempo",
+      "id": "u_ampulhetadotempo",
       "kind": "item",
       "collection": "Coleção Principal",
       "num": 0,
@@ -782,7 +782,7 @@
       "effect": "ampulheta",
       "effN": 0,
       "review": true,
-      "updatedAt": "2026-12-07T02:25:40.575Z",
+      "updatedAt": "2026-12-07T02:49:38.166Z",
       "abil": [],
       "pass": [],
       "look": {
@@ -812,7 +812,7 @@
       "v": 5
     },
     {
-      "id": "u_mochila_do_aventureiro",
+      "id": "u_mochiladoaventureiro",
       "kind": "item",
       "collection": "Coleção Principal",
       "num": 0,
@@ -822,7 +822,7 @@
       "effect": "draw",
       "effN": 2,
       "review": true,
-      "updatedAt": "2026-12-07T02:25:40.575Z",
+      "updatedAt": "2026-12-07T02:49:38.166Z",
       "abil": [],
       "pass": [],
       "look": {
@@ -852,7 +852,7 @@
       "v": 5
     },
     {
-      "id": "u_pergaminho_de_convocacao",
+      "id": "u_pergaminhodeconvocacao",
       "kind": "item",
       "collection": "Coleção Principal",
       "num": 0,
@@ -862,7 +862,7 @@
       "effect": "seek",
       "effN": 0,
       "review": true,
-      "updatedAt": "2026-12-07T02:25:40.575Z",
+      "updatedAt": "2026-12-07T02:49:38.166Z",
       "abil": [],
       "pass": [],
       "look": {
@@ -892,7 +892,7 @@
       "v": 5
     },
     {
-      "id": "u_saco_de_reabastecimento",
+      "id": "u_sacodereabastecimento",
       "kind": "item",
       "collection": "Coleção Principal",
       "num": 0,
@@ -902,7 +902,7 @@
       "effect": "reabastecer",
       "effN": 3,
       "review": true,
-      "updatedAt": "2026-12-07T02:25:40.575Z",
+      "updatedAt": "2026-12-07T02:49:38.166Z",
       "abil": [],
       "pass": [],
       "look": {
@@ -932,7 +932,7 @@
       "v": 5
     },
     {
-      "id": "u_pote_de_energia",
+      "id": "u_potedeenergia",
       "kind": "item",
       "collection": "Coleção Principal",
       "num": 0,
@@ -942,7 +942,7 @@
       "effect": "energia",
       "effN": 0,
       "review": true,
-      "updatedAt": "2026-12-07T02:25:40.575Z",
+      "updatedAt": "2026-12-07T02:49:38.166Z",
       "abil": [],
       "pass": [],
       "look": {
@@ -972,7 +972,7 @@
       "v": 5
     },
     {
-      "id": "u_cristal_de_recarga",
+      "id": "u_cristalderecarga",
       "kind": "item",
       "collection": "Coleção Principal",
       "num": 0,
@@ -982,7 +982,7 @@
       "effect": "ready",
       "effN": 0,
       "review": true,
-      "updatedAt": "2026-12-07T02:25:40.575Z",
+      "updatedAt": "2026-12-07T02:49:38.166Z",
       "abil": [],
       "pass": [],
       "look": {
@@ -1012,7 +1012,7 @@
       "v": 5
     },
     {
-      "id": "u_passe_de_batalha",
+      "id": "u_passedebatalha",
       "kind": "item",
       "collection": "Coleção Principal",
       "num": 0,
@@ -1022,7 +1022,7 @@
       "effect": "seek",
       "effN": 0,
       "review": true,
-      "updatedAt": "2026-12-07T02:25:40.575Z",
+      "updatedAt": "2026-12-07T02:49:38.166Z",
       "abil": [],
       "pass": [],
       "look": {

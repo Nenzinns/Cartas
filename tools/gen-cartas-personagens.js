@@ -61,7 +61,8 @@ const LISTA = [
     atk('Engenhoca de Pressão Máxima', 3, 4, 'all')]],
 ];
 
-const slug = s => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '');
+// código aceito pelo servidor: "u_" + 4 a 40 letras minúsculas ou números, sem "_" (igual ao cleanCardId de js/custom.js)
+const slug = s => { let x = s.toLowerCase().normalize('NFD').replace(/[^a-z0-9]/g, '').slice(0, 40); while (x.length < 4) x += '0'; return x; };
 const now = new Date().toISOString();
 const cards = LISTA.map(([nome, titulo, raca, classe, elem, pv, range, abil], i) => {
   const d = normalizeDef({

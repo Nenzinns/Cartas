@@ -121,6 +121,7 @@ async function importFile(file) {
       if (old) { d = clone(old); d.look = { ...it.look }; delete d.abil; d = normalizeDef(d); }   // mesma carta: atualiza o desenho
       else { d = defFromLook(it.look, null, it.col); d.srcId = it.id || null; }
     }
+    if (!BASE_CARDS[d.id] && !okCardId(d.id)) d.id = cleanCardId(d.id);   // código que o servidor recusaria ao publicar
     if (d.look.artSrc && d.look.artSrc.startsWith('data:')) { try { d.look.artSrc = await artPutDataURL(d.look.artSrc); } catch (e) {} }
     const k = CUSTOM.findIndex(x => x.id === d.id);
     // carta nova sem número, ou com um número que outra carta da coleção já usa: fica com o próximo livre

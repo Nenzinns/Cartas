@@ -20,7 +20,7 @@ function defState() {
 let S;
 // deixa um save (do navegador ou da nuvem) no formato atual
 function fixState(raw) {
-  const st = Object.assign(defState(), raw || {});
+  const st = fixSaveIds(Object.assign(defState(), raw || {}));   // códigos antigos de cartas do Editor (ver js/custom.js)
   st.deck = typeKey(st.deck); if (!ELEMENTS.includes(st.deck)) st.deck = 'ar'; // saves com os tipos antigos
   if (st.gold == null) st.gold = st.hourglass ?? 24;   // as Ampulhetas viraram Moedas de ouro
   delete st.hourglass;

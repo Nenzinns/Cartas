@@ -219,7 +219,40 @@ function migrateDef(d, studioLib = []) {
     elem: d.type && typeKey(d.type), review: !!d.review, updatedAt: new Date().toISOString(), srcId: d.src || null };
   return normalizeDef(n);
 }
+/* ---------------- código (id) das cartas ----------------
+   O servidor só publica cartas do Editor com código "u_" + 4 a 40 letras minúsculas ou números (sem "_").
+   cleanCardId conserta um código fora disso sempre do mesmo jeito: importar de novo atualiza a mesma carta,
+   e a coleção, as favoritas e os baralhos salvos (também os da nuvem) acham a carta pelo código novo (fixSaveIds). */
+const okCardId = id => /^u_[a-z0-9]{4,40}$/.test(String(id || ''));
+function cleanCardId(id) {
+  let x = String(id || '').replace(/^u_/, '').toLowerCase().normalize('NFD').replace(/[^a-z0-9]/g, '').slice(0, 40);
+  while (x.length < 4) x += '0';
+  return 'u_' + x;
+}
+// rascunhos com código que o servidor recusa (feitos antes desta regra) ganham um código válido
+function fixCustomIds() {
+  let n = 0;
+  CUSTOM.forEach(d => {
+    if (!d || !d.id || okCardId(d.id) || !/^u_/.test(d.id)) return;
+    const id = cleanCardId(d.id);
+    if (CUSTOM.some(x => x !== d && x.id === id)) return;   // já existe uma carta com esse código: fica como está
+    d.id = id; n++;
+  });
+  if (n) { try { localStorage.setItem(CUSTOM_KEY, JSON.stringify(CUSTOM)); } catch (e) {} }
+}
+// save do jogador (deste aparelho ou da nuvem): troca os códigos antigos pelos novos
+function fixSaveIds(st) {
+  const fix = id => (typeof id === 'string' && /^u_/.test(id) && !okCardId(id) ? cleanCardId(id) : id);
+  ['collection', 'favs', 'newCards'].forEach(k => {
+    const o = st[k]; if (!o || typeof o !== 'object') return;
+    Object.keys(o).forEach(id => { const n = fix(id); if (n === id) return;
+      o[n] = typeof o[id] === 'number' ? Math.max(o[n] || 0, o[id]) : (o[n] || o[id]); delete o[id]; });
+  });
+  (st.decks || []).forEach(dk => { if (Array.isArray(dk.ids)) dk.ids = dk.ids.map(fix); });
+  return st;
+}
 migrateCustom();
+fixCustomIds();
 
 // rascunhos de cartas originais ficam só no Editor: no jogo elas só mudam depois de publicadas
 CUSTOM.forEach(d => { if (!BASE_CARDS[d.id]) CARDS.push(customToCard(d)); });

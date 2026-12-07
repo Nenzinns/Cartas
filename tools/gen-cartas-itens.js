@@ -41,7 +41,8 @@ const LISTA = [
   ['Passe de Batalha', 'cartas', 'seek', 0, 0, 3],   // busca um personagem qualquer (pedido: não só Ouro ou Colorido)
 ];
 
-const slug = s => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '');
+// código aceito pelo servidor: "u_" + 4 a 40 letras minúsculas ou números, sem "_" (igual ao cleanCardId de js/custom.js)
+const slug = s => { let x = s.toLowerCase().normalize('NFD').replace(/[^a-z0-9]/g, '').slice(0, 40); while (x.length < 4) x += '0'; return x; };
 const now = new Date().toISOString();
 const cards = LISTA.map(([nome, grupo, effect, n, t, rarity]) => {
   if (!ITEM_FX[effect]) throw new Error(`${nome}: efeito ${effect} não existe`);

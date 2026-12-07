@@ -13,7 +13,7 @@
       "rarity": 1,
       "effect": "draw",
       "review": true,
-      "updatedAt": "2026-12-07T02:08:40.117Z",
+      "updatedAt": "2026-12-07T02:49:38.020Z",
       "abil": [
         {
           "hit": "queimado",
@@ -81,7 +81,7 @@
       "rarity": 1,
       "effect": "draw",
       "review": true,
-      "updatedAt": "2026-12-07T02:08:40.117Z",
+      "updatedAt": "2026-12-07T02:49:38.020Z",
       "abil": [
         {
           "hit": "fraco",
@@ -149,7 +149,7 @@
       "rarity": 2,
       "effect": "draw",
       "review": true,
-      "updatedAt": "2026-12-07T02:08:40.117Z",
+      "updatedAt": "2026-12-07T02:49:38.020Z",
       "abil": [
         {
           "hit": "exposto",
@@ -242,7 +242,7 @@
       "rarity": 1,
       "effect": "draw",
       "review": true,
-      "updatedAt": "2026-12-07T02:08:40.117Z",
+      "updatedAt": "2026-12-07T02:49:38.020Z",
       "abil": [
         {
           "hit": "",
@@ -310,7 +310,7 @@
       "rarity": 1,
       "effect": "draw",
       "review": true,
-      "updatedAt": "2026-12-07T02:08:40.117Z",
+      "updatedAt": "2026-12-07T02:49:38.020Z",
       "abil": [
         {
           "hit": "",
@@ -369,7 +369,7 @@
       "v": 5
     },
     {
-      "id": "u_cavaleiro_da_morte",
+      "id": "u_cavaleirodamorte",
       "kind": "criatura",
       "collection": "Coleção Principal",
       "num": 6,
@@ -378,7 +378,7 @@
       "rarity": 2,
       "effect": "draw",
       "review": true,
-      "updatedAt": "2026-12-07T02:08:40.117Z",
+      "updatedAt": "2026-12-07T02:49:38.020Z",
       "abil": [
         {
           "hit": "",
@@ -471,7 +471,7 @@
       "rarity": 1,
       "effect": "draw",
       "review": true,
-      "updatedAt": "2026-12-07T02:08:40.117Z",
+      "updatedAt": "2026-12-07T02:49:38.020Z",
       "abil": [
         {
           "hit": "enlameado",
@@ -539,7 +539,7 @@
       "rarity": 1,
       "effect": "draw",
       "review": true,
-      "updatedAt": "2026-12-07T02:08:40.117Z",
+      "updatedAt": "2026-12-07T02:49:38.020Z",
       "abil": [
         {
           "hit": "",
@@ -598,7 +598,7 @@
       "v": 5
     },
     {
-      "id": "u_elemental_de_fogo",
+      "id": "u_elementaldefogo",
       "kind": "criatura",
       "collection": "Coleção Principal",
       "num": 9,
@@ -607,7 +607,7 @@
       "rarity": 1,
       "effect": "draw",
       "review": true,
-      "updatedAt": "2026-12-07T02:08:40.117Z",
+      "updatedAt": "2026-12-07T02:49:38.020Z",
       "abil": [
         {
           "hit": "queimado",
@@ -675,7 +675,7 @@
       "rarity": 1,
       "effect": "draw",
       "review": true,
-      "updatedAt": "2026-12-07T02:08:40.117Z",
+      "updatedAt": "2026-12-07T02:49:38.020Z",
       "abil": [
         {
           "hit": "",
@@ -734,7 +734,7 @@
       "v": 5
     },
     {
-      "id": "u_ent",
+      "id": "u_ent0",
       "kind": "criatura",
       "collection": "Coleção Principal",
       "num": 11,
@@ -743,7 +743,7 @@
       "rarity": 2,
       "effect": "draw",
       "review": true,
-      "updatedAt": "2026-12-07T02:08:40.117Z",
+      "updatedAt": "2026-12-07T02:49:38.020Z",
       "abil": [
         {
           "hit": "enlameado",
@@ -836,7 +836,7 @@
       "rarity": 1,
       "effect": "draw",
       "review": true,
-      "updatedAt": "2026-12-07T02:08:40.117Z",
+      "updatedAt": "2026-12-07T02:49:38.020Z",
       "abil": [
         {
           "hit": "",
@@ -904,7 +904,7 @@
       "rarity": 3,
       "effect": "draw",
       "review": true,
-      "updatedAt": "2026-12-07T02:08:40.117Z",
+      "updatedAt": "2026-12-07T02:49:38.020Z",
       "abil": [
         {
           "hit": "",
@@ -1022,7 +1022,7 @@
       "rarity": 1,
       "effect": "draw",
       "review": true,
-      "updatedAt": "2026-12-07T02:08:40.117Z",
+      "updatedAt": "2026-12-07T02:49:38.020Z",
       "abil": [
         {
           "hit": "queimado",
@@ -1090,7 +1090,7 @@
       "rarity": 1,
       "effect": "draw",
       "review": true,
-      "updatedAt": "2026-12-07T02:08:40.117Z",
+      "updatedAt": "2026-12-07T02:49:38.020Z",
       "abil": [
         {
           "hit": "",
@@ -1158,7 +1158,7 @@
       "rarity": 1,
       "effect": "draw",
       "review": true,
-      "updatedAt": "2026-12-07T02:08:40.117Z",
+      "updatedAt": "2026-12-07T02:49:38.020Z",
       "abil": [
         {
           "hit": "",
@@ -1217,7 +1217,7 @@
       "v": 5
     },
     {
-      "id": "u_homem_lobo",
+      "id": "u_homemlobo",
       "kind": "criatura",
       "collection": "Coleção Principal",
       "num": 17,
@@ -1226,7 +1226,7 @@
       "rarity": 1,
       "effect": "draw",
       "review": true,
-      "updatedAt": "2026-12-07T02:08:40.117Z",
+      "updatedAt": "2026-12-07T02:49:38.020Z",
       "abil": [
         {
           "hit": "exposto",
@@ -1294,7 +1294,7 @@
       "rarity": 1,
       "effect": "draw",
       "review": true,
-      "updatedAt": "2026-12-07T02:08:40.117Z",
+      "updatedAt": "2026-12-07T02:49:38.020Z",
       "abil": [
         {
           "hit": "",
@@ -1362,7 +1362,7 @@
       "rarity": 1,
       "effect": "draw",
       "review": true,
-      "updatedAt": "2026-12-07T02:08:40.117Z",
+      "updatedAt": "2026-12-07T02:49:38.020Z",
       "abil": [
         {
           "hit": "",
@@ -1430,7 +1430,7 @@
       "rarity": 1,
       "effect": "draw",
       "review": true,
-      "updatedAt": "2026-12-07T02:08:40.117Z",
+      "updatedAt": "2026-12-07T02:49:38.020Z",
       "abil": [
         {
           "hit": "",
@@ -1498,7 +1498,7 @@
       "rarity": 1,
       "effect": "draw",
       "review": true,
-      "updatedAt": "2026-12-07T02:08:40.117Z",
+      "updatedAt": "2026-12-07T02:49:38.020Z",
       "abil": [
         {
           "hit": "fraco",
@@ -1566,7 +1566,7 @@
       "rarity": 1,
       "effect": "draw",
       "review": true,
-      "updatedAt": "2026-12-07T02:08:40.117Z",
+      "updatedAt": "2026-12-07T02:49:38.020Z",
       "abil": [
         {
           "hit": "exposto",
@@ -1634,7 +1634,7 @@
       "rarity": 1,
       "effect": "draw",
       "review": true,
-      "updatedAt": "2026-12-07T02:08:40.117Z",
+      "updatedAt": "2026-12-07T02:49:38.020Z",
       "abil": [
         {
           "hit": "",
@@ -1702,7 +1702,7 @@
       "rarity": 1,
       "effect": "draw",
       "review": true,
-      "updatedAt": "2026-12-07T02:08:40.117Z",
+      "updatedAt": "2026-12-07T02:49:38.020Z",
       "abil": [
         {
           "hit": "",
@@ -1761,7 +1761,7 @@
       "v": 5
     },
     {
-      "id": "u_alto_elfo",
+      "id": "u_altoelfo",
       "kind": "criatura",
       "collection": "Coleção Principal",
       "num": 25,
@@ -1770,7 +1770,7 @@
       "rarity": 1,
       "effect": "draw",
       "review": true,
-      "updatedAt": "2026-12-07T02:08:40.117Z",
+      "updatedAt": "2026-12-07T02:49:38.020Z",
       "abil": [
         {
           "hit": "",
@@ -1829,7 +1829,7 @@
       "v": 5
     },
     {
-      "id": "u_halfling_pes_leves",
+      "id": "u_halflingpesleves",
       "kind": "criatura",
       "collection": "Coleção Principal",
       "num": 26,
@@ -1838,7 +1838,7 @@
       "rarity": 1,
       "effect": "draw",
       "review": true,
-      "updatedAt": "2026-12-07T02:08:40.117Z",
+      "updatedAt": "2026-12-07T02:49:38.020Z",
       "abil": [
         {
           "hit": "",
@@ -1897,7 +1897,7 @@
       "v": 5
     },
     {
-      "id": "u_anao_da_montanha",
+      "id": "u_anaodamontanha",
       "kind": "criatura",
       "collection": "Coleção Principal",
       "num": 27,
@@ -1906,7 +1906,7 @@
       "rarity": 1,
       "effect": "draw",
       "review": true,
-      "updatedAt": "2026-12-07T02:08:40.117Z",
+      "updatedAt": "2026-12-07T02:49:38.020Z",
       "abil": [
         {
           "hit": "",
@@ -1965,7 +1965,7 @@
       "v": 5
     },
     {
-      "id": "u_gnomo_das_rochas",
+      "id": "u_gnomodasrochas",
       "kind": "criatura",
       "collection": "Coleção Principal",
       "num": 28,
@@ -1974,7 +1974,7 @@
       "rarity": 2,
       "effect": "draw",
       "review": true,
-      "updatedAt": "2026-12-07T02:08:40.117Z",
+      "updatedAt": "2026-12-07T02:49:38.020Z",
       "abil": [
         {
           "hit": "enlameado",
