@@ -17,7 +17,7 @@ create table storage.objects (id uuid primary key default gen_random_uuid(), buc
 create publication supabase_realtime;
 `);
 for (const f of 'schema economy catalog cards pvp pvp-server missions pvp-timer pvp-grants dev-content matchmaking ranking social open-packs wonder family'.split(' ')) {
-  try { await db.exec(fs.readFileSync(root + f + '.sql', 'utf8')); } catch (e) { console.log('ERRO', f, e.message); process.exit(1); }
+  try { await db.exec(fs.readFileSync(f === 'catalog' ? path.join(root, '..', 'tests', 'test-catalog.sql') : root + f + '.sql', 'utf8')); } catch (e) { console.log('ERRO', f, e.message); process.exit(1); }
 }
 await db.exec(fs.readFileSync(root + 'family.sql', 'utf8')); // de novo: pode rodar duas vezes
 const as = u => db.query(`select set_config('request.jwt.claim.sub', $1, false)`, [u || '']);

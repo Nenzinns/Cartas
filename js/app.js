@@ -251,6 +251,8 @@ const rerender = () => { const y = $('#screen').scrollTop; go(current, currentPa
 
 // topo padrão das telas: título no meio, faixa colorida e (se houver) o botão de ajuda à direita
 const pageHead = (title, help = '') => `<div class="col-head"><h1 class="sec-title">${title}</h1>${help ? `<button class="help" data-act="${help}" aria-label="Ajuda">${icon('help')}</button>` : ''}</div><div class="rainbow"></div>`;
+// cartas de vitrine (tela de título, Batalha): as mais raras que existem no jogo (nenhuma = sem decoração)
+const showcase = n => CARDS.filter(c => c.active !== false).sort((a, b) => (b.rarity || 0) - (a.rarity || 0)).slice(0, n);
 function modal(html, cls = '') {
   const o = $('#overlay');
   o.innerHTML = `<div class="ov-bg" data-act="closeModal"></div><div class="ov-box ${cls}">${html}</div>`;
@@ -281,7 +283,8 @@ function rollPack(packId) {
     const all = packPool(PACKS.find(p => p.id === packId));
     let pool = all.filter(c => c.rarity === r);
     if (!pool.length) pool = all.length ? all : CARDS.filter(c => c.rarity === r);
-    res.push(rnd(pool).id);
+    if (!pool.length) pool = CARDS;
+    if (pool.length) res.push(rnd(pool).id);
   }
   return res;
 }
@@ -378,7 +381,7 @@ function mapHTML(list, cfg, opt = {}) {
   return `<div class="cmap ${opt.edit ? 'edit' : ''}" id="${opt.edit ? 'devmap' : 'cmap'}" style="--mapc:${color};--mapimg:${img}">
     <svg class="cm-paths" viewBox="0 0 100 150" preserveAspectRatio="none">${paths}</svg>${dots}</div>`;
 }
-const bossOf = o => CARD[o.boss] || CARD[oppDeck(o).find(id => CARD[id] && CARD[id].kind === 'criatura')] || CARDS[0];
+const bossOf = o => CARD[o.boss] || CARD[oppDeck(o).find(id => CARD[id] && CARD[id].kind === 'criatura')] || CARDS[0] || null;
 const rankTxt = () => (RANK_ME ? `${tierOf(RANK_ME.rating)[0]} · ${RANK_ME.rating} pontos${RANK_ME.pos ? ` · ${RANK_ME.pos}º lugar` : ''}` : 'Jogue na Fila e suba de faixa');
 const BANNERS = [
   () => { const e = liveEvent(); if (!e) return null; const T = TYPES[e.type] || TYPES.fogo;
@@ -519,7 +522,7 @@ async function wonderStart(el) {
       if (S.wonder <= 0) { S.wonderOpen = false; save(); toast(`Sem Escolhas Misteriosas: a próxima chega em ${wonderLeft()}`); go('shop'); return; }
       if (S.wonder >= WONDER_MAX) S.wonderTs = Date.now();
       S.wonder--;
-      for (let i = 0; i < 5; i++) { const r = Math.random() * 100; const rar = r < 45 ? 1 : r < 75 ? 2 : r < 92 ? 3 : 4; ids.push(rnd(CARDS.filter(c => c.rarity === rar)).id); }
+      for (let i = 0; i < 5; i++) { const r = Math.random() * 100; const rar = r < 45 ? 1 : r < 75 ? 2 : r < 92 ? 3 : 4; const pool = CARDS.filter(c => c.rarity === rar); const c = rnd(pool.length ? pool : CARDS); if (c) ids.push(c.id); }
       S.wonderIds = ids; S.wonderOpen = true; save();
     }
   }
@@ -644,11 +647,11 @@ const SCREENS = {
 
   title: { nonav: true, render() {
     const spots = [[6,6,58,.5,2,6],[78,3,46,.6,0,7],[30,14,48,.4,1.5,5],[-6,30,70,.75,0,8],[88,44,62,.7,0,6],[-8,50,58,.55,1,7],[44,64,50,.35,1.5,5],[86,70,56,.6,1,6],[12,80,50,.45,2,7],[60,86,46,.5,1,8],[40,93,44,.3,2,6],[55,2,40,.3,2,5]];
-    const feat = [[16,20,25,-4,'fenix'],[64,18,22,3,'espectro'],[6,60,24,-3,'grifo'],[64,58,25,3,'lich']];
+    const top = showcase(4), feat = [[16,20,25,-4],[64,18,22,3],[6,60,24,-3],[64,58,25,3]].map((f, i) => [...f, top[i]]).filter(f => f[4]);
     return `<div class="title-scr" data-act="start">
       <div class="ver">Ver. 0.1.0<br>ID de Suporte: ${supportId()}</div>
-      ${spots.map(([l,t,w,o,b,d]) => `<div class="fc" style="left:${l}%;top:${t}%;--w:${w}px;--o:${o};--b:${b}px;--d:${d}s">${cardHTML(rnd(CARDS))}</div>`).join('')}
-      ${feat.map(([l,t,w,r,id]) => `<div class="feat" style="left:${l}%;top:${t}%;--w:${w}%;--r:${r}deg">${cardHTML(CARD[id], 'foil')}</div>`).join('')}
+      ${(CARDS.length ? spots : []).map(([l,t,w,o,b,d]) => `<div class="fc" style="left:${l}%;top:${t}%;--w:${w}px;--o:${o};--b:${b}px;--d:${d}s">${cardHTML(rnd(CARDS))}</div>`).join('')}
+      ${feat.map(([l,t,w,r,c]) => `<div class="feat" style="left:${l}%;top:${t}%;--w:${w}%;--r:${r}deg">${cardHTML(c, 'foil')}</div>`).join('')}
       ${logoHTML()}
       <div class="tap">Toque para iniciar</div>
       ${typeof ONLINE !== 'undefined' && ONLINE.user ? `<div class="acc-tag">${esc(accName())}</div>` : ''}
@@ -815,7 +818,7 @@ const SCREENS = {
   battle: { tab: 'battle', render() {
     return `<div class="col hub">${pageHead('Batalha', 'rules')}<div class="hub-body"><div class="hero banner blue"><div class="hero-grid"></div>
       <svg viewBox="0 0 100 100" style="position:absolute;right:10%;top:6%;width:26%;fill:#ffe45c;filter:drop-shadow(0 0 12px #fff8)"><path d="M55 2L20 55h22l-8 43 46-60H56z"/></svg>
-      ${[[14,8,18,-10,'espectro'],[44,14,17,8,'grifo'],[28,30,15,-4,'fenix']].map(([l,t,w,r,id]) => `<div class="hcard" style="left:${l}%;top:${t}%;--w:${w}%;--r:${r}deg">${cardHTML(CARD[id])}</div>`).join('')}
+      ${[[14,8,18,-10],[44,14,17,8],[28,30,15,-4]].map((f, i) => [...f, showcase(3)[i]]).filter(f => f[4]).map(([l,t,w,r,c]) => `<div class="hcard" style="left:${l}%;top:${t}%;--w:${w}%;--r:${r}deg">${cardHTML(c)}</div>`).join('')}
       ${[[10,20],[80,12],[45,28],[30,80],[88,70],[60,85]].map(([l,t]) => `<span class="spark" style="left:${l}%;top:${t}%"></span>`).join('')}
       <div class="blob" style="left:72%;top:42%;width:70px;height:70px;background:radial-gradient(#fff,#b78cff);box-shadow:0 0 30px #b78cff"></div>
     </div>
@@ -1041,6 +1044,7 @@ const ACT = {
   battleDeck: d => { S.deckSel = d.id; save(); confirmBattle(PENDING_OPP); },
   startFight: () => {
     const why = deckProblem(deckIds()); if (why) { toast(why); return; }
+    if (!oppDeck(PENDING_OPP).length) { toast('Este oponente ainda não tem cartas no baralho.'); return; }
     closeModal(); startBattle(PENDING_OPP);
   },
 };

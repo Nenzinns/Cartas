@@ -9,6 +9,7 @@ const ctx = { console, Math, JSON };
 vm.createContext(ctx);
 const load = f => vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'js', f), 'utf8'), ctx, { filename: f });
 load('data.js');
+vm.runInContext(fs.readFileSync(path.join(__dirname, 'test-cards.js'), 'utf8'), ctx, { filename: 'test-cards.js' }); // o jogo começa sem cartas
 vm.runInContext('var CARD = Object.fromEntries(CARDS.map(c => [c.id, c]));', ctx);
 load('engine.js');
 const { E, buildDeck, ELEMENTS } = vm.runInContext('({ E, buildDeck, ELEMENTS })', ctx);

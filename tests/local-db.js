@@ -13,7 +13,7 @@ export async function start() {
     create schema storage; create table storage.buckets (id text primary key, name text, public boolean, file_size_limit bigint, allowed_mime_types text[]);
     create table storage.objects (id uuid primary key default gen_random_uuid(), bucket_id text, name text);
     create publication supabase_realtime;`);
-  for (const f of FILES) await db.exec(await (await fetch(`supabase/${f}.sql?${Date.now()}`)).text());
+  for (const f of FILES) await db.exec(await (await fetch(`${f === 'catalog' ? 'tests/test-catalog' : 'supabase/' + f}.sql?${Date.now()}`)).text());
   await db.query(`insert into auth.users values ($1,'ana'),($2,'beto'),($3,'caio')`, Object.values(U));
   window.__db = db; window.U = U;
   window.asUser = (k, name) => { ONLINE.user = { id: U[k], email: k + '@teste' }; S.name = name || k; };

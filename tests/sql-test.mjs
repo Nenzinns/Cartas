@@ -5,6 +5,8 @@ import { PGlite } from '@electric-sql/pglite';
 import fs from 'fs';
 import path from 'path'; import { fileURLToPath } from 'url';
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'supabase') + '/';
+// o catálogo do jogo não tem cartas: os testes usam o catálogo de teste (tests/test-catalog.sql, gerado junto)
+const sqlFile = f => f === 'catalog' ? path.join(root, '..', 'tests', 'test-catalog.sql') : root + f + '.sql';
 const db = new PGlite();
 await db.exec(`
 create role anon; create role authenticated; create role service_role;
@@ -16,7 +18,7 @@ create publication supabase_realtime;
 `);
 const files = (process.argv[2] || 'schema economy catalog cards pvp pvp-server missions pvp-timer pvp-grants dev-content matchmaking ranking social open-packs wonder').split(' ');
 for (const f of files) {
-  try { await db.exec(fs.readFileSync(root + f + '.sql', 'utf8')); console.log('ok', f); }
+  try { await db.exec(fs.readFileSync(sqlFile(f), 'utf8')); console.log('ok', f); }
   catch (e) { console.log('ERRO', f, e.message); process.exit(1); }
 }
 const as = async u => db.query(`select set_config('request.jwt.claim.sub', $1, false)`, [u || '']);
@@ -34,10 +36,10 @@ const call = async (u, sql, args = []) => { await as(u); try { const r = await d
   pc = await pub(A, 'brasinho'); ok('editar carta original', pc.id === 'brasinho', pc);
   pc = await pub(A, 'u_teste123'); ok('publicar carta nova', pc.id === 'u_teste123', pc);
   pc = await pub(A, 'inventada'); ok('código inventado', pc.ERR && /id_invalido/.test(pc.ERR), pc);
-  await db.exec(fs.readFileSync(root + 'catalog.sql', 'utf8'));
+  await db.exec(fs.readFileSync(sqlFile('catalog'), 'utf8'));
   pc = (await db.query(`select rarity, def is not null as d from public.cards where id = 'brasinho'`)).rows[0]; ok('catálogo não desfaz a edição', pc.rarity === 3 && pc.d, pc);
   await db.exec(`delete from public.devs; delete from public.cards where id = 'u_teste123'; update public.cards set def = null where id = 'brasinho'`);
-  await db.exec(fs.readFileSync(root + 'catalog.sql', 'utf8'));
+  await db.exec(fs.readFileSync(sqlFile('catalog'), 'utf8'));
   // amigos
   let r = await call(A, `select public.friend_request($1)`, [codeB.replace(/(\d{3})(\d{3})/, '$1-$2-')]); ok('pedido', r.requested, r);
   r = await call(A, `select public.friend_request('000000000')`); ok('codigo errado', r.ERR && /nao_encontrado/.test(r.ERR), r);

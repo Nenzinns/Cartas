@@ -46,7 +46,9 @@ globalThis.Deno = { env: { get: () => 'x' }, serve: fn => { globalThis.__handler
 
 // ---------- carrega a função gerada ----------
 const src = fs.readFileSync(path.join(root, 'supabase/functions/pvp-move/index.ts'), 'utf8')
-  .replace(/^import \{ createClient \} from .*$/m, 'const createClient = globalThis.__createClient;');
+  .replace(/^import \{ createClient \} from .*$/m, 'const createClient = globalThis.__createClient;')
+  // o jogo começa sem cartas: a função de teste recebe as cartas de teste logo depois do data.js
+  .replace('// ===== js/cards-core.js =====', fs.readFileSync(path.join(root, 'tests/test-cards.js'), 'utf8') + '\n// ===== js/cards-core.js =====');
 const tmp = path.join(os.tmpdir(), 'pvp-move-test-' + Date.now() + '.mjs');
 fs.writeFileSync(tmp, src);
 await import(pathToFileURL(tmp).href);
@@ -55,7 +57,7 @@ const call = async (tok, body) => { const r = await globalThis.__handler(new Req
 
 // ---------- réplica do jogo (como o aparelho do jogador) para escolher jogadas ----------
 const ctx = { console, Math, JSON }; vm.createContext(ctx);
-for (const f of ['data.js', 'cards-core.js', 'engine.js']) vm.runInContext(fs.readFileSync(path.join(root, 'js', f), 'utf8'), ctx, { filename: f });
+for (const f of ['js/data.js', 'tests/test-cards.js', 'js/cards-core.js', 'js/engine.js']) vm.runInContext(fs.readFileSync(path.join(root, f), 'utf8'), ctx, { filename: f });
 vm.runInContext('var CARD = Object.fromEntries(CARDS.map(c => [c.id, c]));', ctx);
 const { E, buildDeck, atksOf } = vm.runInContext('({ E, buildDeck, atksOf })', ctx);
 db.matches[0].p1_deck = buildDeck('fogo'); db.matches[0].p2_deck = buildDeck('terra');
