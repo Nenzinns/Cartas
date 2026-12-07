@@ -349,6 +349,7 @@ function devPickOpen(k, i, f = 'cards') {
 // envia para o Storage (mesmo lugar das artes das cartas) e devolve o endereço público
 async function devUpload(file, folder) {
   if (typeof SB === 'undefined' || !SB || !ONLINE.user) throw new Error('Entre com a conta de desenvolvedor para enviar imagens');
+  file = await shrinkImage(file, 2000);   // cenários e mapa ocupam a tela toda: lado maior até 2000 px
   if (file.size > 5 * 1024 * 1024) throw new Error('Imagem grande demais (máximo 5 MB)');
   const ext = ({ 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'image/gif': 'gif' })[file.type] || 'png';
   const path = `${folder}/${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}.${ext}`;

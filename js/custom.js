@@ -28,6 +28,27 @@ function artDB() {
   });
 }
 const idbReq = r => new Promise((res, rej) => { r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
+/* Diminui uma imagem antes de guardar ou enviar: o lado maior fica com até `max` px e o arquivo vira JPG
+   (ou WebP, se tiver partes transparentes). GIF (pode ser animado) e imagens que já são leves ficam como estão. */
+const SHRINK_OK = 400 * 1024;
+async function shrinkImage(blob, max = 1400) {
+  if (!blob || !/^image\/(jpeg|png|webp|bmp)$/.test(blob.type || '')) return blob;
+  let im;
+  try { im = await createImageBitmap(blob); } catch (e) { return blob; }
+  const big = Math.max(im.width, im.height), k = Math.min(1, max / big);
+  if (k === 1 && blob.size <= SHRINK_OK) { im.close && im.close(); return blob; }
+  const w = Math.max(1, Math.round(im.width * k)), h = Math.max(1, Math.round(im.height * k));
+  const c = document.createElement('canvas'); c.width = w; c.height = h;
+  const g = c.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(im, 0, 0, w, h); im.close && im.close();
+  let alpha = false;
+  if (blob.type !== 'image/jpeg') {
+    const px = g.getImageData(0, 0, w, h).data;
+    for (let i = 3; i < px.length; i += 4 * 7) if (px[i] < 250) { alpha = true; break; }
+  }
+  const out = await new Promise(res => c.toBlob(res, alpha ? 'image/webp' : 'image/jpeg', .85));
+  if (!out) return blob;
+  return k === 1 && out.size >= blob.size ? blob : out;   // sem ganho: fica a original
+}
 async function artPutBlob(blob) {
   const key = 'a' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
   const db = await artDB();

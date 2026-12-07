@@ -423,7 +423,7 @@ function pubStatus(d) {
 async function uploadArt(d) {
   const src = d.look.artSrc || '';
   if (!src.startsWith('idb:') && !src.startsWith('data:')) return src;
-  const blob = await dataURLToBlob(await artAsDataURL(src));
+  const blob = await shrinkImage(await dataURLToBlob(await artAsDataURL(src)));   // rascunhos antigos podem ter arte pesada
   const ext = ({ 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'image/gif': 'gif' })[blob.type] || 'png';
   const path = `${d.id}/${Date.now().toString(36)}.${ext}`;
   const { error } = await SB.storage.from('card-art').upload(path, blob, { contentType: blob.type || 'image/png', upsert: false });
@@ -582,7 +582,7 @@ Object.assign(SCREENS, {
       if (t.id === 'edart' && t.files[0]) {
         const f = t.files[0];
         edSnap('art', false);
-        artPutBlob(f).then(src => { Object.assign(ED.def.look, { artSrc: src, artX: 0, artY: 0, artZoom: 100, chkArt: true }); edChanged(true); toast('Imagem carregada'); })
+        shrinkImage(f).then(artPutBlob).then(src => { Object.assign(ED.def.look, { artSrc: src, artX: 0, artY: 0, artZoom: 100, chkArt: true }); edChanged(true); toast('Imagem carregada'); })
           .catch(() => readFile(f, 'readAsDataURL').then(u => { Object.assign(ED.def.look, { artSrc: u, artX: 0, artY: 0, artZoom: 100 }); edChanged(true); }));
         return;
       }
