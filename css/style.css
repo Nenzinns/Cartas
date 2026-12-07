@@ -404,6 +404,10 @@ button:disabled{cursor:default}
 
 /* ---------- HERO (Social / Batalha) ---------- */
 .hero{position:relative;height:68%;min-height:480px;overflow:hidden;clip-path:polygon(0 8%,100% 0,100% 92%,0 100%)}
+.col.hub{display:flex;flex-direction:column;height:100%}
+.hub-body{position:relative;flex:1;display:flex;flex-direction:column;justify-content:flex-end;padding:200px 0 26px}
+.hero.banner{position:absolute;inset:0 0 6px;height:auto;min-height:0;clip-path:polygon(0 0,100% 0,100% 96%,0 100%)}
+.col.hub .hub-btns{margin-top:0}
 .hero.green{background:linear-gradient(#5fd35f,#22a83a)}
 .hero.blue{background:linear-gradient(135deg,#2c7df0,#3fd0f5 60%,#87e7ff)}
 .hero-grid{position:absolute;left:-20%;right:-20%;bottom:-10%;height:55%;background:repeating-linear-gradient(90deg,rgba(255,255,255,.35) 0 2px,transparent 2px 60px),repeating-linear-gradient(0deg,rgba(255,255,255,.35) 0 2px,transparent 2px 40px);transform:perspective(300px) rotateX(55deg);transform-origin:bottom}

@@ -249,6 +249,8 @@ function go(name, params = {}) {
 }
 const rerender = () => { const y = $('#screen').scrollTop; go(current, currentParams); $('#screen').scrollTop = y; };
 
+// topo padrão das telas: título no meio, faixa colorida e (se houver) o botão de ajuda à direita
+const pageHead = (title, help = '') => `<div class="col-head"><h1 class="sec-title">${title}</h1>${help ? `<button class="help" data-act="${help}" aria-label="Ajuda">${icon('help')}</button>` : ''}</div><div class="rainbow"></div>`;
 function modal(html, cls = '') {
   const o = $('#overlay');
   o.innerHTML = `<div class="ov-bg" data-act="closeModal"></div><div class="ov-box ${cls}">${html}</div>`;
@@ -795,35 +797,34 @@ const SCREENS = {
   }},
 
   social: { tab: 'social', render() {
-    return `<div class="hero green"><div class="hero-grid"></div><h1>Espaço Social</h1>
-      ${[[12,30,18,-12],[70,22,16,10],[40,46,20,4],[78,52,15,-8],[8,58,14,8]].map(([l,t,w,r]) => `<div class="hcard" style="left:${l}%;top:${t}%;--w:${w}%;--r:${r}deg"><div class="cback"></div></div>`).join('')}
+    return `<div class="col hub">${pageHead('Espaço Social')}<div class="hub-body"><div class="hero banner green"><div class="hero-grid"></div>
+      ${[[12,10,16,-12],[70,6,14,10],[40,22,17,4],[80,26,13,-8],[6,34,12,8]].map(([l,t,w,r]) => `<div class="hcard" style="left:${l}%;top:${t}%;--w:${w}%;--r:${r}deg"><div class="cback"></div></div>`).join('')}
       ${[[20,20,'#fff'],[85,15,'#fff'],[50,30,'#fff'],[30,70,'#fff'],[90,80,'#fff']].map(([l,t]) => `<span class="spark" style="left:${l}%;top:${t}%"></span>`).join('')}
-      <div class="blob" style="left:22%;top:66%;width:90px;height:90px;background:#ff8a5c"></div>
-      <div class="blob" style="left:58%;top:62%;width:110px;height:110px;background:#f2c14e"></div>
-      <div class="blob" style="left:6%;top:42%;width:70px;height:70px;background:#8f6bff"></div>
-      <div class="blob" style="left:80%;top:40%;width:80px;height:80px;background:#5fb6ff"></div>
+      <div class="blob" style="left:22%;top:48%;width:70px;height:70px;background:#ff8a5c"></div>
+      <div class="blob" style="left:58%;top:44%;width:86px;height:86px;background:#f2c14e"></div>
+      <div class="blob" style="left:4%;top:24%;width:54px;height:54px;background:#8f6bff"></div>
+      <div class="blob" style="left:84%;top:20%;width:60px;height:60px;background:#5fb6ff"></div>
     </div>
     <div class="hub-btns">
       <button class="hub-btn green center" data-act="socGuild">${icon('guild')}Guilda</button>
       <button class="hub-btn green" data-act="socFriends">${icon('people')}Amigos</button>
       <button class="hub-btn green" data-act="socTrade">${icon('trade')}Troca</button>
-    </div>`;
+    </div></div</div>`;
   }},
 
   battle: { tab: 'battle', render() {
-    return `<div class="hero blue"><div class="hero-grid"></div><h1>Batalha</h1>
-      <svg viewBox="0 0 100 100" style="position:absolute;right:6%;top:14%;width:40%;fill:#ffe45c;filter:drop-shadow(0 0 12px #fff8)"><path d="M55 2L20 55h22l-8 43 46-60H56z"/></svg>
-      ${[[18,34,22,-10,'espectro'],[52,46,20,8,'grifo'],[24,62,18,-4,'fenix']].map(([l,t,w,r,id]) => `<div class="hcard" style="left:${l}%;top:${t}%;--w:${w}%;--r:${r}deg">${cardHTML(CARD[id])}</div>`).join('')}
+    return `<div class="col hub">${pageHead('Batalha', 'rules')}<div class="hub-body"><div class="hero banner blue"><div class="hero-grid"></div>
+      <svg viewBox="0 0 100 100" style="position:absolute;right:10%;top:6%;width:26%;fill:#ffe45c;filter:drop-shadow(0 0 12px #fff8)"><path d="M55 2L20 55h22l-8 43 46-60H56z"/></svg>
+      ${[[14,8,18,-10,'espectro'],[44,14,17,8,'grifo'],[28,30,15,-4,'fenix']].map(([l,t,w,r,id]) => `<div class="hcard" style="left:${l}%;top:${t}%;--w:${w}%;--r:${r}deg">${cardHTML(CARD[id])}</div>`).join('')}
       ${[[10,20],[80,12],[45,28],[30,80],[88,70],[60,85]].map(([l,t]) => `<span class="spark" style="left:${l}%;top:${t}%"></span>`).join('')}
-      <div class="blob" style="left:70%;top:60%;width:90px;height:90px;background:radial-gradient(#fff,#b78cff);box-shadow:0 0 30px #b78cff"></div>
+      <div class="blob" style="left:72%;top:42%;width:70px;height:70px;background:radial-gradient(#fff,#b78cff);box-shadow:0 0 30px #b78cff"></div>
     </div>
-    <div class="guide"><button class="round" data-act="rules">${icon('help')}</button>Guia</div>
     <div class="hub-btns">
       <button class="hub-btn blue" data-act="versus">${icon('people')}Contra</button>
       <button class="hub-btn blue" data-act="go" data-to="prog">${icon('sword')}Progressão${!S.stats.battles ? '<span class="red-dot"></span>' : ''}</button>
       <button class="hub-btn blue" data-act="go" data-to="fila">${icon('bolt')}Fila</button>
       <button class="hub-btn blue" data-act="go" data-to="ranking">${icon('star')}Ranking</button>
-    </div>`;
+    </div></div</div>`;
   }},
 
   prog: { tab: 'battle', render() {
