@@ -45,7 +45,11 @@ function errText(e) {
     senha_curta: 'A senha precisa ter pelo menos 6 caracteres.', email_invalido: 'E-mail inválido.', email_em_uso: 'Este e-mail já tem conta. Use outro.',
     limite_familia: 'Limite de logins da família atingido.', nao_adulto: 'É preciso confirmar que tem 18 anos ou mais.', muitas_tentativas: 'Muitas tentativas erradas. Espere 10 minutos e tente de novo.',
     conta_vinculada: 'Um login da família não pode criar outros logins.', sem_login: 'Escolha o seu login primeiro (Menu → Conta).', sem_permissao: 'Você não pode mexer neste login.',
-    nao_vinculada: 'Esta conta já é independente.', precisa_entrar: 'Entre na conta de novo.' };
+    nao_vinculada: 'Esta conta já é independente.', precisa_entrar: 'Entre na conta de novo.',
+    controle_pais_friends: 'Amigos bloqueados pelo controle dos pais.', controle_pais_guild: 'Guilda bloqueada pelo controle dos pais.',
+    controle_pais_trade: 'Trocas e Comunidade bloqueadas pelo controle dos pais.', controle_pais_pvp_queue: 'Partidas com desconhecidos bloqueadas pelo controle dos pais.',
+    controle_pais_pvp: 'Partidas online bloqueadas pelo controle dos pais.', controle_pais_amigos: 'Este jogador só pode jogar online com amigos.',
+    tempo_esgotado: 'O tempo de jogo de hoje acabou (controle dos pais).' };
   const code = Object.keys(CODES).find(k => m.includes(k)); if (code) return CODES[code];
   if (/database error saving new user/i.test(m)) return 'Este login já está em uso. Escolha outro.';
   if (/PGRST202|could not find the function.*(login|account)/i.test(m) || /Failed to send a request to the Edge Function|404/i.test(m)) return 'O servidor ainda não tem as contas da família (rode o supabase/family.sql e publique a função account).';
@@ -350,7 +354,8 @@ function accountModal(msg = '') {
       <label class="acc-ck"><input type="checkbox" id="rgadult">Confirmo que tenho 18 anos ou mais</label>
       <button class="pill" data-act="accSetLogin">Salvar login</button></div>`;
   else if (A && A.kid) fam = `<div class="acc-sec"><p class="acc-note">Login da família de <b>${esc(A.parent_login || '')}</b>.
-      Senha, emancipação e exclusão deste login ficam com a conta principal.</p></div>`;
+      Senha, emancipação e exclusão deste login ficam com a conta principal.</p>
+      ${A.controls && A.controls.minutes ? `<p class="acc-note small">Tempo de jogo hoje: ${fmtMin(A.today || 0)} de ${fmtMin(A.controls.minutes)}.</p>` : ''}</div>`;
   else if (A) fam = `<button class="acc-fam" data-act="accFamily">${icon('user')}<span><b>Família</b><small>Logins para os filhos · ${A.kids.length}/${A.max}</small></span></button>`;
   modal(`<div class="mod acc">${MOD_X}<h3>Conta</h3>
     <p class="acc-mail">${esc(accName())}</p>
@@ -364,8 +369,8 @@ function familyModal(msg = '') {
   const A = ONLINE.acc || { kids: [], max: 20 };
   const full = A.kids.length >= A.max;
   const list = A.kids.length ? A.kids.map(k => `<div class="fam-row">
-      <div class="fam-who"><b>${esc(k.login)}</b><small>${k.name ? esc(k.name) + ' · ' : ''}Nv. ${k.level || 1} · ${ago(k.seen)}</small></div>
-      <div class="fam-btns"><button class="pill sm" data-act="famPass" data-id="${k.id}">Senha</button><button class="pill sm" data-act="accEmancipate" data-id="${k.id}">Emancipar</button><button class="pill sm" style="background:#ff5a7a;color:#fff" data-act="famDel" data-id="${k.id}">Apagar</button></div></div>`).join('')
+      <div class="fam-who"><b>${esc(k.login)}</b><small>${k.name ? esc(k.name) + ' · ' : ''}Nv. ${k.level || 1} · ${ago(k.seen)} · hoje ${fmtMin(k.today || 0)}${k.controls && k.controls.minutes ? ' de ' + fmtMin(k.controls.minutes) : ''}</small></div>
+      <div class="fam-btns"><button class="pill sm" data-act="famCtl" data-id="${k.id}">Controles</button><button class="pill sm" data-act="famPass" data-id="${k.id}">Senha</button><button class="pill sm" data-act="accEmancipate" data-id="${k.id}">Emancipar</button><button class="pill sm" style="background:#ff5a7a;color:#fff" data-act="famDel" data-id="${k.id}">Apagar</button></div></div>`).join('')
     : `<p class="acc-note">Nenhum login criado ainda.</p>`;
   const add = !A.adult ? `<div class="acc-sec"><p class="acc-note">Para criar logins para os filhos, confirme que você é adulto.</p>
       <label class="acc-ck"><input type="checkbox" id="rgadult">Confirmo que tenho 18 anos ou mais</label>
@@ -507,3 +512,85 @@ Object.assign(ACT, {
     closeModal(); go('login'); toast('Você saiu da conta.');
   },
 });
+
+/* ---------------- controle parental ----------------
+   A conta principal escolhe, para cada login da família (Família → Controles): partidas online, amigos, guilda,
+   trocas, nome e foto, tempo por dia e horário. O servidor confere tudo (supabase/family.sql); aqui só as telas e a
+   tela de "tempo esgotado", que o jogo confere a cada minuto. */
+const fmtMin = m => m >= 60 ? `${Math.floor(m / 60)} h${m % 60 ? ' ' + (m % 60) + ' min' : ''}` : `${m} min`;
+const CTL_DEF = { pvp: 'friends', friends: true, guild: true, trade: true, rename: true, minutes: 0, hour_from: null, hour_to: null };
+const CTL_MINUTES = [0, 30, 60, 90, 120, 180, 240];
+const hourOpts = sel => Array.from({ length: 24 }, (_, h) => `<option value="${h}" ${sel === h ? 'selected' : ''}>${String(h).padStart(2, '0')}:00</option>`).join('');
+function controlsModal(kid, msg = '') {
+  if (!kid) return;
+  const c = { ...CTL_DEF, ...(kid.controls || {}) }, anyHour = c.hour_from == null || c.hour_to == null;
+  const sw = (k, t, sub) => `<label class="ctl-sw"><span><b>${t}</b><small>${sub}</small></span><input type="checkbox" id="ctl-${k}" ${c[k] ? 'checked' : ''}></label>`;
+  modal(`<div class="mod acc">${MOD_X}<h3>Controles</h3>
+    <p class="acc-note">Login <b>${esc(kid.login)}</b> · jogou hoje ${fmtMin(kid.today || 0)}. Vale na hora, em qualquer aparelho.</p>
+    <div class="ctl">
+      <div class="ctl-row"><span><b>Partidas online</b><small>Batalha Solo e pacotes continuam liberados</small></span>
+        <select class="inp" id="ctl-pvp">${[['all', 'Liberadas'], ['friends', 'Só com amigos'], ['off', 'Bloqueadas']].map(([v, t]) => `<option value="${v}" ${c.pvp === v ? 'selected' : ''}>${t}</option>`).join('')}</select></div>
+      ${sw('friends', 'Amigos', 'Adicionar e aceitar amigos')}
+      ${sw('guild', 'Guilda e mural', 'Entrar numa guilda e escrever recados')}
+      ${sw('trade', 'Trocas e Comunidade', 'Trocar cartas e comprar ou anunciar na Comunidade')}
+      ${sw('rename', 'Nome e foto', 'Mudar o nome e a foto do perfil')}
+      <div class="ctl-row"><span><b>Tempo por dia</b><small>Acabou, o jogo fecha até o dia seguinte</small></span>
+        <select class="inp" id="ctl-minutes">${CTL_MINUTES.map(m => `<option value="${m}" ${c.minutes === m ? 'selected' : ''}>${m ? fmtMin(m) : 'Sem limite'}</option>`).join('')}${CTL_MINUTES.includes(c.minutes) ? '' : `<option value="${c.minutes}" selected>${fmtMin(c.minutes)}</option>`}</select></div>
+      <div class="ctl-row ctl-hours"><span><b>Horário</b><small>Horário de Brasília</small></span>
+        <label class="acc-ck"><input type="checkbox" id="ctl-anyhour" ${anyHour ? 'checked' : ''}>Qualquer horário</label>
+        <div class="ctl-h" ${anyHour ? 'hidden' : ''}>das <select class="inp" id="ctl-from">${hourOpts(c.hour_from ?? 8)}</select> às <select class="inp" id="ctl-to">${hourOpts(c.hour_to ?? 20)}</select></div></div>
+    </div>${msgP(msg)}
+    <div class="login-btns"><button class="btn-next" data-act="famCtlSave" data-id="${kid.id}">Salvar</button><button class="pill" data-act="accFamily">Voltar</button></div></div>`);
+}
+document.addEventListener('change', e => {
+  if (e.target.id === 'ctl-anyhour') { const h = $('.ctl-h'); if (h) h.hidden = e.target.checked; }
+});
+// regras do login da família que está jogando (nulo = sem controle)
+const kidCtl = () => (ONLINE.acc && ONLINE.acc.kid && { ...CTL_DEF, ...(ONLINE.acc.controls || {}) }) || null;
+const kidNo = k => { const c = kidCtl(); return !!c && !c[k]; };
+const RENAME_MSG = 'Nome e foto bloqueados pelo controle dos pais.';
+const BLOCK_TXT = {
+  tempo: c => `O tempo de jogo de hoje (${fmtMin(c.minutes)}) acabou. Volte amanhã!`,
+  horario: c => `Agora não é horário de jogar. O horário combinado é das ${String(c.hour_from).padStart(2, '0')}:00 às ${String(c.hour_to).padStart(2, '0')}:00.`,
+};
+SCREENS.kidLock = { nonav: true, render() {
+  const c = kidCtl() || CTL_DEF, b = (ONLINE.acc && ONLINE.acc.block) || 'tempo';
+  return `<div class="login-scr">${logoHTML()}
+    <div class="login-box"><h3>${b === 'horario' ? 'Fora do horário' : 'Tempo esgotado'}</h3>
+      <p class="acc-note">${esc((BLOCK_TXT[b] || BLOCK_TXT.tempo)(c))}</p>
+      <p class="acc-note small">Regra combinada com ${esc((ONLINE.acc && ONLINE.acc.parent_login) || 'a conta principal')} (controle dos pais).</p>
+      <div class="login-btns"><button class="btn-next" data-act="kidRecheck">Conferir de novo</button><button class="pill" data-act="accSignOut">Sair da conta</button></div></div>
+    <div class="copy">© Jabuticaba</div></div>`;
+}};
+// confere o bloqueio (não interrompe uma batalha no meio: espera ela acabar)
+async function kidGuard(reload) {
+  if (!ONLINE.user || !ONLINE.acc || !ONLINE.acc.kid) return;
+  if (reload) await accLoad();
+  if (!ONLINE.acc) return;
+  if (ONLINE.acc.block) { if (current !== 'kidLock' && current !== 'battleScr' && current !== 'title') { closeModal(); go('kidLock'); } }
+  else if (current === 'kidLock') go('home');
+}
+setInterval(() => kidGuard(true).catch(() => {}), 60000);
+const goBase = go;
+go = (name, params) => (name !== 'kidLock' && name !== 'login' && name !== 'title' && ONLINE.acc && ONLINE.acc.kid && ONLINE.acc.block) ? goBase('kidLock') : goBase(name, params);
+// nome e foto travados
+['saveName', 'avPick'].forEach(k => { const f = ACT[k]; ACT[k] = (...a) => kidNo('rename') ? (closeModal(), toast(RENAME_MSG)) : f(...a); });
+document.addEventListener('change', e => {
+  if (e.target.id === 'avfile' && kidNo('rename')) { e.stopImmediatePropagation(); e.target.value = ''; toast(RENAME_MSG); }
+}, true);
+Object.assign(ACT, {
+  famCtl: d => controlsModal(kidOf(d.id)),
+  famCtlSave: async (d, el) => busy(el, async () => {
+    const any = ckd('ctl-anyhour'), from = +val('ctl-from'), to = +val('ctl-to');
+    if (!any && from === to) { accSay('O horário de início e de fim precisam ser diferentes.'); return; }
+    const c = { pvp: val('ctl-pvp'), friends: ckd('ctl-friends'), guild: ckd('ctl-guild'), trade: ckd('ctl-trade'), rename: ckd('ctl-rename'),
+      minutes: +val('ctl-minutes') || 0, hour_from: any ? null : from, hour_to: any ? null : to };
+    try {
+      const { data, error } = await withTimeout(SB.rpc('family_controls_set', { p_kid: d.id, p_c: c }));
+      if (error) throw error;
+      ONLINE.acc = data; controlsModal(kidOf(d.id), 'Controles salvos.');
+    } catch (e) { accSay(errText(e)); }
+  }),
+  kidRecheck: async () => { await kidGuard(true); if (current === 'kidLock') toast('Ainda bloqueado.'); },
+});
+

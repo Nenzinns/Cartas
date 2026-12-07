@@ -867,7 +867,7 @@ const SCREENS = {
   }},
 
   menu: { tab: 'menu', render() {
-    const items = [['account','user','Conta',accountLine()],['profile','user','Perfil',`${esc(S.name)} · Nv. ${S.level}`],['go:missions','list','Missões',''],['news','info','Novidades',''],['rules','help','Regras de batalha',''],['go:decks','box','Baralhos',`${S.decks.length} baralho(s) · na batalha: ${esc(curDeck().name)}`],...(isDev() ? [['go:forge','frame','Área do desenvolvedor','Cartas, pacotes, progressão, missões e economia']] : []),['reset','reset','Redefinir dados','Apaga a coleção e o progresso']];
+    const items = [['account','user','Conta',accountLine()],['profile','user','Perfil',`${esc(S.name)} · Nv. ${S.level}`],...(isDev() ? [['go:forge','frame','Área do desenvolvedor','Cartas, pacotes, progressão, missões e economia']] : []),['reset','reset','Redefinir dados','Apaga a coleção e o progresso']];
     return `<div class="col"><h1 class="sec-title">Menu</h1><div class="rainbow" style="margin-bottom:16px"></div>
       <div class="list">${items.map(([a, ic, t, s]) => { const [act, to] = a.split(':'); return `<div class="li" data-act="${act}" ${to ? `data-to="${to}"` : ''}>${icon(ic)}<div class="grow"><b>${t}</b>${s ? `<small>${s}</small>` : ''}</div>${icon('chev')}</div>`; }).join('')}
         <h3 class="pvp-h">Tela</h3>

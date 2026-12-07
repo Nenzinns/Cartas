@@ -23,7 +23,7 @@ await db.exec(fs.readFileSync(root + 'family.sql', 'utf8')); // de novo: pode ro
 const as = u => db.query(`select set_config('request.jwt.claim.sub', $1, false)`, [u || '']);
 const call = async (u, sql, args = []) => { await as(u); try { const r = await db.query(sql, args); return r.rows[0] ? Object.values(r.rows[0])[0] : null; } catch (e) { return { ERR: e.message }; } };
 const fails = []; const ok = (name, cond, info) => { if (!cond) fails.push(name + ' ' + JSON.stringify(info)); };
-let n = 0; const id = () => `00000000-0000-4000-8000-${String(++n).padStart(12, '0')}`;
+const id = () => crypto.randomUUID();
 const newUser = async (email, pass, meta = {}, app = {}) => {
   const u = id();
   try { await db.query(`insert into auth.users values ($1, $2, $3, $4, $5)`, [u, email, 'hash:' + pass, JSON.stringify(meta), JSON.stringify(app)]); return u; }
@@ -70,6 +70,51 @@ r = await call('', `select public.family_owner($1, $2)`, [P, K]); ok('dono', r =
 r = await call('', `select public.family_owner($1, $2)`, [OLD, K]); ok('não dono', r === false, r);
 r = await newUser('falso@x.com', 'abc123', { login: 'Falso', parent: P }); // parent em user_metadata não vale
 r = await call(P, `select public.account_me()`); ok('parent só pelo servidor', r.kids.length === 1, r);
+// controle parental
+const F = await newUser('f@familia.opentcg.invalid', 'kid123', { login: 'Filha' }, { parent: P });
+const AD = await newUser('adulto@x.com', 'abc123', { login: 'Adulto', adult: true });
+for (const [u, n] of [[P, 'Mae'], [F, 'Filha'], [AD, 'Adulto']]) await call(u, `select public.social_touch($1)`, [n]);
+r = await call(P, `select public.account_me()`); const fk = r.kids.find(k => k.login === 'Filha');
+ok('controles padrão', fk.controls.pvp === 'friends' && fk.controls.friends && fk.today === 0, fk);
+r = await call(AD, `select public.family_controls_set($1, '{"pvp":"off"}')`, [F]); ok('estranho não muda controles', r.ERR && /sem_permissao/.test(r.ERR), r);
+const setC = c => call(P, `select public.family_controls_set($1, $2)`, [F, JSON.stringify(c)]);
+r = await setC({ pvp: 'friends', friends: false, guild: false, trade: true, rename: false, minutes: 0 }); ok('mudar controles', r.kids.find(k => k.login === 'Filha').controls.friends === false, r);
+const codeAD = (await call(AD, `select public.social_touch('Adulto')`)).code;
+const codeF = (await call(F, `select public.social_touch('Filha')`)).code;
+r = await call(F, `select public.friend_request($1)`, [codeAD]); ok('filha sem amigos', r.ERR && /controle_pais_friends/.test(r.ERR), r);
+r = await call(AD, `select public.friend_request($1)`, [codeF]); ok('não recebe pedido', r.ERR && /controle_pais_friends/.test(r.ERR), r);
+r = await call(F, `select public.guild_create('Clube', 'fogo', '#ff0000', true)`); ok('filha sem guilda', r.ERR && /controle_pais_guild/.test(r.ERR), r);
+r = await call(F, `select public.pvp_queue('Filha', '["serpe"]'::jsonb)`); ok('fila só liberado', r.ERR && /controle_pais_pvp_queue/.test(r.ERR), r);
+r = await call(F, `select public.pvp_create('Filha', '["serpe"]'::jsonb)`); ok('código com só amigos', r && r.code, r);
+r = await call(AD, `select public.pvp_join($1, 'Adulto', '["serpe"]'::jsonb)`, [r.code]); ok('estranho não entra', r.ERR && /controle_pais_amigos/.test(r.ERR), r);
+await setC({ pvp: 'off', friends: true, guild: true, trade: true, rename: false, minutes: 0 });
+r = await call(F, `select public.pvp_create('Filha', '["serpe"]'::jsonb)`); ok('pvp desligado', r.ERR && /controle_pais_pvp/.test(r.ERR), r);
+r = await call(F, `select public.friend_request($1)`, [codeAD]); ok('amigos liberados', r && r.requested, r);
+r = await call(F, `select public.social_touch('Outro nome')`); r = (await db.query(`select pname from public.player where user_id = $1`, [F])).rows[0].pname;
+ok('nome travado', r === 'Filha', r);
+await setC({ pvp: 'all', friends: true, guild: true, trade: true, rename: true, minutes: 0 });
+r = await call(F, `select public.social_touch('Outro nome')`); r = (await db.query(`select pname from public.player where user_id = $1`, [F])).rows[0].pname;
+ok('nome liberado', r === 'Outro nome', r);
+// tempo
+await db.query(`update public.player set last_seen = now() - interval '90 seconds' where user_id = $1`, [F]);
+await call(F, `select public.social_touch('Outro nome')`);
+r = (await db.query(`select secs from public.kid_play where user_id = $1`, [F])).rows[0]; ok('conta o tempo', r && r.secs >= 85 && r.secs <= 95, r);
+await db.query(`update public.player set last_seen = now() - interval '2 hours' where user_id = $1`, [F]);
+await call(F, `select public.social_touch('Outro nome')`);
+r = (await db.query(`select secs from public.kid_play where user_id = $1`, [F])).rows[0]; ok('pausa longa conta só 2 min', r.secs <= 215, r);
+await setC({ pvp: 'all', minutes: 1 });
+r = await call(F, `select public.account_me()`); ok('tempo esgotado', r.block === 'tempo' && r.today >= 1 && r.controls.minutes === 1, r);
+r = await call(F, `select public.pvp_create('Filha', '["serpe"]'::jsonb)`); ok('sem pvp fora do tempo', r.ERR && /tempo_esgotado/.test(r.ERR), r);
+r = await call(F, `select 1 from (select game.save(p) from public.player p where user_id = $1) x`, [F]); ok('salvar sem mudar passa', !(r && r.ERR), r);
+await as(F); r = await db.query(`update public.player set gold = gold + 5 where user_id = $1`, [F]).catch(e => ({ ERR: e.message })); ok('sem moedas fora do tempo', r.ERR && /tempo_esgotado/.test(r.ERR), r);
+const h = (await db.query(`select extract(hour from now() at time zone 'America/Sao_Paulo')::int as h`)).rows[0].h;
+await setC({ pvp: 'all', minutes: 0, hour_from: (h + 1) % 24, hour_to: (h + 2) % 24 });
+r = await call(F, `select public.account_me()`); ok('fora do horário', r.block === 'horario', r);
+await setC({ pvp: 'all', minutes: 0, hour_from: h, hour_to: (h + 1) % 24 });
+r = await call(F, `select public.account_me()`); ok('dentro do horário', r.block === null, r);
+r = await call(AD, `select public.account_me()`); ok('adulto sem controles', r.block === null && r.controls === null, r);
+await db.query(`delete from auth.users where id = $1`, [F]);
+
 // limite
 for (let i = 2; i <= 20; i++) await newUser(`k${i}@f.invalid`, 'kid123', { login: 'filho' + i }, { parent: P });
 r = await call(P, `select public.family_can_add($1, 'filho21')`, [P]); ok('limite 20', r && r.ERR && /limite_familia/.test(r.ERR), r);

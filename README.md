@@ -206,6 +206,10 @@ SQL do servidor num Postgres de verdade, sem o Supabase: `npm install --no-save 
     login, senha, confirmar senha, e-mail e a confirmação de 18 anos ou mais. Em Menu → Conta → **Família** a conta principal
     cria até 20 logins (login + senha, sem e-mail) para os filhos, troca a senha e apaga. **Emancipar** (só a conta principal) dá e-mail e senha
     próprios a um login da família e o desliga da conta principal. Contas antigas escolhem o login em Menu → Conta.
+    **Controles** (Família → Controles, por login): partidas online (liberadas, só com amigos ou bloqueadas), amigos,
+    guilda e mural, trocas e Comunidade, nome e foto, tempo por dia e horário (de Brasília). O servidor confere tudo
+    (gatilhos nas tabelas `friends`, `guild_*`, `trades`, `market`, `matches` e `player`); conta o tempo jogado pelo aviso
+    de "estou jogando" (`kid_play`) e, fora do tempo, o jogo mostra a tela "Tempo esgotado" e o servidor recusa recompensas.
     Precisa também da função **account** (`supabase/functions/account/index.ts`: Edge Functions → account → colar → Deploy),
     que cria, troca a senha, apaga e emancipa com a chave de serviço. Teste: `node tests/family-sql-test.mjs`.
 
