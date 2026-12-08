@@ -195,7 +195,7 @@ const AREA_MULT = { single: 1, line: 1.5, front: 2, all: 2.5, none: 0 };
 const stValue = e => (e ? (STATUS[e[0]].pow ? (e[2] || STATUS[e[0]].pow) / STATUS[e[0]].pow : 1) + (e[3] || 0) / 100 : 0);
 // ações na hora, em "pontos de dano" (estimativa): n = quantidade, t = turnos
 const ACT_VALUE = { banir: () => 9, devolver: () => 6, dissipar: () => 1.5, trocar: () => 3, limpar: () => 1.5, recarregar: () => 2, energia: () => 3, mover: () => 1,
-  comprar: n => 1.5 * n, buscar: () => 2, passe: () => 3, reabastecer: n => .6 * n, efusao: () => 1.5, limparTudo: () => 1.5, vampiro: (n, t) => 2 * t, buff: n => .6 * n };
+  comprar: n => 1.5 * n, buscar: () => 2, passe: () => 3, reabastecer: n => .6 * n, efusao: () => 1.5, limparTudo: () => 1.5, vampiro: (n, t) => 2 * t, buff: n => .6 * n, drenar: () => 1.5 };
 const actValue = (f, m) => { const a = f.act; if (!a || !ACT_VALUE[a[0]]) return 0; const A2 = ACTIONS[a[0]] || {};
   return ACT_VALUE[a[0]](actN(a), actT(a)) * (A2.on && !A2.one ? m : 1); };
 function atkValue(a) {
@@ -278,8 +278,8 @@ function simulate() {
   const per = {};
   try {
     for (let k = 0; k < SIM_N; k++) {
-      const ref = refs[k % refs.length], type = item ? ELEMENTS[k % ELEMENTS.length] : me.type;
-      const base = buildDeck(ELEMENTS.includes(type) ? type : ELEMENTS[k % ELEMENTS.length]).filter(x => x !== me.id && x !== ref.id).slice(0, 17);
+      const ref = refs[k % refs.length], type = ELEMENTS[k % ELEMENTS.length];   // baralho base de cada elemento: a afinidade não pesa a favor de ninguém
+      const base = buildDeck(type).filter(x => x !== me.id && x !== ref.id).slice(0, 17);
       const mine = [...base, id, id, id], theirs = [...base, ref.id, ref.id, ref.id], A = k % 2 ? 'op' : 'me';
       const g = E.create({ seed: 5000 + k * 7919, me: { name: 'A', ids: A === 'me' ? mine : theirs }, op: { name: 'B', ids: A === 'me' ? theirs : mine } });
       for (const w of ['me', 'op']) { const sd = g[w]; for (let i = sd.hand.length - 1; i >= 0; i--) if (E.isChar(sd.hand[i]) && E.canPlaceMore(g, w)) E.place(g, w, i, aiSlotFor(sd, sd.hand[i])); }

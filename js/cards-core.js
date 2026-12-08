@@ -104,6 +104,7 @@ function actFx(a) {
 // a ação cabe nesta habilidade? (Ataque: no inimigo ou geral · Suporte: no aliado ou geral · algumas só com alvo único ou só em itens)
 const actFits = (k, kind, area, item) => { const A2 = ACTIONS[k]; if (!A2) return false;
   if (A2.item && !item) return false;
+  if (A2.char && item) return false;   // só em habilidades (precisa de quem usa)
   if (area === 'none') return !A2.on;
   if (A2.on && A2.on !== (kind === 'support' ? 'me' : 'op')) return false;
   return !A2.one || area === 'single'; };

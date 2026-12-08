@@ -224,6 +224,13 @@ const ITT = (() => {
   x.me.hand = [inst('it_fogo')]; use(x, 0); out.itemQueima = E.hasSt(x.op.field[0], 'queimado') && x.op.field[0].dmg === 0;
   CARD.i_ban = { ...CARD.i_1, id: 'i_ban', attacks: [{ ...CARD.i_1.attacks[0], dmg: 1, fx: { act: ['banir'] } }] };
   x = setup(['i_ban'], [0, 1], 'adaga', 7); const ban = x.op.field[0]; hitWith(x, 0, 0); out.persBane = !x.op.field[0] && x.op.discard.includes(ban);
+  // Provocando: os ataques de alvo único e os itens de alvo único só miram nele
+  x = setup(['i_10'], [0, 1], 'adaga', 7); x.op.field[1].st = { provocando: 2 };
+  out.provoca = JSON.stringify(E.clickTargets(x, 'me', 0, 0)) === '[1]' && JSON.stringify(E.itemTargets(x, 'me', CARD[x.me.hand[0].id])) === '[1]';
+  // Drenar vida: quem ataca recupera metade do dano causado
+  CARD.i_dreno = { ...CARD.i_1, id: 'i_dreno', attacks: [{ ...CARD.i_1.attacks[0], dmg: 8, fx: { act: ['drenar'] } }] };
+  x = setup(['i_dreno'], [0], 'adaga', 7); x.me.field[0].dmg = 20; const dd = x.op.field[0]; hitWith(x, 0, 0);
+  out.drena = x.me.field[0].dmg === 20 - Math.floor(dd.dmg / 2) && dd.dmg > 0;
   x = setup(['i_ban'], [0], 'adaga', 7); out.persBaneSo1 = !E.attack(x, 'me', 0, 0, 0).ok && !!x.op.field[0];
   return out;
 })();

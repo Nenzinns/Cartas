@@ -51,6 +51,8 @@ const E = (() => {
   // Manto: o adversário não consegue mirar nele
   const hidden = x => !!(x && stFlag(x, 'hide'));
   const visible = o => occupied(o).filter(i => !hidden(o.field[i]));
+  // Provocando: entre os alvos possíveis, quem provoca é o único que pode ser mirado
+  const taunted = (o, list) => { const t = list.filter(i => o.field[i] && stFlag(o.field[i], 'taunt')); return t.length ? t : list; };
   // turnos que faltam para a habilidade ai de x recarregar (0 = pronta)
   const cdOf = (x, ai) => (x.cd && x.cd[ai]) || 0;
   const lvlOf = atk => Math.min(3, Math.max(1, +atk.lvl || +atk.pa || 1));
@@ -72,7 +74,8 @@ const E = (() => {
     const atk = atkOf(a, ai), o = aimSide(g, who, atk);
     if (atk.area !== 'single' && atk.area !== 'line') return null;
     const pool = C(a).range === 'melee' && !atk.support ? frontRow(o) : [0, 1, 2, 3, 4, 5];
-    return pool.filter(i => o.field[i] && (atk.support || !hidden(o.field[i])));
+    const list = pool.filter(i => o.field[i] && (atk.support || !hidden(o.field[i])));
+    return atk.support ? list : taunted(o, list);
   }
   // quem é atingido de fato (no lado `o`, a partir do alvo t)
   function hitsFor(atk, o, t) {
@@ -140,14 +143,15 @@ const E = (() => {
     const s = g[who], o = g[other(who)], u = useOf(c), mine = occupied(s), foes = visible(o), two = itemTwo(c);
     if (u.area !== 'single' && u.area !== 'line') return null;
     if (two === 'op') return foes.length ? mine : [];
+    const pick = taunted(o, foes);
     if (two === 'me') return mine.length > 1 || s.field.includes(null) ? mine : [];
     if (u.support) return mine.filter(i => helps(s, s.field[i], u));
-    return min2Ok(g, who, u) ? foes : [];
+    return min2Ok(g, who, u) ? pick : [];
   }
   function itemTargets2(g, who, c, first) {
     const two = itemTwo(c);
     if (two === 'me') return [0, 1, 2, 3, 4, 5].filter(i => i !== first);
-    if (two === 'op') return visible(g[other(who)]);
+    if (two === 'op') return taunted(g[other(who)], visible(g[other(who)]));
     return null;
   }
   function itemOk(g, who, c) {
@@ -328,7 +332,8 @@ const E = (() => {
       case 'buff': s.buff += an; break;
     }
     if (thorns) { a.dmg += thorns; selfHurt = true; }
-    // Presa de vampiro: cura metade do dano causado
+    // Drenar vida (da habilidade) e Presa de vampiro (do item): cura metade do dano causado
+    if (a && land && act === 'drenar' && dealt) heal(a, Math.floor(dealt / 2));
     if (a && s.vamp > 0 && dealt) heal(a, Math.floor(dealt / 2));
     if (a && f.self) addStatus(a, ...f.self);
     if (f.allies) s.field.forEach(x => { if (x) { addStatus(x, ...f.allies); pops[x.uid] = { txt: STATUS[f.allies[0]].ic, heal: true }; } });

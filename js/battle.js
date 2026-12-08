@@ -213,6 +213,7 @@ function scoreAttack(g, who, idx, ai, t) {
     if (dmg >= left) v += 5 * p;
     if (atk.fx.hit && !E.hasSt(d, atk.fx.hit[0]) && !E.immune(d, atk.fx.hit[0])) v += 1.5;
     if ((act === 'banir' || act === 'devolver') && dmg < left) v += Math.min(12, left / 4) * p;   // tirar do campo vale mais em quem tem muita vida
+    if (act === 'drenar') v += Math.min(Math.floor(Math.min(dmg, left) / 2), a.dmg) * p;
     if (act === 'dissipar') v += Object.keys(d.st).filter(k => !STATUS[k].neg).length * 1.5 * p;
     if (act === 'trocar' && i === hits[0]) v += Math.max(0, Math.min(left, C(a).hp) - E.hpLeft(a)) / 2 * p;
   });

@@ -95,6 +95,7 @@ const STATUS = {
   protegido: { n:'Protegido',  ic:'◐', neg:false, half:true, d:'recebe só metade do dano dos ataques' },
   oculto:    { n:'Oculto',     ic:'🌫', neg:false, hide:true, d:'não pode ser alvo de ataques nem de efeitos do adversário' },
   isolado:   { n:'Isolado',    ic:'⛓', neg:true,  stun:true, nopas:true, d:'não usa habilidades e as passivas dele não valem' },
+  provocando:{ n:'Provocando', ic:'📣', neg:false, taunt:true, d:'os ataques e itens de alvo único ou de fila do adversário só podem mirar nele (quando ele está ao alcance)' },
 };
 
 /* Áreas das habilidades: single = alvo único, line = fila (o alvo e quem está atrás/à frente dele),
@@ -125,6 +126,7 @@ const ACTIONS = {
   banir:       { n:'Banir (vai para o descarte)', on:'op', min2:true, text: (n, t, a) => `Manda ${a.s} para o descarte (se o adversário tiver 2 ou mais personagens em campo).` },
   devolver:    { n:'Devolver à mão', on:'op', min2:true, text: (n, t, a) => `Devolve ${a.s} para a mão do adversário (se ele tiver 2 ou mais personagens em campo).` },
   dissipar:    { n:'Tirar efeitos positivos', on:'op', text: (n, t, a) => `Tira os efeitos positivos ${a.de}.` },
+  drenar:      { n:'Drenar vida', on:'op', char:true, text: () => 'Este personagem recupera metade do dano causado.' },
   trocar:      { n:'Trocar a vida', on:'op', one:true, two:'op', text: (n, t, a) => a.item
     ? 'Troca a vida de um personagem seu com a de um personagem do adversário (cada um até a própria vida máxima).'
     : `Troca a vida deste personagem com a ${a.de} (cada um até a própria vida máxima).` },
