@@ -65,6 +65,9 @@ const E = (() => {
   const fieldLimit = (g, who) => Math.min(RULES.fieldMax || 6, Math.max(1, g.turn));
   // entrou em campo neste turno (durante a partida): ainda não age
   const justIn = (g, x) => !!(RULES.waitOnEnter && x && x.played && x.played === g.turn);
+  // quem pode usar um item: um personagem seu em campo que já pode agir (não acabou de entrar, nem está Atordoado/Isolado).
+  // É ele quem usa o item, e isso não gasta a ação dele no turno.
+  const itemUsers = (g, who) => occupied(g[who]).filter(i => { const x = g[who].field[i]; return !justIn(g, x) && !stFlag(x, 'stun'); });
   const canPlaceMore = (g, who) => g[who].field.includes(null) && occupied(g[who]).length < fieldLimit(g, who);
   const atkOf = (x, ai) => atksOf(C(x))[ai];
   // lado que a habilidade mira: ataque = oponente, suporte = os seus personagens
@@ -159,6 +162,7 @@ const E = (() => {
     return null;
   }
   function itemOk(g, who, c) {
+    if (!itemUsers(g, who).length) return false;
     const s = g[who], o = g[other(who)], u = useOf(c), t = itemTargets(g, who, c); if (t) return t.length > 0;
     if (u.area !== 'none') return u.support ? occupied(s).some(i => helps(s, s.field[i], u)) : visible(o).length > 0 && min2Ok(g, who, u);
     const A2 = actOf(u); if (!A2) return false;
@@ -327,10 +331,17 @@ const E = (() => {
     return ev;
   }
   // usar item (cartas utilizáveis: à vontade). slot = alvo; slot2 = segundo alvo (Mudar de lugar: para onde vai; Trocar a vida: o do adversário)
-  function useItem(g, who, hi, slot, slot2) {
+  // by = espaço do personagem que usa o item (sem escolher: o primeiro que pode)
+  function useItem(g, who, hi, slot, slot2, by) {
     const s = g[who], h = s.hand[hi]; if (!h) return fail('Carta inexistente');
     const c = C(h);
     if (g.phase !== 'main' || g.cur !== who) return fail('Não é o seu turno');
+    if (isChar(h)) return fail('Não há efeito para usar agora');
+    const us = itemUsers(g, who);
+    if (!us.length) return fail('Nenhum personagem seu pode usar itens agora (quem acabou de entrar espera um turno)');
+    if (by == null) by = us[0];
+    if (!us.includes(by)) return fail('Este personagem não pode usar itens agora');
+    const user = s.field[by];
     if (isChar(h) || !itemOk(g, who, c)) return fail('Não há efeito para usar agora');
     const tt = itemTargets(g, who, c);
     if (tt && !tt.includes(slot)) return fail('Alvo inválido');
@@ -341,7 +352,7 @@ const E = (() => {
     // área sem escolha (linha de frente, todos): o jogo acha os alvos
     const ev = resolve(g, who, null, u, tt ? slot : null, slot2, null);
     s.discard.push(h);
-    return ok([{ t: 'item', who, name: c.name, pops: {} }, ...ev]);
+    return ok([{ t: 'item', who, name: c.name, by: user.uid, byName: C(user).name, pops: {} }, ...ev]);
   }
   // usar uma habilidade. Ataque gasta a ação do turno (e passa a vez); cura/defesa não. t = espaço escolhido como alvo (quando há escolha)
   function attack(g, who, idx, ai, t) {
@@ -439,7 +450,7 @@ const E = (() => {
 
   return {
     setCards, card: C, rand, shuffle, newSeed,
-    other, side, isOffense, occupied, frontRow, hpLeft, stPow, modOf, weakMod, immune, pasOf, cdOf, lvlOf, hasSt, negOf, isChar, atkOf, aimSide, fieldLimit, canPlaceMore, justIn,
+    other, side, isOffense, occupied, frontRow, hpLeft, stPow, modOf, weakMod, immune, pasOf, cdOf, lvlOf, hasSt, negOf, isChar, atkOf, aimSide, fieldLimit, canPlaceMore, justIn, itemUsers,
     clickTargets, hitsFor, calcDmg, previewDmg, whyNot, canAttack, canAnyAttack, canDoAnything, itemTargets, itemTargets2, itemSide, itemTwo, itemOk, useOf, actOf, canPlay, hidden, actLimit,
     create, place, useItem, attack, endTurn, timeout, concede, waitingFor,
   };

@@ -92,7 +92,8 @@ async function play(events) {
         const lim = E.fieldLimit(G(), myK()), grew = mine && G().turn <= RULES.fieldMax;
         showBanner(mine ? (grew ? `Turno ${G().turn} · até ${lim} ${lim === 1 ? 'personagem' : 'personagens'} em campo` : `Seu turno · turno ${G().turn}`) : (isPvp() ? `Vez de ${oppName()}` : 'Turno do oponente'), grew ? 1600 : 1100); renderBattle(); break; }
       case 'ticks': st.pops = e.pops; renderBattle(); await sleep(1000); st.pops = null; break;
-      case 'item': showBanner(`${mine ? 'Você usou' : `${oppName()} usou`} ${e.name}`); st.pops = Object.keys(e.pops).length ? e.pops : null; renderBattle();
+      case 'item': showBanner(e.byName ? (mine ? `${e.byName} usou ${e.name}` : `${oppName()}: ${e.byName} usou ${e.name}`) : `${mine ? 'Você usou' : `${oppName()} usou`} ${e.name}`);
+        if (e.by) st.fx = { [e.by]: 'evo' }; st.pops = Object.keys(e.pops).length ? e.pops : null; renderBattle();
         if (st.pops) { await sleep(900); st.pops = null; } break;
       case 'coin': showBanner(e.land ? 'Moeda: CARA!' : 'Moeda: COROA…', 1000); renderBattle(); await sleep(1000); break;
       case 'use': showBanner(`${e.card} usou ${e.name}!`, 1300); st.fx = { [e.uid]: mine ? 'lunge-up' : 'lunge-down' }; renderBattle(); await sleep(380); break;
@@ -284,7 +285,7 @@ async function aiPlay(st, g, who) {
   for (let i = s.hand.length - 1; i >= 0 && stillAuto(); i--) {
     const h = s.hand[i]; if (!h || E.isChar(h) || !E.canPlay(g, who, i)) continue;
     const pick = aiItem(g, who, C(h)); if (!pick) continue;
-    await act('useItem', [i, ...pick], { chain: false }); st.busy = true; await sleep(300);
+    await act('useItem', [i, pick[0] ?? null, pick[1] ?? null, E.itemUsers(g, who)[0]], { chain: false }); st.busy = true; await sleep(300);
     if (g.phase !== 'main' || g.cur !== who) return;
     i = s.hand.length;
   }
@@ -345,13 +346,20 @@ function onBattle(el) {
     closeModal(); if (!myMain()) return;
     const hi = +el.dataset.i, h = g[myK()].hand[hi], c = C(h);
     if (c.kind === 'criatura') return setSel({ kind: 'place', hi }, 'Escolha um espaço vazio');
-    const tt = E.itemTargets(g, myK(), c), two = E.itemTwo(c);
-    if (tt) {
-      if (tt.length === 1 && !two) { doMove('useItem', [hi, tt[0]], { chain: false }); return; }
-      return setSel({ kind: 'item', hi }, E.itemSide(c) === 'op' ? `Escolha o alvo de ${c.name}` : `Escolha quem recebe ${c.name}`);
-    }
-    doMove('useItem', [hi, null], { chain: false }); return;
+    // quem usa o item: um personagem seu pronto (com só um, é ele)
+    const us = E.itemUsers(g, myK());
+    if (us.length > 1) return setSel({ kind: 'itemBy', hi }, `Quem usa ${c.name}? Toque num personagem seu`);
+    return itemGo(hi, us[0]);
   }
+}
+// item com quem vai usar já escolhido: pede o alvo (se precisar) e usa
+function itemGo(hi, by) {
+  const g = G(), c = C(g[myK()].hand[hi]), tt = E.itemTargets(g, myK(), c), two = E.itemTwo(c);
+  if (tt) {
+    if (tt.length === 1 && !two) { doMove('useItem', [hi, tt[0], null, by], { chain: false }); return; }
+    return setSel({ kind: 'item', hi, by }, E.itemSide(c) === 'op' ? `Escolha o alvo de ${c.name}` : `Escolha quem recebe ${c.name}`);
+  }
+  doMove('useItem', [hi, null, null, by], { chain: false });
 }
 function onHand(i) {
   const g = G(), me = g[myK()], h = me.hand[i]; if (!h) return;
@@ -359,7 +367,8 @@ function onHand(i) {
   const ok = myMain() && E.canPlay(g, myK(), i);
   const label = c.kind === 'criatura' ? 'Colocar em campo' : 'Usar';
   let why = '';
-  if (myMain() && !ok) why = c.kind === 'criatura' ? (me.field.includes(null) ? limitMsg() : 'Todos os espaços estão ocupados.') : 'Não há efeito para usar agora.';
+  if (myMain() && !ok) why = c.kind === 'criatura' ? (me.field.includes(null) ? limitMsg() : 'Todos os espaços estão ocupados.')
+    : !E.itemUsers(g, myK()).length ? 'Itens são usados por um personagem seu em campo que já possa agir (quem acabou de entrar espera um turno).' : 'Não há efeito para usar agora.';
   modal(`<div style="width:78%;margin:0 auto">${cardHTML(c)}</div>
     ${why ? `<div class="prev-stat">${why}</div>` : ''}
     <div class="prev-act"><button class="pill" data-b="close">Fechar</button>${ok ? `<button class="btn-main" data-b="play" data-i="${i}">${label}</button>` : ''}</div>`, 'clear');
@@ -368,6 +377,7 @@ function onHand(i) {
 function selTargets() {
   const st = B.st, g = st.g, sel = st.sel, me = g[myK()]; if (!sel) return { me: [], op: [] };
   if (sel.kind === 'place') return { me: E.canPlaceMore(g, myK()) ? [0, 1, 2, 3, 4, 5].filter(i => !me.field[i]) : [], op: [] };
+  if (sel.kind === 'itemBy') return { me: E.itemUsers(g, myK()), op: [] };
   if (sel.kind === 'item') { const c = C(me.hand[sel.hi]), first = sel.first != null;
     const t = (first ? E.itemTargets2(g, myK(), c, sel.first) : E.itemTargets(g, myK(), c)) || [], side = first ? E.itemTwo(c) : E.itemSide(c);
     return side === 'op' ? { me: [], op: t } : { me: t, op: [] }; }
@@ -393,10 +403,11 @@ function onSlot(view, pos) {
     }
     clearSel();
     if (sel.kind === 'place') { doMove('place', [sel.hi, pos], { chain: false }); return; }
+    if (sel.kind === 'itemBy') return itemGo(sel.hi, pos);
     if (sel.kind === 'item') {
       const c = C(g[myK()].hand[sel.hi]), two = E.itemTwo(c);
       if (two && sel.first == null) return setSel({ ...sel, first: pos }, two === 'me' ? 'Escolha para onde ele vai' : 'Escolha o personagem do adversário');
-      doMove('useItem', sel.first != null ? [sel.hi, sel.first, pos] : [sel.hi, pos], { chain: false }); return;
+      doMove('useItem', sel.first != null ? [sel.hi, sel.first, pos, sel.by] : [sel.hi, pos, null, sel.by], { chain: false }); return;
     }
     if (sel.kind === 'attack') { doMove('attack', [sel.idx, sel.ai, pos]); return; }
     renderBattle(); return;
