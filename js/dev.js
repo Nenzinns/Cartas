@@ -7,6 +7,15 @@
 const DEV = { d: {}, dirty: {}, q: '', pick: null };
 const DEV_LIVE = { packs: PACKS, opponents: OPPONENTS, missions: MISSIONS, economy: ECONOMY, arenas: ARENAS, map: MAP };
 const devGet = k => { if (!DEV.d[k]) DEV.d[k] = clone(DEV_LIVE[k]); return DEV.d[k]; };
+// o que ainda não foi publicado fica guardado neste aparelho (não se perde ao fechar o app)
+const DEV_WIP = 'otcg_dev_wip';
+let devKeepT = 0;
+const devKeep = () => { clearTimeout(devKeepT); devKeepT = setTimeout(() => {
+  const d = {}; Object.keys(DEV.dirty).forEach(k => { if (DEV.dirty[k] && DEV.d[k]) d[k] = DEV.d[k]; });
+  try { if (Object.keys(d).length) localStorage.setItem(DEV_WIP, JSON.stringify(d)); else localStorage.removeItem(DEV_WIP); } catch (e) {}
+}, 250); };
+const devMark = k => { DEV.dirty[k] = true; devKeep(); };
+try { const w = JSON.parse(localStorage.getItem(DEV_WIP) || 'null'); if (w) Object.keys(w).forEach(k => { if (DEV_LIVE[k]) { DEV.d[k] = w[k]; DEV.dirty[k] = true; } }); } catch (e) {}
 const devNewId = p => p + Date.now().toString(36) + Math.floor(Math.random() * 1296).toString(36);
 const DIFFS = ['Iniciante', 'Intermediário', 'Avançado', 'Especialista'];
 const MISS_TABS = [['dia', 'Diária'], ['semana', 'Semanal'], ['mes', 'Mensal'], ['conquista', 'Conquista']];
@@ -46,7 +55,8 @@ const cardName = id => (CARD[id] ? CARD[id].name : id);
 /* ---------------- partes da tela ---------------- */
 function devTabsHTML(cur) {
   const T = [['forge', 'Cartas'], ['devPacks', 'Pacotes', 'packs'], ['devProg', 'Progressão', 'opponents', 'map'], ['devArenas', 'Cenários', 'arenas'], ['devMiss', 'Missões', 'missions'], ['devEcon', 'Economia', 'economy']];
-  return `<div class="dev-tabs">${T.map(([s, n, k, k2]) => `<button class="${cur === s ? 'on' : ''}" data-act="go" data-to="${s}">${n}${(k && DEV.dirty[k]) || (k2 && DEV.dirty[k2]) ? '<i></i>' : ''}</button>`).join('')}</div>`;
+  const cards = typeof forgePending === 'function' ? forgePending() : 0;   // cartas com algo para publicar
+  return `<div class="dev-tabs">${T.map(([s, n, k, k2]) => `<button class="${cur === s ? 'on' : ''}" data-act="go" data-to="${s}">${n}${s === 'forge' && cards ? `<b class="dev-cnt" title="${cards} ${cards === 1 ? 'carta' : 'cartas'} para publicar">${cards}</b>` : (k && DEV.dirty[k]) || (k2 && DEV.dirty[k2]) ? '<i></i>' : ''}</button>`).join('')}</div>`;
 }
 const devHead = cur => `<div class="top-back"><button class="round" data-act="go" data-to="menu">${icon('back')}</button></div>
   <h1 class="sec-title">Área do desenvolvedor</h1><div class="rainbow"></div>${devTabsHTML(cur)}`;
@@ -56,7 +66,7 @@ const devSubHead = (back, title) => `<div class="top-back"><button class="round"
 const devDirty = k => k.split('+').some(x => DEV.dirty[x]);
 function devPubHTML(k) {
   return devDirty(k)
-    ? `<div class="dev-pub"><span>Alterações ainda não publicadas</span><button class="pill" data-act="devDiscard" data-k="${k}">Descartar</button><button class="btn-main" data-act="devPublish" data-k="${k}">Publicar</button></div>`
+    ? `<div class="dev-pub"><span>Alterações ainda não publicadas <small>(guardadas neste aparelho)</small></span><button class="pill" data-act="devDiscard" data-k="${k}">Descartar</button><button class="btn-main" data-act="devPublish" data-k="${k}">Publicar</button></div>`
     : `<div class="dev-pub ok"><span>✓ Os jogadores veem esta versão</span></div>`;
 }
 // campo ligado ao rascunho: data-dk (assunto) · data-di (posição na lista) · data-df (campo, ex.: lines.0)
@@ -82,7 +92,7 @@ function devBind(el, after) {
     if (t.dataset.dt === 'file') return;
     if (t.dataset.dt === 'num') v = Math.max(0, Math.round(+v || 0));
     setPath(obj, t.dataset.df, v);
-    DEV.dirty[k] = true;
+    devMark(k);
     const pub = $('#devpub', el); if (pub) pub.innerHTML = devPubHTML(k);
     if (after) after(t);
   };
@@ -522,7 +532,7 @@ async function devPublish(k) {
     const { error } = await withTimeout(SB.rpc('save_content', { p_key: k, p_value: v }), 10000);
     if (error) throw error;
     applyContent(k, clone(v));
-    DEV.d[k] = null; DEV.dirty[k] = false;
+    DEV.d[k] = null; DEV.dirty[k] = false; devKeep();
     toast('Publicado! Os jogadores recebem ao abrir o jogo.'); rerender();
     return true;
   } catch (e) {
@@ -536,14 +546,14 @@ const DEV_LIST_SCR = { packs: 'devPacks', opponents: 'devProg', missions: 'devMi
 const DEV_EDIT_SCR = { packs: 'devPack', opponents: 'devOpp', missions: 'devMis', arenas: 'devArena' };
 Object.assign(ACT, {
   devPublish: d => devPublish(d.k),
-  devDiscard: d => { d.k.split('+').forEach(x => { DEV.d[x] = null; DEV.dirty[x] = false; }); toast('Alterações descartadas'); go(DEV_LIST_SCR[d.k]); },
+  devDiscard: d => { d.k.split('+').forEach(x => { DEV.d[x] = null; DEV.dirty[x] = false; }); devKeep(); toast('Alterações descartadas'); go(DEV_LIST_SCR[d.k]); },
   devAdd: d => {
     const k = d.k, list = devGet(k);
     if (k === 'packs') list.push({ id: devNewId('p'), name: 'Novo pacote', lines: ['NOVO', 'PACOTE'], type: 'fogo', code: nextPackCode(list), c1: '#ff8a3d', c2: '#b8231f', c3: '#ffd36b', price: ECONOMY.packGold, cards: [], active: false });
     if (k === 'opponents') list.push({ id: devNewId('o'), name: 'Novo oponente', type: 'fogo', diff: DIFFS[0], boss: (CARDS.find(c => c.kind === 'criatura') || {}).id, level: 1, deck: [], expWin: ECONOMY.winExp, expLose: ECONOMY.loseExp, firstGold: 0 });
     if (k === 'missions') list.push({ id: devNewId('m_'), tab: 'dia', title: 'Nova missão', stat: 'wins', goal: 1, reward: { gold: 5, exp: 0 } });
     if (k === 'arenas') list.push({ ...clone(ARENAS_DEFAULT), id: devNewId('a'), name: 'Novo cenário' });
-    DEV.dirty[k] = true;
+    devMark(k);
     go(DEV_EDIT_SCR[k], { i: list.length - 1 });
     if (k === 'packs') toast('Pacote novo começa desativado: marque "À venda" quando estiver pronto.');
   },
@@ -554,7 +564,7 @@ Object.assign(ACT, {
       <div class="mod-foot"><button class="pill" data-act="closeModal">Cancelar</button><button class="pill" style="background:#ff5a7a;color:#fff" data-act="devDelOk" data-k="${k}" data-i="${d.i}">Excluir</button></div></div>`);
   },
   devDelOk: d => {
-    const list = devGet(d.k), gone = list[+d.i]; list.splice(+d.i, 1); DEV.dirty[d.k] = true;
+    const list = devGet(d.k), gone = list[+d.i]; list.splice(+d.i, 1); devMark(d.k);
     // oponente excluído: os caminhos que chegavam nele somem do mapa
     if (d.k === 'opponents' && gone) list.forEach(o => { if (o.next) o.next = o.next.filter(id => id !== gone.id); });
     closeModal(); go(DEV_LIST_SCR[d.k]);
@@ -567,7 +577,7 @@ Object.assign(ACT, {
   devMapZig: () => { const l = devGet('opponents'); devMapFix(); l.forEach(o => { delete o.x; delete o.y; }); mapNodes(l).forEach(nd => { nd.o.x = nd.x; nd.o.y = nd.y; }); DEV.dirty.opponents = true; rerender(); },
   devMove: d => {
     const list = devGet(d.k), i = +d.i, j = i + +d.d; if (j < 0 || j >= list.length) return;
-    [list[i], list[j]] = [list[j], list[i]]; DEV.dirty[d.k] = true; rerender();
+    [list[i], list[j]] = [list[j], list[i]]; devMark(d.k); rerender();
   },
   devClearDeck: d => { devGet('opponents')[+d.i].deck = []; DEV.dirty.opponents = true; rerender(); },
   devPick: d => devPickOpen(d.k, +d.i, d.f),
@@ -577,7 +587,7 @@ Object.assign(ACT, {
     if (j >= 0) l.splice(j, 1);
     else if (max && l.length >= max) { toast(`No máximo ${max} cartas: toque numa escolhida para tirar`); return; }
     else l.push(d.id);
-    DEV.dirty[DEV.pick.k] = true; devPickRows();
+    devMark(DEV.pick.k); devPickRows();
   },
   devPickN: d => {
     const it = devGet('opponents')[DEV.pick.i]; it.deck = it.deck || [];
@@ -585,6 +595,6 @@ Object.assign(ACT, {
     else { const j = it.deck.lastIndexOf(d.id); if (j >= 0) it.deck.splice(j, 1); }
     DEV.dirty.opponents = true; devPickRows();
   },
-  devPickNone: () => { devGet(DEV.pick.k)[DEV.pick.i][DEV.pick.f] = []; DEV.dirty[DEV.pick.k] = true; devPickRows(); },
+  devPickNone: () => { devGet(DEV.pick.k)[DEV.pick.i][DEV.pick.f] = []; devMark(DEV.pick.k); devPickRows(); },
   devPickDone: () => { closeModal(); DEV.pick = null; rerender(); },
 });

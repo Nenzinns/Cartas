@@ -88,10 +88,13 @@ const readFile = (f, how) => new Promise((res, rej) => { const r = new FileReade
 const download = (name, blob) => { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 1500); };
 const slug = s => nrm(s).replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '') || 'carta';
 
-/* ---------------- rascunho (carta nova ainda não salva) ---------------- */
-const saveDraft = () => { if (!ED.isNew || !ED.def) return; try { localStorage.setItem(DRAFT_KEY, JSON.stringify(ED.def)); } catch (e) {} };
-const clearDraft = () => { try { localStorage.removeItem(DRAFT_KEY); } catch (e) {} ED.fromDraft = false; };
-const readDraft = () => { try { const d = JSON.parse(localStorage.getItem(DRAFT_KEY) || 'null'); return d && d.look ? d : null; } catch (e) { return null; } };
+/* ---------------- rascunho automático (o que ainda não foi salvo: carta nova ou mudanças numa carta que já existe) ---------------- */
+const draftKey = id => (id ? DRAFT_KEY + ':' + id : DRAFT_KEY);
+const curDraftKey = () => draftKey(ED.isNew || !ED.def ? '' : ED.def.id);
+const saveDraft = () => { if (!ED.def) return;
+  try { if (ED.isNew || edDirty()) localStorage.setItem(curDraftKey(), JSON.stringify(ED.def)); else localStorage.removeItem(curDraftKey()); } catch (e) {} };
+const clearDraft = () => { try { localStorage.removeItem(curDraftKey()); } catch (e) {} ED.fromDraft = false; };
+const readDraft = id => { try { const d = JSON.parse(localStorage.getItem(draftKey(id)) || 'null'); return d && d.look ? d : null; } catch (e) { return null; } };
 
 /* ---------------- importar / exportar ---------------- */
 // arquivo com as artes embutidas (abre em outro navegador / computador)
@@ -190,28 +193,46 @@ const previewCard = () => customToCard(ED.def);
 const AREA_MULT = { single: 1, line: 1.5, front: 2, all: 2.5, none: 0 };
 // efeito com a força padrão vale 1; mais forte (ou que se espalha) vale mais
 const stValue = e => (e ? (STATUS[e[0]].pow ? (e[2] || STATUS[e[0]].pow) / STATUS[e[0]].pow : 1) + (e[3] || 0) / 100 : 0);
+// ações na hora, em "pontos de dano" (estimativa): n = quantidade, t = turnos
+const ACT_VALUE = { banir: () => 9, devolver: () => 6, dissipar: () => 1.5, trocar: () => 3, limpar: () => 1.5, recarregar: () => 2, energia: () => 3, mover: () => 1,
+  comprar: n => 1.5 * n, buscar: () => 2, passe: () => 3, reabastecer: n => .6 * n, efusao: () => 1.5, limparTudo: () => 1.5, vampiro: (n, t) => 2 * t, buff: n => .6 * n };
+const actValue = (f, m) => { const a = f.act; if (!a || !ACT_VALUE[a[0]]) return 0; const A2 = ACTIONS[a[0]] || {};
+  return ACT_VALUE[a[0]](actN(a), actT(a)) * (A2.on && !A2.one ? m : 1); };
 function atkValue(a) {
   const f = a.fx || {};
-  const m = AREA_MULT[a.area] ?? 1, c = f.coin ? .5 : 1;
+  const m = AREA_MULT[a.area] ?? 1, c = f.coin ? .5 : 1, cd = Math.max(1, a.lvl || a.pa || 1);
   // o nível é a recarga: uma habilidade de nível 3 rende 1/3 por turno. Curas valem 1/5 (a Vida é ~5× o dano).
-  if (a.support) return ((f.mend || 0) / 5 + 2 * stValue(f.aid)) * m * c / Math.max(1, a.lvl || a.pa || 1);
-  return ((a.dmg || 0) * m * c + 2 * stValue(f.hit) + stValue(f.self) + 2 * stValue(f.allies) + (f.heal || 0) / 5 + (f.healAll || 0) * 2 / 5) / Math.max(1, a.lvl || a.pa || 1);
+  if (a.support) return (((f.mend || 0) / 5 + 2 * stValue(f.aid) - stValue(f.bane)) * m + actValue(f, m)) * c / cd;
+  const dmg = (a.dmg || 0) * m * (f.pierce ? 1.2 : 1);
+  return ((dmg + 2 * stValue(f.hit) * m + actValue(f, m)) * c + stValue(f.self) + 2 * stValue(f.allies) + (f.heal || 0) / 5 + (f.healAll || 0) * 2 / 5) / cd;
 }
 const PAS_VALUE = { couraca: 1, espinhos: .6, vigor: .4, lider: 1 };
-// estimativa simples para comparar cartas (não é regra do jogo)
-const cardPower = c => Math.round(c.hp / 5 + 2 * c.attacks.reduce((s, a) => s + atkValue(a), 0) + (c.passives || []).reduce((s, p) => s + (PAS_VALUE[p.k] || 1) * (+p.n || 0), 0));
+// estimativa simples para comparar cartas (não é regra do jogo). Item: o efeito de um uso, na mesma escala.
+const cardPower = c => c.kind !== 'criatura' ? Math.round(4 * atkValue({ ...E.useOf(c), lvl: 1 }))
+  : Math.round(c.hp / 5 + 2 * c.attacks.reduce((s, a) => s + atkValue(a), 0) + (c.passives || []).reduce((s, p) => s + (PAS_VALUE[p.k] || 1) * (+p.n || 0), 0));
 function powerHTML(c) {
-  const ref = CARDS.filter(x => !x.custom && x.kind === 'criatura' && x.rarity === c.rarity);
+  const item = c.kind !== 'criatura';
+  let ref = CARDS.filter(x => x.active !== false && x.id !== c.id && (x.kind === 'criatura') === !item && x.rarity === c.rarity);
+  if (!ref.length) ref = CARDS.filter(x => x.active !== false && x.id !== c.id && (x.kind === 'criatura') === !item);
   const avg = ref.length ? ref.reduce((s, x) => s + cardPower(x), 0) / ref.length : cardPower(c);
-  const p = cardPower(c), r = p / avg;
+  const p = cardPower(c), r = avg ? p / avg : 1;
   const [lbl, cls] = r < .85 ? ['Mais fraca que a média', 'low'] : r > 1.15 ? ['Mais forte que a média', 'high'] : ['Na média', 'ok'];
-  return `<div class="ff-pow ${cls}"><div class="ff-pow-h"><b>Força ${p}</b><span>${lbl} das cartas de raridade ${RARITY_NAMES[c.rarity]} (média ${Math.round(avg)})</span></div>
+  return `<div class="ff-pow ${cls}"><div class="ff-pow-h"><b>Força ${p}</b><span>${lbl} ${item ? 'dos itens' : 'das cartas'} de raridade ${RARITY_NAMES[c.rarity]} (média ${Math.round(avg)})</span></div>
     <div class="ff-pow-bar"><i style="width:${Math.min(100, r * 50)}%"></i><em></em></div></div>`;
 }
+// o texto passa da caixa da carta? (mede a prévia na tela)
+function textOverflows() {
+  const box = $('#fpv .parchment-box'), t = box && box.querySelector('.text-fit-wrapper');
+  return !!t && t.offsetHeight > box.clientHeight - 16;
+}
 function warningsOf(d, c) {
-  const w = [], I = cardInfo(d);
+  const w = [], I = cardInfo(d), nm = nrm(d.look.cardTitle || '');
   if (!String(d.look.cardTitle || '').trim()) w.push('Dê um nome para a carta.');
-  if (d.kind !== 'criatura') { const u = cardUse(itemUseOf(d)); if (!u.dmg && !Object.keys(u.fx).filter(k => k !== 'coin').length) w.push('O item não faz nada: dê dano, um efeito ou uma ação.'); return w; }
+  else { const twin = CARDS.find(x => x.id !== d.id && nrm(x.name) === nm); if (twin) w.push(`Já existe uma carta chamada “${twin.name}”.`); }
+  if (textOverflows()) w.push('O texto não cabe na caixa da carta: encurte as habilidades ou o texto de ambientação.');
+  const minNote = (fx, n) => { if (fx.act && ACTIONS[fx.act[0]] && ACTIONS[fx.act[0]].min2) w.push(`${n}: com ${ACTIONS[fx.act[0]].n.split(' (')[0].toLowerCase()}, só pode ser usado se o adversário tiver 2 ou mais personagens em campo (antes disso, nem o dano acontece).`); };
+  if (d.kind !== 'criatura') { const u = cardUse(itemUseOf(d)); if (!u.dmg && !Object.keys(u.fx).filter(k => k !== 'coin').length) w.push('O item não faz nada: dê dano, um efeito ou uma ação.');
+    if (u.dmg) minNote(u.fx, 'O item'); return w; }
   if (!I.race) w.push('Escolha a Raça.');
   if (!I.cls) w.push('Escolha a Classe.');
   if (!ELEMENTS.includes(I.type)) w.push('Escolha o Elemento.');
@@ -227,11 +248,65 @@ function warningsOf(d, c) {
     const fx = abilFx(a);
     if (a.kind === 'support' && !fx.mend && !fx.aid && !fx.act) w.push(`${n} é de suporte mas não cura nem dá efeito.`);
     if (a.kind !== 'support' && !+a.dmg && !fx.hit && !fx.act) w.push(`${n} não causa dano nem efeito no alvo.`);
+    if (a.kind !== 'support' && +a.dmg) minNote(fx, n);
   });
   return w;
 }
+// partidas de robô contra robô: o mesmo baralho, um lado com 3 cópias desta carta e o outro com 3 de outra carta da mesma raridade
+const SIM_N = 40;
+function simTurn(g, who) {
+  const s = g[who], on = () => g.phase === 'main' && g.cur === who;
+  const place = () => { for (let i = s.hand.length - 1; i >= 0; i--) if (E.isChar(s.hand[i]) && E.canPlaceMore(g, who)) E.place(g, who, i, aiSlotFor(s, s.hand[i])); };
+  place();
+  for (let i = s.hand.length - 1; i >= 0 && on(); i--) {
+    const h = s.hand[i]; if (!h || E.isChar(h) || !E.canPlay(g, who, i)) continue;
+    const p = aiItem(g, who, C(h)); if (!p) continue;
+    if (E.useItem(g, who, i, ...p).ok) i = s.hand.length;
+  }
+  if (!on()) return;
+  place();
+  for (let k = 0; k < 12 && on(); k++) { const m = bestMove(g, who, false) || bestMove(g, who, true); if (!m || !E.attack(g, who, m.idx, m.ai, m.t).ok) break; }
+  if (on()) E.endTurn(g, who);
+}
+function simulate() {
+  const me = previewCard(), id = '__sim', item = me.kind !== 'criatura';
+  let refs = CARDS.filter(c => c.active !== false && c.id !== me.id && (c.kind === 'criatura') === !item && c.rarity === me.rarity);
+  if (!refs.length) refs = CARDS.filter(c => c.active !== false && c.id !== me.id && (c.kind === 'criatura') === !item);
+  if (!refs.length) return { err: 'Não há outras cartas para comparar.' };
+  CARD[id] = { ...me, id };
+  let wins = 0, played = 0, turns = 0;
+  const per = {};
+  try {
+    for (let k = 0; k < SIM_N; k++) {
+      const ref = refs[k % refs.length], type = item ? ELEMENTS[k % ELEMENTS.length] : me.type;
+      const base = buildDeck(ELEMENTS.includes(type) ? type : ELEMENTS[k % ELEMENTS.length]).filter(x => x !== me.id && x !== ref.id).slice(0, 17);
+      const mine = [...base, id, id, id], theirs = [...base, ref.id, ref.id, ref.id], A = k % 2 ? 'op' : 'me';
+      const g = E.create({ seed: 5000 + k * 7919, me: { name: 'A', ids: A === 'me' ? mine : theirs }, op: { name: 'B', ids: A === 'me' ? theirs : mine } });
+      for (const w of ['me', 'op']) { const sd = g[w]; for (let i = sd.hand.length - 1; i >= 0; i--) if (E.isChar(sd.hand[i]) && E.canPlaceMore(g, w)) E.place(g, w, i, aiSlotFor(sd, sd.hand[i])); }
+      if (!E.start(g).ok) continue;
+      let t = 0; while (g.phase === 'main' && t < 300) { simTurn(g, g.cur); t++; }
+      if (g.phase !== 'over') continue;
+      played++; turns += t;
+      const won = g.winner === A; if (won) wins++;
+      const r = per[ref.id] = per[ref.id] || { w: 0, n: 0 }; r.n++; if (won) r.w++;
+    }
+  } finally { delete CARD[id]; }
+  if (!played) return { err: 'As partidas não terminaram.' };
+  const vs = Object.entries(per).map(([rid, r]) => ({ name: CARD[rid] ? CARD[rid].name : rid, p: r.w / r.n })).sort((a, b) => a.p - b.p);
+  return { pct: Math.round(100 * wins / played), played, turns: Math.round(turns / played), worst: vs.slice(0, 2), best: vs.slice(-2).reverse(), refs: refs.length };
+}
+function simHTML() {
+  const r = ED.sim && ED.sim.key === JSON.stringify(previewCard()) ? ED.sim.r : null;
+  const res = !r ? '' : r.err ? `<p class="ff-hint">${esc(r.err)}</p>` : `<div class="ff-pow ${r.pct < 42 ? 'low' : r.pct > 58 ? 'high' : 'ok'}"><div class="ff-pow-h"><b>Vence ${r.pct}%</b>
+      <span>de ${r.played} partidas de robô contra o mesmo baralho com outra carta da mesma raridade no lugar (${r.refs} ${r.refs === 1 ? 'carta' : 'cartas'}) · ${r.turns} turnos em média</span></div>
+      <div class="ff-pow-bar"><i style="width:${r.pct}%"></i><em></em></div></div>
+    ${r.worst.length > 1 ? `<p class="ff-hint">Pior contra: ${r.worst.map(v => `${esc(v.name)} (${Math.round(100 * v.p)}%)`).join(' · ')}<br>Melhor contra: ${r.best.map(v => `${esc(v.name)} (${Math.round(100 * v.p)}%)`).join(' · ')}</p>` : ''}`;
+  return `<div class="ff-row"><button type="button" class="pill" data-act="edSim">▶ Simular ${SIM_N} partidas</button></div>${res}
+    <p class="ff-hint">50% = tão boa quanto a média das cartas da mesma raridade. As partidas são de robô: servem para comparar, não são exatas.</p>`;
+}
 function testHTML() {
-  const d = ED.def; if (d.kind !== 'criatura') return '';
+  const d = ED.def;
+  if (d.kind !== 'criatura') return `${powerHTML(previewCard())}${simHTML()}`;
   const me = previewCard(), pool = CARDS.filter(c => c.kind === 'criatura' && c.id !== d.id).sort((a, b) => a.name.localeCompare(b.name));
   const vs = pool.find(c => c.id === ED.vs) || pool.find(c => c.id === 'golem') || pool[0];
   if (!vs) return '';
@@ -244,7 +319,7 @@ function testHTML() {
     <table class="ff-tbl"><tr><th>Habilidade</th><th>Recarga</th><th>Dano em ${esc(vs.name)}</th></tr>${rows || '<tr><td colspan="3">Sem habilidades.</td></tr>'}</table>
     <p class="ff-hint">Afinidade: ${m.parts.map(p => `${p.n} <b>${sg(p.v)}</b>`).join(' · ')} = <b>${sg(m.total)}</b>${arm(vs) ? ` · Couraça de ${esc(vs.name)}: <b>−${arm(vs)}</b>` : ''}<br>
       O golpe mais forte de ${esc(vs.name)} em você: <b>${back}</b> de dano (você tem ${me.hp} de Vida).</p>
-    ${powerHTML(me)}`;
+    ${powerHTML(me)}${simHTML()}`;
 }
 function warnHTML() {
   const w = warningsOf(ED.def, previewCard());
@@ -288,6 +363,7 @@ function abilityHTML(a, i, n) {
     ${item ? '' : `<div class="ff-atk-h">${txtIn(`class="fi ff-an" ${A_('name')}`, a.name, 'Nome da habilidade')}
       <button type="button" class="ff-x" data-act="edAbMove" data-i="${i}" data-d="-1" ${i ? '' : 'disabled'} title="Subir">↑</button>
       <button type="button" class="ff-x" data-act="edAbMove" data-i="${i}" data-d="1" ${i < n - 1 ? '' : 'disabled'} title="Descer">↓</button>
+      <button type="button" class="ff-x" data-act="edAbDup" data-i="${i}" title="Duplicar">⧉</button>
       <button type="button" class="ff-x" data-act="edAbDel" data-i="${i}" title="Remover">${icon('close')}</button></div>
     <small class="ff-lbl">Nível (recarga: de quantos em quantos turnos pode ser usada)</small>
     <div class="ff-seg">${[1, 2, 3].map(l => `<button type="button" class="${a.lvl == l ? 'on' : ''}" style="--lc:${LEVELS[l].c}" data-act="edAb" data-i="${i}" data-k="lvl" data-v="${l}">${LEVELS[l].n} · ${l === 1 ? 'todo turno' : `a cada ${l}`}</button>`).join('')}</div>`}
@@ -296,9 +372,9 @@ function abilityHTML(a, i, n) {
     ${none ? `${actFields(A_, a, item)}<p class="ff-hint">Sem alvo: o item só faz uma ação geral (comprar cartas, buscar personagem…).</p>` : `
     <small class="ff-lbl">Mira</small>
     <div class="ff-seg ff-aim">${[['attack', '⚔ Ataque', 'nos inimigos'], ['support', '✚ Suporte', 'nos seus personagens']].map(([k, n, h]) => `<button type="button" class="${a.kind === k ? 'on' : ''}" data-act="edAb" data-i="${i}" data-k="kind" data-v="${k}">${n}<small>${h}</small></button>`).join('')}</div>
-    ${sup ? `<div class="ff-row">${fld('Cura', numIn(A_('mend'), a.mend, 0, 60))}</div>${stFields(A_, a, 'aid', 'Efeito nos aliados', false)}`
+    ${sup ? `<div class="ff-row">${fld('Cura', numIn(A_('mend'), a.mend, 0, 60))}</div>${stFields(A_, a, 'aid', 'Efeito', false)}`
     : `<div class="ff-row">${fld('Dano', numIn(A_('dmg'), a.dmg, 0, 30))}</div>
-    ${stFields(A_, a, 'hit', 'Efeito no alvo', true)}`}
+    ${stFields(A_, a, 'hit', 'Efeito', true)}`}
     ${actFields(A_, a, item)}
     <details class="ff-more" ${extra ? 'open' : ''}><summary>Mais opções</summary>
       ${sup ? stFields(A_, a, 'bane', 'Custo: efeito negativo nos mesmos aliados', true)
@@ -309,10 +385,12 @@ function abilityHTML(a, i, n) {
     </details>`}</div>`;
 }
 // habilidade passiva: qual é, o valor e um nome opcional (sem nome, usa o da passiva)
-function passiveHTML(p, i) {
+function passiveHTML(p, i, n) {
   const P_ = k => `data-pv="${i}" data-k="${k}"`, P = PASSIVES[p.k] || PASSIVES.couraca;
   return `<div class="ff-atk ff-pas">
     <div class="ff-atk-h">${txtIn(`class="fi ff-an" ${P_('name')}`, p.name, P.n)}
+      <button type="button" class="ff-x" data-act="edPasMove" data-i="${i}" data-d="-1" ${i ? '' : 'disabled'} title="Subir">↑</button>
+      <button type="button" class="ff-x" data-act="edPasMove" data-i="${i}" data-d="1" ${i < n - 1 ? '' : 'disabled'} title="Descer">↓</button>
       <button type="button" class="ff-x" data-act="edPasDel" data-i="${i}" title="Remover">${icon('close')}</button></div>
     <div class="ff-row">${fld('Passiva', sel(P_('k'), p.k, Object.entries(PASSIVES).map(([k, f]) => [k, f.n])), { w: 'w2' })}${fld('Valor', numIn(P_('n'), p.n, 0, 30))}</div>
   </div>`;
@@ -323,11 +401,9 @@ function editorFormHTML() {
   const cols = [...new Set(CUSTOM.map(x => x.collection).filter(Boolean))];
   const sug = CLASS_RANGE[I.cls];
   const chips = [['Raça', 0, Object.values(RACES), RACES[I.race]], ['Classe', 1, Object.values(CLASSES), CLASSES[I.cls]], ['Elemento', 2, ELEMENTS.map(k => TYPES[k].n), TYPES[I.type] && ELEMENTS.includes(I.type) ? TYPES[I.type].n : '']];
-  const models = CARDS.filter(c => !c.custom && c.kind === d.kind).sort((a, b) => a.name.localeCompare(b.name));
   return `
   ${BASE_CARDS[d.id] ? '' : `<div class="ff-sec"><h4>Tipo de carta</h4>
     <div class="ff-seg ff-kind">${[['criatura', 'Personagem'], ['item', 'Item (utilizável)']].map(([k, n]) => `<button type="button" class="${d.kind === k ? 'on' : ''}" data-act="edKind" data-k="${k}">${n}</button>`).join('')}</div>
-    ${ED.isNew ? `<div class="ff-row" style="margin-top:8px">${fld('Começar de um modelo', sel('id="edtpl"', '', [['', '— escolha uma carta de teste —'], ...models.map(c => [c.id, c.name])]), { w: 'w3' })}</div>` : ''}
   </div>`}
 
   <div class="ff-sec"><h4>Carta</h4>
@@ -343,6 +419,14 @@ function editorFormHTML() {
     <div class="ff-row" style="margin-top:8px">${fld('Borda', sel(Lk('borderStyle'), L.borderStyle, BORDERS), { w: 'w2' })}${fld('Brilho', sel(Lk('foil'), L.foil || '', FOILS), { w: 'w2' })}</div>
   </div>
 
+  <div class="ff-sec"><h4>Arte</h4>
+    <div class="ff-row ff-art"><label class="pill ff-up">${icon('frame')} ${L.artSrc ? 'Trocar imagem' : 'Escolher imagem'}<input type="file" accept="image/*" id="edart" hidden></label>
+      <label class="ff-ck"><input type="checkbox" data-l="chkArt" ${L.chkArt ? 'checked' : ''}>Mostrar</label></div>
+    <div class="ff-row">${fld('Zoom %', numIn(Lk('artZoom'), L.artZoom, 5, 600, 1))}${fld('Posição X', numIn(Lk('artX'), L.artX, -2000, 2000, 5))}${fld('Posição Y', numIn(Lk('artY'), L.artY, -2000, 2000, 5))}</div>
+    <p class="ff-hint">Dica: arraste a arte na prévia para enquadrar e use a rodinha para dar zoom. <button type="button" class="lnk" data-act="edArtFit">⤢ Preencher a área</button> · <button type="button" class="lnk" data-act="edArtReset">↺ Centralizar</button></p>
+    ${fld('Texto de ambientação', `<textarea class="fi ff-ta it" rows="2" ${Lk('flavorText')}>${esc(L.flavorText)}</textarea>`, { chk: 'chkFlavor' })}
+  </div>
+
   ${isCr ? `<div class="ff-sec"><h4>Números</h4>
     <div class="ff-row">${fld('❤ Pontos de Vida', numIn(Lk('hp'), L.hp, 1, 200))}
       ${fld('Alcance', sel(G('range'), d.range, [['melee', '▲ Corpo a corpo'], ['ranged', '▲▲ Distância']]), { w: 'w2' })}</div>
@@ -351,7 +435,7 @@ function editorFormHTML() {
   </div>
 
   <div class="ff-sec"><h4>Habilidades</h4>
-    ${(d.pass || []).map(passiveHTML).join('')}
+    ${(d.pass || []).map((p, i, L) => passiveHTML(p, i, L.length)).join('')}
     ${d.abil.map((a, i) => abilityHTML(a, i, d.abil.length)).join('') || '<p class="ff-hint">Nenhuma habilidade: a carta não pode agir.</p>'}
     <div class="ff-row"><button type="button" class="pill ff-add" data-act="edAbAdd">＋ Habilidade</button><button type="button" class="pill ff-add" data-act="edPasAdd">＋ Passiva</button></div>
     <p class="ff-hint">Por turno só 1 personagem age, usando 1 habilidade. Depois de usada, a habilidade recarrega: nível 1 volta no turno seguinte, nível 2 a cada 2 turnos, nível 3 a cada 3.
@@ -360,20 +444,13 @@ function editorFormHTML() {
 
   <div class="ff-sec"><h4>Teste em batalha</h4><div id="edtest">${testHTML()}</div></div>`
   : `<div class="ff-sec"><h4>Efeito do item</h4>
-    <div class="ff-row">${fld('Começar de um efeito pronto', sel('id="edfxpre"', '', [['', '— escolha —'], ...Object.entries(ITEM_FX).map(([k, f]) => [k, f.n])]), { w: 'w3' })}</div>
     ${abilityHTML(itemUseOf(d), 'u')}
     <p class="ff-hint" id="edfxhint">${esc(fxHint(d))}</p>
-  </div>`}
+  </div>
+
+  <div class="ff-sec"><h4>Teste em batalha</h4><div id="edtest">${testHTML()}</div></div>`}
 
   <div class="ff-sec"><h4>Avisos</h4><div id="edwarn">${warnHTML()}</div></div>
-
-  <div class="ff-sec"><h4>Arte</h4>
-    <div class="ff-row ff-art"><label class="pill ff-up">${icon('frame')} ${L.artSrc ? 'Trocar imagem' : 'Escolher imagem'}<input type="file" accept="image/*" id="edart" hidden></label>
-      <label class="ff-ck"><input type="checkbox" data-l="chkArt" ${L.chkArt ? 'checked' : ''}>Mostrar</label></div>
-    <div class="ff-row">${fld('Zoom %', numIn(Lk('artZoom'), L.artZoom, 5, 600, 1))}${fld('Posição X', numIn(Lk('artX'), L.artX, -2000, 2000, 5))}${fld('Posição Y', numIn(Lk('artY'), L.artY, -2000, 2000, 5))}</div>
-    <p class="ff-hint">Dica: arraste a arte na prévia para enquadrar e use a rodinha para dar zoom. <button type="button" class="lnk" data-act="edArtFit">⤢ Preencher a área</button> · <button type="button" class="lnk" data-act="edArtReset">↺ Centralizar</button></p>
-    ${fld('Texto de ambientação', `<textarea class="fi ff-ta it" rows="2" ${Lk('flavorText')}>${esc(L.flavorText)}</textarea>`, { chk: 'chkFlavor' })}
-  </div>
 
   <div class="ff-sec"><h4>Coleção</h4>
     <div class="ff-row">${fld('Raridade', `<div class="ff-rar">${sel(G('rarity'), d.rarity, Object.entries(RARITY_NAMES))}<span>${scReachSVG(isCr ? d.range : 'item', d.rarity)}</span></div>`, { w: 'w2' })}
@@ -398,7 +475,9 @@ function blankDef() {
 function openEditor(id) {
   const d = id ? CUSTOM.find(x => x.id === id) || (BASE_CARDS[id] ? baseDef(id) : null) : null;
   ED.fromDraft = false;
-  if (d) ED.def = normalizeDef(clone(d));
+  const mine = d && readDraft(d.id);   // mudanças que não foram salvas (o app fechou no meio)
+  if (mine) { ED.def = normalizeDef(mine); ED.fromDraft = true; }
+  else if (d) ED.def = normalizeDef(clone(d));
   else {
     const draft = readDraft();
     if (draft) { ED.def = normalizeDef(draft); ED.fromDraft = true; }
@@ -407,7 +486,26 @@ function openEditor(id) {
   ED.isNew = !d; ED.hist = []; ED.fut = []; ED.lastKey = '';
   ED.col0 = colOf(ED.def); ED.num0 = +ED.def.num || 0;   // para voltar ao número dela se a coleção voltar a ser a mesma
   go('forgeEdit');
-  if (ED.fromDraft) toast('Rascunho recuperado');
+  if (ED.fromDraft) toast(ED.isNew ? 'Rascunho recuperado' : 'Mudanças não salvas recuperadas');
+}
+
+/* ---------------- seções do Editor que ficaram fechadas ---------------- */
+const SHUT_KEY = 'otcg_ed_shut';
+const edShut = () => { try { return JSON.parse(localStorage.getItem(SHUT_KEY) || '[]'); } catch (e) { return []; } };
+
+/* ---------------- itens no formato antigo -> mesmos campos de uma habilidade ---------------- */
+const oldItems = () => [...CUSTOM.filter(d => d.kind === 'item' && !d.use),
+  ...Object.keys(BASE_CARDS).filter(id => !CUSTOM.some(d => d.id === id)).map(id => baseDef(id)).filter(d => d.kind === 'item' && !d.use)];
+function convertItems() {
+  const list = oldItems(); if (!list.length) return;
+  const prev = clone(CUSTOM);
+  list.forEach(d => {
+    const n = normalizeDef(clone(d)); n.use = itemUseOf(n); syncLook(n); n.updatedAt = new Date().toISOString();
+    if (!BASE_CARDS[n.id] || baseChanged(n)) { const k = CUSTOM.findIndex(x => x.id === n.id); if (k >= 0) CUSTOM[k] = n; else CUSTOM.push(n); }
+  });
+  if (!saveCustom()) { CUSTOM.splice(0, CUSTOM.length, ...prev); return; }
+  CUSTOM.forEach(registerCustom); save(); rerender();
+  toast(`${list.length} ${list.length === 1 ? 'item convertido' : 'itens convertidos'}: publique para valer no jogo`);
 }
 
 /* ---------------- telas ---------------- */
@@ -620,6 +718,14 @@ function remoteOfficial() {
   if (typeof OFFICIAL === 'undefined') return [];
   return [...OFFICIAL.values()].filter(o => !BASE_CARDS[o.id] && !CUSTOM.some(d => d.id === o.id) && CARD[o.id]);
 }
+// filtros da lista: tipo, raridade, situação e ordem
+const FG_KIND = [['', 'Todos os tipos'], ['criatura', 'Personagens'], ['item', 'Itens']];
+const FG_STATUS = [['', 'Qualquer situação'], ['pend', 'Falta publicar'], ['draft', 'Rascunho'], ['changed', 'Alterada'], ['pub', 'Publicada'], ['off', 'Fora dos pacotes'], ['base', 'Original'], ['remote', 'Oficial (de outro aparelho)']];
+const FG_SORT = [['', 'Ordem: padrão'], ['name', 'Ordem: nome'], ['num', 'Ordem: número'], ['rarity', 'Ordem: raridade']];
+const fgPass = (c, k) => c && (!ED.fk || (c.kind === 'criatura') === (ED.fk === 'criatura')) && (!ED.fr || +c.rarity === +ED.fr)
+  && (!ED.fs || (ED.fs === 'pend' ? k === 'draft' || k === 'changed' : k === ED.fs));
+// quantas cartas têm algo para publicar (o aviso da aba Cartas)
+const forgePending = () => CUSTOM.filter(d => { const k = pubStatus(d).k; return k === 'draft' || k === 'changed'; }).length;
 function forgeGridHTML() {
   const q = nrm(ED.q);
   const list = CUSTOM.filter(d => !BASE_CARDS[d.id] && CARD[d.id] && (!ED.col || d.collection === ED.col) &&
@@ -628,15 +734,20 @@ function forgeGridHTML() {
   // cartas originais do jogo: o rascunho deste aparelho, a versão publicada ou a de fábrica
   const base = Object.keys(BASE_CARDS).map(id => CUSTOM.find(d => d.id === id) || baseDef(id)).filter(d => (!ED.col || d.collection === ED.col) &&
     (!q || nrm([d.look.cardTitle, d.look.cardSubtitle, d.look.cardClass, d.look.rulesText, d.collection].join(' ')).includes(q)));
-  if (!list.length && !remote.length && !base.length) return '<p class="empty-msg" style="padding:0 30px">Nenhuma carta encontrada.</p>';
-  if (ED.sel) return list.map(d => { const st = pubStatus(d), on = ED.sel.has(d.id);   // modo de seleção: tocar marca ou desmarca
-      return `<div class="gc ff-selc ${on ? 'on' : ''}" data-act="edSelTog" data-id="${d.id}">${cardHTML(CARD[d.id])}<span class="ff-ck-mark">${on ? '✓' : ''}</span><span class="ff-pub ${st.k}">${st.n}</span></div>`; }).join('')
+  // cada carta: { c (a carta), st (situação), html }
+  const rows = [
+    ...list.map(d => ({ c: CARD[d.id], d, st: pubStatus(d) })),
+    ...remote.map(o => ({ c: CARD[o.id], st: { k: 'remote', n: 'Oficial · tocar para editar' }, remote: true })),
+    ...base.map(d => ({ c: customToCard(d), d, st: pubStatus(d) })),
+  ].filter(r => fgPass(r.c, r.st.k));
+  const nb = r => (r.d && +r.d.num) || 9999, by = { name: (a, b) => a.c.name.localeCompare(b.c.name), num: (a, b) => nb(a) - nb(b) || a.c.name.localeCompare(b.c.name),
+    rarity: (a, b) => b.c.rarity - a.c.rarity || a.c.name.localeCompare(b.c.name) }[ED.sort];
+  if (by) rows.sort(by);
+  if (!rows.length) return '<p class="empty-msg" style="padding:0 30px">Nenhuma carta encontrada.</p>';
+  if (ED.sel) return rows.filter(r => r.d && !BASE_CARDS[r.d.id]).map(r => { const on = ED.sel.has(r.d.id);   // modo de seleção: tocar marca ou desmarca
+      return `<div class="gc ff-selc ${on ? 'on' : ''}" data-act="edSelTog" data-id="${r.d.id}">${cardHTML(r.c)}<span class="ff-ck-mark">${on ? '✓' : ''}</span><span class="ff-pub ${r.st.k}">${r.st.n}</span></div>`; }).join('')
     || '<p class="empty-msg" style="padding:0 30px">Nenhuma carta do Editor nesta busca.</p>';
-  return list.map(d => { const st = pubStatus(d);
-      return `<div class="gc" data-act="forgeEdit" data-id="${d.id}">${cardHTML(CARD[d.id])}<span class="ff-pub ${st.k}">${st.n}</span></div>`; }).join('')
-    + remote.map(o => `<div class="gc" data-act="forgeFetch" data-id="${o.id}">${cardHTML(CARD[o.id])}<span class="ff-pub remote">Oficial · tocar para editar</span></div>`).join('')
-    + base.map(d => { const st = pubStatus(d);
-      return `<div class="gc" data-act="forgeEdit" data-id="${d.id}">${cardHTML(customToCard(d))}<span class="ff-pub ${st.k}">${st.n}</span></div>`; }).join('');
+  return rows.map(r => `<div class="gc" data-act="${r.remote ? 'forgeFetch' : 'forgeEdit'}" data-id="${r.c.id}">${cardHTML(r.c)}<span class="ff-pub ${r.st.k}">${r.st.n}</span></div>`).join('');
 }
 Object.assign(SCREENS, {
   forge: { tab: 'menu', render() {
@@ -653,10 +764,13 @@ Object.assign(SCREENS, {
           <div class="ff-actions2">
             <label class="pill ff-up">Importar .json<input type="file" accept=".json,application/json" id="ffimp" hidden></label>
             <button class="pill" data-act="forgeExport" ${CUSTOM.length ? '' : 'disabled'}>Salvar backup</button>
+            ${oldItems().length ? `<button class="pill" data-act="edConvert">⟳ Converter itens antigos (${oldItems().length})</button>` : ''}
             <button class="pill ${ED.sel ? 'on' : ''}" data-act="${ED.sel ? 'edSelEnd' : 'edSelStart'}" ${CUSTOM.length ? '' : 'disabled'}>☑ ${ED.sel ? 'Sair da seleção' : 'Selecionar'}</button>
           </div>
         </div>
         <div class="col-search-w">${icon('search')}<input class="col-search" id="edq" placeholder="Buscar cartas…" value="${esc(ED.q)}" autocomplete="off"></div>
+        <div class="ff-filt">${sel('data-fg="fk"', ED.fk || '', FG_KIND)}${sel('data-fg="fr"', ED.fr || '', [['', 'Toda raridade'], ...Object.entries(RARITY_NAMES)])}
+          ${sel('data-fg="fs"', ED.fs || '', FG_STATUS)}${sel('data-fg="sort"', ED.sort || '', FG_SORT)}</div>
         ${cols.length > 1 ? `<div class="chips">${[['', 'Todas'], ...cols.map(c => [c, c])].map(([k, n]) => `<button class="${ED.col === k ? 'on' : ''}" data-act="edCol" data-c="${esc(k)}">${esc(n)}</button>`).join('')}</div>` : ''}
       </div>
       ${selBarHTML()}
@@ -666,6 +780,7 @@ Object.assign(SCREENS, {
     const f = $('#ffimp', el); if (!f) return;
     f.addEventListener('change', () => { if (f.files[0]) importFile(f.files[0]); f.value = ''; });
     const q = $('#edq', el); q.addEventListener('input', () => { ED.q = q.value; $('#edgrid', el).innerHTML = forgeGridHTML(); });
+    el.querySelectorAll('[data-fg]').forEach(x => x.addEventListener('change', () => { ED[x.dataset.fg] = x.value; $('#edgrid', el).innerHTML = forgeGridHTML(); }));
   }},
 
   forgeEdit: { tab: 'menu', render() {
@@ -681,11 +796,12 @@ Object.assign(SCREENS, {
           <button class="pill" data-act="edZoom">${icon('search')} Ampliar</button>
           <button class="pill" data-act="edPNG">⬇ Imagem PNG</button>
           <button class="pill" data-act="edJSON">⬇ Arquivo .json</button>
-          ${ED.isNew ? (ED.fromDraft ? '<button class="pill" data-act="edDraftDiscard">✕ Descartar rascunho</button>' : '') : '<button class="pill" data-act="edDup">⧉ Duplicar</button>'}
+          ${ED.isNew ? (ED.fromDraft ? '<button class="pill" data-act="edDraftDiscard">✕ Descartar rascunho</button>' : '') : `${ED.fromDraft ? '<button class="pill" data-act="edDraftDiscard">✕ Descartar mudanças</button>' : ''}<button class="pill" data-act="edDup">⧉ Duplicar</button>`}
           ${BASE_CARDS[d.id] ? '<button class="pill" data-act="edFactory" title="Volta à carta como era antes de qualquer edição">↺ Versão original</button>' : ''}
         </div>
       </div>
-      <form class="ff-form" id="ffform" onsubmit="return false">${editorFormHTML()}</form>
+      <form class="ff-form" id="ffform" onsubmit="return false">${editorFormHTML().replace(/<div class="ff-sec"><h4>([^<]+)<\/h4>/g, (m, t) =>
+        `<div class="ff-sec ${edShut().includes(t) ? 'shut' : ''}"><h4 data-act="edSec" data-t="${t}">${t}</h4>`)}</form>
       ${pubBarHTML()}
       <div class="ff-foot">
         ${ED.isNew || (BASE_CARDS[d.id] && !CUSTOM.some(x => x.id === d.id)) ? '' : `<button class="pill ff-del" data-act="forgeDel">${BASE_CARDS[d.id] ? 'Descartar rascunho' : 'Excluir'}</button>`}
@@ -694,6 +810,7 @@ Object.assign(SCREENS, {
     </div>`;
   }, bind(el) {
     const form = $('#ffform', el); if (!form) return;
+    requestAnimationFrame(() => { const w = $('#edwarn', el); if (w && w.isConnected) w.innerHTML = warnHTML(); });
     const val = t => t.type === 'checkbox' ? t.checked : t.type === 'number' ? (t.value === '' ? 0 : +t.value) : t.value;
     const apply = (t, typing) => {
       const d = ED.def;
@@ -701,7 +818,6 @@ Object.assign(SCREENS, {
         if (t.type === 'checkbox') t.closest('.ff-f') && t.closest('.ff-f').classList.toggle('off', !t.checked); return true; }
       if (t.dataset.g) { edSnap('g:' + t.dataset.g, typing); d[t.dataset.g] = val(t);
         if (t.dataset.g === 'collection') d.num = BASE_CARDS[d.id] && colOf(d) === BASE_COL ? baseNum(d.id) : colOf(d) === ED.col0 ? ED.num0 : 0;   // outra coleção: ganha o próximo número de lá ao salvar
-        if (t.dataset.g === 'effect') { d.effN = (ITEM_FX[d.effect] || {}).def || 0; d.effT = (ITEM_FX[d.effect] || {}).turns || undefined; }   // trocou o efeito: começa com a quantidade sugerida dele
         return true; }
       if (t.dataset.ab != null) { if (t.dataset.ab !== 'u' && !d.abil[+t.dataset.ab]) return false; edSnap('ab:' + t.dataset.ab + t.dataset.k, typing); const a = abilAt(t.dataset.ab); a[t.dataset.k] = val(t);
         if (t.dataset.k === 'act') { const A2 = ACTIONS[a.act] || {}; a.actN = A2.def || 0; a.actT = A2.turns || 1; }
@@ -714,7 +830,7 @@ Object.assign(SCREENS, {
       return false;
     };
     // campos que mudam o próprio formulário (ex.: o efeito do item mostra ou esconde a quantidade)
-    const FULL = ['effect', 'rarity', 'range', 'collection', 'pack'], ST_F = ['hit', 'self', 'aid', 'bane', 'act'];
+    const FULL = ['rarity', 'range', 'collection', 'pack'], ST_F = ['hit', 'self', 'aid', 'bane', 'act'];
     form.addEventListener('input', e => {
       const t = e.target; if (t.type === 'file' || t.tagName === 'SELECT' || t.type === 'checkbox') return;
       if (apply(t, true)) {
@@ -731,9 +847,7 @@ Object.assign(SCREENS, {
           .catch(() => readFile(f, 'readAsDataURL').then(u => { Object.assign(ED.def.look, { artSrc: u, artX: 0, artY: 0, artZoom: 100 }); edChanged(true); }));
         return;
       }
-      if (t.id === 'edtpl') { if (t.value) useModel(t.value); return; }
       if (t.id === 'edvs') { ED.vs = t.value; refreshPreview(); return; }
-      if (t.id === 'edfxpre') { if (!t.value) return; const k = t.value, f = ITEM_FX[k]; edSnap('fxpre', false); ED.def.use = useFromCard(itemUse(k, f.def || 0, f.turns)); edChanged(true); return; }
       if (t.tagName === 'SELECT' || t.type === 'checkbox') { if (!apply(t, false)) return; }
       edChanged(FULL.includes(t.dataset.g) || (t.dataset.ab != null && ST_F.includes(t.dataset.k)) || (t.dataset.pv != null && t.dataset.k === 'k'));
     });
@@ -763,6 +877,24 @@ Object.assign(SCREENS, {
   }},
 });
 
+// o que mudou desta carta em relação à versão que os jogadores têm (publicada ou a original)
+function pubDiff(d) {
+  const o = typeof OFFICIAL !== 'undefined' && OFFICIAL.get(d.id), live = o && o.def ? normalizeDef(clone(o.def)) : BASE_CARDS[d.id] ? baseDef(d.id) : null;
+  if (!live) return [];
+  const a = customToCard(live), b = customToCard(d), out = [], L0 = live.look || {}, L1 = d.look || {};
+  const ch = (n, x, y) => { if (String(x ?? '') !== String(y ?? '')) out.push(`${n}: ${x === '' || x == null ? '—' : x} → ${y === '' || y == null ? '—' : y}`); };
+  ch('Nome', a.name, b.name); ch('Subtítulo', L0.cardSubtitle, L1.cardSubtitle); ch('Raça • Classe • Elemento', L0.cardClass, L1.cardClass);
+  if (b.kind === 'criatura') { ch('Vida', a.hp, b.hp); ch('Alcance', a.range === 'melee' ? 'corpo a corpo' : 'distância', b.range === 'melee' ? 'corpo a corpo' : 'distância'); }
+  ch('Raridade', RARITY_NAMES[live.rarity], RARITY_NAMES[d.rarity]); ch('Pacote', live.pack, d.pack); ch('Coleção', colOf(live), colOf(d));
+  const lines = t => String(t || '').split(/\r?\n/).map(x => x.trim()).filter(Boolean);
+  const r0 = lines(L0.rulesText), r1 = lines(L1.rulesText);
+  r0.filter(x => !r1.includes(x)).forEach(x => out.push(`Saiu do texto: ${x.replace(/\[\{[^}]*\}/, '[')}`));
+  r1.filter(x => !r0.includes(x)).forEach(x => out.push(`Entrou no texto: ${x.replace(/\[\{[^}]*\}/, '[')}`));
+  if (String(L0.flavorText || '') !== String(L1.flavorText || '')) out.push('Texto de ambientação mudou');
+  if (['artSrc', 'artX', 'artY', 'artZoom', 'chkArt'].some(k => String(L0[k] ?? '') !== String(L1[k] ?? ''))) out.push('Arte ou enquadramento mudou');
+  if (['activeInks', 'layout', 'borderStyle', 'foil', 'nameStyle', 'textStyle'].some(k => JSON.stringify(L0[k] ?? '') !== JSON.stringify(L1[k] ?? ''))) out.push('Cores, formato, borda ou brilho mudaram');
+  return out;
+}
 // faixa de publicação no fim do Editor
 function pubBarHTML() {
   const d = ED.def, st = pubStatus(d), o = typeof OFFICIAL !== 'undefined' && OFFICIAL.get(d.id);
@@ -771,15 +903,9 @@ function pubBarHTML() {
       : st.k === 'base' ? 'Carta original do jogo, sem edições. Mude o que quiser e publique para valer para todos.'
       : st.k === 'changed' ? 'Há mudanças que os jogadores ainda não veem.'
       : st.k === 'off' ? 'Publicada, mas não sai nos pacotes. Quem já tem continua com ela.' : 'Todos os jogadores podem tirar esta carta nos pacotes.'}</p>
+    ${(() => { const df = st.k === 'draft' ? [] : pubDiff(d); return df.length ? `<details class="ff-diff" open><summary>O que muda para os jogadores (${df.length})</summary><ul>${df.map(x => `<li>${esc(x)}</li>`).join('')}</ul></details>` : ''; })()}
     <div class="ff-row" style="margin-top:8px"><button class="btn-main" data-act="edPublish">${o || BASE_CARDS[d.id] ? '⬆ Publicar mudanças' : '⬆ Publicar carta'}</button>
       ${o ? `<button class="pill" data-act="edActive" data-on="${o.active ? 0 : 1}">${o.active ? 'Tirar dos pacotes' : 'Voltar aos pacotes'}</button>` : ''}</div></div>`;
-}
-// troca a carta pelo modelo (carta de teste), mantendo o id
-function useModel(cid) {
-  const c = CARD[cid]; if (!c) return;
-  edSnap('model', false);
-  const n = defFromCard(c, ED.def.id); n.collection = ED.def.collection; n.num = ED.def.num;
-  ED.def = n; edChanged(true); toast(`Modelo: ${c.name}`);
 }
 function saveDef() {
   const d = ED.def;
@@ -798,7 +924,7 @@ function saveDef() {
   if (!saveCustom()) { if (prev) CUSTOM[k] = prev; else CUSTOM.pop(); return false; }
   CUSTOM.forEach(registerCustom); renumberCards(); // o total da coleção pode mudar
   const gave = !isBase && !owned(d.id); if (gave) S.collection[d.id] = 2;
-  if (ED.isNew) clearDraft();
+  clearDraft();
   save(); artGC();
   toast(gave ? 'Carta salva! 2 cópias foram para a sua coleção' : isBase ? 'Rascunho salvo! Publique para valer no jogo' : 'Carta salva!');
   ED.isNew = false;
@@ -846,11 +972,11 @@ Object.assign(ACT, {
   edBatchDelOk: () => batchDelete(),
   edCol: d => { ED.col = d.c; go('forge'); },
   forgeBack: () => {
-    if (!edDirty()) { if (ED.isNew) clearDraft(); go('forge'); return; }
+    if (!edDirty()) { clearDraft(); go('forge'); return; }
     modal(`<div class="mod"><h3>Sair sem salvar?</h3><p style="text-align:center">As mudanças desta carta serão perdidas.</p>
       <div class="mod-foot"><button class="pill" data-act="closeModal">Continuar editando</button><button class="pill" data-act="edLeave">Sair</button><button class="btn-next" style="min-width:120px" data-act="edSaveLeave">Salvar</button></div></div>`);
   },
-  edLeave: () => { closeModal(); if (ED.isNew) clearDraft(); ED.def = null; artGC(); go('forge'); },
+  edLeave: () => { closeModal(); clearDraft(); ED.def = null; artGC(); go('forge'); },
   edSaveLeave: () => { closeModal(); if (saveDef()) { ED.def = null; go('forge'); } },
   forgeSave: () => { if (saveDef()) { ED.def = null; go('forge'); } },
   edUndo, edRedo,
@@ -862,7 +988,9 @@ Object.assign(ACT, {
     const def = fixNum(normalizeDef(clone(o.def))); def.id = o.id; def.pubKey = pubKey(def); def.pubAt = o.updated_at; def.review = false;
     CUSTOM.push(def); saveCustom(); registerCustom(def); openEditor(def.id);
   },
-  edDraftDiscard: () => { clearDraft(); ED.def = blankDef(); ED.hist = []; ED.fut = []; rerender(); toast('Rascunho descartado'); },
+  edDraftDiscard: () => { const id = ED.def.id, isNew = ED.isNew; clearDraft(); ED.hist = []; ED.fut = [];
+    if (isNew) ED.def = blankDef(); else { const o = CUSTOM.find(x => x.id === id); ED.def = o ? normalizeDef(clone(o)) : baseDef(id); }
+    rerender(); toast(isNew ? 'Rascunho descartado' : 'Mudanças descartadas'); },
   edKind: d => { if (ED.def.kind === d.k) return; edSnap('kind', false); ED.def.kind = d.k; edChanged(true); },
   edInk: d => {
     const L = ED.def.look, i = L.activeInks.indexOf(d.k);
@@ -906,6 +1034,10 @@ Object.assign(ACT, {
     if (a.act && !actFits(a.act, a.kind, a.area, d.i === 'u')) a.act = '';   // mudou a mira ou a área: a ação que não cabe sai
     edChanged(true); },
   edAbAdd: () => { edSnap('abadd', false); ED.def.abil.push(newAbility()); edChanged(true); },
+  edAbDup: d => { const a = ED.def.abil[+d.i]; if (!a) return; edSnap('abdup', false);
+    const c = clone(a), names = ED.def.abil.map(x => nrm(x.name)); let k = 2; while (names.includes(nrm(`${a.name} ${k}`))) k++;
+    c.name = `${a.name} ${k}`; ED.def.abil.splice(+d.i + 1, 0, c); edChanged(true); },
+  edPasMove: d => { const i = +d.i, j = i + +d.d, L = ED.def.pass || []; if (j < 0 || j >= L.length) return; edSnap('pasmv', false); [L[i], L[j]] = [L[j], L[i]]; edChanged(true); },
   edAbDel: d => { edSnap('abdel', false); ED.def.abil.splice(+d.i, 1); edChanged(true); },
   edPasAdd: () => { edSnap('pasadd', false); (ED.def.pass = ED.def.pass || []).push(newPassive()); edChanged(true); },
   edPasDel: d => { edSnap('pasdel', false); ED.def.pass.splice(+d.i, 1); edChanged(true); },
@@ -921,6 +1053,18 @@ Object.assign(ACT, {
   },
   edArtFit: () => { if (!ED.def.look.artSrc) { toast('Escolha uma imagem primeiro'); return; } edSnap('art', false); whenArt(fitArt); },
   edArtReset: () => { edSnap('art', false); Object.assign(ED.def.look, { artX: 0, artY: 0, artZoom: 100 }); edChanged(true); },
+  edSim: () => {
+    const t = $('#edtest'), b = t && t.querySelector('[data-act="edSim"]'); if (b) { b.disabled = true; b.textContent = 'Simulando…'; }
+    setTimeout(() => { let r; try { r = simulate(); } catch (e) { r = { err: 'Erro na simulação: ' + e.message }; }
+      ED.sim = { key: JSON.stringify(previewCard()), r }; refreshPreview(); }, 30);
+  },
+  edSec: d => { const L = edShut(), k = L.indexOf(d.t); if (k >= 0) L.splice(k, 1); else L.push(d.t);
+    try { localStorage.setItem(SHUT_KEY, JSON.stringify(L)); } catch (e) {}
+    const h = [...document.querySelectorAll('#ffform .ff-sec > h4')].find(x => x.dataset.t === d.t); if (h) h.parentElement.classList.toggle('shut', k < 0); },
+  edConvert: () => modal(`<div class="mod"><h3>Converter itens antigos?</h3><p style="text-align:center">${oldItems().length} ${oldItems().length === 1 ? 'item passa' : 'itens passam'} a usar os mesmos campos de uma habilidade.
+    O efeito no jogo continua o mesmo, mas o texto da carta é escrito de novo (ex.: “Cure 21…” vira “Cura 21…”). Eles ficam como “Alterada”: publique para valer para todos.</p>
+    <div class="mod-foot"><button class="pill" data-act="closeModal">Cancelar</button><button class="btn-next" style="min-width:120px" data-act="edConvertOk">Converter</button></div></div>`),
+  edConvertOk: () => { closeModal(); convertItems(); },
   edZoom: () => modal(`<div class="zoom" data-act="closeModal">${cardHTML(previewCard())}</div>`, 'clear'),
   edPNG: exportPNG,
   edJSON: () => exportDefs([ED.def], slug(ED.def.look.cardTitle) + '.json'),
