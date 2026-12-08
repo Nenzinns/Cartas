@@ -262,6 +262,12 @@ const MISSIONS = [
   { id:'l_col10',  tab:'conquista', title:'Colecionar 10 cartas diferentes',     stat:'unique',  goal:10, reward:{ gold:12 } },
   { id:'l_col25',  tab:'conquista', title:'Colecionar 25 cartas diferentes',     stat:'unique',  goal:25, reward:{ gold:30 } },
 ];
+/* Outros "stat" (contados no servidor): friends = amigos adicionados, guild_join = entrar numa guilda,
+   friend_battles/friend_wins = partidas/vitórias com amigos, ranked/ranked_wins = partidas/vitórias na Ranqueada,
+   rank_pos = chegar ao top N da Ranqueada (melhor posição no período; temporada = o mês),
+   prog_battles/prog_wins = batalhas/vitórias na Progressão; prog_wins com opp = vitórias contra aquele oponente. */
+// estatística que a missão conta (vitórias contra um oponente escolhido = 'pw:<id>', igual ao servidor)
+const missionKey = m => (m.stat === 'prog_wins' && m.opp ? 'pw:' + m.opp : m.stat);
 // período de cada aba de missões (as conquistas não têm)
 const MISSION_PERIOD = { dia: 'day', semana: 'week', mes: 'month' };
 // chave do período atual em UTC (igual ao servidor): dia '2026-12-01', semana = segunda-feira, mês '2026-12'

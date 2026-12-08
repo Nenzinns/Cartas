@@ -213,6 +213,13 @@ SQL do servidor num Postgres de verdade, sem o Supabase: `npm install --no-save 
     Precisa também da função **account** (`supabase/functions/account/index.ts`: Edge Functions → account → colar → Deploy),
     que cria, troca a senha, apaga e emancipa com a chave de serviço. Teste: `node tests/family-sql-test.mjs`.
 
+16. `supabase/missions-more.sql` — **mais tipos de missão** (Área do desenvolvedor → Missões → "O que conta"): adicionar
+    amigos, entrar em uma guilda, jogar e vencer com amigos (partidas por convite), jogar e vencer na Ranqueada, chegar ao
+    top N da Ranqueada (melhor posição no período; a temporada é o mês), jogar na Progressão e vencer na Progressão
+    (qualquer oponente ou um escolhido). Amigos, guilda e partidas online contam por gatilhos nas tabelas `friends`,
+    `guild_members` e `matches`; refaz `battle_finish`, `claim_mission` e `save_content`. Rode depois do `social.sql`
+    e do `wonder.sql` (e de novo se rodar o `dev-content.sql`). Na lista de missões, arraste pelo ⋮⋮ para mudar a ordem.
+
 **Banners da tela inicial** (`BANNERS` em `js/app.js`): até 3, preenchidos sozinhos nesta ordem — evento (Área do desenvolvedor →
 Economia, com datas), carta publicada ou editada nos últimos 14 dias, pacote do dia, próximo oponente da Progressão e Ranking.
 

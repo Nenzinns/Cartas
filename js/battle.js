@@ -167,6 +167,7 @@ function finish(winnerSide) {
     return;
   }
   bumpStat('battles'); if (win) bumpStat('wins');
+  if (st.opp.id !== 'rand') { bumpStat('prog_battles'); if (win) { bumpStat('prog_wins'); bumpStat('pw:' + st.opp.id); } }   // missões da Progressão
   const first = win && st.opp.id !== 'rand' && !S.progress[st.opp.id];
   if (win && st.opp.id !== 'rand') S.progress[st.opp.id] = true;
   const o = st.opp || {}, exp = win ? (o.expWin ?? ECONOMY.winExp) : (o.expLose ?? ECONOMY.loseExp); gainExp(exp);

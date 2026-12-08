@@ -1032,6 +1032,9 @@ select.fi{padding:8px 6px}
 .dev-color{padding:2px;height:40px;cursor:pointer}
 .dev-h{margin:14px 4px 8px;font-size:14px;font-weight:900;color:#3a4558}
 .dev-ord{display:flex;flex-direction:column;align-items:center;gap:2px}
+.dev-grip{flex:none;align-self:stretch;display:flex;align-items:center;padding:0 6px 0 2px;margin-left:-4px;font-size:18px;font-weight:900;letter-spacing:-4px;color:#a3adbd;cursor:grab;touch-action:none;user-select:none}
+.dev-mi.drag{position:relative;z-index:5;box-shadow:0 10px 24px rgba(30,40,60,.22);cursor:grabbing;transition:none}
+.dev-mi.drag .dev-grip{cursor:grabbing;color:#3d4b63}
 .dev-ord b{font-size:13px;color:#7d889a}
 .round.sm{width:30px;height:30px;font-size:12px;box-shadow:var(--shadow-s)}
 .round.sm:disabled{opacity:.3}

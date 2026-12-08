@@ -16,7 +16,7 @@ create schema storage; create table storage.buckets (id text primary key, name t
 create table storage.objects (id uuid primary key default gen_random_uuid(), bucket_id text, name text);
 create publication supabase_realtime;
 `);
-const files = (process.argv[2] || 'schema economy catalog cards pvp pvp-server missions pvp-timer pvp-grants dev-content matchmaking ranking social open-packs wonder').split(' ');
+const files = (process.argv[2] || 'schema economy catalog cards pvp pvp-server missions pvp-timer pvp-grants dev-content matchmaking ranking social open-packs wonder missions-more').split(' ');
 for (const f of files) {
   try { await db.exec(fs.readFileSync(sqlFile(f), 'utf8')); console.log('ok', f); }
   catch (e) { console.log('ERRO', f, e.message); process.exit(1); }
@@ -168,5 +168,43 @@ const call = async (u, sql, args = []) => { await as(u); try { const r = await d
   r = await call(B, `select public.wonder_start()`); ok('escolha sem energia recusada', r.ERR && /sem_escolha_energia/.test(r.ERR), r);
   await db.query(`update public.player set wonder_ts = now() - interval '25 hours' where user_id = $1`, [B]);
   r = await call(B, `select public.game_state()`); ok('recarrega 1 a cada 12 h', r.wonder === 2, r);
+  // ---------- missões novas (missions-more.sql) ----------
+  const st = async u => (await call(u, `select public.game_state()`));
+  let sa = await st(A), sb = await st(B), sc = await st(C);
+  ok('amigos contam (aceito)', sa.stats.friends === 1 && sb.stats.friends === 1 && sa.pstats.week.friends === 1, [sa.stats, sb.stats]);
+  ok('entrar em guilda conta', sa.stats.guild_join === 1 && sb.stats.guild_join === 1 && sc.stats.guild_join === 1, [sa.stats, sb.stats, sc.stats]);
+  ok('ranqueada conta', sa.stats.ranked === 1 && sa.stats.ranked_wins === 1 && sb.stats.ranked === 1 && !sb.stats.ranked_wins, [sa.stats, sb.stats]);
+  ok('posição na ranqueada', sa.stats.rank_pos === 1 && sb.stats.rank_pos === 2 && sa.pstats.month.rank_pos === 1, [sa.stats, sb.stats]);
+  // A e C viram amigos e jogam por convite
+  r = await call(A, `select public.friend_request($1)`, [sc.code || (await call(C, `select public.social_touch('Caio')`)).code]);
+  await call(C, `select public.friend_respond($1, true)`, [A]);
+  r = await call(A, `select public.friend_challenge($1, 'Ana', '["serpe"]'::jsonb)`, [C]);
+  const jn = await call(C, `select public.pvp_join($1, 'Caio', '["serpe"]'::jsonb)`, [r.code]); ok('C entra no desafio', jn && !jn.ERR, jn);
+  await db.query(`update public.matches set status = 'over', winner = 'me' where id = $1`, [r.id]);
+  await call(null, `select public.pvp_reward($1)`, [r.id]);
+  sa = await st(A); sc = await st(C);
+  ok('partida com amigo conta', sa.stats.friend_battles === 1 && sa.stats.friend_wins === 1 && sc.stats.friend_battles === 1 && !sc.stats.friend_wins && sa.stats.ranked === 1, [sa.stats, sc.stats]);
+  ok('amizade nova conta', sa.stats.friends === 2 && sc.stats.friends === 1, [sa.stats, sc.stats]);
+  // Progressão
+  await call(A, `select public.battle_start('o1')`);
+  await db.query(`update public.player set battle_started = now() - interval '30 seconds' where user_id = $1`, [A]);
+  r = await call(A, `select public.battle_finish('o1', true)`);
+  ok('progressão conta', r.state && r.state.stats.prog_battles === 1 && r.state.stats.prog_wins === 1 && r.state.stats['pw:o1'] === 1 && r.state.pstats.day['pw:o1'] === 1, r.state ? r.state.stats : r);
+  await call(B, `select public.battle_start('rand')`);
+  await db.query(`update public.player set battle_started = now() - interval '30 seconds' where user_id = $1`, [B]);
+  r = await call(B, `select public.battle_finish('rand', true)`); ok('solo não conta como progressão', r.state && !r.state.stats.prog_battles, r.state ? r.state.stats : r);
+  // publicar e resgatar
+  await db.query(`insert into public.devs (user_id) values ($1)`, [A]);
+  const ms = [{ id: 'x_o1', tab: 'semana', title: 'Vencer o1', stat: 'prog_wins', opp: 'o1', goal: 1, reward: { gold: 7 } },
+    { id: 'x_top1', tab: 'mes', title: 'Top 1', stat: 'rank_pos', goal: 1, reward: { gold: 9 } },
+    { id: 'x_fr', tab: 'conquista', title: 'Amigos', stat: 'friends', goal: 2, reward: { gold: 3 } }];
+  r = await call(A, `select public.save_content('missions', $1::jsonb)`, [JSON.stringify(ms)]); ok('publicar missões novas', r && r.key === 'missions', r);
+  r = (await db.query(`select stat from public.missions where id = 'x_o1'`)).rows[0]; ok('missão do oponente conta pw:o1', r && r.stat === 'pw:o1', r);
+  r = await call(A, `select public.save_content('missions', $1::jsonb)`, [JSON.stringify([{ ...ms[0], stat: 'inventado' }])]); ok('tipo inválido recusado', r.ERR && /missao_invalida/.test(r.ERR), r);
+  r = await call(A, `select public.claim_mission('x_o1')`); ok('resgatar vencer oponente', r.gold === 7, r);
+  r = await call(A, `select public.claim_mission('x_top1')`); ok('resgatar top 1', r.gold === 9, r);
+  r = await call(B, `select public.claim_mission('x_top1')`); ok('posição 2 não completa top 1', r.ERR && /missao_incompleta/.test(r.ERR), r);
+  r = await call(A, `select public.claim_mission('x_fr')`); ok('resgatar 2 amigos', r.gold === 3, r);
+  r = await call(C, `select public.claim_mission('x_fr')`); ok('1 amigo não completa', r.ERR && /missao_incompleta/.test(r.ERR), r);
   console.log(fails.length ? 'FALHAS:\n' + fails.join('\n') : 'TUDO OK');
 if (fails.length) process.exit(1);

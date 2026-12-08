@@ -10,7 +10,17 @@ const devGet = k => { if (!DEV.d[k]) DEV.d[k] = clone(DEV_LIVE[k]); return DEV.d
 const devNewId = p => p + Date.now().toString(36) + Math.floor(Math.random() * 1296).toString(36);
 const DIFFS = ['Iniciante', 'Intermediário', 'Avançado', 'Especialista'];
 const MISS_TABS = [['dia', 'Diária'], ['semana', 'Semanal'], ['mes', 'Mensal'], ['conquista', 'Conquista']];
-const MISS_STATS = [['packs', 'Pacotes abertos'], ['wonder', 'Escolhas Misteriosas'], ['battles', 'Batalhas jogadas'], ['wins', 'Vitórias'], ['unique', 'Cartas diferentes na coleção']];
+const MISS_STATS = [['packs', 'Pacotes abertos'], ['wonder', 'Escolhas Misteriosas'], ['battles', 'Batalhas jogadas'], ['wins', 'Vitórias'], ['unique', 'Cartas diferentes na coleção'],
+  ['friends', 'Amigos adicionados'], ['guild_join', 'Entrar em uma guilda'], ['friend_battles', 'Jogar com amigos'], ['friend_wins', 'Vencer amigos'],
+  ['ranked', 'Jogar Ranqueada'], ['ranked_wins', 'Vencer Ranqueada'], ['rank_pos', 'Chegar ao top N da Ranqueada'],
+  ['prog_battles', 'Jogar Progressão'], ['prog_wins', 'Vencer na Progressão (oponente)']];
+// texto curto do que a missão conta (lista da Área do desenvolvedor)
+function missWhat(m) {
+  const n = (MISS_STATS.find(s => s[0] === m.stat) || ['', m.stat])[1];
+  if (m.stat === 'rank_pos') return `Ranqueada: top ${m.goal}`;
+  if (m.stat === 'prog_wins') { const o = devGet('opponents').find(x => x.id === m.opp); return `${n.replace(' (oponente)', '')}: ${o ? `${esc(o.name)} (Nv. ${o.level || 1})` : 'qualquer oponente'} · meta ${m.goal}`; }
+  return `${n} · meta ${m.goal}`;
+}
 const ECON_FIELDS = [['giftGold', 'Presente diário (moedas)'], ['packGold', 'Preço padrão do pacote (moedas)'], ['winExp', 'EXP padrão por vitória'], ['loseExp', 'EXP padrão por derrota'],
   ['pvpWinExp', 'EXP da vitória online'], ['pvpLoseExp', 'EXP da derrota online'],
   ['guildGoal', 'Guilda: vitórias da missão semanal'], ['guildGold', 'Guilda: moedas da missão (cada membro)'], ['guildMax', 'Guilda: limite de membros'],
@@ -276,14 +286,15 @@ Object.assign(SCREENS, {
     const list = devGet('missions');
     return `<div class="col forge">${devHead('devMiss')}
       <div class="col-panel"><p class="ff-intro">Missões <b>diárias, semanais e mensais</b> se renovam sozinhas; <b>conquistas</b> valem uma vez.
-        As moedas de ouro do jogo vêm daqui e do presente diário.</p><div id="devpub">${devPubHTML('missions')}</div></div>
+        As moedas de ouro do jogo vêm daqui e do presente diário. <b>Arraste</b> pelo ⋮⋮ para mudar a ordem em que aparecem no jogo.</p><div id="devpub">${devPubHTML('missions')}</div></div>
       <div class="list">${MISS_TABS.map(([t, n]) => {
-        const items = list.map((m, i) => [m, i]).filter(([m]) => m.tab === t);
-        return `<h4 class="dev-h">${n}s</h4>${items.map(([m, i]) => `<div class="li dev-li" data-act="go" data-to="devMis" data-i="${i}">
-          <div class="grow"><b>${esc(m.title || 'Sem título')}</b><small>${(MISS_STATS.find(s => s[0] === m.stat) || ['', m.stat])[1]} · meta ${m.goal} · ${[m.reward && m.reward.gold ? `${m.reward.gold} moedas` : '', m.reward && m.reward.exp ? `${m.reward.exp} EXP` : ''].filter(Boolean).join(' + ') || 'sem recompensa'}</small></div>${icon('chev')}</div>`).join('') || '<p class="dev-note">Nenhuma.</p>'}`;
+        const items = list.map((m, i) => [m, i]).filter(([m]) => m.tab === t);   // n = nome no singular
+        return `<h4 class="dev-h">${{ dia: 'Diárias', semana: 'Semanais', mes: 'Mensais', conquista: 'Conquistas' }[t] || n}</h4>${items.map(([m, i]) => `<div class="li dev-li dev-mi" data-g="${t}" data-i="${i}">
+          <span class="dev-grip" title="Arraste para mudar a ordem" aria-label="Arraste para mudar a ordem">⋮⋮</span>
+          <div class="grow" data-act="go" data-to="devMis" data-i="${i}"><b>${esc(m.title || 'Sem título')}</b><small>${missWhat(m)} · ${[m.reward && m.reward.gold ? `${m.reward.gold} moedas` : '', m.reward && m.reward.exp ? `${m.reward.exp} EXP` : ''].filter(Boolean).join(' + ') || 'sem recompensa'}</small></div><span data-act="go" data-to="devMis" data-i="${i}">${icon('chev')}</span></div>`).join('') || '<p class="dev-note">Nenhuma.</p>'}`;
       }).join('')}
         <button class="btn-main dev-add" data-act="devAdd" data-k="missions">＋ Nova missão</button></div></div>`;
-  }},
+  }, bind(el) { devMissDrag(el); }},
 
   devMis: { tab: 'menu', render(p) {
     if (devGuard()) return devGuard();
@@ -293,12 +304,14 @@ Object.assign(SCREENS, {
       <div class="ff-form"><div class="ff-sec"><h4>Missão</h4>
         ${row(dFld('Título', dIn(k, i, 'title', m.title, 'Vencer 3 Batalhas'), 'w2'))}
         ${row(dFld('Tipo', dSel(k, i, 'tab', m.tab, MISS_TABS)), dFld('O que conta', dSel(k, i, 'stat', m.stat, MISS_STATS), 'w2'))}
-        ${row(dFld('Meta', dNum(k, i, 'goal', m.goal, 1, 99999)), dFld('Moedas', dNum(k, i, 'reward.gold', (m.reward || {}).gold || 0)), dFld('EXP', dNum(k, i, 'reward.exp', (m.reward || {}).exp || 0)))}
-        <p class="dev-note">Diárias, semanais e mensais contam só o que foi feito no período (UTC; a semana começa na segunda).</p></div>
+        ${m.stat === 'prog_wins' ? row(dFld('Oponente da Progressão', dSel(k, i, 'opp', m.opp || '', [['', 'Qualquer oponente'],
+          ...devGet('opponents').map((o, j) => [o.id, `${j + 1}. ${o.name || 'Sem nome'} · Nv. ${o.level || 1} · ${o.diff || ''}`])]), 'w3')) : ''}
+        ${row(dFld(m.stat === 'rank_pos' ? 'Top (posição)' : 'Meta', dNum(k, i, 'goal', m.goal, 1, 99999)), dFld('Moedas', dNum(k, i, 'reward.gold', (m.reward || {}).gold || 0)), dFld('EXP', dNum(k, i, 'reward.exp', (m.reward || {}).exp || 0)))}
+        <p class="dev-note">${MISS_NOTE[m.stat] ? MISS_NOTE[m.stat] + '<br>' : ''}Diárias, semanais e mensais contam só o que foi feito no período (UTC; a semana começa na segunda).</p></div>
         <div id="devpub" class="dev-pub-w">${devPubHTML(k)}</div>
         <button class="pill dev-del" data-act="devDel" data-k="${k}" data-i="${i}">Excluir missão</button>
       </div></div>`;
-  }, bind(el) { devBind(el); }},
+  }, bind(el) { devBind(el, t => { if (t.dataset.df === 'stat') { const m = devGet('missions')[+t.dataset.di]; if (m && m.stat !== 'prog_wins') delete m.opp; rerender(); } }); }},
 
   devEcon: { tab: 'menu', render() {
     if (devGuard()) return devGuard();
@@ -405,6 +418,49 @@ function devMapDrag(el) {
   map.addEventListener('pointerup', end); map.addEventListener('pointercancel', () => { drag = null; });
 }
 
+/* ---------------- missões: arrastar para mudar a ordem (dentro do mesmo tipo) ---------------- */
+const MISS_NOTE = {
+  friends: 'Conta cada amizade aceita (para os dois jogadores).',
+  guild_join: 'Conta ao criar uma guilda, entrar numa aberta ou ter o pedido aceito.',
+  friend_battles: 'Partidas online por convite entre amigos (não valem pontos de ranking).', friend_wins: 'Vitórias nas partidas online por convite entre amigos.',
+  ranked: 'Partidas da Fila (Ranqueada).', ranked_wins: 'Vitórias nas partidas da Fila (Ranqueada).',
+  rank_pos: 'Completa quando a melhor posição do jogador no ranking, no período, for esta ou melhor (ex.: 10 = top 10). A temporada é o mês: use o tipo Mensal.',
+  prog_battles: 'Batalhas contra os oponentes da Progressão.', prog_wins: 'Vitórias na Progressão: contra qualquer oponente ou só contra o escolhido.',
+};
+function devMissDrag(el) {
+  let d = null;
+  el.addEventListener('pointerdown', e => {
+    const g = e.target.closest('.dev-grip'); if (!g) return;
+    const li = g.closest('.dev-mi'); e.preventDefault();
+    const r = li.getBoundingClientRect();
+    d = { li, g: li.dataset.g, y0: e.clientY, top0: r.top, t: 0, id: e.pointerId };
+    g.setPointerCapture(e.pointerId); li.classList.add('drag');
+  });
+  el.addEventListener('pointermove', e => {
+    if (!d || e.pointerId !== d.id) return;
+    const sibs = [...el.querySelectorAll(`.dev-mi[data-g="${d.g}"]`)];
+    // troca de lugar com o vizinho quando o dedo passa do meio dele
+    const over = sibs.find(s => { if (s === d.li) return false; const r = s.getBoundingClientRect(); return e.clientY > r.top && e.clientY < r.bottom; });
+    if (over) {
+      const r = over.getBoundingClientRect(), after = sibs.indexOf(over) > sibs.indexOf(d.li);
+      if (after ? e.clientY > r.top + r.height / 2 : e.clientY < r.top + r.height / 2) over.parentNode.insertBefore(d.li, after ? over.nextSibling : over);
+    }
+    const lay = d.li.getBoundingClientRect().top - d.t;   // onde a linha está sem o deslocamento
+    d.t = d.top0 + e.clientY - d.y0 - lay; d.li.style.transform = `translateY(${d.t}px)`;
+  });
+  const end = e => {
+    if (!d || (e && e.pointerId !== d.id)) return;
+    const g = d.g; d.li.classList.remove('drag'); d.li.style.transform = ''; d = null;
+    // as missões deste tipo ocupam as mesmas posições da lista, agora na ordem da tela
+    const list = devGet('missions'), order = [...el.querySelectorAll(`.dev-mi[data-g="${g}"]`)].map(x => list[+x.dataset.i]);
+    const slots = list.map((m, i) => (m.tab === g ? i : -1)).filter(i => i >= 0);
+    if (order.every((m, j) => list[slots[j]] === m)) return;
+    slots.forEach((s, j) => { list[s] = order[j]; });
+    DEV.dirty.missions = true; rerender();
+  };
+  el.addEventListener('pointerup', end); el.addEventListener('pointercancel', end);
+}
+
 /* ---------------- publicar ---------------- */
 // confere e arruma antes de mandar (números inteiros, textos sem espaços sobrando)
 function devClean(k, v) {
@@ -450,6 +506,8 @@ function devClean(k, v) {
     }
     if (k === 'missions') {
       it.title = String(it.title || '').trim(); if (!it.title) return { why: 'Toda missão precisa de título.' };
+      if (it.stat === 'prog_wins' && it.opp) { if (!OPPONENTS.some(o => o.id === it.opp)) return { why: `A missão "${it.title}" usa um oponente que não está publicado na Progressão.` }; }
+      else delete it.opp;
       it.goal = Math.max(1, int(it.goal, 1)); it.reward = { gold: int((it.reward || {}).gold), exp: int((it.reward || {}).exp) };
     }
   }

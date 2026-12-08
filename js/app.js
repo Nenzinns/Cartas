@@ -71,11 +71,13 @@ const totalCount = () => Object.values(S.collection).reduce((a, b) => a + b, 0);
 // progresso de uma missão: diárias/semanais/mensais contam só o período atual; conquistas, o total
 function statOf(m) {
   if (m.stat === 'unique') return uniqueCount();
-  const per = MISSION_PERIOD[m.tab];
-  if (!per) return S.stats[m.stat] || 0;
+  const k = missionKey(m), per = MISSION_PERIOD[m.tab];
+  if (!per) return S.stats[k] || 0;
   const cur = (S.pstats || {})[per];
-  return cur && cur.k === periodKey(per) ? cur[m.stat] || 0 : 0;
+  return cur && cur.k === periodKey(per) ? cur[k] || 0 : 0;
 }
+// "chegar ao top N da Ranqueada": completa com a melhor posição N ou melhor (0 = ainda sem posição)
+const missionDone = m => { const v = statOf(m); return m.stat === 'rank_pos' ? v > 0 && v <= m.goal : v >= m.goal; };
 // marca de missão resgatada: as que se renovam levam o período ("d_pack@2026-12-01")
 const claimKey = m => (MISSION_PERIOD[m.tab] ? `${m.id}@${periodKey(MISSION_PERIOD[m.tab])}` : m.id);
 // soma uma estatística (no total e no dia/semana/mês) — só sem a economia do servidor; com ela, quem soma é o servidor
@@ -296,7 +298,7 @@ function consumePack(pk) {
 }
 
 /* ---------------- missões ---------------- */
-const missionReady = m => !S.claimed[claimKey(m)] && statOf(m) >= m.goal;
+const missionReady = m => !S.claimed[claimKey(m)] && missionDone(m);
 const anyMissionReady = () => MISSIONS.some(missionReady);
 function claimMission(m) {
   if (!missionReady(m)) return '';
@@ -753,10 +755,11 @@ const SCREENS = {
     return `<div class="miss">
       <div class="miss-head"><h2>Missões</h2><div class="miss-prog"><i style="width:${done / MISSIONS.length * 100}%"></i></div><div class="miss-done">Missões completadas: ${done}/${MISSIONS.length}</div>
         <div class="miss-renew">${per ? `Renovam em ${renewIn(per)}` : 'Conquistas: valem uma vez'}</div></div>
-      ${list.map(m => { const v = Math.min(statOf(m), m.goal), rd = missionReady(m), cl = S.claimed[claimKey(m)];
+      ${list.map(m => { const rk = m.stat === 'rank_pos', raw = statOf(m), v = rk ? raw : Math.min(raw, m.goal), rd = missionReady(m), cl = S.claimed[claimKey(m)];
+        const pct = rk ? (raw ? Math.min(100, m.goal / raw * 100) : 0) : v / m.goal * 100, txt = rk ? `${raw ? '#' + raw : '—'} · top ${m.goal}` : `${v}/${m.goal}`;
         return `<div class="mc ${rd ? 'ready' : ''} ${cl ? 'claimed' : ''}">
           <div class="mc-ic">${m.reward.gold ? icon('coin', 'gold') + `<b>${m.reward.gold}</b>` : `<span class="exp">EXP</span><b>${m.reward.exp}</b>`}</div>
-          <div class="mc-body"><p>${esc(m.title)}</p>${rd ? `<button class="claim" data-act="claim" data-id="${m.id}">Completar</button>` : cl ? '<b>✓ Concluída</b>' : `<div class="mc-bar"><span><i style="width:${v / m.goal * 100}%"></i></span>${v}/${m.goal}</div>`}</div></div>`; }).join('')}
+          <div class="mc-body"><p>${esc(m.title)}</p>${rd ? `<button class="claim" data-act="claim" data-id="${m.id}">Completar</button>` : cl ? '<b>✓ Concluída</b>' : `<div class="mc-bar"><span><i style="width:${pct}%"></i></span>${txt}</div>`}</div></div>`; }).join('')}
       <div class="miss-bar" style="position:fixed;max-width:440px;margin:0 auto">
         <div class="tabs">${[['dia','Diárias'],['semana','Semanais'],['mes','Mensais'],['conquista','Conquistas']].map(([k, n]) => `<button class="${k === tab ? 'on' : ''}" data-act="go" data-to="missions" data-tab="${k}">${n}${MISSIONS.some(m => m.tab === k && missionReady(m)) ? ' •' : ''}</button>`).join('')}</div>
         <div class="row"><button class="round" data-act="go" data-to="home">${icon('close')}</button><button class="btn-all" data-act="claimAll" ${anyMissionReady() ? '' : 'disabled'}>Completar Tudo</button></div>
