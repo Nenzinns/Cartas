@@ -568,7 +568,7 @@ async function wonderStart(el) {
 /* ---------------- coleção, favoritas e baralho ---------------- */
 // limites do baralho (ECONOMY em js/data.js, editáveis na Área do desenvolvedor → Economia)
 const deckMin = () => Math.max(1, +ECONOMY.deckMin || 20);
-const deckMax = () => Math.max(deckMin(), +ECONOMY.deckMax || 30);
+const deckMax = () => Math.max(deckMin(), +ECONOMY.deckMax || 20);
 const copiesMax = () => Math.max(1, +ECONOMY.copiesMax || 3);
 // o que impede o baralho de ir para a batalha ('' = pode)
 function deckProblem(ids) {
@@ -905,7 +905,8 @@ function showRules() {
   modal(`<div class="mod news"><h3>Regras de batalha</h3><div class="body">
     <p>• Você começa com ${RULES.hand} cartas e compra 1 por turno. Cada lado tem <b>2 linhas de 3 espaços</b>: a <b>linha de frente</b> (perto do meio) e a <b>linha de trás</b>.</p>
     <p>• Existem dois tipos de carta: <b>Personagens</b> e <b>Itens</b> (cartas utilizáveis). Colocar personagens em campo e usar Itens é <b>grátis</b>.</p>
-    <p>• <b>Limite de personagens em campo:</b> 1 na preparação e no seu 1º turno, 2 no 2º turno, e assim por diante até ${RULES.fieldMax}.</p>
+    <p>• <b>Limite de personagens em campo:</b> a partida começa com o campo vazio, e o limite é o <b>número do turno da partida</b>, até ${RULES.fieldMax}. Quem começa joga os turnos 1, 3, 5… (1, 3, 5 personagens); o outro, os turnos 2, 4, 6… (2, 4, 6). Não dá para passar a vez com o campo vazio.</p>
+    ${RULES.waitOnEnter ? '<p>• <b>Quem entra em campo espera um turno:</b> um personagem só usa habilidades no seu próximo turno depois de entrar em campo (as passivas valem na hora). Por isso ninguém ataca nos dois primeiros turnos da partida.</p>' : ''}
     <p>• <b>Só 1 personagem ataca por turno</b>, usando <b>1 habilidade de ataque</b>, e <b>atacar encerra o turno</b>: primeiro coloque personagens, use Itens e habilidades de <b>cura, defesa e suporte</b> (essas não passam a vez), por último ataque. Para passar a vez sem atacar, toque em <b>Encerrar turno</b>.${RULES.turnSeconds ? ` Cada turno tem <b>${RULES.turnSeconds} segundos</b> (contra a IA e online): a linha no meio do campo vai encolhendo e, quando some, a vez passa para o outro jogador (deixar o tempo acabar ${RULES.strikesToLose} vezes seguidas é derrota).` : ''}</p>
     <p>• O <b>nível</b> da habilidade (cor: ${Object.entries(LEVELS).map(([k, l]) => `<b style="color:${l.c}">${l.n}</b> ${k}`).join(', ')}) é a <b>recarga</b>: depois de usada, ela volta daqui a tantos turnos seus (nível 1 = todo turno).</p>
     <p>• Todo personagem tem <b>Elemento, Raça e Classe</b>. Cada lista é um ciclo (depois do último vem o primeiro):<br>

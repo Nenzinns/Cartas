@@ -38,8 +38,6 @@ function bot(g, who, log) {
 function game(seed, typeA, typeB) {
   const g = E.create({ seed, me: { name: 'A', type: typeA, ids: buildDeck(typeA) }, op: { name: 'B', type: typeB, ids: buildDeck(typeB) } });
   const log = [];
-  for (const w of ['me', 'op']) { const s = g[w]; for (let i = s.hand.length - 1; i >= 0; i--) if (E.isChar(s.hand[i]) && E.canPlaceMore(g, w)) E.place(g, w, i, s.field.indexOf(null)); }
-  const st = E.start(g); if (!st.ok) throw new Error(st.why);
   let turns = 0;
   while (g.phase === 'main' && turns < 300) {
     bot(g, g.cur, log); turns++;
@@ -68,20 +66,20 @@ const before = JSON.stringify(g);
 const bad = [E.attack(g, 'me', 0, 0, 0), E.endTurn(g, 'me'), E.place(g, 'me', 99, 0), E.useItem(g, 'op', 0, 0)];
 const unchanged = JSON.stringify(g) === before && bad.every(r => !r.ok);
 
-// "Pronto" dos dois jogadores, em qualquer ordem, dá a mesma partida
-const mk = () => { const g2 = E.create({ seed: 77, me: { ids: buildDeck('fogo') }, op: { ids: buildDeck('agua') } });
-  for (const w of ['me', 'op']) { const s2 = g2[w]; const i = s2.hand.findIndex(E.isChar); E.place(g2, w, i, 1); } return g2; };
-const ga = mk(), gb = mk();
-const r1a = E.ready(ga, 'me'), r1b = E.ready(ga, 'op'), r2a = E.ready(gb, 'op'), r2b = E.ready(gb, 'me');
-// depois do "Pronto", não dá mais para mexer no campo
-const gc = mk(); E.ready(gc, 'me'); const ci = gc.me.hand.findIndex(E.isChar);
-const lockedOk = (ci < 0 || !E.place(gc, 'me', ci, 2).ok) && !E.unplace(gc, 'me', 1).ok;
-const readyOk = r1a.ok && r1b.ok && r2a.ok && r2b.ok && ga.phase === 'main' && JSON.stringify(ga) === JSON.stringify(gb) && lockedOk;
-console.log(`"Pronto" dos dois em qualquer ordem dá a mesma partida: ${readyOk}`);
-if (!readyOk) process.exit(1);
+// sem preparação: a partida já começa no turno 1, com o campo vazio; não dá para passar a vez sem colocar 1 personagem
+const mk = () => E.create({ seed: 77, me: { ids: buildDeck('fogo') }, op: { ids: buildDeck('agua') } });
+const put = (g2, w) => { const s2 = g2[w]; if (!E.occupied(s2).length) E.place(g2, w, s2.hand.findIndex(E.isChar), 1); };
+const go = mk(), go2 = mk(), f0 = go.cur, emptyEnd = E.endTurn(go, f0);
+const openOk = go.phase === 'main' && go.turn === 1 && go.first === f0 && !E.occupied(go.me).length && !E.occupied(go.op).length
+  && JSON.stringify(go) === JSON.stringify(go2) && JSON.stringify(E.waitingFor(go)) === JSON.stringify([f0]) && !emptyEnd.ok
+  // quem começa sai da semente (o servidor faz a mesma conta em supabase/pvp-no-setup.sql): par 'me', ímpar 'op'
+  && [10, 11, 4294967294, 4294967295].map(sd => E.create({ seed: sd, me: { ids: buildDeck('fogo') }, op: { ids: buildDeck('agua') } }).first).join() === 'me,op,me,op';
+console.log(`começo sem preparação (turno 1, campo vazio, precisa colocar 1): ${openOk}`);
+if (!openOk) process.exit(1);
 // tempo esgotado: passa a vez; 3 seguidos perde; encerrar o turno a tempo zera a contagem
-const gt = mk(); E.ready(gt, 'me'); E.ready(gt, 'op');
+const gt = mk();
 const first = gt.cur, second = E.other(first);
+put(gt, first); E.endTurn(gt, first); put(gt, second); E.endTurn(gt, second);
 const t1 = E.timeout(gt, first), wrongSide = E.timeout(gt, first);           // não é mais o turno dele
 E.endTurn(gt, second); E.timeout(gt, first); E.endTurn(gt, second);           // 2 seguidos
 E.endTurn(gt, first);                                                         // jogou a tempo: zera
@@ -89,21 +87,31 @@ E.endTurn(gt, second); E.timeout(gt, first); E.endTurn(gt, second); E.timeout(gt
 const t3 = E.timeout(gt, first);                                              // 3º seguido: perde
 const timeoutOk = t1.ok && gt.cur !== undefined && !wrongSide.ok && t3.ok && gt.phase === 'over' && gt.winner === second
   && t3.events.some(e => e.t === 'over' && e.abandoned === first);
-// na preparação: coloca os personagens e fica pronto
-const gs = E.create({ seed: 9, me: { ids: buildDeck('fogo') }, op: { ids: buildDeck('agua') } });
-const ts = E.timeout(gs, 'me'), setupOk = ts.ok && gs.ready.me && E.occupied(gs.me).length > 0 && JSON.stringify(E.waitingFor(gs)) === '["op"]';
-console.log(`tempo esgotado (passa a vez, 3 seguidos perde, zera ao jogar, preparação): ${timeoutOk && setupOk}`);
-if (!timeoutOk || !setupOk) process.exit(1);
-// limite de personagens em campo: 1 na preparação e no 1º turno, +1 a cada turno do jogador, até 6
+// tempo esgotado com o campo vazio: coloca 1 personagem da mão e passa a vez
+const gs = E.create({ seed: 9, me: { ids: buildDeck('fogo') }, op: { ids: buildDeck('agua') } }), sw = gs.cur;
+const ts = E.timeout(gs, sw), emptyOk = ts.ok && E.occupied(gs[sw]).length === 1 && gs.cur === E.other(sw);
+console.log(`tempo esgotado (passa a vez, 3 seguidos perde, zera ao jogar, campo vazio): ${timeoutOk && emptyOk}`);
+if (!timeoutOk || !emptyOk) process.exit(1);
+// limite de personagens em campo: o número do turno da partida (quem começa 1, 3, 5…; o outro 2, 4, 6…), até 6
 const gl = E.create({ seed: 31, me: { ids: buildDeck('terra') }, op: { ids: buildDeck('vazio') } });
-const charIdx = w => gl[w].hand.findIndex(E.isChar);
-const lim0 = E.fieldLimit(gl, 'me'), p1 = E.place(gl, 'me', charIdx('me'), 0), p2 = E.place(gl, 'me', charIdx('me'), 1);
-E.place(gl, 'op', charIdx('op'), 0); E.ready(gl, 'me'); E.ready(gl, 'op');
+const charIdx = w => gl[w].hand.findIndex(E.isChar), f1 = gl.cur;
+const p1 = E.place(gl, f1, charIdx(f1), 0), p2 = E.place(gl, f1, charIdx(f1), 1);
 const limits = [];
-for (let k = 0; k < 16 && gl.phase === 'main'; k++) { limits.push(E.fieldLimit(gl, gl.cur)); E.endTurn(gl, gl.cur); }
-const limitOk = lim0 === 1 && p1.ok && !p2.ok && limits.slice(0, 2).every(n => n === 1) && limits[2] === 2 && Math.max(...limits) === 6;
-console.log(`limite de personagens (1, 1, 2… até 6): ${limitOk} ${JSON.stringify(limits)}`);
+for (let k = 0; k < 16 && gl.phase === 'main'; k++) { put(gl, gl.cur); limits.push(E.fieldLimit(gl, gl.cur)); E.endTurn(gl, gl.cur); }
+const limitOk = p1.ok && !p2.ok && JSON.stringify(limits.slice(0, 7)) === '[1,2,3,4,5,6,6]';
+console.log(`limite de personagens (1, 2, 3… até 6): ${limitOk} ${JSON.stringify(limits)}`);
 if (!limitOk) process.exit(1);
+// quem entra em campo espera um turno: ninguém age nos turnos 1 e 2; no turno 3 quem começou já age
+const gw = E.create({ seed: 41, me: { ids: buildDeck('fogo') }, op: { ids: buildDeck('agua') } });
+const wf = gw.cur, wo = E.other(wf);
+put(gw, wf); const w1 = !E.canAnyAttack(gw, wf, 1) && /Acabou de entrar/.test(E.whyNot(gw, wf, 1, 0));
+E.endTurn(gw, wf); put(gw, wo); const w2 = !E.canAnyAttack(gw, wo, 1);
+E.endTurn(gw, wo);
+const ni = gw[wf].hand.findIndex(E.isChar), slot = gw[wf].field.indexOf(null);
+const placed = ni >= 0 && E.place(gw, wf, ni, slot).ok;
+const waitOk = w1 && w2 && E.canAnyAttack(gw, wf, 1) && placed && !E.canAnyAttack(gw, wf, slot);
+console.log(`espera ao entrar (turnos 1 e 2 ninguém age; no 3 o antigo age e o novo espera): ${waitOk}`);
+if (!waitOk) process.exit(1);
 // efeitos com força, turnos e chance próprios de cada carta
 const FXT = (() => {
   const { CARD, A, cr, STATUS, RULES } = vm.runInContext('({ CARD, A, cr, STATUS, RULES })', ctx);

@@ -61,6 +61,7 @@ async function pvpEnter(id) {
     if (g.phase === 'over') { finish(g.winner); return; }
     pvpListen(id);
     pvpClock();
+    if (!moves.length) battleOpening();   // partida nova: avisa quem começa
   } catch (e) { toast(pvpErr(e)); }
 }
 // tempo real: novas jogadas e mudanças na partida

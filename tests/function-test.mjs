@@ -74,21 +74,21 @@ const send = async (who, a, args, expect = 200) => {
 };
 
 // trapaças antes de começar
-await send('me', 'attack', [0, 0, 0], 422);                                                   // atacar na preparação
-await call('tok-ana', { match_id: 'M1', move: { who: 'op', a: 'ready', args: [] } }).then(r => { if (r.status === 403) rejectedCheats++; else problems.push('jogar pelo outro lado não foi recusado'); });
-await call('tok-x', { match_id: 'M1', move: { who: 'me', a: 'ready', args: [] } }).then(r => { if (r.status === 401) rejectedCheats++; else problems.push('sem login não foi recusado'); });
+await send('me', 'attack', [0, 0, 0], 422);                                                   // atacar com o campo vazio
+await call('tok-ana', { match_id: 'M1', move: { who: 'op', a: 'endTurn', args: [] } }).then(r => { if (r.status === 403) rejectedCheats++; else problems.push('jogar pelo outro lado não foi recusado'); });
+await call('tok-x', { match_id: 'M1', move: { who: 'me', a: 'endTurn', args: [] } }).then(r => { if (r.status === 401) rejectedCheats++; else problems.push('sem login não foi recusado'); });
 await send('me', 'hack', [], 400);                                                            // jogada que não existe
 
-// preparação: cada um coloca personagens e fica pronto
-for (const w of ['me', 'op']) {
-  for (let k = 0; k < 6; k++) { const g = replica(), s = g[w], hi = s.hand.findIndex(E.isChar); if (hi < 0 || !E.canPlaceMore(g, w)) break; await send(w, 'place', [hi, s.field.indexOf(null)]); }
-  { const g = replica(), s = g[w], hi = s.hand.findIndex(E.isChar); if (hi >= 0) await send(w, 'place', [hi, s.field.indexOf(null)], 422); }   // passou do limite: recusado
-  await send(w, 'ready', []);
-}
-// partida: cada um joga na sua vez; de vez em quando tenta trapacear
+// partida (sem preparação: começa no turno 1 com o campo vazio): cada um joga na sua vez; de vez em quando tenta trapacear
+let overLimit = false;
 for (let turn = 0; turn < 400; turn++) {
-  const g = replica(); if (g.phase !== 'main') break;
+  let g = replica(); if (g.phase !== 'main') break;
   const w = g.cur, other = E.other(w);
+  // coloca personagens até o limite (o número do turno); uma vez, tenta passar do limite
+  for (let k = 0; k < 6; k++) { g = replica(); const s = g[w], hi = s.hand.findIndex(E.isChar); if (hi < 0 || !s.field.includes(null)) break;
+    if (!E.canPlaceMore(g, w)) { if (!overLimit) { overLimit = true; await send(w, 'place', [hi, s.field.indexOf(null)], 422); } break; }
+    await send(w, 'place', [hi, s.field.indexOf(null)]); }
+  g = replica();
   if (turn % 7 === 3) await send(other, 'endTurn', [], 422);                                    // jogar fora da vez
   if (turn % 11 === 5) await send(w, 'attack', [0, 9, 0], 422);                                 // habilidade que não existe
   let acted = false;
@@ -111,7 +111,7 @@ const m2 = db.matches[1], ago = s => new Date(Date.now() - s * 1000).toISOString
 const claim = tk => call(tk, { match_id: 'M2', timeout: true });
 const early = await claim('tok-ana');                                            // cedo demais: recusado
 m2.turn_started = ago(61);
-const setupTo = await claim('tok-beto');                                         // preparação: os dois ficam prontos sozinhos
+const setupTo = await claim('tok-beto');                                         // turno 1 com o campo vazio: coloca 1 personagem e passa a vez
 const moves2 = () => db.match_moves.filter(r => r.match_id === 'M2');
 const rep2 = () => { const g = E.create({ seed: m2.seed, me: { ids: m2.p1_deck }, op: { ids: m2.p2_deck } }); moves2().forEach(r => E[r.move.a](g, r.move.who, ...(r.move.args || []))); return g; };
 let g2 = rep2(); const loser = g2.cur, winner = E.other(loser), tokOf = { me: 'tok-ana', op: 'tok-beto' };
@@ -133,7 +133,7 @@ db.matches.push({ id: 'M3', code: 'OLD111', status: 'playing', seed: 999, p1: 'U
   p1_deck: buildDeck('fogo'), p2_deck: buildDeck('ar'), winner: null, rewarded: false, turn_started: new Date().toISOString(), waiting_for: ['me', 'op'] });
 db.match_moves.push({ match_id: 'M3', n: 0, by: 'U1', move: { who: 'me', a: 'attack', args: [0, 0, 0] } });   // jogada que as regras de agora recusam
 const m3 = db.matches[2], rw0 = db.rewards;
-const old1 = await call('tok-beto', { match_id: 'M3', move: { who: 'op', a: 'ready', args: [] } });
+const old1 = await call('tok-beto', { match_id: 'M3', move: { who: 'op', a: 'endTurn', args: [] } });
 const old2 = await call('tok-beto', { match_id: 'M3', move: { who: 'op', a: 'concede', args: [] } });
 const oldOk = old1.status === 409 && /regras antigas/.test(old1.body.why) && old2.status === 200 && m3.status === 'over' && m3.winner === 'me' && db.rewards === rw0 + 1;
 console.log(`partida antiga: jogada recusada com aviso e desistência aceita: ${oldOk}`);
@@ -142,10 +142,12 @@ if (!oldOk) { console.log(JSON.stringify({ old1, old2, m3 })); process.exit(1); 
 db.cards.push({ id: 'brasinho', def: { kind: 'criatura', rarity: 1, pack: 'todos', range: 'ranged', abil: [], look: { cardTitle: 'Brasinho 2', cardClass: 'Elementares • Elementais • Fogo', hp: '20', acts: 1, act: '2', react: '1' } } });
 db.matches.push({ ...db.matches[0], id: 'M4', status: 'playing', winner: null, p1_deck: Array(20).fill('brasinho'), p2_deck: Array(20).fill('brasinho'), turn_started: new Date().toISOString(), waiting_for: ['me', 'op'] });
 const inM4 = (tk, who, a, args) => call(tk, { match_id: 'M4', move: { who, a, args } });
-for (const [tk, w] of [['tok-ana', 'me'], ['tok-beto', 'op']]) { await inM4(tk, w, 'place', [0, 0]); await inM4(tk, w, 'ready', []); }
+const m4 = db.matches[3], tk4 = { me: 'tok-ana', op: 'tok-beto' };
+const f4 = E.create({ seed: Number(m4.seed), me: { ids: m4.p1_deck }, op: { ids: m4.p2_deck } }).cur, o4 = E.other(f4);
+for (const w of [f4, o4]) { await inM4(tk4[w], w, 'place', [0, 0]); await inM4(tk4[w], w, 'endTurn', []); }
 // Brasinho de fábrica tem 2 ataques (Ação e Brasa); o editado só a Ação: usar a Brasa tem que ser recusado
-const g4 = [await inM4('tok-ana', 'me', 'attack', [0, 1, 0]), await inM4('tok-beto', 'op', 'attack', [0, 1, 0]), await inM4('tok-ana', 'me', 'attack', [0, 0, 0]), await inM4('tok-beto', 'op', 'attack', [0, 0, 0])].map(r => r.status);
-const editOk = g4[0] === 422 && g4[1] === 422;
+const g4r = await inM4(tk4[f4], f4, 'attack', [0, 1, 0]), g4 = [g4r.status, g4r.body.why];
+const editOk = g4r.status === 422 && /inexistente/.test(g4r.body.why);   // no turno 3 já poderia agir: o motivo é a Brasa não existir mais
 console.log('carta original editada vale no servidor: ' + editOk + ' ' + JSON.stringify(g4));
 if (!editOk) process.exit(1);
 console.log(`jogadas aceitas: ${ok} · trapaças recusadas: ${rejectedCheats} · partida: ${m.status}, vencedor ${m.winner} (réplica: ${fin.winner}) · EXP dada: ${db.rewards}x`);

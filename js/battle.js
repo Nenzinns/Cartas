@@ -21,14 +21,19 @@ function startBattle(opp) {
     me: { name: S.name, type: S.deck, ids: knownIds(deckIds()) },
     op: { name: 'Oponente', type: opp.type, ids: oppDeck(opp) } });
   openBattle({ g, lk: 'me', opp });
-  aiPlace('op');
   if (online()) econ('battle_start', { p_opp: opp.id }).catch(() => {}); // o servidor marca o começo (recompensa só se durar 20 s)
   go('battleScr');
+  battleOpening();
+}
+// começo da partida (não há preparação: o turno 1 já está aberto): avisa quem começa e, se for a IA, ela joga
+function battleOpening() {
+  const g = G(); if (g.phase !== 'main' || g.turn !== 1) return;
+  run({ ok: true, events: [{ t: 'first', who: g.cur }, { t: 'turn', who: g.cur }] });
 }
 // abre a tela com um estado do motor (contra a IA ou numa partida online)
 function openBattle({ g, lk, opp, pvp = null, turnT0 = Date.now() }) {
-  B.st = { g, lk, opp, pvp, turnT0, sel: null, fx: {}, pops: null, ghosts: {}, banner: g.phase === 'setup' ? setupMsg() : null,
-    bannerPersist: g.phase === 'setup', busy: false, auto: false, ended: false, q: Promise.resolve() };
+  B.st = { g, lk, opp, pvp, turnT0, sel: null, fx: {}, pops: null, ghosts: {}, banner: null,
+    bannerPersist: false, busy: false, auto: false, ended: false, q: Promise.resolve() };
   battleClock();
 }
 /* relógio da batalha (todas as partidas): encolhe a linha do meio. Contra a IA é este aparelho que encerra
@@ -41,20 +46,9 @@ function battleClock() {
     tickTimeBar();
     const g = st.g;
     if (isPvp() || st.busy || turnLeft() > 0) return;
-    if (g.phase === 'setup' && !(g.ready && g.ready[myK()])) {
-      if (!(g.ready && g.ready[opK()])) E.ready(g, opK());
-      clearSel(); closeModal(); doMove('timeout', []);
-    } else if (g.phase === 'main' && g.cur === myK()) { clearSel(); closeModal(); doMove('timeout', []); }
+    if (g.phase === 'main' && g.cur === myK()) { clearSel(); closeModal(); doMove('timeout', []); }
   }, 200);
 }
-// "Pronto" na preparação. Contra a IA, ela fica pronta junto.
-function finishSetup() {
-  const g = G(); if (!E.occupied(g[myK()]).length) return;
-  B.st.sel = null;
-  if (!isPvp() && !(g.ready && g.ready[opK()])) E.ready(g, opK());
-  doMove('ready', []);
-}
-
 /* ---------------- jogadas deste jogador ----------------
    Aplica no motor, anima e, numa partida online, manda para o outro aparelho. */
 function doMove(a, args, opts) {
@@ -81,9 +75,8 @@ function ghostsFor(events) {
   events.forEach(e => { if (e.t === 'ko') e.ghosts.forEach(([pos, inst]) => { (st.ghosts[e.side] = st.ghosts[e.side] || {})[pos] = inst; }); });
 }
 const oppName = () => (isPvp() ? G()[opK()].name || 'Adversário' : 'O oponente');
-const setupMsg = () => 'Coloque 1 personagem e toque em Pronto';
 // limite de personagens em campo deste jogador agora, como texto
-const limitMsg = () => { const n = E.fieldLimit(G(), myK()); return `Limite de ${n} ${n === 1 ? 'personagem' : 'personagens'} em campo agora (sobe 1 a cada turno seu, até ${RULES.fieldMax}).`; };
+const limitMsg = () => { const n = E.fieldLimit(G(), myK()); return `Limite de ${n} ${n === 1 ? 'personagem' : 'personagens'} em campo agora (é o número do turno da partida, até ${RULES.fieldMax}).`; };
 async function play(events) {
   const st = B.st;
   for (const e of events) {
@@ -91,15 +84,13 @@ async function play(events) {
     const mine = e.who === myK();
     switch (e.t) {
       case 'place': st.fx = { [e.uid]: 'evo' }; renderBattle(); break;
-      case 'ready': if (mine && isPvp()) { st.banner = `Esperando ${oppName()} ficar pronto…`; st.bannerPersist = true; } renderBattle(); break;
-      case 'first': st.turnT0 = Date.now(); st.bannerPersist = false; showBanner(mine ? 'Você joga primeiro.' : `${oppName()} joga primeiro.`, 1700); renderBattle(); await sleep(1800); break;
+      case 'first': st.turnT0 = Date.now(); st.bannerPersist = false; showBanner(mine ? 'Você começa: coloque 1 personagem.' : `${oppName()} começa.`, 1700); renderBattle(); await sleep(1800); break;
       case 'timeout':
-        if (G().phase === 'setup' || e.n == null) showBanner(mine ? 'O tempo da preparação acabou: seus personagens foram colocados.' : `O tempo de ${oppName()} na preparação acabou.`, 1800);
-        else showBanner(mine ? `Seu tempo acabou! (${e.n} de ${e.max})` : `O tempo de ${oppName()} acabou (${e.n} de ${e.max})`, 1800);
+        showBanner(mine ? `Seu tempo acabou! (${e.n} de ${e.max})` : `O tempo de ${oppName()} acabou (${e.n} de ${e.max})`, 1800);
         st.sel = null; closeModal(); renderBattle(); await sleep(1200); break;
       case 'turn': { st.turnT0 = Date.now(); st.sel = null;
-        const lim = E.fieldLimit(G(), myK()), grew = mine && lim > 1 && lim <= RULES.fieldMax && G()[myK()].turns <= RULES.fieldMax;
-        showBanner(mine ? (grew ? `Seu turno · agora até ${lim} personagens em campo` : 'Seu turno') : (isPvp() ? `Vez de ${oppName()}` : 'Turno do oponente'), grew ? 1600 : 1100); renderBattle(); break; }
+        const lim = E.fieldLimit(G(), myK()), grew = mine && G().turn <= RULES.fieldMax;
+        showBanner(mine ? (grew ? `Turno ${G().turn} · até ${lim} ${lim === 1 ? 'personagem' : 'personagens'} em campo` : `Seu turno · turno ${G().turn}`) : (isPvp() ? `Vez de ${oppName()}` : 'Turno do oponente'), grew ? 1600 : 1100); renderBattle(); break; }
       case 'ticks': st.pops = e.pops; renderBattle(); await sleep(1000); st.pops = null; break;
       case 'item': showBanner(`${mine ? 'Você usou' : `${oppName()} usou`} ${e.name}`); st.pops = Object.keys(e.pops).length ? e.pops : null; renderBattle();
         if (st.pops) { await sleep(900); st.pops = null; } break;
@@ -182,13 +173,6 @@ function aiSlotFor(s, inst) {
   // a linha de frente nunca fica vazia se der para evitar
   if (![0, 1, 2].some(i => s.field[i])) return pref.find(i => i < 3 && !s.field[i]);
   return pref.find(i => !s.field[i]);
-}
-function aiPlace(who) {
-  const g = G(), s = g[who];
-  for (let i = s.hand.length - 1; i >= 0; i--) {
-    if (!E.isChar(s.hand[i]) || !E.canPlaceMore(g, who)) continue;
-    E.place(g, who, i, aiSlotFor(s, s.hand[i]));
-  }
 }
 // quanto vale usar esta habilidade neste alvo (só estimativa, não muda o estado)
 function scoreAttack(g, who, idx, ai, t) {
@@ -328,10 +312,8 @@ function showBanner(msg, ms = 1500) {
 }
 function setSel(sel, msg) { const st = B.st; st.sel = sel; st.banner = msg; st.bannerPersist = true; renderBattle(); }
 function clearSel() {
-  const st = B.st, g = st.g, waiting = g.phase === 'setup' && g.ready && g.ready[myK()];
-  st.sel = null;
-  st.banner = g.phase === 'setup' ? (waiting ? `Esperando ${oppName()} ficar pronto…` : setupMsg()) : null;
-  st.bannerPersist = g.phase === 'setup';
+  const st = B.st;
+  st.sel = null; st.banner = null; st.bannerPersist = false;
 }
 
 function onBattle(el) {
@@ -347,8 +329,6 @@ function onBattle(el) {
     return;
   }
   if (k === 'cancel') { clearSel(); renderBattle(); return; }
-  if (k === 'unplace') { closeModal(); doMove('unplace', [+el.dataset.pos], { chain: false }); return; }
-  if (k === 'ready') return finishSetup();
   if (k === 'hand') return onHand(+el.dataset.i);
   if (k === 'slot') return onSlot(el.dataset.side, +el.dataset.pos);
   if (k === 'end') { if (myMain()) { clearSel(); doMove('endTurn', []); } return; }
@@ -362,7 +342,7 @@ function onBattle(el) {
     doMove('attack', [idx, ai, ct ? ct[0] : null]); return;
   }
   if (k === 'play') {
-    closeModal(); if (!myMain() && g.phase !== 'setup') return;
+    closeModal(); if (!myMain()) return;
     const hi = +el.dataset.i, h = g[myK()].hand[hi], c = C(h);
     if (c.kind === 'criatura') return setSel({ kind: 'place', hi }, 'Escolha um espaço vazio');
     const tt = E.itemTargets(g, myK(), c), two = E.itemTwo(c);
@@ -376,12 +356,6 @@ function onBattle(el) {
 function onHand(i) {
   const g = G(), me = g[myK()], h = me.hand[i]; if (!h) return;
   const c = C(h);
-  if (g.phase === 'setup') {
-    if (g.ready && g.ready[myK()]) { toast('Você já está pronto'); return; }
-    if (!E.isChar(h)) { toast('Na preparação, coloque apenas personagens'); return; }
-    if (!E.canPlaceMore(g, myK())) { toast(limitMsg()); return; }
-    return setSel({ kind: 'place', hi: i }, 'Escolha um espaço vazio');
-  }
   const ok = myMain() && E.canPlay(g, myK(), i);
   const label = c.kind === 'criatura' ? 'Colocar em campo' : 'Usar';
   let why = '';
@@ -427,12 +401,6 @@ function onSlot(view, pos) {
     if (sel.kind === 'attack') { doMove('attack', [sel.idx, sel.ai, pos]); return; }
     renderBattle(); return;
   }
-  if (g.phase === 'setup' && view === 'me' && inst) { // na preparação: ver a carta e, se quiser, devolver à mão
-    const locked = g.ready && g.ready[myK()];
-    modal(`<div style="width:78%;margin:0 auto">${cardHTML(C(inst))}</div>${statusLine(inst)}
-      <div class="prev-act"><button class="pill" data-b="close">Fechar</button>${locked ? '' : `<button class="btn-main" data-b="unplace" data-pos="${pos}">Devolver à mão</button>`}</div>`, 'clear');
-    return;
-  }
   if (!inst) return;
   if (view === 'me' && myMain()) return attackMenu(pos);
   modal(`<div style="width:78%;margin:0 auto">${cardHTML(C(inst))}</div>${statusLine(inst)}
@@ -467,15 +435,15 @@ function battleMenu() {
 }
 
 /* ---------------- tempo do turno (todas as partidas) ----------------
-   Cada turno (e a preparação) tem RULES.turnSeconds. No lugar de um relógio, a linha do meio do campo encolhe
+   Cada turno tem RULES.turnSeconds. No lugar de um relógio, a linha do meio do campo encolhe
    até sumir. Online quem confere é o servidor; contra a IA, battleClock. */
 const turnMs = () => (RULES.turnSeconds || 20) * 1000 - (Date.now() - (B.st.turnT0 || Date.now()));
 const turnLeft = () => Math.max(0, Math.ceil(turnMs() / 1000));
 const turnFrac = () => Math.min(1, Math.max(0, turnMs() / ((RULES.turnSeconds || 20) * 1000)));
 // a parte da linha do meio que mostra o tempo
 function timeBarHTML() {
-  const g = G(); if (g.phase !== 'main' && g.phase !== 'setup') return '';
-  const mine = g.phase === 'setup' ? !(g.ready && g.ready[myK()]) : g.cur === myK(), f = turnFrac();
+  const g = G(); if (g.phase !== 'main') return '';
+  const mine = g.cur === myK(), f = turnFrac();
   return `<i id="bttime" class="${mine ? 'mine' : ''} ${f <= .3 ? 'low' : ''}" style="transform:scaleX(${f})"></i>`;
 }
 // chamado a cada instante pelo relógio de js/pvp.js
@@ -490,7 +458,8 @@ function slotHTML(view, pos, tg) {
   const can = view === 'me' && inst && myMain() && !st.sel && E.canAnyAttack(g, myK(), pos);
   const done = k === g.cur && inst && g.phase === 'main' && !!g[k].acted && !E.canAnyAttack(g, k, pos);
   const out = view === 'op' && inst && outOfReach(st.sel).includes(pos);
-  const cls = `sl ${tg.includes(pos) ? 'tgt' : ''} ${can ? 'can' : ''} ${done ? 'done' : ''} ${out ? 'out' : ''} ${inst && st.fx[inst.uid] ? st.fx[inst.uid] : ''}`;
+  const wait = !!inst && g.phase === 'main' && E.justIn(g, inst);   // acabou de entrar: age no próximo turno
+  const cls = `sl ${tg.includes(pos) ? 'tgt' : ''} ${can ? 'can' : ''} ${done ? 'done' : ''} ${wait ? 'wait' : ''} ${out ? 'out' : ''} ${inst && st.fx[inst.uid] ? st.fx[inst.uid] : ''}`;
   if (!inst) return `<div class="${cls}" data-b="slot" data-side="${view}" data-pos="${pos}"><div class="ph"></div></div>`;
   const c = C(inst), hp = Math.max(0, E.hpLeft(inst)), pct = hp / c.hp * 100, pop = st.pops && st.pops[inst.uid];
   return `<div class="${cls}" data-b="slot" data-side="${view}" data-pos="${pos}">
@@ -499,6 +468,7 @@ function slotHTML(view, pos, tg) {
     <div class="sts">${Object.keys(inst.st).map(k2 => `<i class="${STATUS[k2].neg ? 'neg' : 'pos'}" title="${stText([k2, inst.st[k2], E.stPow(inst, k2), inst.sv[k2] && inst.sv[k2].c])}">${STATUS[k2].ic}<b>${inst.st[k2]}</b></i>`).join('')}</div>
     ${pop ? `<div class="pop" ${pop.heal ? 'style="color:#2fd08a"' : ''}>${pop.txt}</div>` : ''}
     ${out ? '' : muBadge(st, view, inst)}
+    ${wait ? '<div class="zz" title="Acabou de entrar: age no próximo turno">💤</div>' : ''}
   </div>`;
 }
 // durante a escolha do alvo: quanto o atacante ganha contra este personagem (verde = muito, cinza = pouco)
@@ -637,11 +607,9 @@ function renderBattle() {
   if (host && host.dataset.k !== key) { host.dataset.k = key; host.innerHTML = sceneHTML(ar); }
   const g = st.g, me = g[myK()], op = g[opK()], tg = selTargets();
   const n = me.hand.length, ov = n <= 5 ? -4 : -Math.min(30, 4 + (n - 5) * 5);
-  const iAmReady = g.phase === 'setup' && g.ready && g.ready[myK()];
   let mid = '';
-  if (g.phase === 'setup') mid = `<button class="endbtn" data-b="ready" ${E.occupied(me).length && !iAmReady ? '' : 'disabled'}>${iAmReady ? 'Esperando…' : 'Pronto'}</button>`;
   // no seu turno, dá para encerrar a qualquer momento (atacar também encerra)
-  else if (g.phase === 'main' && g.cur === myK() && !st.auto) mid = `<button class="endbtn" data-b="end" ${myMain() ? '' : 'disabled'}>Encerrar turno</button>`;
+  if (g.phase === 'main' && g.cur === myK() && !st.auto) mid = `<button class="endbtn" data-b="end" ${myMain() ? '' : 'disabled'}>Encerrar turno</button>`;
   const row = (view, ids) => `<div class="frow">${ids.map(i => slotHTML(view, i, tg[view])).join('')}</div>`;
   root.innerHTML = `
     <div class="bt-line timed">${timeBarHTML()}</div>
@@ -653,11 +621,11 @@ function renderBattle() {
       <div class="fside me">${row('me', [0, 1, 2])}${row('me', [3, 4, 5])}</div>
     </div>
     ${mid}
-    ${g.phase !== 'setup' ? `<div class="auto" data-b="auto"><span class="sw ${st.auto ? 'on' : ''}"></span>Auto</div>` : ''}
+    <div class="auto" data-b="auto"><span class="sw ${st.auto ? 'on' : ''}"></span>Auto</div>
     <button class="bt-menu" data-b="menu">${icon('menu')}</button>
     <div class="pile m"><div class="cback"></div><span>${me.deck.length}</span></div>
     <div class="bt-hand" style="--ov:${ov}px">${me.hand.map((h, i) => {
-      const off = i - (n - 1) / 2, playable = g.phase === 'setup' ? E.canPlay(g, myK(), i) : (myMain() && E.canPlay(g, myK(), i));
+      const off = i - (n - 1) / 2, playable = myMain() && E.canPlay(g, myK(), i);
       const picked = st.sel && st.sel.hi === i && st.sel.kind !== 'attack';
       return `<div class="hc ${playable ? 'playable' : ''} ${picked ? 'picked' : ''}" data-b="hand" data-i="${i}" style="--r:${off * 3}deg;--y:${Math.abs(off) * 3}px">${cardHTML(C(h))}</div>`; }).join('')}</div>
     <div class="bt-mybar"><span>${esc(S.name)}</span></div>

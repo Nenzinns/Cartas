@@ -25,7 +25,7 @@ begin
   order by created_at limit 1 for update skip locked;
   if found then
     update public.matches set p2 = uid, p2_name = left(coalesce(p_name, ''), 20), p2_deck = p_deck, status = 'playing',
-      updated_at = now(), turn_started = now(), waiting_for = '{me,op}'
+      updated_at = now(), turn_started = now(), waiting_for = case when m.seed % 2 = 0 then '{me}'::text[] else '{op}'::text[] end   -- quem começa: a mesma conta do motor (js/engine.js, create)
     where id = m.id;
     return jsonb_build_object('id', m.id, 'matched', true);
   end if;

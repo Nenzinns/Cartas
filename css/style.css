@@ -694,6 +694,8 @@ button:disabled{cursor:default}
 .sl.out .card::after{content:'';position:absolute;inset:0;border-radius:inherit;background:rgba(8,11,20,.72);z-index:6;pointer-events:none}
 .sl.out .hp,.sl.out .sts{opacity:.4}
 .sl.done .card{filter:saturate(.35) brightness(.85)}
+.sl.wait .card{filter:saturate(.6) brightness(.92)}
+.sl .zz{position:absolute;right:-4px;bottom:-4px;z-index:3;width:22px;height:22px;border-radius:50%;background:#fff;font-size:12px;display:grid;place-items:center;box-shadow:0 1px 3px rgba(0,0,0,.35);pointer-events:none}
 .sl.done::after{content:'✓';position:absolute;right:-4px;bottom:-4px;width:18px;height:18px;border-radius:50%;background:#7d889a;color:#fff;font-size:11px;font-weight:900;display:grid;place-items:center;box-shadow:0 0 0 2px #fff}
 .pa-meter{position:absolute;z-index:6;display:flex;align-items:center;gap:5px;background:rgba(255,255,255,.92);border-radius:999px;padding:4px 10px 4px 6px;box-shadow:var(--shadow-s);font-weight:900;color:#3a4558}
 .pa-meter>b{display:grid;place-items:center;width:26px;height:26px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff6b8,#f2b51c 70%);color:#4a3000;font-size:15px;box-shadow:0 0 0 2px #2b2210}

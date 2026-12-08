@@ -1,6 +1,6 @@
 // @ts-nocheck
 // GERADO por supabase/build-function.js a partir de js/data.js, js/cards-core.js, js/engine.js e supabase/function-handler.js.
-// Não edite à mão: mude os arquivos do jogo e gere de novo. (tamanho das regras: 88269)
+// Não edite à mão: mude os arquivos do jogo e gere de novo. (tamanho das regras: 88471)
 import { createClient } from 'npm:@supabase/supabase-js@2.45.4';
 
 // ===== js/data.js =====
@@ -75,8 +75,9 @@ const RULES = {
   actionsPerTurn: 1, // ataques por turno: só 1 personagem ataca por turno (colocar personagens, usar itens e habilidades de cura/defesa é à vontade)
   endTurnOnAct: true, // atacar encerra o turno (cura, defesa e outros suportes não): primeiro colocar, usar itens e suportes, por último atacar
   hand: 5,          // cartas na mão inicial
-  fieldMax: 6,      // limite de personagens em campo: 1 na preparação e no 1º turno, +1 a cada turno seu, até fieldMax
-  turnSeconds: 60,  // tempo de cada turno (e da preparação); acabou, a vez passa para o outro jogador
+  fieldMax: 6,      // limite de personagens em campo = número do turno da partida (quem começa: 1, 3, 5…; o outro: 2, 4, 6…), até fieldMax. Não há preparação: o campo começa vazio
+  waitOnEnter: true, // quem entra em campo só age no seu turno seguinte
+  turnSeconds: 60,  // tempo de cada turno; acabou, a vez passa para o outro jogador
   strikesToLose: 3, // partidas online: quem deixar o tempo acabar tantas vezes seguidas perde
 };
 
@@ -310,7 +311,7 @@ const nextPackCode = list => { let n = 1; while ((list || PACKS).some(p => Strin
 // valores gerais (o servidor usa os mesmos quando nada foi publicado)
 const ECONOMY = { giftGold: 6, packGold: 12, winExp: 25, loseExp: 10, pvpWinExp: 25, pvpLoseExp: 10,
   guildGoal: 50, guildGold: 20, guildMax: 20,
-  deckMin: 20, deckMax: 30, copiesMax: 3,   // baralho do jogador: mínimo e máximo de cartas, cópias de uma mesma carta
+  deckMin: 20, deckMax: 20, copiesMax: 3,   // baralho do jogador: mínimo e máximo de cartas, cópias de uma mesma carta
   event: null };   // banner de evento da tela inicial: { on, title, text, type, card, to, from, until }
 
 const DECK_TYPES = ELEMENTS;
@@ -850,8 +851,11 @@ const E = (() => {
   const neighbors = i => [i % 3 > 0 ? i - 1 : -1, i % 3 < 2 ? i + 1 : -1, i < 3 ? i + 3 : i - 3].filter(j => j >= 0);
   const negOf = x => Object.keys(x.st).filter(k => STATUS[k].neg);
   const isChar = x => !!C(x) && C(x).kind === 'criatura';
-  // quantos personagens o jogador pode ter em campo agora: 1 na preparação e no 1º turno dele, +1 a cada turno, até RULES.fieldMax
-  const fieldLimit = (g, who) => Math.min(RULES.fieldMax || 6, Math.max(1, g[who].turns));
+  // quantos personagens o jogador pode ter em campo agora: o número do turno da partida, até RULES.fieldMax
+  // turnos progressivos: o limite é o número do turno da partida (quem começa: 1, 3, 5…; o outro: 2, 4, 6…), até RULES.fieldMax
+  const fieldLimit = (g, who) => Math.min(RULES.fieldMax || 6, Math.max(1, g.turn));
+  // entrou em campo neste turno (durante a partida): ainda não age
+  const justIn = (g, x) => !!(RULES.waitOnEnter && x && x.played && x.played === g.turn);
   const canPlaceMore = (g, who) => g[who].field.includes(null) && occupied(g[who]).length < fieldLimit(g, who);
   const atkOf = (x, ai) => atksOf(C(x))[ai];
   // lado que a habilidade mira: ataque = oponente, suporte = os seus personagens
@@ -896,6 +900,7 @@ const E = (() => {
     const s = g[who], a = s.field[idx]; if (!a) return 'Sem personagem';
     const atk = atkOf(a, ai); if (!atk) return 'Habilidade inexistente';
     if (g.phase !== 'main' || g.cur !== who) return 'Não é o seu turno';
+    if (justIn(g, a)) return 'Acabou de entrar: age no próximo turno';
     if (isOffense(atk) && s.acted && s.acted !== a.uid) return 'Outro personagem já atacou neste turno';
     if (isOffense(atk) && (s.acts || 0) >= actLimit(s, a)) return 'Já atacou neste turno';
     if ((a.used || []).includes(ai)) return 'Já usada neste turno';
@@ -964,7 +969,6 @@ const E = (() => {
     (g[who].hand.some((_, hi) => canPlay(g, who, hi)) || occupied(g[who]).some(idx => canAnyAttack(g, who, idx)));
   function canPlay(g, who, hi) {
     const s = g[who], h = s.hand[hi]; if (!h) return false;
-    if (g.phase === 'setup') return isChar(h) && canPlaceMore(g, who) && !(g.ready && g.ready[who]);
     if (g.phase !== 'main' || g.cur !== who) return false;
     return isChar(h) ? canPlaceMore(g, who) : itemOk(g, who, C(h));
   }
@@ -983,11 +987,15 @@ const E = (() => {
     shuffle(g, s.deck); drawN(s, RULES.hand - s.hand.length);
   }
   // { seed, me: { name, type, ids }, op: { name, type, ids } }
+  // sem preparação: o campo começa vazio e o turno 1 já abre. Quem começa sai da semente (par: 'me'; ímpar: 'op'),
+  // assim o servidor sabe quem joga primeiro sem refazer a partida (supabase/pvp-no-setup.sql faz a mesma conta)
   function create(opt) {
-    const g = { v: 1, seed: opt.seed != null ? opt.seed >>> 0 : newSeed(), rng: 0, uid: 1, turn: 0, cur: null, phase: 'setup', winner: null };
+    const g = { v: 2, seed: opt.seed != null ? opt.seed >>> 0 : newSeed(), rng: 0, uid: 1, turn: 0, cur: null, phase: 'main', winner: null };
     g.rng = g.seed;
     g.me = newSide(g, opt.me); g.op = newSide(g, opt.op);
     drawOpening(g, g.me); drawOpening(g, g.op);
+    g.first = g.seed % 2 === 0 ? 'me' : 'op';
+    beginTurn(g, g.first);
     return g;
   }
 
@@ -1015,43 +1023,16 @@ const E = (() => {
     }
   }
 
-  // colocar personagem da mão num espaço vazio (na preparação ou no seu turno)
+  // colocar personagem da mão num espaço vazio (no seu turno)
   function place(g, who, hi, slot) {
     const s = g[who], h = s.hand[hi];
     if (!h || !isChar(h)) return fail('Só personagens vão para o campo');
     if (!(slot >= 0 && slot < 6) || s.field[slot]) return fail('Espaço ocupado');
-    if (g.phase === 'main' && g.cur !== who) return fail('Não é o seu turno');
-    if (g.phase !== 'setup' && g.phase !== 'main') return fail('A partida acabou');
-    if (g.phase === 'setup' && g.ready && g.ready[who]) return fail('Você já está pronto');
-    if (occupied(s).length >= fieldLimit(g, who)) { const n = fieldLimit(g, who); return fail(`Limite de ${n} ${n === 1 ? 'personagem' : 'personagens'} em campo agora (aumenta 1 a cada turno seu, até ${RULES.fieldMax || 6})`); }
+    if (g.phase !== 'main') return fail('A partida acabou');
+    if (g.cur !== who) return fail('Não é o seu turno');
+    if (occupied(s).length >= fieldLimit(g, who)) { const n = fieldLimit(g, who); return fail(`Limite de ${n} ${n === 1 ? 'personagem' : 'personagens'} em campo agora (é o número do turno da partida, até ${RULES.fieldMax || 6})`); }
     s.hand.splice(hi, 1); s.field[slot] = h; h.played = g.turn; h.used = []; h.cd = {};
     return ok([{ t: 'place', who, uid: h.uid }]);
-  }
-  // durante a preparação: devolver à mão
-  function unplace(g, who, slot) {
-    const s = g[who], x = s.field[slot];
-    if (g.phase !== 'setup' || !x) return fail('Só na preparação');
-    if (g.ready && g.ready[who]) return fail('Você já está pronto');
-    s.field[slot] = null; s.hand.push(x);
-    return ok([]);
-  }
-  // fim da preparação: sorteia quem começa e abre o primeiro turno
-  function start(g) {
-    if (g.phase !== 'setup') return fail('Já começou');
-    if (!occupied(g.me).length || !occupied(g.op).length) return fail('Coloque pelo menos 1 personagem');
-    const first = rand(g) < 0.5 ? 'me' : 'op';
-    g.phase = 'main';
-    return ok([{ t: 'first', who: first }, ...beginTurn(g, first)]);
-  }
-  // "Pronto" de um jogador na preparação. Quando os dois estão prontos, a partida começa (sorteia quem joga primeiro).
-  function ready(g, who) {
-    if (g.phase !== 'setup') return fail('Já começou');
-    if (!occupied(g[who]).length) return fail('Coloque pelo menos 1 personagem');
-    g.ready = g.ready || { me: false, op: false };
-    if (g.ready[who]) return fail('Você já está pronto');
-    g.ready[who] = true;
-    if (g.ready.me && g.ready.op) return start(g);
-    return ok([{ t: 'ready', who }]);
   }
   const fresh = x => Object.assign(x, { dmg: 0, st: {}, sv: {}, cd: {}, used: [] });
   /* aplica uma habilidade ou um item — as mesmas regras para os dois.
@@ -1212,8 +1193,11 @@ const E = (() => {
     return ev;
   }
   // encerrar o turno: efeitos negativos de quem jogou diminuem; vez do outro
+  // o campo não pode ficar vazio: quem ainda não tem personagem em campo precisa colocar um antes de passar a vez
+  const mustPlace = (g, who) => !occupied(g[who]).length && g[who].hand.some(isChar);
   function endTurn(g, who) {
     if (g.phase !== 'main' || g.cur !== who) return fail('Não é o seu turno');
+    if (mustPlace(g, who)) return fail('Coloque pelo menos 1 personagem em campo');
     if (g.strikes) g.strikes[who] = 0;   // encerrou o turno a tempo: zera os tempos esgotados seguidos
     return ok(passTurn(g, who));
   }
@@ -1224,24 +1208,19 @@ const E = (() => {
   }
   // tempo esgotado (partidas online; o servidor confere o relógio antes de aceitar).
   // No turno: passa a vez; quem deixar o tempo acabar RULES.strikesToLose vezes seguidas perde.
-  // Na preparação: coloca os personagens da mão e fica pronto (sem nenhum personagem, perde).
+  // Com o campo vazio, antes de passar a vez coloca 1 personagem da mão (sem nenhum para colocar, perde).
   function timeout(g, who) {
-    if (g.phase === 'setup') {
-      if (g.ready && g.ready[who]) return fail('Já está pronto');
-      const s = g[who];
-      for (let i = s.hand.length - 1; i >= 0; i--) if (isChar(s.hand[i]) && canPlaceMore(g, who)) place(g, who, i, s.field.indexOf(null));
-      if (!occupied(s).length) { g.phase = 'over'; g.winner = other(who); return ok([{ t: 'timeout', who }, { t: 'over', winner: g.winner, abandoned: who }]); }
-      const r = ready(g, who);
-      return ok([{ t: 'timeout', who }, ...r.events]);
-    }
     if (g.phase !== 'main' || g.cur !== who) return fail('Não é o turno dele');
+    const s = g[who], ev0 = [];
+    if (mustPlace(g, who)) { const hi = s.hand.findIndex(isChar); ev0.push(...place(g, who, hi, s.field.indexOf(null)).events); }
+    if (!occupied(s).length) { g.phase = 'over'; g.winner = other(who); return ok([{ t: 'timeout', who }, { t: 'over', winner: g.winner, abandoned: who }]); }
     g.strikes = g.strikes || { me: 0, op: 0 };
     const n = ++g.strikes[who], max = RULES.strikesToLose || 3;
     if (n >= max) { g.phase = 'over'; g.winner = other(who); return ok([{ t: 'timeout', who, n, max }, { t: 'over', winner: g.winner, abandoned: who }]); }
-    return ok([{ t: 'timeout', who, n, max }, ...passTurn(g, who)]);
+    return ok([...ev0, { t: 'timeout', who, n, max }, ...passTurn(g, who)]);
   }
   // quem precisa agir agora (para o relógio e o aviso de "sua vez")
-  const waitingFor = g => (g.phase === 'setup' ? ['me', 'op'].filter(w => !(g.ready && g.ready[w])) : g.phase === 'main' ? [g.cur] : []);
+  const waitingFor = g => (g.phase === 'main' ? [g.cur] : []);
   // desistir
   function concede(g, who) {
     if (g.phase === 'over') return fail('A partida acabou');
@@ -1251,9 +1230,9 @@ const E = (() => {
 
   return {
     setCards, card: C, rand, shuffle, newSeed,
-    other, side, isOffense, occupied, frontRow, hpLeft, stPow, modOf, weakMod, immune, pasOf, cdOf, lvlOf, hasSt, negOf, isChar, atkOf, aimSide, fieldLimit, canPlaceMore,
+    other, side, isOffense, occupied, frontRow, hpLeft, stPow, modOf, weakMod, immune, pasOf, cdOf, lvlOf, hasSt, negOf, isChar, atkOf, aimSide, fieldLimit, canPlaceMore, justIn,
     clickTargets, hitsFor, calcDmg, previewDmg, whyNot, canAttack, canAnyAttack, canDoAnything, itemTargets, itemTargets2, itemSide, itemTwo, itemOk, useOf, actOf, canPlay, hidden, actLimit,
-    create, place, unplace, ready, start, useItem, attack, endTurn, timeout, concede, waitingFor,
+    create, place, useItem, attack, endTurn, timeout, concede, waitingFor,
   };
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = E;
@@ -1267,7 +1246,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = E;
    Refaz a partida inteira com o mesmo motor do jogo (mesma semente e jogadas já registradas),
    confere se a jogada é válida e só então grava. Guarda também quem precisa agir agora e quando o turno
    começou (relógio de RULES.turnSeconds). Quando a partida acaba, marca o vencedor e dá a EXP dos dois. */
-const MOVES_OK = ['place', 'unplace', 'ready', 'useItem', 'attack', 'endTurn', 'concede'];
+const MOVES_OK = ['place', 'useItem', 'attack', 'endTurn', 'concede'];
 const CORS = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
@@ -1344,7 +1323,7 @@ async function handle(req) {
       if (!res.ok) continue;
       toSave.push({ who: w, a: 'timeout', args: [] });
       if (res.events.some(e => e.t === 'turn' || e.t === 'first')) turnChanged = true;
-      if (g.phase !== 'setup') break;          // no turno, só quem está na vez
+      break;                                   // só quem está na vez
     }
     if (!toSave.length) return reply({ error: 'cedo', wait: 1 }, 409);
   } else {

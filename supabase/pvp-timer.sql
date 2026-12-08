@@ -23,7 +23,7 @@ begin
   if m.p1 = uid then raise exception 'propria_partida'; end if;
   if m.status <> 'waiting' then raise exception 'partida_indisponivel'; end if;
   update public.matches set p2 = uid, p2_name = left(coalesce(p_name, ''), 20), p2_deck = p_deck, status = 'playing', updated_at = now(),
-    turn_started = now(), waiting_for = '{me,op}'   -- a preparação também tem relógio
+    turn_started = now(), waiting_for = case when m.seed % 2 = 0 then '{me}'::text[] else '{op}'::text[] end   -- quem começa: a mesma conta do motor (js/engine.js, create)
   where id = m.id;
   return jsonb_build_object('id', m.id);
 end $$;

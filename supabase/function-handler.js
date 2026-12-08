@@ -5,7 +5,7 @@
    Refaz a partida inteira com o mesmo motor do jogo (mesma semente e jogadas já registradas),
    confere se a jogada é válida e só então grava. Guarda também quem precisa agir agora e quando o turno
    começou (relógio de RULES.turnSeconds). Quando a partida acaba, marca o vencedor e dá a EXP dos dois. */
-const MOVES_OK = ['place', 'unplace', 'ready', 'useItem', 'attack', 'endTurn', 'concede'];
+const MOVES_OK = ['place', 'useItem', 'attack', 'endTurn', 'concede'];
 const CORS = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
@@ -82,7 +82,7 @@ async function handle(req) {
       if (!res.ok) continue;
       toSave.push({ who: w, a: 'timeout', args: [] });
       if (res.events.some(e => e.t === 'turn' || e.t === 'first')) turnChanged = true;
-      if (g.phase !== 'setup') break;          // no turno, só quem está na vez
+      break;                                   // só quem está na vez
     }
     if (!toSave.length) return reply({ error: 'cedo', wait: 1 }, 409);
   } else {

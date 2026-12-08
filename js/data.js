@@ -69,8 +69,9 @@ const RULES = {
   actionsPerTurn: 1, // ataques por turno: só 1 personagem ataca por turno (colocar personagens, usar itens e habilidades de cura/defesa é à vontade)
   endTurnOnAct: true, // atacar encerra o turno (cura, defesa e outros suportes não): primeiro colocar, usar itens e suportes, por último atacar
   hand: 5,          // cartas na mão inicial
-  fieldMax: 6,      // limite de personagens em campo: 1 na preparação e no 1º turno, +1 a cada turno seu, até fieldMax
-  turnSeconds: 60,  // tempo de cada turno (e da preparação); acabou, a vez passa para o outro jogador
+  fieldMax: 6,      // limite de personagens em campo = número do turno da partida (quem começa: 1, 3, 5…; o outro: 2, 4, 6…), até fieldMax. Não há preparação: o campo começa vazio
+  waitOnEnter: true, // quem entra em campo só age no seu turno seguinte
+  turnSeconds: 60,  // tempo de cada turno; acabou, a vez passa para o outro jogador
   strikesToLose: 3, // partidas online: quem deixar o tempo acabar tantas vezes seguidas perde
 };
 
@@ -304,7 +305,7 @@ const nextPackCode = list => { let n = 1; while ((list || PACKS).some(p => Strin
 // valores gerais (o servidor usa os mesmos quando nada foi publicado)
 const ECONOMY = { giftGold: 6, packGold: 12, winExp: 25, loseExp: 10, pvpWinExp: 25, pvpLoseExp: 10,
   guildGoal: 50, guildGold: 20, guildMax: 20,
-  deckMin: 20, deckMax: 30, copiesMax: 3,   // baralho do jogador: mínimo e máximo de cartas, cópias de uma mesma carta
+  deckMin: 20, deckMax: 20, copiesMax: 3,   // baralho do jogador: mínimo e máximo de cartas, cópias de uma mesma carta
   event: null };   // banner de evento da tela inicial: { on, title, text, type, card, to, from, until }
 
 const DECK_TYPES = ELEMENTS;
