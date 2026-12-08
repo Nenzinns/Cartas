@@ -244,7 +244,9 @@ function go(name, params = {}) {
   closeModal();
   current = name; currentParams = params;
   appEl.classList.toggle('nonav', !!scr.nonav);
-  const el = $('#screen'); el.scrollTop = 0;
+  // cada tela ganha um #screen novo: os ouvintes que o bind() da tela anterior pôs nele vão embora junto
+  // (sem isso eles se acumulavam a cada visita e um campo chegava a disparar dezenas de vezes)
+  const old = $('#screen'), el = old.cloneNode(false); old.replaceWith(el); el.scrollTop = 0;
   el.innerHTML = scr.render(params);
   if (!scr.nonav) renderNav(scr.tab || name);
   scr.bind && scr.bind(el, params);
