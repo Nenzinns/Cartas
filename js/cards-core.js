@@ -55,10 +55,13 @@ function parseClass(cls) {
    Cada habilidade é guardada em campos (def.abil) e o texto da carta é gerado a partir deles,
    então o que está escrito é sempre o que acontece no jogo. */
 const INK_LEVEL = Object.fromEntries(Object.entries(LEVELS).map(([k, l]) => [l.n.toLowerCase(), +k]));
-const FX_KEYS = ['hit', 'hitT', 'hitN', 'hitC', 'self', 'selfT', 'selfN', 'allies', 'alliesT', 'alliesN', 'heal', 'healAll', 'coin', 'aid', 'aidT', 'aidN', 'mend'];
+const FX_KEYS = ['hit', 'hitT', 'hitN', 'hitC', 'self', 'selfT', 'selfN', 'allies', 'alliesT', 'alliesN', 'heal', 'healAll', 'coin', 'aid', 'aidT', 'aidN', 'mend',
+  'bane', 'baneT', 'baneN', 'act', 'actN', 'actT', 'pierce'];
 // de cada efeito: T = turnos, N = força (0 = a padrão do efeito, STATUS.pow), C = chance de espalhar (%)
-// ataque: hit (no alvo), self e heal (em quem usa) · suporte: aid (efeito positivo) e mend (cura) nos aliados da área
-const noFx = () => ({ hit: '', hitT: 2, hitN: 0, hitC: 0, self: '', selfT: 1, selfN: 0, allies: '', alliesT: 1, alliesN: 0, heal: 0, healAll: 0, coin: false, aid: '', aidT: 2, aidN: 0, mend: 0 });
+// ataque: hit (no alvo), self e heal (em quem usa), pierce (ignora defesa) · suporte: aid (efeito positivo), bane (efeito negativo,
+// o "custo") e mend (cura) nos aliados da área · os dois: act (ação na hora, ver ACTIONS), actN (quantidade), actT (turnos)
+const noFx = () => ({ hit: '', hitT: 2, hitN: 0, hitC: 0, self: '', selfT: 1, selfN: 0, allies: '', alliesT: 1, alliesN: 0, heal: 0, healAll: 0, coin: false, aid: '', aidT: 2, aidN: 0, mend: 0,
+  bane: '', baneT: 1, baneN: 0, act: '', actN: 0, actT: 1, pierce: false });
 const newAbility = () => ({ name: 'Habilidade', kind: 'attack', lvl: 1, area: 'single', dmg: 2, ...noFx(), note: '' });
 const newPassive = () => ({ k: 'couraca', n: PASSIVES.couraca.def, name: '' });
 function normalizePassive(p) {
@@ -90,15 +93,34 @@ function stFx(a, f) {
   if (c) r.push(c);
   return r;
 }
-function abilFx(a) {
-  const fx = {};
+// a ação na hora: [ação, quantidade, turnos] (só o que ela usa)
+function actFx(a) {
+  const A2 = ACTIONS[a.act]; if (!A2) return null;
+  const r = [a.act];
+  if (A2.def != null || A2.turns) r.push(A2.def != null ? Math.min(50, Math.max(1, Math.round(+a.actN || A2.def))) : 0);
+  if (A2.turns) r.push(Math.min(9, Math.max(1, Math.round(+a.actT || A2.turns))));
+  return r;
+}
+// a ação cabe nesta habilidade? (Ataque: no inimigo ou geral · Suporte: no aliado ou geral · algumas só com alvo único ou só em itens)
+const actFits = (k, kind, area, item) => { const A2 = ACTIONS[k]; if (!A2) return false;
+  if (A2.item && !item) return false;
+  if (area === 'none') return !A2.on;
+  if (A2.on && A2.on !== (kind === 'support' ? 'me' : 'op')) return false;
+  return !A2.one || area === 'single'; };
+function abilFx(a, item) {
+  const fx = {}, act = actFits(a.act, a.kind, a.area, item) ? actFx(a) : null;
+  if (a.area === 'none') { if (act) fx.act = act; return fx; }   // sem alvo (item): só uma ação geral
   if (a.kind === 'support') {
     if (a.aid) fx.aid = stFx(a, 'aid');
+    if (a.bane) fx.bane = stFx(a, 'bane');
     if (+a.mend) fx.mend = +a.mend;
+    if (act) fx.act = act;
     if (a.coin) fx.coin = true;
     return fx;
   }
   if (a.hit) fx.hit = stFx(a, 'hit');
+  if (act) fx.act = act;
+  if (a.pierce) fx.pierce = true;
   if (a.self) fx.self = stFx(a, 'self');
   if (a.allies) fx.allies = stFx(a, 'allies');
   if (+a.heal) fx.heal = +a.heal;
@@ -109,7 +131,34 @@ function abilFx(a) {
 // efeitos do jogo ({hit:[…]}) -> campos do editor
 const flatFx = fx => ({ ...noFx(), hit: fx.hit ? fx.hit[0] : '', hitT: fx.hit ? fx.hit[1] : 2, hitN: (fx.hit && fx.hit[2]) || 0, hitC: (fx.hit && fx.hit[3]) || 0, self: fx.self ? fx.self[0] : '', selfT: fx.self ? fx.self[1] : 1, selfN: (fx.self && fx.self[2]) || 0,
   allies: fx.allies ? fx.allies[0] : '', alliesT: fx.allies ? fx.allies[1] : 1, alliesN: (fx.allies && fx.allies[2]) || 0, heal: fx.heal || 0, healAll: fx.healAll || 0, coin: !!fx.coin,
-  aid: fx.aid ? fx.aid[0] : '', aidT: fx.aid ? fx.aid[1] : 2, aidN: (fx.aid && fx.aid[2]) || 0, mend: fx.mend || 0 });
+  aid: fx.aid ? fx.aid[0] : '', aidT: fx.aid ? fx.aid[1] : 2, aidN: (fx.aid && fx.aid[2]) || 0, mend: fx.mend || 0,
+  bane: fx.bane ? fx.bane[0] : '', baneT: fx.bane ? fx.bane[1] : 1, baneN: (fx.bane && fx.bane[2]) || 0,
+  act: fx.act ? fx.act[0] : '', actN: fx.act ? actN(fx.act) : 0, actT: fx.act ? actT(fx.act) : 1, pierce: !!fx.pierce });
+/* Efeito de um item nos mesmos campos de uma habilidade (sem nome, nível nem "em si mesmo": quem usa é o jogador).
+   d.use = o que o Editor montou; sem d.use, o item antigo (d.effect) traduzido por itemUse. Área 'none' = sem alvo. */
+function normalizeUse(u) {
+  u = { ...noFx(), kind: 'attack', area: 'single', dmg: 0, note: '', ...(u || {}) };
+  if (u.kind !== 'support') u.kind = 'attack';
+  if (!AREAS[u.area]) u.area = 'single';
+  Object.assign(u, { self: '', allies: '', heal: 0, healAll: 0 });
+  delete u.name; delete u.lvl;
+  return u;
+}
+const useFromCard = c => normalizeUse({ kind: c.support ? 'support' : 'attack', area: c.area, dmg: c.dmg || 0, ...flatFx(c.fx || {}) });
+const itemUseOf = d => (d.use ? normalizeUse(d.use) : useFromCard(itemUse(d.effect, d.effN, d.effT)));
+// o efeito do item como o jogo usa: { support, area, dmg, fx }
+function cardUse(u) {
+  const sup = u.kind === 'support';
+  return { support: sup, area: u.area, dmg: sup || u.area === 'none' ? 0 : Math.max(0, +u.dmg || 0), fx: abilFx(u, true) };
+}
+// texto de um item montado no Editor
+function useText(u) {
+  const c = cardUse(u), parts = [];
+  if (!c.support && c.dmg) parts.push(`Causa ${c.dmg} de dano ${whoText(c.area, false, true).a}.`);
+  const t = fxText(c.area, c.fx, c.support, true); if (t) parts.push(t);
+  if (String(u.note || '').trim()) parts.push(String(u.note).trim());
+  return parts.join(' ') || 'Sem efeito.';
+}
 // habilidade de uma carta do jogo -> campos do editor
 const abilFromAtk = a => normalizeAbil({ name: a.name, kind: a.support ? 'support' : 'attack', lvl: a.lvl, area: a.area, dmg: a.dmg, ...flatFx(a.fx), note: '' });
 // linha do texto da carta: "[{alvo emerald}Nome] 2 de dano. Deixa o alvo Queimado (2 turnos)."
@@ -191,6 +240,7 @@ function normalizeDef(d) {
   ['acts', 'act', 'react'].forEach(k => delete d.look[k]);
   d.pass = (Array.isArray(d.pass) ? d.pass : []).map(normalizePassive);
   delete d.ex;
+  if (d.use) d.use = normalizeUse(d.use); else delete d.use;
   const old = ITEM_LEGACY[d.effect]; if (old) { d.effect = old[0]; d.effN = old[1]; }
   if (!ITEM_FX[d.effect]) d.effect = 'draw';
   if (d.effN == null || d.effN === '') d.effN = ITEM_FX[d.effect].def || 0;
@@ -208,7 +258,7 @@ function syncLook(d) {
   Object.keys(LOOK_OPT).forEach(k => { if (!LOOK_OPT[k].includes(L[k])) delete L[k]; });
   // a classe Elementais virou Canalizadores: cartas do Editor feitas antes trocam o texto sozinhas
   L.cardClass = String(L.cardClass || '').replace(/^([^•]*•\s*)elementa(?:is|l)(?=\s*(?:•|$))/i, '$1Canalizadores');
-  L.rulesText = cr ? [...(d.pass || []).map(passiveLine), ...d.abil.map(abilityLine)].join('\n') : itemText(d.effect, d.effN, d.effT);
+  L.rulesText = cr ? [...(d.pass || []).map(passiveLine), ...d.abil.map(abilityLine)].join('\n') : d.use ? useText(d.use) : itemText(d.effect, d.effN, d.effT);
   L.rarityType = RARITY_LOOK[d.rarity] || RARITY_LOOK[1];
   return d;
 }
@@ -229,7 +279,8 @@ function customToCard(d) {
   // numeração: no navegador vem da posição na coleção (setInfoOf em js/custom.js); no servidor, a gravada na carta
   const studio = { ...d.look, cardClass: cr ? d.look.cardClass : 'Utilizável', setInfo: typeof setInfoOf === 'function' ? setInfoOf(d) : (d.look.setInfo || '') };
   const base = { id: d.id, name: I.name, rarity: +d.rarity || 1, pack: d.pack || 'todos', img: null, custom: !BASE_CARDS[d.id], studio, studioOv: null };
-  if (!cr) return { ...base, kind: 'item', effect: d.effect, n: +d.effN || 0, t: +d.effT || 0, text: itemText(d.effect, d.effN, d.effT) };
+  if (!cr) return { ...base, kind: 'item', effect: d.use ? '' : d.effect, n: +d.effN || 0, t: +d.effT || 0,
+    use: d.use ? cardUse(normalizeUse(d.use)) : itemUse(d.effect, d.effN, d.effT), text: d.use ? useText(d.use) : itemText(d.effect, d.effN, d.effT) };
   return { ...base, kind: 'criatura', type: I.type,
     hp: I.hp, range: d.range === 'melee' ? 'melee' : 'ranged', weak: null, race: I.race, cls: I.cls,
     passives: I.passives.map(p => ({ k: p.k, n: +p.n || 0, name: p.name || PASSIVES[p.k].n })),

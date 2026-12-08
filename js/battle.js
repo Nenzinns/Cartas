@@ -196,51 +196,65 @@ function scoreAttack(g, who, idx, ai, t) {
   let v = 0;
   const p = atk.fx.coin ? .5 : 1;
   if (atk.support) {
+    const A2 = E.actOf(atk), act = A2 ? atk.fx.act[0] : '';
     E.hitsFor(atk, s, t).forEach(i => { const x = s.field[i]; if (!x) return;
       if (atk.fx.mend) v += Math.min(x.dmg, atk.fx.mend) * p;
-      if (atk.fx.aid && !E.hasSt(x, atk.fx.aid[0])) v += 1.5 * p; });
+      if (atk.fx.aid && !E.hasSt(x, atk.fx.aid[0])) v += 1.5 * p;
+      if (act === 'limpar') v += E.negOf(x).length * 1.5 * p;
+      if (act === 'recarregar') v += Object.values(x.cd || {}).filter(n => n > 0).length * 1.5 * p; });
+    if (A2 && !A2.on) v += 1;
     return v;
   }
-  const hits = atk.area === 'none' ? [] : E.hitsFor(atk, o, t);
+  const hits = atk.area === 'none' ? [] : E.hitsFor(atk, o, t), A2 = E.actOf(atk), act = A2 ? atk.fx.act[0] : '';
   hits.forEach(i => {
     const d = o.field[i]; if (!d) return;
     const dmg = E.calcDmg(g, who, a, atk, d), left = E.hpLeft(d);
     v += Math.min(dmg, left) * p;
     if (dmg >= left) v += 5 * p;
     if (atk.fx.hit && !E.hasSt(d, atk.fx.hit[0]) && !E.immune(d, atk.fx.hit[0])) v += 1.5;
+    if ((act === 'banir' || act === 'devolver') && dmg < left) v += Math.min(12, left / 4) * p;   // tirar do campo vale mais em quem tem muita vida
+    if (act === 'dissipar') v += Object.keys(d.st).filter(k => !STATUS[k].neg).length * 1.5 * p;
+    if (act === 'trocar' && i === hits[0]) v += Math.max(0, Math.min(left, C(a).hp) - E.hpLeft(a)) / 2 * p;
   });
+  if (A2 && !A2.on) v += 1;
   if (atk.fx.self && !E.hasSt(a, atk.fx.self[0])) v += 1.5;
   if (atk.fx.allies) s.field.forEach(x => { if (x && !E.hasSt(x, atk.fx.allies[0])) v += 1; });
   if (atk.fx.heal) v += Math.min(a.dmg, atk.fx.heal);
   if (atk.fx.healAll) s.field.forEach(x => { if (x) v += Math.min(x.dmg, atk.fx.healAll); });
   return v;
 }
-// IA: em quem usar o item ([alvo, segundo alvo]) ou null para guardar a carta
+// IA: em quem usar o item ([alvo, segundo alvo]) ou null para guardar a carta. O item tem as peças de uma habilidade (c.use).
 function aiItem(g, who, c) {
-  const s = g[who], o = g[E.other(who)], tt = E.itemTargets(g, who, c), n = +c.n || 0;
+  const s = g[who], o = g[E.other(who)], tt = E.itemTargets(g, who, c), u = E.useOf(c), f = u.fx, A2 = E.actOf(u), act = A2 ? f.act[0] : '';
   const left = x => E.hpLeft(x), lost = x => x.dmg;
-  const by = (arr, f, side) => arr.slice().sort((a, b) => f(side.field[b]) - f(side.field[a]))[0];
-  const m = bestMove(g, who), negs = x => E.negOf(x).length;
-  switch (c.effect) {
-    case 'heal': { const i = by(tt, lost, s); return s.field[i].dmg >= Math.max(2, Math.min(4, n - 1)) ? [i, null] : null; }
-    case 'cleanse': case 'ready': return [tt[0], null];
+  const by = (arr, fn, side) => arr.slice().sort((a, b) => fn(side.field[b]) - fn(side.field[a]))[0];
+  const m = bestMove(g, who);
+  const two = E.itemTwo(c);
+  if (two === 'me') return null;   // mudar de lugar: a IA não usa
+  if (two === 'op') {               // trocar a vida: o seu mais ferido com o inimigo mais inteiro
+    const a = by(tt, x => -left(x), s), d = by(E.itemTargets2(g, who, c, a), left, o);
+    return Math.min(left(o.field[d]), C(s.field[a]).hp) - left(s.field[a]) >= 10 ? [a, d] : null;
+  }
+  if (u.area === 'none') switch (act) {
     case 'buff': case 'vampiro': return m ? [null, null] : null;
-    case 'espada': case 'machado': case 'energia': return m && tt.includes(m.idx) ? [m.idx, null] : null;
-    case 'capacete': case 'armadura': case 'escudo': case 'manto': { const i = by(tt, x => -left(x), s); return left(s.field[i]) < C(s.field[i]).hp * .7 ? [i, null] : null; }
-    case 'adaga': case 'arco': case 'veneno': return [by(tt, x => -left(x), o), null];
-    case 'isolamento': case 'amuleto': case 'retirada': return [by(tt, left, o), null];
-    case 'anel': {
-      const a = by(tt, x => -left(x), s), d = by(E.itemTargets2(g, who, c, a), left, o);
-      return Math.min(left(o.field[d]), C(s.field[a]).hp) - left(s.field[a]) >= 10 ? [a, d] : null;
-    }
-    case 'ampulheta': {
+    case 'limparTudo': {
       const cnt = (sd, neg) => E.occupied(sd).reduce((v, i) => v + Object.keys(sd.field[i].st).filter(k => !!STATUS[k].neg === neg).length, 0);
       return cnt(s, true) + cnt(o, false) > cnt(s, false) + cnt(o, true) ? [null, null] : null;
     }
-    case 'seek': case 'passe': return E.canPlaceMore(g, who) ? [null, null] : null;
-    case 'bota': return null;
+    case 'buscar': case 'passe': return E.canPlaceMore(g, who) ? [null, null] : null;
+    default: return [null, null];
   }
-  return tt ? [tt[0], null] : [null, null];
+  if (!tt) return [null, null];     // linha de frente ou todos: sem escolher alvo
+  if (u.support) {
+    if (f.mend && !f.aid && !A2) { const i = by(tt, lost, s); return s.field[i].dmg >= Math.max(2, Math.min(4, f.mend - 1)) ? [i, null] : null; }
+    if (act === 'limpar' || act === 'recarregar') return [tt[0], null];
+    const boost = act === 'energia' || (f.aid && STATUS[f.aid[0]].out > 0);   // mais ataque: no personagem que vai atacar
+    if (boost) return m && tt.includes(m.idx) ? [m.idx, null] : null;
+    const i = by(tt, x => -left(x), s); return left(s.field[i]) < C(s.field[i]).hp * .7 ? [i, null] : null;   // defesa: no mais ferido
+  }
+  // no inimigo: tirar do campo ou isolar o mais forte; dano e veneno no mais fraco
+  const strong = act === 'banir' || act === 'devolver' || (f.hit && STATUS[f.hit[0]].stun);
+  return [by(tt, strong ? left : x => -left(x), o), null];
 }
 // off = true só ataques, false só cura/defesa (que não passam a vez), undefined = qualquer
 function bestMove(g, who, off) {
@@ -350,7 +364,7 @@ function onBattle(el) {
     closeModal(); if (!myMain() && g.phase !== 'setup') return;
     const hi = +el.dataset.i, h = g[myK()].hand[hi], c = C(h);
     if (c.kind === 'criatura') return setSel({ kind: 'place', hi }, 'Escolha um espaço vazio');
-    const tt = E.itemTargets(g, myK(), c), two = (ITEM_FX[c.effect] || {}).two;
+    const tt = E.itemTargets(g, myK(), c), two = E.itemTwo(c);
     if (tt) {
       if (tt.length === 1 && !two) { doMove('useItem', [hi, tt[0]], { chain: false }); return; }
       return setSel({ kind: 'item', hi }, E.itemSide(c) === 'op' ? `Escolha o alvo de ${c.name}` : `Escolha quem recebe ${c.name}`);
@@ -380,7 +394,7 @@ function selTargets() {
   const st = B.st, g = st.g, sel = st.sel, me = g[myK()]; if (!sel) return { me: [], op: [] };
   if (sel.kind === 'place') return { me: E.canPlaceMore(g, myK()) ? [0, 1, 2, 3, 4, 5].filter(i => !me.field[i]) : [], op: [] };
   if (sel.kind === 'item') { const c = C(me.hand[sel.hi]), first = sel.first != null;
-    const t = (first ? E.itemTargets2(g, myK(), c, sel.first) : E.itemTargets(g, myK(), c)) || [], side = first ? ITEM_FX[c.effect].two : E.itemSide(c);
+    const t = (first ? E.itemTargets2(g, myK(), c, sel.first) : E.itemTargets(g, myK(), c)) || [], side = first ? E.itemTwo(c) : E.itemSide(c);
     return side === 'op' ? { me: [], op: t } : { me: t, op: [] }; }
   if (sel.kind === 'attack') { const atk = E.atkOf(me.field[sel.idx], sel.ai), t = E.clickTargets(g, myK(), sel.idx, sel.ai) || [];
     return atk.support ? { me: t, op: [] } : { me: [], op: t }; }
@@ -405,8 +419,8 @@ function onSlot(view, pos) {
     clearSel();
     if (sel.kind === 'place') { doMove('place', [sel.hi, pos], { chain: false }); return; }
     if (sel.kind === 'item') {
-      const c = C(g[myK()].hand[sel.hi]), two = (ITEM_FX[c.effect] || {}).two;
-      if (two && sel.first == null) return setSel({ ...sel, first: pos }, c.effect === 'bota' ? 'Escolha para onde ele vai' : 'Escolha o personagem do adversário');
+      const c = C(g[myK()].hand[sel.hi]), two = E.itemTwo(c);
+      if (two && sel.first == null) return setSel({ ...sel, first: pos }, two === 'me' ? 'Escolha para onde ele vai' : 'Escolha o personagem do adversário');
       doMove('useItem', sel.first != null ? [sel.hi, sel.first, pos] : [sel.hi, pos], { chain: false }); return;
     }
     if (sel.kind === 'attack') { doMove('attack', [sel.idx, sel.ai, pos]); return; }

@@ -164,7 +164,7 @@ function baseDef(id, factory) {
    v5 = Vida em torno de 50, sem PA, punhos, Ações e carta ex; passivas (ver normalizeDef em js/cards-core.js). */
 // o que importa para comparar a carta local com a publicada (usado no Editor). A numeração do rodapé é calculada, não entra.
 const pubKey = d => { const { setInfo, ...look } = d.look || {};
-  return JSON.stringify({ kind: d.kind, look, abil: d.abil, pass: d.pass, effect: d.effect, effN: d.effN, effT: d.effT, range: d.range, rarity: d.rarity, pack: d.pack, collection: colOf(d), num: +d.num || 0 }); };
+  return JSON.stringify({ kind: d.kind, look, abil: d.abil, pass: d.pass, effect: d.effect, effN: d.effN, effT: d.effT, ...(d.use ? { use: d.use } : {}), range: d.range, rarity: d.rarity, pack: d.pack, collection: colOf(d), num: +d.num || 0 }); };
 // a mesma comparação antes da numeração fixa
 const pubKeyV5 = d => JSON.stringify({ kind: d.kind, look: d.look, abil: d.abil, pass: d.pass, effect: d.effect, effN: d.effN, effT: d.effT, range: d.range, rarity: d.rarity, pack: d.pack });
 // a mesma comparação até a v4 (para uma carta publicada não aparecer como alterada só por ter sido convertida)

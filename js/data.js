@@ -92,10 +92,9 @@ const STATUS = {
   furia:     { n:'Fúria',      ic:'⚔', neg:false, pow:6, out:+1, lbl:'Dano a mais', val: n => `+${n} de dano`, d:'causa mais dano' },
   escudo:    { n:'Escudo',     ic:'🛡', neg:false, pow:6, inc:-1, lbl:'Dano a menos', val: n => `−${n} de dano recebido`, d:'recebe menos dano' },
   regen:     { n:'Regeneração', ic:'✚', neg:false, pow:8, tick:+1, lbl:'Cura', val: n => `+${n} PV`, d:'recupera PV no início de cada turno seu' },
-  // só de itens (não aparecem nas habilidades do Editor)
-  protegido: { n:'Protegido',  ic:'◐', neg:false, half:true, item:true, d:'recebe só metade do dano dos ataques' },
-  oculto:    { n:'Oculto',     ic:'🌫', neg:false, hide:true, item:true, d:'não pode ser alvo de ataques nem de efeitos do adversário' },
-  isolado:   { n:'Isolado',    ic:'⛓', neg:true,  stun:true, nopas:true, item:true, d:'não usa habilidades e as passivas dele não valem' },
+  protegido: { n:'Protegido',  ic:'◐', neg:false, half:true, d:'recebe só metade do dano dos ataques' },
+  oculto:    { n:'Oculto',     ic:'🌫', neg:false, hide:true, d:'não pode ser alvo de ataques nem de efeitos do adversário' },
+  isolado:   { n:'Isolado',    ic:'⛓', neg:true,  stun:true, nopas:true, d:'não usa habilidades e as passivas dele não valem' },
 };
 
 /* Áreas das habilidades: single = alvo único, line = fila (o alvo e quem está atrás/à frente dele),
@@ -116,19 +115,66 @@ const turns = n => n === 1 ? '1 turno' : n + ' turnos';
 // "Queimado (−2 PV, 30% de espalhar, 2 turnos)"
 const stText = ([k, t, n, c]) => { const s = STATUS[k];
   return `${s.n} (${[s.pow && s.val(n || s.pow), s.spread && c && `${c}% de espalhar`, turns(t)].filter(Boolean).join(', ')})`; };
-/* Texto dos efeitos. A área não é escrita: a grade antes do nome já mostra os alvos (e a cor, o nível). */
-function fxText(area, fx, support) {
-  const t = [];
+/* AÇÕES: o que acontece na hora (sem durar). Valem igual em habilidades de personagens e em itens.
+   on = 'op' (em cada inimigo atingido: só em Ataque) · 'me' (em cada aliado atingido: só em Suporte) · sem on = geral, uma vez.
+   def = quantidade sugerida (sem def = sem número) · turns = turnos sugeridos · min2 = só com 2 ou mais personagens do
+   adversário em campo · one = só com alvo único · two = só em itens: pede um 2º alvo (no lado two).
+   No efeito da carta: act = [ação, quantidade, turnos]. text(n, turnos, alvo) — alvo = { s: 'o alvo', de: 'do alvo' }. */
+const cap1 = t => t.charAt(0).toUpperCase() + t.slice(1);
+const ACTIONS = {
+  banir:       { n:'Banir (vai para o descarte)', on:'op', min2:true, text: (n, t, a) => `Manda ${a.s} para o descarte (se o adversário tiver 2 ou mais personagens em campo).` },
+  devolver:    { n:'Devolver à mão', on:'op', min2:true, text: (n, t, a) => `Devolve ${a.s} para a mão do adversário (se ele tiver 2 ou mais personagens em campo).` },
+  dissipar:    { n:'Tirar efeitos positivos', on:'op', text: (n, t, a) => `Tira os efeitos positivos ${a.de}.` },
+  trocar:      { n:'Trocar a vida', on:'op', one:true, two:'op', text: (n, t, a) => a.item
+    ? 'Troca a vida de um personagem seu com a de um personagem do adversário (cada um até a própria vida máxima).'
+    : `Troca a vida deste personagem com a ${a.de} (cada um até a própria vida máxima).` },
+  limpar:      { n:'Tirar efeitos negativos', on:'me', text: (n, t, a) => `Tira os efeitos negativos ${a.de}.` },
+  recarregar:  { n:'Recarregar habilidades', on:'me', text: (n, t, a) => `As habilidades ${a.de} ficam prontas para usar.` },
+  energia:     { n:'Mais uma habilidade', on:'me', one:true, text: (n, t, a) => `${cap1(a.s)} pode usar mais uma habilidade neste turno.` },
+  mover:       { n:'Mudar de lugar', on:'me', one:true, two:'me', item:true, text: () => 'Um personagem seu muda de lugar no campo ou troca de lugar com outro personagem seu.' },
+  comprar:     { n:'Comprar cartas', def:2, text: n => `Compra ${n} ${n === 1 ? 'carta' : 'cartas'}.` },
+  buscar:      { n:'Buscar personagem', text: () => 'Coloca 1 personagem aleatório do seu baralho na sua mão.' },
+  passe:       { n:'Buscar personagem Ouro ou Colorido', text: () => 'Coloca 1 personagem Ouro ou Colorido aleatório do seu baralho na sua mão.' },
+  reabastecer: { n:'Reabastecer', def:3, text: n => `Embaralha até ${n} das últimas cartas do seu descarte de volta no baralho e compra 1 carta.` },
+  efusao:      { n:'Itens de cura voltam', text: () => 'Os itens de cura da sua pilha de descarte voltam para o baralho.' },
+  limparTudo:  { n:'Encerrar todos os efeitos', text: () => 'Encerra todos os efeitos (positivos e negativos) dos personagens em campo.' },
+  vampiro:     { n:'Vampirismo', turns:2, text: (n, t) => `Por ${turns(t)}, seus personagens curam metade do dano que causam com habilidades.` },
+  buff:        { n:'Mais dano neste turno', def:6, text: n => `Durante este turno, os ataques dos seus personagens causam +${n} de dano.` },
+};
+// quantidade e turnos de uma ação (os da carta ou os sugeridos)
+const actN = a => (a ? +a[1] || (ACTIONS[a[0]] || {}).def || 0 : 0);
+const actT = a => (a ? Math.max(1, +a[2] || (ACTIONS[a[0]] || {}).turns || 1) : 1);
+const actText = (a, who) => { const A2 = a && ACTIONS[a[0]]; return A2 ? A2.text(actN(a), actT(a), who) : ''; };
+// como o texto chama quem é atingido (habilidade de personagem ou item; um alvo ou vários)
+function whoText(area, support, item) {
+  const one = area === 'single';
+  if (item) {
+    if (support) return one ? { s: 'um personagem seu', de: 'de um personagem seu', a: 'a um personagem seu', item } : { s: 'seus personagens', de: 'dos seus personagens', a: 'aos seus personagens', item };
+    if (one) return { s: 'um personagem do adversário', de: 'de um personagem do adversário', a: 'a um personagem do adversário', item };
+    const w = area === 'front' ? 'da linha de frente do adversário' : area === 'line' ? 'de uma fila do adversário' : 'do adversário';
+    return { s: `os personagens ${w}`, de: `dos personagens ${w}`, a: `aos personagens ${w}`, item };
+  }
+  if (support) return one ? { s: 'o aliado', de: 'do aliado' } : { s: 'os aliados', de: 'dos aliados' };
+  return one ? { s: 'o alvo', de: 'do alvo' } : { s: 'os atingidos', de: 'dos atingidos' };
+}
+/* Texto dos efeitos. A área não é escrita: a grade antes do nome já mostra os alvos (e a cor, o nível).
+   item = texto de item (não há "este personagem": quem usa é o jogador) */
+function fxText(area, fx, support, item) {
+  const t = [], w = whoText(area, support, item);
   if (support) {
-    const one = area === 'single', to = one ? 'ao aliado' : 'aos aliados', of = one ? 'do aliado' : 'dos aliados';
+    const one = area === 'single', to = item ? w.a : one ? 'ao aliado' : 'aos aliados', of = w.de;
     if (fx.coin) t.push('Jogue uma moeda: se sair coroa, não faz efeito.');
     if (fx.mend && fx.aid) t.push(`Cura ${fx.mend} e dá ${stText(fx.aid)} ${to}.`);
     else if (fx.mend) t.push(`Cura ${fx.mend} ${of}.`);
     else if (fx.aid) t.push(`Dá ${stText(fx.aid)} ${to}.`);
+    if (fx.bane) t.push(`Em troca, ${fx.aid || fx.mend ? (one ? 'ele fica' : 'eles ficam') : `${w.s} ${one ? 'fica' : 'ficam'}`} ${stText(fx.bane)}.`);
+    if (fx.act) t.push(actText(fx.act, w));
     return t.join(' ');
   }
-  if (fx.coin) t.push('Jogue uma moeda: se sair coroa, não causa dano.');
-  if (fx.hit) t.push(`Deixa ${area === 'single' ? 'o alvo' : 'os atingidos'} ${stText(fx.hit)}.`);
+  if (fx.coin) t.push(area === 'none' ? 'Jogue uma moeda: se sair coroa, não faz efeito.' : 'Jogue uma moeda: se sair coroa, não causa dano.');
+  if (fx.pierce) t.push('Ignora defesa e bloqueio.');
+  if (fx.hit) t.push(`Deixa ${w.s} ${stText(fx.hit)}.`);
+  if (fx.act) t.push(actText(fx.act, w));
   if (fx.self) t.push(`Este personagem fica com ${stText(fx.self)}.`);
   if (fx.allies) t.push(`Seus personagens ficam com ${stText(fx.allies)}.`);
   if (fx.heal) t.push(`Cura ${fx.heal} deste personagem.`);
@@ -192,10 +238,45 @@ const ITEM_FX = {
   buff:       { n:'Mais dano neste turno', def:6,        text: n => `Durante este turno, os ataques dos seus personagens causam +${n} de dano.` },
   ready:      { n:'Recarregar habilidades', aim:'me',    text: () => 'As habilidades de um dos seus personagens ficam prontas para usar.' },
 };
+/* Os efeitos de item acima nas peças comuns (as mesmas das habilidades): { support, area, dmg, fx }.
+   Itens antigos (só com `effect`) jogam assim; o texto continua o de ITEM_FX. */
+function itemUse(effect, n, t) {
+  n = +n || 0; t = Math.max(1, +t || (ITEM_FX[effect] || {}).turns || 1);
+  const U = (support, area, dmg, fx) => ({ support, area, dmg, fx }), me = fx => U(true, 'single', 0, fx), op = (dmg, fx = {}) => U(false, 'single', dmg, fx);
+  const gen = (k, x = 0, y = 0) => U(false, 'none', 0, { act: [k, x, y] });
+  switch (effect) {
+    case 'espada':    return me({ aid: ['furia', t, n] });
+    case 'machado':   return me({ aid: ['furia', t, n], bane: ['exposto', t + 1, half(n)] });
+    case 'capacete': case 'armadura': return me({ aid: ['escudo', t, n] });
+    case 'escudo':    return me({ aid: ['protegido', t] });
+    case 'manto':     return me({ aid: ['oculto', t] });
+    case 'heal':      return me({ mend: n });
+    case 'cleanse':   return me({ act: ['limpar'] });
+    case 'energia':   return me({ act: ['energia'] });
+    case 'ready':     return me({ act: ['recarregar'] });
+    case 'bota':      return me({ act: ['mover'] });
+    case 'adaga':     return op(n);
+    case 'arco':      return op(n, { pierce: true });
+    case 'bomba':     return U(false, 'all', n, {});
+    case 'veneno':    return op(0, { hit: ['veneno', t, n] });
+    case 'isolamento':return op(0, { hit: ['isolado', t] });
+    case 'amuleto':   return op(0, { act: ['banir'] });
+    case 'retirada':  return op(0, { act: ['devolver'] });
+    case 'anel':      return op(0, { act: ['trocar'] });
+    case 'ampulheta': return gen('limparTudo');
+    case 'vampiro':   return gen('vampiro', 0, t);
+    case 'efusao':    return gen('efusao');
+    case 'reabastecer': return gen('reabastecer', n);
+    case 'seek':      return gen('buscar');
+    case 'passe':     return gen('passe');
+    case 'buff':      return gen('buff', n);
+    default:          return gen('comprar', n || 2);
+  }
+}
 const ITEM_LEGACY = { draw2:['draw', 2], heal50:['heal', 25], heal20:['heal', 10], buff20:['buff', 6], pa2:['ready', 0], pa:['ready', 0], cleanse:['cleanse', 0], seekBasic:['seek', 0] };
 const itemText = (e, n, t) => { const f = ITEM_FX[e] || ITEM_FX.draw; return f.text(+n || 0, +t || f.turns || 1); };
 const it = (id, name, effect, n, rarity, t) =>
-  ({ id, name, kind:'item', effect, n, t: t || (ITEM_FX[effect] || {}).turns || 0, text: itemText(effect, n, t), rarity, pack:'todos', img: null });
+  ({ id, name, kind:'item', effect, n, t: t || (ITEM_FX[effect] || {}).turns || 0, use: itemUse(effect, n, t), text: itemText(effect, n, t), rarity, pack:'todos', img: null });
 const M = 'melee', R = 'ranged';
 
 /* Cartas do jogo: começa vazio. As cartas são criadas no Editor e publicadas pela Área do desenvolvedor

@@ -219,6 +219,12 @@ const ITT = (() => {
   x = setup(['i_1'], [0], 'veneno', 4); CARD[x.me.hand[0].id] = it(x.me.hand[0].id, 'v3', 'veneno', 4, 1, 3); use(x, 0);
   for (let k = 0; k < 4; k++) { E.endTurn(x, 'me'); E.endTurn(x, 'op'); } out.venenoTurnos = x.op.field[0].dmg === 12 && !E.hasSt(x.op.field[0], 'veneno');
   x = setup(['i_1'], [0], 'bomba', 7); x.op.field[0].dmg = 45; use(x); out.bombaVence = x.phase === 'over' && x.winner === 'me';
+  // mesma base de habilidades: item que queima e personagem que bane
+  x = setup(['i_1'], [0], 'adaga', 7); CARD.it_fogo = { ...CARD[x.me.hand[0].id], id: 'it_fogo', effect: '', use: { support: false, area: 'single', dmg: 0, fx: { hit: ['queimado', 2] } } };
+  x.me.hand = [inst('it_fogo')]; use(x, 0); out.itemQueima = E.hasSt(x.op.field[0], 'queimado') && x.op.field[0].dmg === 0;
+  CARD.i_ban = { ...CARD.i_1, id: 'i_ban', attacks: [{ ...CARD.i_1.attacks[0], dmg: 1, fx: { act: ['banir'] } }] };
+  x = setup(['i_ban'], [0, 1], 'adaga', 7); const ban = x.op.field[0]; hitWith(x, 0, 0); out.persBane = !x.op.field[0] && x.op.discard.includes(ban);
+  x = setup(['i_ban'], [0], 'adaga', 7); out.persBaneSo1 = !E.attack(x, 'me', 0, 0, 0).ok && !!x.op.field[0];
   return out;
 })();
 console.log('itens:', JSON.stringify(ITT));

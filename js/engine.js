@@ -85,14 +85,19 @@ const E = (() => {
   }
   // Liderança dos outros personagens do lado de quem ataca
   const leadOf = (s, a) => occupied(s).reduce((v, i) => v + (s.field[i] !== a ? pasOf(s.field[i], 'lider') : 0), 0);
+  // a = quem ataca (null = item: sem bônus de quem ataca nem afinidade). fx.pierce = ignora defesa e bloqueio
   function calcDmg(g, who, a, atk, d) {
     if (!atk.dmg) return 0;
-    let v = atk.dmg + g[who].buff + modOf(a, 'out') + modOf(d, 'inc') + weakMod(C(a), d) + leadOf(g[who], a);
-    v += matchup(C(a), C(d)).total;     // Elemento + Raça + Classe (+1 a +7 cada)
-    v -= pasOf(d, 'couraca');            // passiva Couraça
+    const pierce = !!(atk.fx && atk.fx.pierce), inc = modOf(d, 'inc');
+    let v = atk.dmg + (pierce ? Math.max(0, inc) : inc);
+    if (a) v += g[who].buff + modOf(a, 'out') + weakMod(C(a), d) + leadOf(g[who], a) + matchup(C(a), C(d)).total;   // Elemento + Raça + Classe
+    if (!pierce) v -= pasOf(d, 'couraca');   // passiva Couraça
     v = Math.max(0, v);
-    return stFlag(d, 'half') ? Math.ceil(v / 2) : v;   // item Escudo: metade do dano
+    return stFlag(d, 'half') && !pierce ? Math.ceil(v / 2) : v;   // Protegido: metade do dano
   }
+  // ação na hora do efeito (ver ACTIONS) e se ela pode ser usada agora
+  const actOf = u => (u && u.fx && u.fx.act && ACTIONS[u.fx.act[0]] ? ACTIONS[u.fx.act[0]] : null);
+  const min2Ok = (g, who, u) => { const A2 = actOf(u); return !(A2 && A2.min2) || occupied(g[other(who)]).length >= 2; };
   // por que essa habilidade não pode ser usada agora ('' = pode)
   function whyNot(g, who, idx, ai) {
     const s = g[who], a = s.field[idx]; if (!a) return 'Sem personagem';
@@ -104,6 +109,7 @@ const E = (() => {
     const cd = cdOf(a, ai); if (cd > 0) return `Recarregando (${cd === 1 ? '1 turno' : cd + ' turnos'})`;
     const stun = stFlag(a, 'stun'); if (stun) return STATUS[stun].n;
     if (atk.area !== 'none' && !atk.support && !visible(g[other(who)]).length) return 'Sem alvos';
+    if (!min2Ok(g, who, atk)) return 'O adversário precisa ter 2 ou mais personagens em campo';
     const ct = clickTargets(g, who, idx, ai);
     if (ct && !ct.length) return 'Sem alvos ao alcance';
     return '';
@@ -114,40 +120,46 @@ const E = (() => {
   // dano de uma carta em outra, sem partida (para o Editor): habilidade + afinidade − Couraça
   const previewDmg = (aCard, atk, dCard) => (atk.dmg ? Math.max(0, atk.dmg + matchup(aCard, dCard).total - (dCard.passives || []).reduce((v, p) => v + (p.k === 'couraca' ? +p.n || 0 : 0), 0)) : 0);
   const canAnyAttack = (g, who, idx) => !!g[who].field[idx] && atksOf(C(g[who].field[idx])).some((_, ai) => canAttack(g, who, idx, ai));
-  /* itens: em quem dá para usar (null = não escolhe alvo). Os espaços são do lado itemSide (o seu ou o do adversário).
-     Itens com dois alvos (Bota, Anel): primeiro itemTargets, depois itemTargets2 no lado ITEM_FX[..].two. */
-  const fxOf = c => ITEM_FX[c.effect] || {};
-  const itemSide = c => fxOf(c).aim || null;
-  const isHealItem = x => !!C(x) && C(x).kind === 'item' && C(x).effect === 'heal';
+  /* itens: o efeito (c.use) tem as mesmas peças de uma habilidade: { support, area, dmg, fx }.
+     Em quem dá para usar: itemTargets (null = não escolhe alvo). Ações com dois alvos (Mudar de lugar, Trocar a vida):
+     primeiro um personagem seu (itemTargets), depois itemTargets2 no lado itemTwo. */
+  const useOf = c => (c && c.use) || { support: false, area: 'none', dmg: 0, fx: {} };
+  const itemTwo = c => { const A2 = actOf(useOf(c)); return A2 && A2.two && useOf(c).area === 'single' ? A2.two : null; };
+  const itemSide = c => { const u = useOf(c); return u.area === 'none' ? null : itemTwo(c) || u.support ? 'me' : 'op'; };
+  const isHealItem = x => { const c = C(x); return !!c && c.kind === 'item' && useOf(c).support && !!useOf(c).fx.mend; };
+  // vale usar o suporte neste aliado? (cura só em quem perdeu vida, tirar efeitos só em quem tem…; com várias peças, basta uma)
+  function helps(s, x, u) {
+    const f = u.fx, A2 = actOf(u), why = [];
+    if (f.aid || f.bane) return true;
+    if (f.mend) why.push(x.dmg > 0);
+    if (A2 && A2.on === 'me') why.push(f.act[0] === 'limpar' ? negOf(x).length > 0 : f.act[0] === 'recarregar' ? Object.values(x.cd || {}).some(v => v > 0)
+      : f.act[0] === 'energia' ? (!s.acted || s.acted === x.uid) : true);
+    return why.length ? why.some(Boolean) : true;
+  }
   function itemTargets(g, who, c) {
-    const s = g[who], o = g[other(who)], mine = occupied(s), foes = visible(o);
-    switch (c.effect) {
-      case 'heal': return mine.filter(i => s.field[i].dmg > 0);
-      case 'cleanse': return mine.filter(i => negOf(s.field[i]).length);
-      case 'ready': return mine.filter(i => Object.values(s.field[i].cd || {}).some(v => v > 0));
-      case 'espada': case 'machado': case 'capacete': case 'armadura': case 'escudo': case 'manto': return mine;
-      case 'energia': return mine.filter(i => !s.acted || s.acted === s.field[i].uid);
-      case 'bota': return mine.length > 1 || s.field.includes(null) ? mine : [];
-      case 'anel': return foes.length ? mine : [];
-      case 'adaga': case 'arco': case 'veneno': case 'isolamento': return foes;
-      case 'amuleto': case 'retirada': return occupied(o).length >= 2 ? foes : [];
-    }
-    return null;
+    const s = g[who], o = g[other(who)], u = useOf(c), mine = occupied(s), foes = visible(o), two = itemTwo(c);
+    if (u.area !== 'single' && u.area !== 'line') return null;
+    if (two === 'op') return foes.length ? mine : [];
+    if (two === 'me') return mine.length > 1 || s.field.includes(null) ? mine : [];
+    if (u.support) return mine.filter(i => helps(s, s.field[i], u));
+    return min2Ok(g, who, u) ? foes : [];
   }
   function itemTargets2(g, who, c, first) {
-    if (c.effect === 'bota') return [0, 1, 2, 3, 4, 5].filter(i => i !== first);
-    if (c.effect === 'anel') return visible(g[other(who)]);
+    const two = itemTwo(c);
+    if (two === 'me') return [0, 1, 2, 3, 4, 5].filter(i => i !== first);
+    if (two === 'op') return visible(g[other(who)]);
     return null;
   }
   function itemOk(g, who, c) {
-    const s = g[who], t = itemTargets(g, who, c); if (t) return t.length > 0;
-    switch (c.effect) {
-      case 'draw': return s.deck.length > 0;
-      case 'seek': return s.deck.some(isChar);
+    const s = g[who], o = g[other(who)], u = useOf(c), t = itemTargets(g, who, c); if (t) return t.length > 0;
+    if (u.area !== 'none') return u.support ? occupied(s).some(i => helps(s, s.field[i], u)) : visible(o).length > 0 && min2Ok(g, who, u);
+    const A2 = actOf(u); if (!A2) return false;
+    switch (u.fx.act[0]) {
+      case 'comprar': return s.deck.length > 0;
+      case 'buscar': return s.deck.some(isChar);
       case 'passe': return s.deck.some(x => isChar(x) && +C(x).rarity >= 3);
       case 'buff': case 'vampiro': return occupied(s).length > 0;
-      case 'bomba': return visible(g[other(who)]).length > 0;
-      case 'ampulheta': return ['me', 'op'].some(w => g[w].field.some(x => x && Object.keys(x.st).some(k => hasSt(x, k))));
+      case 'limparTudo': return ['me', 'op'].some(w => g[w].field.some(x => x && Object.keys(x.st).some(k => hasSt(x, k))));
       case 'efusao': return s.discard.some(isHealItem);
       case 'reabastecer': return s.discard.length > 0;
     }
@@ -247,12 +259,91 @@ const E = (() => {
     if (g.ready.me && g.ready.op) return start(g);
     return ok([{ t: 'ready', who }]);
   }
-  // dano de item: Adaga e Bomba passam pela defesa (efeitos e Couraça); Arco ignora defesa e bloqueio
-  const itemDmg = (d, n, pierce) => (pierce ? n : Math.max(0, n + modOf(d, 'inc') - pasOf(d, 'couraca')));
   const fresh = x => Object.assign(x, { dmg: 0, st: {}, sv: {}, cd: {}, used: [] });
-  // usar item (cartas utilizáveis: à vontade). slot = alvo; slot2 = segundo alvo (Bota: para onde vai; Anel: o do adversário)
+  /* aplica uma habilidade ou um item — as mesmas regras para os dois.
+     a = personagem que usa (null = item) · u = { support, area, dmg, fx } · t = alvo · t2 = 2º alvo (itens com dois alvos)
+     head = acontecimento que vem depois da moeda (o "usou" da habilidade). Devolve { ev, off } (off = foi ataque). */
+  function resolve(g, who, a, u, t, t2, head) {
+    const s = g[who], ow = other(who), o = g[ow], f = u.fx || {}, aim = u.support ? s : o;
+    const A2 = actOf(u), act = A2 ? f.act[0] : '', an = A2 ? actN(f.act) : 0, aT = A2 ? actT(f.act) : 1;
+    const two = !a && A2 && A2.two && u.area === 'single';
+    const ev = [], fx = {}, pops = {};
+    let land = true, selfHurt = false;
+    if (f.coin) { land = rand(g) < 0.5; ev.push({ t: 'coin', land }); }
+    if (head) ev.push(head);
+    const heal = (x, n) => { const v = Math.min(x.dmg, n); if (v) { x.dmg -= v; pops[x.uid] = { txt: `+${v}`, heal: true }; } };
+    const swap = (x, d) => { const hx = hpLeft(x), hd = hpLeft(d); x.dmg = C(x).hp - Math.min(hd, C(x).hp); d.dmg = C(d).hp - Math.min(hx, C(d).hp);
+      pops[x.uid] = { txt: `${hpLeft(x)} PV`, heal: true }; pops[d.uid] = { txt: `${hpLeft(d)} PV` }; };
+    const hits = u.area === 'none' || two ? [] : hitsFor(u, aim, t);
+    // itens com dois alvos: Mudar de lugar (no seu campo) e Trocar a vida (um seu com um do adversário)
+    if (two && land) {
+      if (act === 'mover') { const x = s.field[t]; s.field[t] = s.field[t2]; s.field[t2] = x; }
+      if (act === 'trocar') swap(s.field[t], o.field[t2]);
+    }
+    // suporte: cura, efeitos e ações nos seus personagens
+    if (u.support) hits.forEach(i => {
+      const x = s.field[i]; if (!x) return;
+      if (!land) { pops[x.uid] = { txt: 'Errou' }; return; }
+      if (f.aid) { addStatus(x, ...f.aid); pops[x.uid] = { txt: STATUS[f.aid[0]].ic, heal: true }; }
+      if (f.bane) addStatus(x, ...f.bane);
+      if (f.mend) heal(x, f.mend);
+      if (A2 && A2.on === 'me') {
+        if (act === 'limpar') { negOf(x).forEach(k => delete x.st[k]); pops[x.uid] = { txt: 'Curado', heal: true }; }
+        if (act === 'recarregar') { x.cd = {}; pops[x.uid] = { txt: '↻', heal: true }; }
+        if (act === 'energia') { if (s.extraUid !== x.uid) s.extra = 0; s.extraUid = x.uid; s.extra++; pops[x.uid] = { txt: '+1 ação', heal: true }; }
+      }
+    });
+    // ataque: dano, efeito no alvo e ações nos inimigos atingidos
+    let thorns = 0, dealt = 0;
+    const gone = [];
+    if (!u.support) hits.forEach(i => {
+      const d = o.field[i]; if (!d) return;
+      const dmg = land ? calcDmg(g, who, a, u, d) : 0;
+      d.dmg += dmg; dealt += dmg;
+      if (a && dmg) thorns += pasOf(d, 'espinhos');   // passiva Espinhos: quem acertou recebe dano de volta
+      const stuck = !!(land && f.hit && addStatus(d, ...f.hit));
+      fx[d.uid] = dmg ? 'shake' : '';
+      const mu = a ? matchup(C(a), C(d)).total + weakMod(C(a), d) : 0;
+      pops[d.uid] = { txt: dmg ? `-${dmg}${mu >= 15 ? '!' : ''}` : (stuck ? STATUS[f.hit[0]].ic : land && f.hit ? 'Imune' : land && A2 ? A2.n : 'Errou') };
+      if (!land || !A2 || A2.on !== 'op') return;
+      if (act === 'banir' || act === 'devolver') gone.push([i, d, act]);
+      if (act === 'dissipar') Object.keys(d.st).forEach(k => { if (!STATUS[k].neg) { delete d.st[k]; delete d.sv[k]; } });
+      if (act === 'trocar' && a && i === hits[0]) { swap(a, d); selfHurt = true; }
+    });
+    // banir e devolver: depois do dano (só se o personagem ainda está no campo)
+    gone.forEach(([i, d, k]) => { if (o.field[i] !== d || hpLeft(d) <= 0) return; o.field[i] = null;
+      if (k === 'banir') { o.discard.push(d); pops[d.uid] = { txt: 'Descarte' }; } else { o.hand.push(fresh(d)); pops[d.uid] = { txt: 'Mão' }; } });
+    // ações gerais (uma vez)
+    if (land && A2 && !A2.on) switch (act) {
+      case 'comprar': drawN(s, an); break;
+      case 'buscar': case 'passe': {
+        const pool = s.deck.filter(x => isChar(x) && (act === 'buscar' || +C(x).rarity >= 3));
+        if (pool.length) { const pick = pool[Math.floor(rand(g) * pool.length)]; s.deck.splice(s.deck.indexOf(pick), 1); s.hand.push(pick); shuffle(g, s.deck); }
+        break;
+      }
+      case 'reabastecer': { const back = s.discard.splice(Math.max(0, s.discard.length - an), an); s.deck.push(...back); shuffle(g, s.deck); drawN(s, 1); break; }
+      case 'efusao': { const back = s.discard.filter(isHealItem); s.discard = s.discard.filter(x => !back.includes(x)); s.deck.push(...back); shuffle(g, s.deck); break; }
+      case 'limparTudo': ['me', 'op'].forEach(w => g[w].field.forEach(x => { if (x && Object.keys(x.st).length) { x.st = {}; x.sv = {}; pops[x.uid] = { txt: '⏳' }; } })); break;
+      case 'vampiro': s.vamp = Math.max(s.vamp || 0, aT); break;
+      case 'buff': s.buff += an; break;
+    }
+    if (thorns) { a.dmg += thorns; selfHurt = true; }
+    // Presa de vampiro: cura metade do dano causado
+    if (a && s.vamp > 0 && dealt) heal(a, Math.floor(dealt / 2));
+    if (a && f.self) addStatus(a, ...f.self);
+    if (f.allies) s.field.forEach(x => { if (x) { addStatus(x, ...f.allies); pops[x.uid] = { txt: STATUS[f.allies[0]].ic, heal: true }; } });
+    if (a && f.heal) heal(a, f.heal);
+    if (f.healAll) s.field.forEach(x => x && heal(x, f.healAll));
+    if (a && f.self) pops[a.uid] = pops[a.uid] || { txt: STATUS[f.self[0]].ic, heal: true };
+    if (thorns) { pops[a.uid] = { txt: `-${thorns}` }; fx[a.uid] = 'shake'; }
+    if (a || Object.keys(pops).length) ev.push({ t: 'hits', fx, pops });
+    ev.push(...removeKOs(g, ow, who));
+    if (selfHurt && g.phase !== 'over') ev.push(...removeKOs(g, who, ow));
+    return ev;
+  }
+  // usar item (cartas utilizáveis: à vontade). slot = alvo; slot2 = segundo alvo (Mudar de lugar: para onde vai; Trocar a vida: o do adversário)
   function useItem(g, who, hi, slot, slot2) {
-    const s = g[who], ow = other(who), o = g[ow], h = s.hand[hi]; if (!h) return fail('Carta inexistente');
+    const s = g[who], h = s.hand[hi]; if (!h) return fail('Carta inexistente');
     const c = C(h);
     if (g.phase !== 'main' || g.cur !== who) return fail('Não é o seu turno');
     if (isChar(h) || !itemOk(g, who, c)) return fail('Não há efeito para usar agora');
@@ -261,100 +352,25 @@ const E = (() => {
     const t2 = tt && itemTargets2(g, who, c, slot);
     if (t2 && !t2.includes(slot2)) return fail('Alvo inválido');
     s.hand.splice(hi, 1);
-    const n = +c.n || 0, T = Math.max(1, +c.t || fxOf(c).turns || 1), aim = itemSide(c) === 'op' ? o : s;
-    const t = tt ? aim.field[slot] : null, pops = {}, fx = {};
-    const hurt = (d, v) => { d.dmg += v; pops[d.uid] = { txt: `-${v}` }; if (v) fx[d.uid] = 'shake'; };
-    switch (c.effect) {
-      case 'draw': drawN(s, n); break;
-      case 'heal': { const v = Math.min(t.dmg, n); t.dmg -= v; pops[t.uid] = { txt: `+${v}`, heal: true }; break; }
-      case 'cleanse': negOf(t).forEach(k => delete t.st[k]); pops[t.uid] = { txt: 'Curado', heal: true }; break;
-      case 'buff': s.buff += n; break;
-      case 'ready': t.cd = {}; pops[t.uid] = { txt: '↻', heal: true }; break;
-      case 'seek': case 'passe': {
-        const pool = s.deck.filter(x => isChar(x) && (c.effect === 'seek' || +C(x).rarity >= 3));
-        if (pool.length) { const pick = pool[Math.floor(rand(g) * pool.length)]; s.deck.splice(s.deck.indexOf(pick), 1); s.hand.push(pick); shuffle(g, s.deck); }
-        break;
-      }
-      case 'espada': addStatus(t, 'furia', T, n); pops[t.uid] = { txt: `+${n} ⚔`, heal: true }; break;
-      case 'machado': addStatus(t, 'furia', T, n); addStatus(t, 'exposto', T + 1, half(n)); pops[t.uid] = { txt: `+${n} ⚔`, heal: true }; break;
-      case 'capacete': case 'armadura': addStatus(t, 'escudo', T, n); pops[t.uid] = { txt: `+${n} 🛡`, heal: true }; break;
-      case 'escudo': addStatus(t, 'protegido', T); pops[t.uid] = { txt: STATUS.protegido.ic, heal: true }; break;
-      case 'manto': addStatus(t, 'oculto', T); pops[t.uid] = { txt: STATUS.oculto.ic, heal: true }; break;
-      case 'energia': if (s.extraUid !== t.uid) s.extra = 0; s.extraUid = t.uid; s.extra++; pops[t.uid] = { txt: '+1 ação', heal: true }; break;
-      case 'bota': { const a = s.field[slot]; s.field[slot] = s.field[slot2]; s.field[slot2] = a; break; }
-      case 'anel': {
-        const a = s.field[slot], d = o.field[slot2], ha = hpLeft(a), hd = hpLeft(d);
-        a.dmg = C(a).hp - Math.min(hd, C(a).hp); d.dmg = C(d).hp - Math.min(ha, C(d).hp);
-        pops[a.uid] = { txt: `${hpLeft(a)} PV`, heal: true }; pops[d.uid] = { txt: `${hpLeft(d)} PV` };
-        break;
-      }
-      case 'adaga': hurt(t, itemDmg(t, n, false)); break;
-      case 'arco': hurt(t, itemDmg(t, n, true)); break;
-      case 'bomba': visible(o).forEach(i => hurt(o.field[i], itemDmg(o.field[i], n, false))); break;
-      case 'veneno': pops[t.uid] = { txt: addStatus(t, 'veneno', T, n) ? STATUS.veneno.ic : 'Imune' }; break;
-      case 'isolamento': addStatus(t, 'isolado', T); pops[t.uid] = { txt: STATUS.isolado.ic }; break;
-      case 'amuleto': o.field[slot] = null; o.discard.push(t); pops[t.uid] = { txt: 'Descarte' }; break;
-      case 'retirada': o.field[slot] = null; o.hand.push(fresh(t)); pops[t.uid] = { txt: 'Mão' }; break;
-      case 'ampulheta': ['me', 'op'].forEach(w => g[w].field.forEach(x => { if (x && Object.keys(x.st).length) { x.st = {}; x.sv = {}; pops[x.uid] = { txt: '⏳' }; } })); break;
-      case 'vampiro': s.vamp = T; break;
-      case 'efusao': { const back = s.discard.filter(isHealItem); s.discard = s.discard.filter(x => !back.includes(x)); s.deck.push(...back); shuffle(g, s.deck); break; }
-      case 'reabastecer': { const back = s.discard.splice(Math.max(0, s.discard.length - n), n); s.deck.push(...back); shuffle(g, s.deck); drawN(s, 1); break; }
-    }
+    const u = useOf(c);
+    // área sem escolha (linha de frente, todos): o jogo acha os alvos
+    const ev = resolve(g, who, null, u, tt ? slot : null, slot2, null);
     s.discard.push(h);
-    const ev = [{ t: 'item', who, name: c.name, pops }];
-    if (Object.keys(fx).length) ev.push({ t: 'hits', fx, pops });
-    ev.push(...removeKOs(g, ow, who));
-    return ok(ev);
+    return ok([{ t: 'item', who, name: c.name, pops: {} }, ...ev]);
   }
   // usar uma habilidade. Ataque gasta a ação do turno (e passa a vez); cura/defesa não. t = espaço escolhido como alvo (quando há escolha)
   function attack(g, who, idx, ai, t) {
     const why = whyNot(g, who, idx, ai); if (why) return fail(why);
-    const s = g[who], ow = other(who), o = g[ow], a = s.field[idx], atk = atkOf(a, ai);
-    const aim = aimSide(g, who, atk), ct = clickTargets(g, who, idx, ai);
+    const s = g[who], a = s.field[idx], atk = atkOf(a, ai), ct = clickTargets(g, who, idx, ai);
     if (ct) { if (t == null) t = ct[0]; if (!ct.includes(t)) return fail('Alvo fora de alcance'); }
     const off = isOffense(atk);
     if (off) { s.acts = (s.acts || 0) + 1; s.acted = a.uid; }
     (a.used = a.used || []).push(ai);
     (a.cd = a.cd || {})[ai] = lvlOf(atk);   // recarga: volta daqui a "nível" turnos do jogador
-    const ev = [];
-    let land = true;
-    if (atk.fx.coin) { land = rand(g) < 0.5; ev.push({ t: 'coin', land }); }
-    const hits = atk.area === 'none' ? [] : hitsFor(atk, aim, t);
-    ev.push({ t: 'use', who, uid: a.uid, name: atk.name, card: C(a).name });
-    const fx = {}, pops = {};
-    const heal = (x, n) => { const v = Math.min(x.dmg, n); if (v) { x.dmg -= v; pops[x.uid] = { txt: `+${v}`, heal: true }; } };
-    if (atk.support) hits.forEach(i => {   // suporte: cura e efeitos positivos nos seus personagens
-      const x = s.field[i]; if (!x) return;
-      if (!land) { pops[x.uid] = { txt: 'Errou' }; return; }
-      if (atk.fx.aid) { addStatus(x, ...atk.fx.aid); pops[x.uid] = { txt: STATUS[atk.fx.aid[0]].ic, heal: true }; }
-      if (atk.fx.mend) heal(x, atk.fx.mend);
-    });
-    let thorns = 0, dealt = 0;
-    if (!atk.support) hits.forEach(i => {
-      const d = o.field[i]; if (!d) return;
-      const dmg = land ? calcDmg(g, who, a, atk, d) : 0;
-      d.dmg += dmg; dealt += dmg;
-      if (dmg) thorns += pasOf(d, 'espinhos');   // passiva Espinhos: quem acertou recebe dano de volta
-      const stuck = !!(land && atk.fx.hit && addStatus(d, ...atk.fx.hit));
-      fx[d.uid] = dmg ? 'shake' : '';
-      const mu = matchup(C(a), C(d)).total + weakMod(C(a), d);
-      pops[d.uid] = { txt: dmg ? `-${dmg}${mu >= 15 ? '!' : ''}` : (stuck ? STATUS[atk.fx.hit[0]].ic : land && atk.fx.hit ? 'Imune' : 'Errou') };
-    });
-    if (thorns) a.dmg += thorns;
-    // Presa de vampiro: cura metade do dano causado
-    if (s.vamp > 0 && dealt) heal(a, Math.floor(dealt / 2));
-    if (atk.fx.self) addStatus(a, ...atk.fx.self);
-    if (atk.fx.allies) s.field.forEach(x => { if (x) { addStatus(x, ...atk.fx.allies); pops[x.uid] = { txt: STATUS[atk.fx.allies[0]].ic, heal: true }; } });
-    if (atk.fx.heal) heal(a, atk.fx.heal);
-    if (atk.fx.healAll) s.field.forEach(x => x && heal(x, atk.fx.healAll));
-    if (atk.fx.self) pops[a.uid] = pops[a.uid] || { txt: STATUS[atk.fx.self[0]].ic, heal: true };
-    if (thorns) { pops[a.uid] = { txt: `-${thorns}` }; fx[a.uid] = 'shake'; }
-    ev.push({ t: 'hits', fx, pops });
-    ev.push(...removeKOs(g, ow, who));
-    if (thorns && g.phase !== 'over') ev.push(...removeKOs(g, who, ow));
+    const ev = resolve(g, who, a, atk, t, null, { t: 'use', who, uid: a.uid, name: atk.name, card: C(a).name });
     // atacar é a última coisa do turno: a vez passa sozinha (e conta como ter jogado a tempo). Cura e defesa não passam a vez
     // (com Pote de Energia, o personagem ainda pode atacar de novo: a vez passa depois disso ou se não tiver mais o que usar)
-    if (RULES.endTurnOnAct && off && g.phase === 'main' && (s.acts >= actLimit(s, a) || !canAnyAttack(g, who, idx))) { if (g.strikes) g.strikes[who] = 0; ev.push(...passTurn(g, who)); }
+    if (RULES.endTurnOnAct && off && g.phase === 'main' && (s.acts >= actLimit(s, a) || !s.field.includes(a) || !canAnyAttack(g, who, s.field.indexOf(a)))) { if (g.strikes) g.strikes[who] = 0; ev.push(...passTurn(g, who)); }
     return ok(ev);
   }
   // tira do campo quem chegou a 0 PV; perde quem ficar sem cartas na mesa
@@ -441,7 +457,7 @@ const E = (() => {
   return {
     setCards, card: C, rand, shuffle, newSeed,
     other, side, isOffense, occupied, frontRow, hpLeft, stPow, modOf, weakMod, immune, pasOf, cdOf, lvlOf, hasSt, negOf, isChar, atkOf, aimSide, fieldLimit, canPlaceMore,
-    clickTargets, hitsFor, calcDmg, previewDmg, whyNot, canAttack, canAnyAttack, canDoAnything, itemTargets, itemTargets2, itemSide, itemOk, canPlay, hidden, actLimit,
+    clickTargets, hitsFor, calcDmg, previewDmg, whyNot, canAttack, canAnyAttack, canDoAnything, itemTargets, itemTargets2, itemSide, itemTwo, itemOk, useOf, actOf, canPlay, hidden, actLimit,
     create, place, unplace, ready, start, useItem, attack, endTurn, timeout, concede, waitingFor,
   };
 })();

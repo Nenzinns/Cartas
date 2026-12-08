@@ -11,7 +11,7 @@ const DRAFT_KEY = 'arcanum-editor-draft';
 const clone = o => JSON.parse(JSON.stringify(o));
 const opt = (v, n, cur) => `<option value="${esc(v)}" ${String(cur) === String(v) ? 'selected' : ''}>${esc(n)}</option>`;
 const sel = (attr, cur, pairs) => `<select class="fi" ${attr}>${pairs.map(([v, n]) => opt(v, n, cur)).join('')}</select>`;
-const stOpts = neg => [['', 'Nenhum'], ...Object.entries(STATUS).filter(([, s]) => s.neg === neg && !s.item).map(([k, s]) => [k, `${s.ic} ${s.n}`])];
+const stOpts = neg => [['', 'Nenhum'], ...Object.entries(STATUS).filter(([, s]) => s.neg === neg).map(([k, s]) => [k, `${s.ic} ${s.n}`])];
 const numIn = (attr, v, min = 0, max = 99, step = 1) => `<input class="fi" type="number" inputmode="numeric" ${attr} value="${esc(v)}" min="${min}" max="${max}" step="${step}">`;
 const txtIn = (attr, v, ph = '') => `<input class="fi" type="text" ${attr} value="${esc(v ?? '')}" placeholder="${esc(ph)}" autocomplete="off">`;
 // campo com rótulo; `chk` = caixinha que mostra/esconde aquele elemento na carta
@@ -211,7 +211,7 @@ function powerHTML(c) {
 function warningsOf(d, c) {
   const w = [], I = cardInfo(d);
   if (!String(d.look.cardTitle || '').trim()) w.push('Dê um nome para a carta.');
-  if (d.kind !== 'criatura') return w;
+  if (d.kind !== 'criatura') { const u = cardUse(itemUseOf(d)); if (!u.dmg && !Object.keys(u.fx).filter(k => k !== 'coin').length) w.push('O item não faz nada: dê dano, um efeito ou uma ação.'); return w; }
   if (!I.race) w.push('Escolha a Raça.');
   if (!I.cls) w.push('Escolha a Classe.');
   if (!ELEMENTS.includes(I.type)) w.push('Escolha o Elemento.');
@@ -225,8 +225,8 @@ function warningsOf(d, c) {
     if (!String(a.name || '').trim()) w.push(`A habilidade ${i + 1} está sem nome.`);
     else if (names.indexOf(nrm(a.name)) !== i) w.push(`Duas habilidades com o nome ${n}.`);
     const fx = abilFx(a);
-    if (a.kind === 'support' && !fx.mend && !fx.aid) w.push(`${n} é de suporte mas não cura nem dá efeito.`);
-    if (a.kind !== 'support' && !+a.dmg && !fx.hit) w.push(`${n} não causa dano nem efeito no alvo.`);
+    if (a.kind === 'support' && !fx.mend && !fx.aid && !fx.act) w.push(`${n} é de suporte mas não cura nem dá efeito.`);
+    if (a.kind !== 'support' && !+a.dmg && !fx.hit && !fx.act) w.push(`${n} não causa dano nem efeito no alvo.`);
   });
   return w;
 }
@@ -272,28 +272,41 @@ function stFields(A_, a, f, label, neg) {
       s.spread && f === 'hit' ? fld('Espalhar (%)', numIn(A_('hitC'), a.hitC, 0, 100)) : ''}</div>
     <p class="ff-hint ff-sthint">${s.ic} ${s.n}: ${s.d}.</p>` : ''}`;
 }
+// ação na hora (banir, devolver, comprar…): só as que cabem nesta mira e área
+function actFields(A_, a, item) {
+  const opts = [['', 'Nenhuma'], ...Object.entries(ACTIONS).filter(([k]) => actFits(k, a.kind, a.area, item)).map(([k, x]) => [k, x.n])];
+  const A2 = actFits(a.act, a.kind, a.area, item) && ACTIONS[a.act];
+  return `<div class="ff-row">${fld('Ação', sel(A_('act'), A2 ? a.act : '', opts), { w: 'w3' })}</div>${A2 && (A2.def != null || A2.turns) ? `
+    <div class="ff-row">${A2.def != null ? fld('Quantidade', numIn(A_('actN'), +a.actN || A2.def, 1, 50)) : ''}${A2.turns ? fld('Turnos', numIn(A_('actT'), +a.actT || A2.turns, 1, 9)) : ''}</div>` : ''}`;
+}
+// uma habilidade de personagem (i = posição) ou o efeito de um item (i = 'u': sem nome, nível nem "em si mesmo"; pode ser sem alvo)
 function abilityHTML(a, i, n) {
-  const A_ = k => `data-ab="${i}" data-k="${k}"`, lv = LEVELS[a.lvl] || LEVELS[1];
-  const sup = a.kind === 'support', extra = (!sup && (a.self || +a.heal)) || a.coin || a.note;
+  const item = i === 'u', A_ = k => `data-ab="${i}" data-k="${k}"`, lv = LEVELS[a.lvl] || LEVELS[1];
+  const sup = a.kind === 'support', none = a.area === 'none', extra = (!sup && (a.self || +a.heal || a.pierce)) || a.coin || a.note || (sup && a.bane);
+  const areas = item ? [...AREA_ORDER, 'none'] : AREA_ORDER;
   return `<div class="ff-atk" style="--lc:${lv.c}">
-    <div class="ff-atk-h">${txtIn(`class="fi ff-an" ${A_('name')}`, a.name, 'Nome da habilidade')}
+    ${item ? '' : `<div class="ff-atk-h">${txtIn(`class="fi ff-an" ${A_('name')}`, a.name, 'Nome da habilidade')}
       <button type="button" class="ff-x" data-act="edAbMove" data-i="${i}" data-d="-1" ${i ? '' : 'disabled'} title="Subir">↑</button>
       <button type="button" class="ff-x" data-act="edAbMove" data-i="${i}" data-d="1" ${i < n - 1 ? '' : 'disabled'} title="Descer">↓</button>
       <button type="button" class="ff-x" data-act="edAbDel" data-i="${i}" title="Remover">${icon('close')}</button></div>
     <small class="ff-lbl">Nível (recarga: de quantos em quantos turnos pode ser usada)</small>
-    <div class="ff-seg">${[1, 2, 3].map(l => `<button type="button" class="${a.lvl == l ? 'on' : ''}" style="--lc:${LEVELS[l].c}" data-act="edAb" data-i="${i}" data-k="lvl" data-v="${l}">${LEVELS[l].n} · ${l === 1 ? 'todo turno' : `a cada ${l}`}</button>`).join('')}</div>
+    <div class="ff-seg">${[1, 2, 3].map(l => `<button type="button" class="${a.lvl == l ? 'on' : ''}" style="--lc:${LEVELS[l].c}" data-act="edAb" data-i="${i}" data-k="lvl" data-v="${l}">${LEVELS[l].n} · ${l === 1 ? 'todo turno' : `a cada ${l}`}</button>`).join('')}</div>`}
     <small class="ff-lbl">Área</small>
-    <div class="ff-seg ff-areas">${AREA_ORDER.map(ar => `<button type="button" class="${a.area === ar ? 'on' : ''}" data-act="edAb" data-i="${i}" data-k="area" data-v="${ar}">${areaHTML(ar, a.lvl)}<small>${AREAS[ar].n}</small></button>`).join('')}</div>
+    <div class="ff-seg ff-areas">${areas.map(ar => `<button type="button" class="${a.area === ar ? 'on' : ''}" data-act="edAb" data-i="${i}" data-k="area" data-v="${ar}">${areaHTML(ar, a.lvl)}<small>${ar === 'none' ? 'Sem alvo' : AREAS[ar].n}</small></button>`).join('')}</div>
+    ${none ? `${actFields(A_, a, item)}<p class="ff-hint">Sem alvo: o item só faz uma ação geral (comprar cartas, buscar personagem…).</p>` : `
     <small class="ff-lbl">Mira</small>
     <div class="ff-seg ff-aim">${[['attack', '⚔ Ataque', 'nos inimigos'], ['support', '✚ Suporte', 'nos seus personagens']].map(([k, n, h]) => `<button type="button" class="${a.kind === k ? 'on' : ''}" data-act="edAb" data-i="${i}" data-k="kind" data-v="${k}">${n}<small>${h}</small></button>`).join('')}</div>
     ${sup ? `<div class="ff-row">${fld('Cura', numIn(A_('mend'), a.mend, 0, 60))}</div>${stFields(A_, a, 'aid', 'Efeito nos aliados', false)}`
     : `<div class="ff-row">${fld('Dano', numIn(A_('dmg'), a.dmg, 0, 30))}</div>
     ${stFields(A_, a, 'hit', 'Efeito no alvo', true)}`}
+    ${actFields(A_, a, item)}
     <details class="ff-more" ${extra ? 'open' : ''}><summary>Mais opções</summary>
-      ${sup ? '' : `${stFields(A_, a, 'self', 'Em si mesmo', false)}<div class="ff-row">${fld('Cura (este)', numIn(A_('heal'), a.heal))}</div>`}
+      ${sup ? stFields(A_, a, 'bane', 'Custo: efeito negativo nos mesmos aliados', true)
+        : `<div class="ff-row"><label class="ff-f ff-chk"><input type="checkbox" ${A_('pierce')} ${a.pierce ? 'checked' : ''}><span>Ignora defesa e bloqueio</span></label></div>
+      ${item ? '' : `${stFields(A_, a, 'self', 'Em si mesmo', false)}<div class="ff-row">${fld('Cura (este)', numIn(A_('heal'), a.heal))}</div>`}`}
       <div class="ff-row"><label class="ff-f ff-chk"><input type="checkbox" ${A_('coin')} ${a.coin ? 'checked' : ''}><span>Moeda: coroa ${sup ? 'não faz efeito' : 'erra'}</span></label></div>
       <div class="ff-row">${fld('Texto extra (só aparece na carta)', txtIn(A_('note'), a.note, 'Opcional'), { w: 'w3' })}</div>
-    </details></div>`;
+    </details>`}</div>`;
 }
 // habilidade passiva: qual é, o valor e um nome opcional (sem nome, usa o da passiva)
 function passiveHTML(p, i) {
@@ -347,10 +360,9 @@ function editorFormHTML() {
 
   <div class="ff-sec"><h4>Teste em batalha</h4><div id="edtest">${testHTML()}</div></div>`
   : `<div class="ff-sec"><h4>Efeito do item</h4>
-    <div class="ff-row">${fld('Efeito', sel(G('effect'), d.effect, Object.entries(ITEM_FX).map(([k, f]) => [k, f.n])), { w: 'w3' })}
-      ${ITEM_FX[d.effect].def != null ? fld('Quantidade', numIn(G('effN'), d.effN, 1, 50)) : ''}
-      ${ITEM_FX[d.effect].turns ? fld('Turnos', numIn(G('effT'), d.effT, 1, 9)) : ''}</div>
-    <p class="ff-hint" id="edfxhint">Na carta: “${esc(itemText(d.effect, d.effN, d.effT))}” Itens podem ser usados à vontade.</p>
+    <div class="ff-row">${fld('Começar de um efeito pronto', sel('id="edfxpre"', '', [['', '— escolha —'], ...Object.entries(ITEM_FX).map(([k, f]) => [k, f.n])]), { w: 'w3' })}</div>
+    ${abilityHTML(itemUseOf(d), 'u')}
+    <p class="ff-hint" id="edfxhint">${esc(fxHint(d))}</p>
   </div>`}
 
   <div class="ff-sec"><h4>Avisos</h4><div id="edwarn">${warnHTML()}</div></div>
@@ -410,7 +422,7 @@ function devLockedHTML() {
 // cartas originais: compara com a versão que está no jogo, sem depender da ordem dos campos (o servidor reordena)
 const stable = v => Array.isArray(v) ? v.map(stable) : v && typeof v === 'object' ? Object.fromEntries(Object.keys(v).sort().map(k => [k, stable(v[k])])) : v;
 const baseKey = d => { const { setInfo, ...look } = d.look;
-  return JSON.stringify(stable({ kind: d.kind, look, abil: d.abil, pass: d.pass || [], effect: d.effect, effN: +d.effN || 0, effT: +d.effT || 0, range: d.range, rarity: +d.rarity, pack: d.pack, collection: colOf(d), num: +d.num || 0 })); };
+  return JSON.stringify(stable({ kind: d.kind, look, abil: d.abil, pass: d.pass || [], effect: d.effect, effN: +d.effN || 0, effT: +d.effT || 0, ...(d.use ? { use: d.use } : {}), range: d.range, rarity: +d.rarity, pack: d.pack, collection: colOf(d), num: +d.num || 0 })); };
 const baseChanged = d => baseKey(d) !== baseKey(baseDef(d.id));
 function pubStatus(d) {
   const o = typeof OFFICIAL !== 'undefined' && OFFICIAL.get(d.id);
@@ -530,7 +542,7 @@ async function batchPublish() {
 
 // janela "Alterar em lote": cada campo começa em "Não mudar"
 function batchEditHTML(list) {
-  const keep = [KEEP, '— Não mudar —'], items = list.filter(d => d.kind === 'item' && ITEM_FX[d.effect] && ITEM_FX[d.effect].turns).length;
+  const keep = [KEEP, '— Não mudar —'], items = list.filter(d => d.kind === 'item' && !d.use && ITEM_FX[d.effect] && ITEM_FX[d.effect].turns).length;
   const row = (label, html) => `<label class="ff-f"><span>${label}</span>${html}</label>`;
   const s = (id, pairs) => `<select class="fi" id="${id}">${pairs.map(([v, n]) => opt(v, n, KEEP)).join('')}</select>`;
   const inks = [...new Set([...INK_ORDER, ...list.flatMap(d => d.look.activeInks || [])])];
@@ -575,7 +587,7 @@ function batchEditApply() {
     if (f.artist) { L.artistName = f.artist; L.chkArtist = true; }
     if (set(f.chkArtist)) L.chkArtist = f.chkArtist === '1';
     if (set(f.chkFlavor)) L.chkFlavor = f.chkFlavor === '1';
-    if (set(f.turns) && d.kind === 'item' && ITEM_FX[d.effect] && ITEM_FX[d.effect].turns) d.effT = Math.min(9, Math.max(1, Math.round(+f.turns || 1)));
+    if (set(f.turns) && d.kind === 'item' && !d.use && ITEM_FX[d.effect] && ITEM_FX[d.effect].turns) d.effT = Math.min(9, Math.max(1, Math.round(+f.turns || 1)));
     syncLook(d);
     if (JSON.stringify(d) !== before) { d.updatedAt = new Date().toISOString(); n++; }
   }
@@ -691,7 +703,8 @@ Object.assign(SCREENS, {
         if (t.dataset.g === 'collection') d.num = BASE_CARDS[d.id] && colOf(d) === BASE_COL ? baseNum(d.id) : colOf(d) === ED.col0 ? ED.num0 : 0;   // outra coleção: ganha o próximo número de lá ao salvar
         if (t.dataset.g === 'effect') { d.effN = (ITEM_FX[d.effect] || {}).def || 0; d.effT = (ITEM_FX[d.effect] || {}).turns || undefined; }   // trocou o efeito: começa com a quantidade sugerida dele
         return true; }
-      if (t.dataset.ab != null) { const a = d.abil[+t.dataset.ab]; if (!a) return false; edSnap('ab:' + t.dataset.ab + t.dataset.k, typing); a[t.dataset.k] = val(t);
+      if (t.dataset.ab != null) { if (t.dataset.ab !== 'u' && !d.abil[+t.dataset.ab]) return false; edSnap('ab:' + t.dataset.ab + t.dataset.k, typing); const a = abilAt(t.dataset.ab); a[t.dataset.k] = val(t);
+        if (t.dataset.k === 'act') { const A2 = ACTIONS[a.act] || {}; a.actN = A2.def || 0; a.actT = A2.turns || 1; }
         // trocou o efeito: começa com a força e a chance sugeridas dele
         if (ST_F.includes(t.dataset.k)) { const s = STATUS[a[t.dataset.k]] || {}; a[t.dataset.k + 'N'] = s.pow || 0; if (t.dataset.k === 'hit') a.hitC = s.spread || 0; }
         return true; }
@@ -701,12 +714,12 @@ Object.assign(SCREENS, {
       return false;
     };
     // campos que mudam o próprio formulário (ex.: o efeito do item mostra ou esconde a quantidade)
-    const FULL = ['effect', 'rarity', 'range', 'collection', 'pack'], ST_F = ['hit', 'self', 'aid'];
+    const FULL = ['effect', 'rarity', 'range', 'collection', 'pack'], ST_F = ['hit', 'self', 'aid', 'bane', 'act'];
     form.addEventListener('input', e => {
       const t = e.target; if (t.type === 'file' || t.tagName === 'SELECT' || t.type === 'checkbox') return;
       if (apply(t, true)) {
         edChanged(false);
-        const h = $('#edfxhint', el); if (h && (t.dataset.g === 'effN' || t.dataset.g === 'effT')) h.textContent = `Na carta: “${itemText(ED.def.effect, ED.def.effN, ED.def.effT)}” Itens podem ser usados à vontade.`;
+        const h = $('#edfxhint', el); if (h && t.dataset.ab === 'u') h.textContent = fxHint(ED.def);
       }
     });
     form.addEventListener('change', e => {
@@ -720,6 +733,7 @@ Object.assign(SCREENS, {
       }
       if (t.id === 'edtpl') { if (t.value) useModel(t.value); return; }
       if (t.id === 'edvs') { ED.vs = t.value; refreshPreview(); return; }
+      if (t.id === 'edfxpre') { if (!t.value) return; const k = t.value, f = ITEM_FX[k]; edSnap('fxpre', false); ED.def.use = useFromCard(itemUse(k, f.def || 0, f.turns)); edChanged(true); return; }
       if (t.tagName === 'SELECT' || t.type === 'checkbox') { if (!apply(t, false)) return; }
       edChanged(FULL.includes(t.dataset.g) || (t.dataset.ab != null && ST_F.includes(t.dataset.k)) || (t.dataset.pv != null && t.dataset.k === 'k'));
     });
@@ -793,7 +807,9 @@ function saveDef() {
 const edDirty = () => { const o = CUSTOM.find(x => x.id === ED.def.id);
   if (BASE_CARDS[ED.def.id]) return baseKey(ED.def) !== baseKey(o ? normalizeDef(clone(o)) : baseDef(ED.def.id));
   return ED.isNew ? ED.hist.length > 0 || ED.fromDraft : !o || JSON.stringify(normalizeDef(clone(o))) !== JSON.stringify(ED.def); };
-const abilAt = i => ED.def.abil[+i];
+// o efeito do item é editado em d.use (um item antigo passa a ter d.use na primeira mudança)
+const abilAt = i => i === 'u' ? (ED.def.use = ED.def.use || itemUseOf(ED.def)) : ED.def.abil[+i];
+const fxHint = d => `Na carta: “${d.use ? useText(d.use) : itemText(d.effect, d.effN, d.effT)}” Itens podem ser usados à vontade.`;
 
 Object.assign(ACT, {
   forgeNew: () => openEditor(null),
@@ -886,7 +902,9 @@ Object.assign(ACT, {
     edSnap('sug', false); ED.def.range = s;
     edChanged(true); toast('Sugestão da classe aplicada');
   },
-  edAb: d => { const a = abilAt(d.i); if (!a) return; edSnap('abb', false); a[d.k] = d.k === 'lvl' ? +d.v : d.v; edChanged(true); },
+  edAb: d => { if (d.i !== 'u' && !ED.def.abil[+d.i]) return; edSnap('abb', false); const a = abilAt(d.i); a[d.k] = d.k === 'lvl' ? +d.v : d.v;
+    if (a.act && !actFits(a.act, a.kind, a.area, d.i === 'u')) a.act = '';   // mudou a mira ou a área: a ação que não cabe sai
+    edChanged(true); },
   edAbAdd: () => { edSnap('abadd', false); ED.def.abil.push(newAbility()); edChanged(true); },
   edAbDel: d => { edSnap('abdel', false); ED.def.abil.splice(+d.i, 1); edChanged(true); },
   edPasAdd: () => { edSnap('pasadd', false); (ED.def.pass = ED.def.pass || []).push(newPassive()); edChanged(true); },
