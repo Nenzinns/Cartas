@@ -240,13 +240,11 @@ const ITT = (() => {
   x = setup(['i_dreno'], [0], 'adaga', 7); x.me.field[0].dmg = 20; const dd = x.op.field[0]; hitWith(x, 0, 0);
   out.drena = x.me.field[0].dmg === 20 - Math.floor(dd.dmg / 2) && dd.dmg > 0;
   x = setup(['i_ban'], [0], 'adaga', 7); out.persBaneSo1 = !E.attack(x, 'me', 0, 0, 0).ok && !!x.op.field[0];
-  // itens são usados por um personagem seu pronto (não acabou de entrar, nem Atordoado), sem gastar a ação dele
-  x = setup([], [0], 'adaga', 7); const noUser = !E.itemOk(x, 'me', E.card(x.me.hand[0])) && !E.useItem(x, 'me', 0, 0).ok;
-  x = setup(['i_1'], [0], 'adaga', 7); x.me.field[0].played = x.turn; const newUser = !E.useItem(x, 'me', 0, 0).ok;
-  x.me.field[0].played = 0; const used = E.useItem(x, 'me', 0, 0), stillActs = E.canAttack(x, 'me', 0, 0);
-  x = setup(['i_1', 'i_1'], [0], 'adaga', 7); x.me.field[1].st.atordoado = 2;
-  const stunBy = !E.useItem(x, 'me', 0, 0, null, 1).ok, okBy = E.useItem(x, 'me', 0, 0, null, 0);
-  out.itemUsuario = noUser && newUser && used.ok && stillActs && stunBy && okBy.ok && okBy.events[0].by === x.me.field[0].uid;
+  // itens são lançados pelo jogador: funcionam sem personagem nenhum em campo e com quem acabou de entrar, e não gastam ação
+  x = setup([], [0], 'adaga', 7); const semNinguem = E.useItem(x, 'me', 0, 0).ok && x.op.field[0].dmg === 7;
+  x = setup(['i_1'], [0], 'heal', 21); x.me.field[0].played = x.turn; x.me.field[0].dmg = 10; const recemChegado = E.useItem(x, 'me', 0, 0).ok && x.me.field[0].dmg === 0;
+  x = setup(['i_1'], [0], 'adaga', 7); E.useItem(x, 'me', 0, 0); const aindaAge = E.canAttack(x, 'me', 0, 0);
+  out.itemDoJogador = semNinguem && recemChegado && aindaAge;
   return out;
 })();
 console.log('itens:', JSON.stringify(ITT));
