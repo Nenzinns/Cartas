@@ -146,7 +146,7 @@ Object.assign(SCREENS, {
           ${(() => { const pool = packPool(pk).sort((a, b) => b.rarity - a.rarity || a.name.localeCompare(b.name));
             return pool.length ? `<p class="dev-note"><b>${pool.length} carta(s) podem sair agora${pool.some(c => !hasArt(c)) ? ` · ${pool.filter(c => !hasArt(c)).length} sem imagem (⚠)` : ''}:</b></p>
               <div class="pk-grid dev-pk-grid">${pool.map(c => `<div class="gc" data-act="zoom" data-id="${c.id}">${cardHTML(c)}${hasArt(c) ? '' : '<span class="pk-miss warn">⚠ Sem imagem</span>'}</div>`).join('')}</div>` : '<p class="dev-note">Nenhuma carta pode sair deste pacote ainda.</p>'; })()}
-          <button class="pill" data-act="devPick" data-k="${k}" data-i="${i}">Escolher cartas</button>
+          <button class="pill" data-act="devPick" data-k="${k}" data-i="${i}">＋ Adicionar cartas</button>
         </div>
         <div id="devpub" class="dev-pub-w">${devPubHTML(k)}</div>
         <button class="pill dev-del" data-act="devDel" data-k="${k}" data-i="${i}">Excluir pacote</button>
@@ -350,8 +350,8 @@ function devPickRows() {
   const cnt = id => sel.filter(x => x === id).length;
   // na estampa e nos destaques só entram cartas que os outros jogadores também têm no jogo (publicadas)
   const cards = CARDS.filter(c => c.active !== false && !(max && localOnly(c.id)) && (!q || c.name.toLowerCase().includes(q)))
-    .sort((a, b) => (a.kind === b.kind ? 0 : a.kind === 'criatura' ? -1 : 1) || b.rarity - a.rarity || a.name.localeCompare(b.name));
-  $('#dpcount').textContent = deck ? `${sel.length}/${deckMax()} cartas` : max ? `${sel.length}/${max} · na ordem em que você tocar${P.f === 'art' ? '; a 1ª fica na frente' : ''}` : `${sel.length} escolhida(s)`;
+    .sort((a, b) => (P.f === 'cards' ? !!cnt(b.id) - !!cnt(a.id) : 0) || (a.kind === b.kind ? 0 : a.kind === 'criatura' ? -1 : 1) || b.rarity - a.rarity || a.name.localeCompare(b.name));
+  $('#dpcount').textContent = deck ? `${sel.length}/${deckMax()} cartas` : max ? `${sel.length}/${max} · na ordem em que você tocar${P.f === 'art' ? '; a 1ª fica na frente' : ''}` : `${sel.length} carta(s) no pacote · toque para adicionar ou tirar`;
   $('#dpl').innerHTML = cards.map(c => {
     const n = cnt(c.id), meta = `<span class="dev-rar">${reachHTML(c)}</span><b>${esc(c.name)}</b><small>${c.kind === 'criatura' ? typeIcon(c.type) : 'Item'}</small>`;
     return deck
@@ -361,11 +361,15 @@ function devPickRows() {
 }
 function devPickOpen(k, i, f = 'cards') {
   DEV.pick = { k, i, f }; DEV.q = '';
+  // pacote que usa as cartas marcadas no Editor: elas entram na lista já marcadas, para adicionar sem perder as anteriores
+  // (se nada mudar, ao fechar o pacote continua seguindo as marcas do Editor)
+  const it = devGet(k)[i];
+  if (k === 'packs' && f === 'cards' && !(it.cards || []).filter(id => CARD[id]).length) { it.cards = packPool(it).map(c => c.id); DEV.pick.pre = true; }
   modal(`<div class="mod dev-pick"><button class="mod-close" data-act="devPickDone" aria-label="Fechar">${icon('close')}</button>
     <h3>${k === 'opponents' ? 'Baralho do oponente' : PICK_F[f][0]}</h3><p class="dev-note" id="dpcount"></p>
     <div class="col-search-w">${icon('search')}<input class="col-search" id="dpq" placeholder="Buscar cartas…" autocomplete="off"></div>
     <div class="dev-pl" id="dpl"></div>
-    <div class="mod-foot">${k === 'packs' ? '<button class="pill" data-act="devPickNone">Limpar</button>' : ''}<button class="btn-main" data-act="devPickDone">Pronto</button></div></div>`);
+    <div class="mod-foot">${k === 'packs' ? `<button class="pill" data-act="devPickNone">${f === 'cards' ? 'Usar as marcadas no Editor' : 'Limpar'}</button>` : ''}<button class="btn-main" data-act="devPickDone">Pronto</button></div></div>`);
   $('#dpq').addEventListener('input', e => { DEV.q = e.target.value; devPickRows(); });
   devPickRows();
 }
@@ -589,7 +593,7 @@ Object.assign(ACT, {
     if (j >= 0) l.splice(j, 1);
     else if (max && l.length >= max) { toast(`No máximo ${max} cartas: toque numa escolhida para tirar`); return; }
     else l.push(d.id);
-    devMark(DEV.pick.k); devPickRows();
+    DEV.pick.pre = false; devMark(DEV.pick.k); devPickRows();
   },
   devPickN: d => {
     const it = devGet('opponents')[DEV.pick.i]; it.deck = it.deck || [];
@@ -597,6 +601,9 @@ Object.assign(ACT, {
     else { const j = it.deck.lastIndexOf(d.id); if (j >= 0) it.deck.splice(j, 1); }
     DEV.dirty.opponents = true; devPickRows();
   },
-  devPickNone: () => { devGet(DEV.pick.k)[DEV.pick.i][DEV.pick.f] = []; devMark(DEV.pick.k); devPickRows(); },
-  devPickDone: () => { closeModal(); DEV.pick = null; rerender(); },
+  devPickNone: () => { const P = DEV.pick; devGet(P.k)[P.i][P.f] = [];
+    if (P.f === 'cards') { devMark(P.k); P.pre = false; closeModal(); DEV.pick = null; toast('O pacote volta a usar as cartas marcadas no Editor'); rerender(); return; }
+    devMark(P.k); devPickRows(); },
+  devPickDone: () => { const P = DEV.pick; if (P && P.pre) devGet(P.k)[P.i][P.f] = [];   // abriu e fechou sem mudar: continua seguindo o Editor
+    closeModal(); DEV.pick = null; rerender(); },
 });
