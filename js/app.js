@@ -955,7 +955,7 @@ const ACT = {
     const pool = packPool(pk).sort((a, b) => b.rarity - a.rarity || a.name.localeCompare(b.name)), have = pool.filter(c => owned(c.id)).length;
     // as cartas de verdade (com raça, classe e elemento), separadas por raridade; tocar amplia e tocar de novo volta para cá
     const rows = [4, 3, 2, 1].map(r => { const l = pool.filter(c => +c.rarity === r); if (!l.length) return '';
-      return `<h4 class="pk-rh">${rarityTrio(r)} ${RARITY_NAMES[r]} · ${l.length}</h4><div class="pk-grid">${l.map(c => `<div class="gc ${owned(c.id) ? '' : 'miss'}" data-act="pkZoom" data-id="${c.id}" data-i="${d.i}">${cardHTML(c)}${owned(c.id) ? `<span class="cnt">${owned(c.id)}</span>` : '<span class="pk-miss">Falta</span>'}</div>`).join('')}</div>`; }).join('');
+      return `<h4 class="pk-rh">${rarityTrio(r)} ${RARITY_NAMES[r]} · ${l.length}</h4><div class="pk-grid">${l.map(c => `<div class="gc ${owned(c.id) ? '' : 'pk-off'}" data-act="pkZoom" data-id="${c.id}" data-i="${d.i}">${cardHTML(c)}${owned(c.id) ? `<span class="cnt">${owned(c.id)}</span>` : '<span class="pk-miss">Falta</span>'}</div>`).join('')}</div>`; }).join('');
     modal(`<div class="mod pk-mod"><h3>Cartas e Taxas</h3><p style="text-align:center;color:#7d889a">${esc(pk.name)}</p>
       <p class="dev-note" style="text-align:center">${pool.length} cartas podem sair · você tem ${have}</p>
       <div class="pk-list">${rows || '<p class="empty-msg">Nenhuma carta neste pacote.</p>'}

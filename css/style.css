@@ -1281,7 +1281,7 @@ select.fi{padding:8px 6px}
 .pk-rh .rar svg{width:16px;height:16px}
 .pk-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:16px 8px;padding:2px 2px 8px}
 .dev-pk-grid{grid-template-columns:repeat(4,1fr);gap:14px 8px;margin-bottom:10px}
-.pk-grid .gc.miss .card{filter:grayscale(.75);opacity:.6}
+.pk-grid .gc.pk-off .card{filter:grayscale(.75);opacity:.6}
 .pk-miss{position:absolute;left:50%;bottom:-9px;transform:translateX(-50%);background:#9aa5b5;color:#fff;font-size:10px;font-weight:800;padding:1px 7px;border-radius:999px;white-space:nowrap}
 .pk-miss.warn{background:#e0794a}
 .pk-h{text-align:center;margin:16px 0 6px;color:#3a4558}
