@@ -210,8 +210,55 @@ const PAS_VALUE = { couraca: 1, espinhos: .6, vigor: .4, lider: 1 };
 // estimativa simples para comparar cartas (não é regra do jogo). Item: o efeito de um uso, na mesma escala.
 const cardPower = c => c.kind !== 'criatura' ? Math.round(4 * atkValue({ ...E.useOf(c), lvl: 1 }))
   : Math.round(c.hp / 5 + 2 * c.attacks.reduce((s, a) => s + atkValue(a), 0) + (c.passives || []).reduce((s, p) => s + (PAS_VALUE[p.k] || 1) * (+p.n || 0), 0));
+/* Regra da Vida (cartas/regras-de-balanceamento.md): o personagem começa com a Vida base da raridade e cada coisa
+   que ele tem desconta Vida. Grau 2/3 compra ×1,25/×1,5 pelo mesmo custo. Só a habilidade de ataque mais cara paga
+   o dano inteiro; as outras pagam metade do dano. Devolve a Vida que a carta deveria ter e o que custou cada parte. */
+const HP_BASE = r => 40 + 10 * (r || 1);
+const HP_AREA = { single: 1, line: 2, front: 3, all: 6, none: 0 };     // Vida por 1 de dano (ou ponto de efeito)
+const HP_TARGETS = { single: 1, line: 1.5, front: 2.3, all: 3.8, none: 1 };
+const HP_GRAU = [1, 1, 1.25, 1.5];
+const HP_STAT = { atordoado: 11.25, isolado: 9.4, enlameado: 7.5 };      // efeitos sem número: por turno e por alvo
+const HP_ACT = { banir: 25, trocar: 8.75, comprar: 6.9, drenar: 2.5, dissipar: 1.25, devolver: 0, energia: 12.5, recarregar: 8.75, limpar: 4.4 };
+const HP_PROT = { single: [7.5, 3.1, 2.5], all: [45, 23, 20.6] };        // Protegido / Oculto / Provocando num aliado ou em todos
+function hpRule(c) {
+  const parts = [], add = (n, v) => { if (v > .05) parts.push([n, v]); };
+  if (c.range === 'ranged') add('Distância', 5);
+  // Couraça e Espinhos não custam Vida (as cartas atuais foram medidas assim); Vigor e Liderança valem como cura e Fúria
+  (c.passives || []).forEach(p => add(p.name || PASSIVES[p.k].n, ({ vigor: 4, lider: 6 }[p.k] || 0) * (+p.n || 0)));
+  const pts = s => s && STATUS[s[0]] && STATUS[s[0]].pow ? (s[2] || STATUS[s[0]].pow) * (s[1] || 1) : 0;
+  const atk = [];
+  c.attacks.forEach(a => {
+    const f = a.fx || {}, L = Math.min(3, Math.max(1, a.lvl || a.pa || 1)), g = HP_GRAU[L], coin = f.coin ? .5 : 1;
+    if (a.support) {
+      const ar = a.area === 'all' ? 'all' : 'single';
+      let v = (f.mend || 0) * (ar === 'all' ? 12 : 4) / g + pts(f.aid) * HP_AREA[ar] / g;
+      if (f.aid && !pts(f.aid)) v += HP_PROT[ar][L - 1];
+      if (f.act) v += (HP_ACT[f.act[0]] || 0) / L;
+      add(a.name, v * coin); return;
+    }
+    let ef = pts(f.hit) * HP_AREA[a.area] / g + pts(f.self) / g;
+    if (f.hit && !pts(f.hit)) ef += (HP_STAT[f.hit[0]] || 0) * (f.hit[1] || 1) * HP_TARGETS[a.area] / L;
+    if (f.self && !pts(f.self)) ef += 3.1 / L;
+    if (f.pierce) ef += 3.1;
+    if (f.act) ef += (HP_ACT[f.act[0]] || 0) / L;
+    atk.push({ n: a.name, dmg: (a.dmg || 0) * HP_AREA[a.area] / g * coin, ef: ef * coin });
+  });
+  atk.sort((x, y) => y.dmg - x.dmg).forEach((x, i) => add(x.n + (i ? ' (2ª, metade do dano)' : ''), (i ? x.dmg / 2 : x.dmg) + x.ef));
+  const base = HP_BASE(c.rarity), cost = parts.reduce((s, p) => s + p[1], 0);
+  return { base, parts, hp: Math.round(base - cost) };
+}
+function ruleHTML(c) {
+  const R = hpRule(c), d = c.hp - R.hp;
+  const [lbl, cls] = d > 3 ? [`Forte demais: tem ${d} de Vida a mais que a regra`, 'high'] : d < -3 ? [`Fraca: pela regra pode ter ${-d} de Vida a mais`, 'low'] : ['Dentro da regra', 'ok'];
+  const ln = R.parts.map(([n, v]) => `${esc(n)} <b>−${Math.round(v * 10) / 10}</b>`).join(' · ');
+  return `<div class="ff-pow ${cls}"><div class="ff-pow-h"><b>Vida pela regra: ${R.hp}</b><span>Esta carta tem ${c.hp} · ${lbl}</span></div>
+    <div class="ff-pow-bar"><i style="width:${Math.max(0, Math.min(100, 50 * c.hp / Math.max(1, R.hp)))}%"></i><em></em></div>
+    <p class="ff-hint">${RARITY_NAMES[c.rarity]}: Vida base <b>${R.base}</b>${ln ? ' · ' + ln : ''}${R.hp < 12 ? '<br>Vida muito baixa: tire força de alguma habilidade ou suba o grau dela.' : ''}</p>
+    ${d ? `<div class="ff-row"><button type="button" class="pill" data-act="edRuleHp">Usar Vida ${Math.max(1, R.hp)}</button></div>` : ''}</div>`;
+}
 function powerHTML(c) {
   const item = c.kind !== 'criatura';
+  if (!item) return ruleHTML(c);
   let ref = CARDS.filter(x => x.active !== false && x.id !== c.id && (x.kind === 'criatura') === !item && x.rarity === c.rarity);
   if (!ref.length) ref = CARDS.filter(x => x.active !== false && x.id !== c.id && (x.kind === 'criatura') === !item);
   const avg = ref.length ? ref.reduce((s, x) => s + cardPower(x), 0) / ref.length : cardPower(c);
@@ -236,7 +283,7 @@ function warningsOf(d, c) {
   if (!I.race) w.push('Escolha a Raça.');
   if (!I.cls) w.push('Escolha a Classe.');
   if (!ELEMENTS.includes(I.type)) w.push('Escolha o Elemento.');
-  if (I.hp < 30 || I.hp > 80) w.push(`Vida ${I.hp}: o normal é em torno de 50.`);
+  if (d.kind === 'criatura') { const R = hpRule(c).hp; if (Math.abs(I.hp - R) > 3) w.push(`Vida ${I.hp}: pela regra de balanceamento esta carta deveria ter ${R} (veja "Teste em batalha").`); }
   if (!d.abil.length) w.push('A carta não pode agir: adicione uma habilidade.');
   if (d.abil.length + (d.pass || []).length > 3) w.push('Mais de 3 habilidades e passivas: o texto pode não caber na carta.');
   (d.pass || []).forEach((p, i) => { if (!+p.n) w.push(`A passiva ${i + 1} está com valor 0.`); });
@@ -1060,6 +1107,7 @@ Object.assign(ACT, {
   },
   edArtFit: () => { if (!ED.def.look.artSrc) { toast('Escolha uma imagem primeiro'); return; } edSnap('art', false); whenArt(fitArt); },
   edArtReset: () => { edSnap('art', false); Object.assign(ED.def.look, { artX: 0, artY: 0, artZoom: 100 }); edChanged(true); },
+  edRuleHp: () => { ED.def.look.hp = String(Math.max(1, hpRule(previewCard()).hp)); edChanged(true); },
   edSim: () => {
     const t = $('#edtest'), b = t && t.querySelector('[data-act="edSim"]'); if (b) { b.disabled = true; b.textContent = 'Simulando…'; }
     setTimeout(() => { let r; try { r = simulate(); } catch (e) { r = { err: 'Erro na simulação: ' + e.message }; }
