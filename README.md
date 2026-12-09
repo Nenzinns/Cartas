@@ -103,9 +103,10 @@ turno dele, até 6 — evita derrotas muito rápidas. Na preparação, tocar num
 - Raças: Arcanos → Abissais → Elementares → Titânicos → Bestiais → Fauna → Terrenos
 - Classes: Vanguarda → Furtivos → Atiradores → Conjuradores → Canalizadores → Suporte → Artífices
 
-Cada lista é um ciclo. O bônus de dano depende de quantas posições o alvo está depois de quem ataca: 1 posição **+7**,
-2 **+6**, 3 **+5**, 4 **+4**, 5 **+3**, 6 **+2** e o mesmo valor **+1** (`AFFINITY`). Os três eixos somam (de +3 a +21)
-e não há defesa por Raça, Classe ou Elemento. Na escolha do alvo, cada inimigo mostra o bônus contra ele.
+Cada lista é um ciclo. A afinidade depende de quantas posições o alvo está depois de quem ataca: 1 posição **+3**,
+2 **+2**, 3 **+1**, 4 **−1**, 5 **−2**, 6 **−3** (as três posições de antes resistem) e o mesmo valor **0** (`AFFINITY`).
+Os três eixos somam (de −9 a +9). Na escolha do alvo, cada inimigo mostra o bônus (ou a resistência) contra ele.
+As regras de balanceamento das cartas estão em `cartas/regras-de-balanceamento.md`.
 **Passivas** (`PASSIVES`): Couraça (recebe N a menos), Espinhos (quem acerta recebe N), Vigor (cura N no início do
 turno) e Liderança (os outros personagens causam +N).
 Corpo a corpo só acerta a linha de frente; à distância acerta qualquer um. Ao escolher o alvo, quem está fora do alcance fica escurecido.

@@ -411,7 +411,7 @@ function editorFormHTML() {
     <div class="ff-row">${fld('Subtítulo', txtIn(Lk('cardSubtitle'), L.cardSubtitle, 'Ex.: Senhor das fagulhas'), { chk: 'chkSubtitle', w: 'w3' })}</div>
     ${isCr ? `<div class="ff-f"><span>Raça • Classe • Elemento</span><div class="ff-tags">
       ${chips.map(([g, pos, list, cur]) => `<div class="tg"><small>${g}</small>${list.map(n => `<button type="button" class="${n === cur ? 'on' : ''}" data-act="edClass" data-pos="${pos}" data-t="${esc(n)}">${esc(n)}</button>`).join('')}</div>`).join('')}
-      <p class="ff-hint">Na ordem do ciclo: atacar quem vem 1 posição depois dá +${AFFINITY[1]} de dano, 2 posições +${AFFINITY[2]}… até +${AFFINITY[0]} contra o mesmo valor. Os três somam; não há defesa por Raça, Classe ou Elemento.</p></div></div>` : ''}
+      <p class="ff-hint">Na ordem do ciclo: atacar quem vem 1, 2 ou 3 posições depois dá +${AFFINITY[1]}, +${AFFINITY[2]} e +${AFFINITY[3]} de dano; quem vem 1, 2 ou 3 posições antes resiste (${AFFINITY[6]}, ${AFFINITY[5]} e ${AFFINITY[4]}); o mesmo valor dá ${AFFINITY[0]}. Os três somam (de −9 a +9).</p></div></div>` : ''}
     <div class="ff-f"><span>Cor da carta <small class="ink-sub">toque para escolher · com 2 ou mais, a carta fica em degradê na ordem dos números</small></span><div id="inkpick">${inkPickerHTML(L)}</div></div>
     <small class="ff-lbl">Formato</small>
     <div class="ff-seg">${[['', 'Padrão', 'arte na parte de cima'], ['full', 'Full art', 'arte na carta inteira']].map(([k, n, h]) => `<button type="button" class="${(L.layout || '') === k ? 'on' : ''}" data-act="edLayout" data-k="${k}">${n}<small>${h}</small></button>`).join('')}</div>

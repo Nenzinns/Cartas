@@ -912,7 +912,7 @@ function showRules() {
     <p>• O <b>nível</b> da habilidade (cor: ${Object.entries(LEVELS).map(([k, l]) => `<b style="color:${l.c}">${l.n}</b> ${k}`).join(', ')}) é a <b>recarga</b>: depois de usada, ela volta daqui a tantos turnos seus (nível 1 = todo turno).</p>
     <p>• Todo personagem tem <b>Elemento, Raça e Classe</b>. Cada lista é um ciclo (depois do último vem o primeiro):<br>
       ${AXES.map(x => `<b>${x.n}:</b> ${x.list.map(x.name).join(' → ')} → ${x.name(x.list[0])}`).join('<br>')}<br>
-      Contra quem está 1 posição depois: <b>+${AFFINITY[1]}</b> de dano; 2 posições: <b>+${AFFINITY[2]}</b>; e assim por diante até 6 posições: <b>+${AFFINITY[6]}</b>. Contra o mesmo valor: <b>+${AFFINITY[0]}</b>. Os três somam (de +3 a +21) e não há defesa por Raça, Classe ou Elemento.</p>
+      Contra quem está 1, 2 ou 3 posições depois: <b>+${AFFINITY[1]}</b>, <b>+${AFFINITY[2]}</b> e <b>+${AFFINITY[3]}</b> de dano. Contra quem está 1, 2 ou 3 posições antes, o alvo resiste: <b>${AFFINITY[6]}</b>, <b>${AFFINITY[5]}</b> e <b>${AFFINITY[4]}</b>. Contra o mesmo valor: <b>${AFFINITY[0]}</b>. Os três somam (de −9 a +9).</p>
     <p>• <b>Passivas</b> valem o tempo todo, sem gastar a ação: ${Object.values(PASSIVES).map(p => `<b>${p.n}</b> (${p.text('N').toLowerCase()})`).join('; ')}</p>
     <p>• O símbolo no rodapé da carta mostra o alcance (<b>1 triângulo</b> = corpo a corpo, <b>2 triângulos</b> = distância, <b>poção</b> = item) e, pela cor, a raridade: bronze, prata, ouro ou colorido.</p>
     <p>• <b>▲ Corpo a corpo</b>: ataques de alvo único só acertam a linha de frente do oponente (se ela estiver vazia, a de trás vira a frente). <b>▲▲ Distância</b>: acertam qualquer personagem. Ao escolher o alvo, quem está fora do alcance fica escurecido.</p>

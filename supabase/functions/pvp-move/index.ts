@@ -1,6 +1,6 @@
 // @ts-nocheck
 // GERADO por supabase/build-function.js a partir de js/data.js, js/cards-core.js, js/engine.js e supabase/function-handler.js.
-// Não edite à mão: mude os arquivos do jogo e gere de novo. (tamanho das regras: 89252)
+// Não edite à mão: mude os arquivos do jogo e gere de novo. (tamanho das regras: 88785)
 import { createClient } from 'npm:@supabase/supabase-js@2.45.4';
 
 // ===== js/data.js =====
@@ -28,11 +28,11 @@ const TYPE_ALIAS = { raio:'eletricidade', psiquico:'ar', luta:'terra', sombra:'v
 const typeKey = t => TYPES[t] ? t : TYPE_ALIAS[t] || 'neutro';
 
 /* ---------------- Elemento, Raça e Classe ----------------
-   Cada personagem tem um de cada. Nas três listas, o bônus de dano depende de quantas posições o alvo está
-   depois de quem ataca (o ciclo fecha: depois do último vem o primeiro): 1 posição = +7, 2 = +6, 3 = +5,
-   4 = +4, 5 = +3, 6 = +2 e o mesmo valor = +1. Nunca há penalidade nem defesa por Raça, Classe ou Elemento.
-   Ex.: Fogo contra Ar: +7 · Fogo contra Vazio (6 posições depois): +2 · Fogo contra Fogo: +1.
-   Quem ataca soma Elemento + Raça + Classe no dano (de +3 a +21). */
+   Cada personagem tem um de cada. Nas três listas, a afinidade depende de quantas posições o alvo está
+   depois de quem ataca (o ciclo fecha: depois do último vem o primeiro): 1 posição = +3, 2 = +2, 3 = +1,
+   4 = −1, 5 = −2, 6 = −3 (as três de antes resistem) e o mesmo valor = 0.
+   Ex.: Fogo contra Ar: +3 · Fogo contra Vazio (6 posições depois, ou seja, 1 antes): −3 · Fogo contra Fogo: 0.
+   Quem ataca soma Elemento + Raça + Classe no dano (de −9 a +9). */
 const ELEMENTS = ['fogo', 'ar', 'eletricidade', 'agua', 'planta', 'terra', 'vazio'];
 const RACES = {
   arcanos:'Arcanos', abissais:'Abissais', elementares:'Elementares', titanicos:'Titânicos',
@@ -42,13 +42,13 @@ const CLASSES = {
   vanguarda:'Vanguarda', furtivos:'Furtivos', atiradores:'Atiradores', conjuradores:'Conjuradores',
   canalizadores:'Canalizadores', suporte:'Suporte', artifices:'Artífices',
 };
-const AFFINITY = [1, 7, 6, 5, 4, 3, 2]; // bônus pela distância no ciclo: [mesmo valor, 1 posição depois, 2, …, 6]
+const AFFINITY = [0, 3, 2, 1, -1, -2, -3]; // afinidade pela distância no ciclo: [mesmo valor, 1 posição depois, 2, …, 6]
 const AXES = [
   { k:'type', n:'Elemento', list: ELEMENTS,             name: k => TYPES[k].n },
   { k:'race', n:'Raça',     list: Object.keys(RACES),   name: k => RACES[k] },
   { k:'cls',  n:'Classe',   list: Object.keys(CLASSES), name: k => CLASSES[k] },
 ];
-// +7..+1: quanto `a` ganha contra `b` numa lista em ciclo (0 quando um dos dois não está na lista)
+// +3..−3: quanto `a` ganha (ou perde) contra `b` numa lista em ciclo (0 quando um dos dois não está na lista)
 function affinity(list, a, b) {
   const i = list.indexOf(a), j = list.indexOf(b), n = list.length;
   if (i < 0 || j < 0) return 0;

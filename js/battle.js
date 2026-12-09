@@ -470,14 +470,14 @@ function slotHTML(view, pos, tg) {
     ${wait ? '<div class="zz" title="Acabou de entrar: age no próximo turno">💤</div>' : ''}
   </div>`;
 }
-// durante a escolha do alvo: quanto o atacante ganha contra este personagem (verde = muito, cinza = pouco)
+// durante a escolha do alvo: quanto o atacante ganha ou perde contra este personagem (verde = ganha muito, cinza = perde)
 function muBadge(st, view, inst) {
   const sel = st.sel; if (!sel || sel.kind !== 'attack' || view !== 'op') return '';
   const a = st.g[myK()].field[sel.idx]; if (!a) return '';
   const m = matchup(C(a), C(inst)), wet = E.weakMod(C(a), inst);
   if (wet) { m.parts.push({ n: 'Molhado', v: wet }); m.total += wet; }
   if (!m.total) return '';
-  return `<div class="mu ${m.total >= 15 ? 'up' : m.total <= 8 ? 'low' : 'mid'}" title="${m.parts.map(p => `${p.n} ${p.v > 0 ? '+' : ''}${p.v}`).join(' · ')}">${m.total > 0 ? '+' : ''}${m.total}</div>`;
+  return `<div class="mu ${m.total >= 4 ? 'up' : m.total < 0 ? 'low' : 'mid'}" title="${m.parts.map(p => `${p.n} ${p.v > 0 ? '+' : ''}${p.v}`).join(' · ')}">${m.total > 0 ? '+' : ''}${m.total}</div>`;
 }
 /* cenário: o desenho do tipo (SCENES em js/data.js) cobrindo a tela inteira da batalha, com as cores do cenário.
    Tela de 400 × 800 (cortada nas bordas se a proporção mudar): os personagens ficam no meio (x 60 a 340), então
