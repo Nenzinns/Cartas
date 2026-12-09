@@ -134,6 +134,7 @@ const E = (() => {
   const itemTwo = c => { const A2 = actOf(useOf(c)); return A2 && A2.two && useOf(c).area === 'single' ? A2.two : null; };
   const itemSide = c => { const u = useOf(c); return u.area === 'none' ? null : itemTwo(c) || u.support ? 'me' : 'op'; };
   const isHealItem = x => { const c = C(x); return !!c && c.kind === 'item' && useOf(c).support && !!useOf(c).fx.mend; };
+  const isRefill = x => { const c = C(x), u = c && c.kind === 'item' && useOf(c); return !!(u && u.fx.act && u.fx.act[0] === 'reabastecer'); };
   // vale usar o suporte neste aliado? (cura só em quem perdeu vida, tirar efeitos só em quem tem…; com várias peças, basta uma)
   function helps(s, x, u) {
     const f = u.fx, A2 = actOf(u), why = [];
@@ -169,7 +170,7 @@ const E = (() => {
       case 'buff': case 'vampiro': return occupied(s).length > 0;
       case 'limparTudo': return ['me', 'op'].some(w => g[w].field.some(x => x && Object.keys(x.st).some(k => hasSt(x, k))));
       case 'efusao': return s.discard.some(isHealItem);
-      case 'reabastecer': return s.discard.length > 0;
+      case 'reabastecer': return s.discard.some(x => !isRefill(x));
     }
     return true;
   }
@@ -305,7 +306,9 @@ const E = (() => {
         if (pool.length) { const pick = pool[Math.floor(rand(g) * pool.length)]; s.deck.splice(s.deck.indexOf(pick), 1); s.hand.push(pick); shuffle(g, s.deck); }
         break;
       }
-      case 'reabastecer': { const back = s.discard.splice(Math.max(0, s.discard.length - an), an); s.deck.push(...back); shuffle(g, s.deck); drawN(s, 1); break; }
+      case 'reabastecer': {   // as últimas cartas do descarte, menos outros Reabastecimentos (dois deles se devolveriam sem fim)
+        const back = []; for (let i = s.discard.length - 1; i >= 0 && back.length < an; i--) if (!isRefill(s.discard[i])) back.push(s.discard.splice(i, 1)[0]);
+        s.deck.push(...back.reverse()); shuffle(g, s.deck); drawN(s, 1); break; }
       case 'efusao': { const back = s.discard.filter(isHealItem); s.discard = s.discard.filter(x => !back.includes(x)); s.deck.push(...back); shuffle(g, s.deck); break; }
       case 'limparTudo': ['me', 'op'].forEach(w => g[w].field.forEach(x => { if (x && Object.keys(x.st).length) { x.st = {}; x.sv = {}; pops[x.uid] = { txt: '⏳' }; } })); break;
       case 'vampiro': s.vamp = Math.max(s.vamp || 0, aT); break;

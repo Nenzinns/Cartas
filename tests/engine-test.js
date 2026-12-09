@@ -219,6 +219,10 @@ const ITT = (() => {
   x = setup(['i_1'], [0], 'efusao', 0); x.me.discard = [inst(item('heal', 21)), inst('i_1')]; use(x); out.efusao = x.me.discard.length === 2 && x.me.deck.some(c => CARD[c.id].effect === 'heal');
   x = setup(['i_1'], [0], 'reabastecer', 3); x.me.discard = [1, 2, 3, 4].map(() => inst('i_1')); x.me.deck = []; use(x);
   out.reabastecer = x.me.discard.length === 2 && x.me.deck.length === 2 && x.me.hand.length === 1;
+  // dois Reabastecimentos não se devolvem um ao outro (era um laço sem fim com a Mochila): o outro fica no descarte
+  x = setup(['i_1'], [0], 'reabastecer', 3); const saco2 = inst(x.me.hand[0].id); x.me.discard = [inst('i_1'), saco2, inst('i_1')]; x.me.deck = []; use(x);
+  out.reabasteceSemLaco = x.me.discard.includes(saco2) && x.me.discard.length === 2 && x.me.hand.length === 1 && x.me.hand[0].id === 'i_1';
+  x = setup(['i_1'], [0], 'reabastecer', 3); x.me.discard = [inst(x.me.hand[0].id)]; out.reabasteceSoSacos = !E.canPlay(x, 'me', 0);
   x = setup(['i_1'], [0, 1], 'retirada', 0); x.op.field[0].dmg = 9; use(x, 0); out.retirada = !x.op.field[0] && x.op.hand.some(c => c.dmg === 0 && c.id === 'i_1');
   x = setup(['i_1'], [0], 'isolamento', 0); use(x, 0); E.endTurn(x, 'me'); out.isolamento = E.whyNot(x, 'op', 0, 0) === 'Isolado';
   x = setup(['i_10'], [0], 'vampiro', 0); x.me.field[0].dmg = 20; use(x); hitWith(x, 0, 0); out.vampiro = x.me.field[0].dmg === 15;
