@@ -797,6 +797,7 @@ Object.assign(SCREENS, {
       <div class="ff-top">
         <div class="ff-pv" id="fpv" title="Arraste a arte para enquadrar">${cardHTML(previewCard())}</div>
         <div class="ff-tools">
+          <button class="pill ff-back" data-act="forgeBack" title="Voltar para as cartas">${icon('back')} Cartas</button>
           <div class="ff-undo"><button class="pill" id="edundo" data-act="edUndo" ${ED.hist.length ? '' : 'disabled'} title="Desfazer (Ctrl+Z)">↶ Desfazer</button>
             <button class="pill" id="edredo" data-act="edRedo" ${ED.fut.length ? '' : 'disabled'} title="Refazer (Ctrl+Y)">↷ Refazer</button></div>
           <button class="pill" data-act="edZoom">${icon('search')} Ampliar</button>

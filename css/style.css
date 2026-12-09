@@ -1295,3 +1295,6 @@ select.fi{padding:8px 6px}
 .dev-pc .dev-ck{position:absolute;top:-7px;right:-7px;z-index:5;width:24px;height:24px;font-size:13px;box-shadow:0 1px 4px rgba(0,0,0,.3)}
 .dev-pc:not(.on) .dev-ck{background:#fff;color:#4fb8ac;border:2px solid #4fd0c1}
 .dev-pc:active{transform:scale(.97)}
+/* editor de carta: voltar sempre à mão (fica na barra que acompanha a rolagem) */
+.ff-back{display:flex;align-items:center;justify-content:center;gap:4px;font-weight:800}
+.ff-back svg{width:16px;height:16px}
