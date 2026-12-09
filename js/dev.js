@@ -110,7 +110,7 @@ Object.assign(SCREENS, {
         Toque num pacote para editar.</p><div id="devpub">${devPubHTML('packs')}</div></div>
       <div class="list">${list.map((p, i) => `<div class="li dev-li ${p.active === false ? 'off' : ''}" data-act="go" data-to="devPack" data-i="${i}">
           <div class="dev-pk">${packHTML(p)}</div>
-          <div class="grow"><b>${esc(p.name || 'Sem nome')}</b><small>${p.active === false ? 'Desativado' : 'À venda'} · ${packPrice(p)} moedas · ${p.cards && p.cards.length ? `${p.cards.length} carta(s) escolhida(s)` : 'cartas marcadas no Editor'}</small></div>${icon('chev')}</div>`).join('')}
+          <div class="grow"><b>${esc(p.name || 'Sem nome')}</b><small>${p.active === false ? 'Desativado' : 'À venda'} · ${packPrice(p)} moedas · ${packPool(p).length} carta(s)${p.cards && p.cards.length ? ' escolhida(s)' : ' marcadas no Editor'}${packPool(p).some(c => !hasArt(c)) ? ` · <span class="dev-warn">${packPool(p).filter(c => !hasArt(c)).length} sem imagem</span>` : ''}</small></div>${icon('chev')}</div>`).join('')}
         <button class="btn-main dev-add" data-act="devAdd" data-k="packs">＋ Novo pacote</button></div></div>`;
   }, bind(el) { devBind(el); }},
 
@@ -143,7 +143,9 @@ Object.assign(SCREENS, {
         <div class="ff-sec"><h4>Cartas que podem sair</h4>
           <p class="dev-note">${ch.length ? `${ch.length} carta(s) escolhida(s). A raridade de cada carta define a chance (veja a Taxa de Aparição).`
             : 'Nenhuma escolhida: saem as cartas marcadas com este pacote no Editor e as de "Todos os pacotes".'}</p>
-          ${ch.length ? `<div class="dev-tags">${ch.map(id => `<span>${esc(cardName(id))}</span>`).join('')}</div>` : ''}
+          ${(() => { const pool = packPool(pk).sort((a, b) => b.rarity - a.rarity || a.name.localeCompare(b.name));
+            return pool.length ? `<p class="dev-note"><b>${pool.length} carta(s) podem sair agora${pool.some(c => !hasArt(c)) ? ` · ${pool.filter(c => !hasArt(c)).length} sem imagem (⚠)` : ''}:</b></p>
+              <div class="dev-tags">${pool.map(c => `<span>${hasArt(c) ? '' : '⚠ '}${esc(c.name)}</span>`).join('')}</div>` : '<p class="dev-note">Nenhuma carta pode sair deste pacote ainda.</p>'; })()}
           <button class="pill" data-act="devPick" data-k="${k}" data-i="${i}">Escolher cartas</button>
         </div>
         <div id="devpub" class="dev-pub-w">${devPubHTML(k)}</div>

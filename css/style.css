@@ -1274,3 +1274,15 @@ select.fi{padding:8px 6px}
 #upd button{padding:8px 16px;border-radius:999px;background:#2fc6b8;color:#06302c;font-weight:800}
 #app.nonav #upd{display:none}
 .ar-sw{position:relative;width:46px;height:78px;border-radius:10px;overflow:hidden;flex:none;box-shadow:0 2px 6px rgba(0,0,0,.25)}
+/* janela "Cartas e Taxas" do pacote */
+.pk-mod{max-height:88vh;display:flex;flex-direction:column}
+.pk-list{flex:1;overflow-y:auto;max-height:46vh;margin:6px -4px 10px;padding:0 4px}
+.pk-row{display:flex;align-items:center;gap:8px;padding:7px 10px;border-radius:12px;background:#f8fafc;margin-bottom:5px}
+.pk-row b{flex:1;font-size:14px;color:#3a4558;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pk-row small{font-size:11px;color:#9aa5b5;display:flex;align-items:center}
+.pk-row small .ti,.pk-row small svg{width:18px;height:18px}
+.pk-row i{font-style:normal;font-weight:900;font-size:12px;color:#4fb8ac;min-width:34px;text-align:right}
+.pk-row.no{opacity:.55}
+.pk-row.no i{color:#9aa5b5;font-weight:700}
+.pk-h{text-align:center;margin:4px 0 6px;color:#3a4558}
+.dev-warn{color:#e0794a;font-weight:800}

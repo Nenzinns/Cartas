@@ -722,8 +722,13 @@ function remoteOfficial() {
 const FG_KIND = [['', 'Todos os tipos'], ['criatura', 'Personagens'], ['item', 'Itens']];
 const FG_STATUS = [['', 'Qualquer situação'], ['pend', 'Falta publicar'], ['draft', 'Rascunho'], ['changed', 'Alterada'], ['pub', 'Publicada'], ['off', 'Fora dos pacotes'], ['base', 'Original'], ['remote', 'Oficial (de outro aparelho)']];
 const FG_SORT = [['', 'Ordem: padrão'], ['name', 'Ordem: nome'], ['num', 'Ordem: número'], ['rarity', 'Ordem: raridade']];
+const fgPacks = () => [['', 'Qualquer pacote'], ...PACKS.map(p => [p.id, 'Pacote: ' + (p.name || 'Sem nome')]), ['todos', 'Marcadas "Todos os pacotes"'], ['nenhum', 'Em nenhum pacote']];
+const FG_ART = [['', 'Com ou sem imagem'], ['sem', 'Sem imagem'], ['com', 'Com imagem']];
+const inNoPack = c => !PACKS.some(p => packHas(p, c));
 const fgPass = (c, k) => c && (!ED.fk || (c.kind === 'criatura') === (ED.fk === 'criatura')) && (!ED.fr || +c.rarity === +ED.fr)
-  && (!ED.fs || (ED.fs === 'pend' ? k === 'draft' || k === 'changed' : k === ED.fs));
+  && (!ED.fs || (ED.fs === 'pend' ? k === 'draft' || k === 'changed' : k === ED.fs))
+  && (!ED.fp || (ED.fp === 'todos' ? c.pack === 'todos' : ED.fp === 'nenhum' ? inNoPack(c) : packHas(PACKS.find(p => p.id === ED.fp), c)))
+  && (!ED.fa || hasArt(c) === (ED.fa === 'com'));
 // quantas cartas têm algo para publicar (o aviso da aba Cartas)
 const forgePending = () => CUSTOM.filter(d => { const k = pubStatus(d).k; return k === 'draft' || k === 'changed'; }).length;
 function forgeGridHTML() {
@@ -770,7 +775,8 @@ Object.assign(SCREENS, {
         </div>
         <div class="col-search-w">${icon('search')}<input class="col-search" id="edq" placeholder="Buscar cartas…" value="${esc(ED.q)}" autocomplete="off"></div>
         <div class="ff-filt">${sel('data-fg="fk"', ED.fk || '', FG_KIND)}${sel('data-fg="fr"', ED.fr || '', [['', 'Toda raridade'], ...Object.entries(RARITY_NAMES)])}
-          ${sel('data-fg="fs"', ED.fs || '', FG_STATUS)}${sel('data-fg="sort"', ED.sort || '', FG_SORT)}</div>
+          ${sel('data-fg="fs"', ED.fs || '', FG_STATUS)}${sel('data-fg="sort"', ED.sort || '', FG_SORT)}
+          ${sel('data-fg="fp"', ED.fp || '', fgPacks())}${sel('data-fg="fa"', ED.fa || '', FG_ART)}</div>
         ${cols.length > 1 ? `<div class="chips">${[['', 'Todas'], ...cols.map(c => [c, c])].map(([k, n]) => `<button class="${ED.col === k ? 'on' : ''}" data-act="edCol" data-c="${esc(k)}">${esc(n)}</button>`).join('')}</div>` : ''}
       </div>
       ${selBarHTML()}

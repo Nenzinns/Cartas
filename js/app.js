@@ -699,7 +699,7 @@ const SCREENS = {
       </div>
       ${packQtyHTML(pk, i)}
       <div class="bar-bottom">
-        <button class="pill" data-act="rates" data-i="${i}">Taxa de Aparição</button>
+        <button class="pill" data-act="rates" data-i="${i}">Cartas e Taxas</button>
         <button class="round" data-act="go" data-to="shop">${icon('back')}</button>
         <button class="pill r" data-act="go" data-to="packs" data-i="${i + 1}">Selecionar<br>outros pacotes ${icon('chev')}</button>
       </div>
@@ -951,7 +951,14 @@ const ACT = {
   blueLvl: d => { S.blueLvl = +d.i; save(); applyDisplay(); rerender(); },
   rates: d => {
     const pk = shopPacks()[d.i] || PACKS[0];
-    modal(`<div class="mod"><h3>Taxa de Aparição</h3><p style="text-align:center;color:#7d889a">${esc(pk.name)}</p>
+    // as cartas que podem sair, das mais raras para as comuns, com quantas você já tem
+    const pool = packPool(pk).sort((a, b) => b.rarity - a.rarity || a.name.localeCompare(b.name)), have = pool.filter(c => owned(c.id)).length;
+    const rows = pool.map(c => `<div class="pk-row ${owned(c.id) ? '' : 'no'}"><span class="dev-rar">${reachHTML(c)}</span><b>${esc(c.name)}</b>
+      <small>${c.kind === 'criatura' ? typeIcon(c.type) : 'Item'}</small><i>${owned(c.id) ? '×' + owned(c.id) : 'Falta'}</i></div>`).join('');
+    modal(`<div class="mod pk-mod"><h3>Cartas e Taxas</h3><p style="text-align:center;color:#7d889a">${esc(pk.name)}</p>
+      <p class="dev-note" style="text-align:center">${pool.length} cartas podem sair · você tem ${have}</p>
+      <div class="pk-list">${rows || '<p class="empty-msg">Nenhuma carta neste pacote.</p>'}</div>
+      <h4 class="pk-h">Taxa de Aparição</h4>
       <table class="rates"><tr><td></td>${[1, 2, 3, 4].map(r => `<th>${rarityTrio(r)}${RARITY_NAMES[r]}</th>`).join('')}</tr>${[['Cartas 1–3', [100, 0, 0, 0]], ['Carta 4', [70, 22, 8, 0]], ['Carta 5', [0, 55, 31, 14]]].map(([n, v]) => `<tr><td><b>${n}</b></td>${v.map(x => `<td>${x ? x + '%' : '–'}</td>`).join('')}</tr>`).join('')}</table>
       <div class="mod-foot"><button class="btn-next" data-act="closeModal" style="min-width:140px">OK</button></div></div>`);
   },

@@ -447,10 +447,11 @@ function applyContent(key, value) {
 const shopPacks = () => PACKS.filter(p => p.active !== false);
 const packPrice = pk => Math.max(1, pk && pk.price != null ? +pk.price : ECONOMY.packGold);   // nunca de graça
 // cartas que podem sair num pacote
-function packPool(pk) {
-  if (pk && pk.cards && pk.cards.length) return CARDS.filter(c => pk.cards.includes(c.id) && c.active !== false);
-  return CARDS.filter(c => (c.pack === (pk && pk.id) || c.pack === 'todos') && c.active !== false);
-}
+// a carta pode sair neste pacote? (as escolhidas no pacote; sem escolha, as marcadas com ele no Editor e as de "Todos os pacotes")
+const packHas = (pk, c) => (pk && pk.cards && pk.cards.length ? pk.cards.includes(c.id) : c.pack === (pk && pk.id) || c.pack === 'todos');
+function packPool(pk) { return CARDS.filter(c => c.active !== false && packHas(pk, c)); }
+// a carta tem imagem?
+const hasArt = c => !!(c && (c.img || (c.studio && c.studio.chkArt && c.studio.artSrc)));
 // cartas da estampa e da fileira de destaques (as que não existem neste aparelho ficam de fora)
 const PACK_ART_MAX = 3, PACK_FEAT_MAX = 5;
 const packArt = pk => ((pk && pk.art) || []).filter(id => CARD[id]).slice(0, PACK_ART_MAX).map(id => CARD[id]);
