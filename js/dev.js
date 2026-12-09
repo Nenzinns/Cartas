@@ -350,14 +350,16 @@ function devPickRows() {
   const cnt = id => sel.filter(x => x === id).length;
   // na estampa e nos destaques só entram cartas que os outros jogadores também têm no jogo (publicadas)
   const cards = CARDS.filter(c => c.active !== false && !(max && localOnly(c.id)) && (!q || c.name.toLowerCase().includes(q)))
-    .sort((a, b) => (P.f === 'cards' ? !!cnt(b.id) - !!cnt(a.id) : 0) || (a.kind === b.kind ? 0 : a.kind === 'criatura' ? -1 : 1) || b.rarity - a.rarity || a.name.localeCompare(b.name));
+    .sort((a, b) => (P.f === 'cards' ? P.top.has(b.id) - P.top.has(a.id) : 0) || (a.kind === b.kind ? 0 : a.kind === 'criatura' ? -1 : 1) || b.rarity - a.rarity || a.name.localeCompare(b.name));
   $('#dpcount').textContent = deck ? `${sel.length}/${deckMax()} cartas` : max ? `${sel.length}/${max} · na ordem em que você tocar${P.f === 'art' ? '; a 1ª fica na frente' : ''}` : `${sel.length} carta(s) no pacote · toque para adicionar ou tirar`;
   $('#dpl').innerHTML = cards.map(c => {
     const n = cnt(c.id), meta = `<span class="dev-rar">${reachHTML(c)}</span><b>${esc(c.name)}</b><small>${c.kind === 'criatura' ? typeIcon(c.type) : 'Item'}</small>`;
+    // pacotes: a carta de verdade (para ver o que entra); baralho do oponente: a lista com − e ＋
     return deck
       ? `<div class="dev-pr ${n ? 'on' : ''}">${meta}<button class="round sm" data-act="devPickN" data-id="${c.id}" data-n="-1" ${n ? '' : 'disabled'}>−</button><i>${n}</i><button class="round sm" data-act="devPickN" data-id="${c.id}" data-n="1">＋</button></div>`
-      : `<div class="dev-pr ${n ? 'on' : ''}" data-act="devPickT" data-id="${c.id}">${meta}<span class="dev-ck">${n ? (max ? sel.indexOf(c.id) + 1 : '✓') : ''}</span></div>`;
+      : `<div class="gc dev-pc ${n ? 'on' : ''}" data-act="devPickT" data-id="${c.id}">${cardHTML(c)}<span class="dev-ck">${n ? (max ? sel.indexOf(c.id) + 1 : '✓') : '＋'}</span></div>`;
   }).join('') || '<p class="dev-note">Nenhuma carta encontrada.</p>';
+  $('#dpl').classList.toggle('dev-pgrid', !deck);
 }
 function devPickOpen(k, i, f = 'cards') {
   DEV.pick = { k, i, f }; DEV.q = '';
@@ -370,6 +372,7 @@ function devPickOpen(k, i, f = 'cards') {
     <div class="col-search-w">${icon('search')}<input class="col-search" id="dpq" placeholder="Buscar cartas…" autocomplete="off"></div>
     <div class="dev-pl" id="dpl"></div>
     <div class="mod-foot">${k === 'packs' ? `<button class="pill" data-act="devPickNone">${f === 'cards' ? 'Usar as marcadas no Editor' : 'Limpar'}</button>` : ''}<button class="btn-main" data-act="devPickDone">Pronto</button></div></div>`);
+  DEV.pick.top = new Set(it[f] || []);   // as que já estavam ficam no topo; a ordem não muda enquanto a janela está aberta
   $('#dpq').addEventListener('input', e => { DEV.q = e.target.value; devPickRows(); });
   devPickRows();
 }
