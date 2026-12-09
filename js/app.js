@@ -953,15 +953,18 @@ const ACT = {
     const pk = shopPacks()[d.i] || PACKS[0];
     // as cartas que podem sair, das mais raras para as comuns, com quantas você já tem
     const pool = packPool(pk).sort((a, b) => b.rarity - a.rarity || a.name.localeCompare(b.name)), have = pool.filter(c => owned(c.id)).length;
-    const rows = pool.map(c => `<div class="pk-row ${owned(c.id) ? '' : 'no'}"><span class="dev-rar">${reachHTML(c)}</span><b>${esc(c.name)}</b>
-      <small>${c.kind === 'criatura' ? typeIcon(c.type) : 'Item'}</small><i>${owned(c.id) ? '×' + owned(c.id) : 'Falta'}</i></div>`).join('');
+    // as cartas de verdade (com raça, classe e elemento), separadas por raridade; tocar amplia e tocar de novo volta para cá
+    const rows = [4, 3, 2, 1].map(r => { const l = pool.filter(c => +c.rarity === r); if (!l.length) return '';
+      return `<h4 class="pk-rh">${rarityTrio(r)} ${RARITY_NAMES[r]} · ${l.length}</h4><div class="pk-grid">${l.map(c => `<div class="gc ${owned(c.id) ? '' : 'miss'}" data-act="pkZoom" data-id="${c.id}" data-i="${d.i}">${cardHTML(c)}${owned(c.id) ? `<span class="cnt">${owned(c.id)}</span>` : '<span class="pk-miss">Falta</span>'}</div>`).join('')}</div>`; }).join('');
     modal(`<div class="mod pk-mod"><h3>Cartas e Taxas</h3><p style="text-align:center;color:#7d889a">${esc(pk.name)}</p>
       <p class="dev-note" style="text-align:center">${pool.length} cartas podem sair · você tem ${have}</p>
-      <div class="pk-list">${rows || '<p class="empty-msg">Nenhuma carta neste pacote.</p>'}</div>
+      <div class="pk-list">${rows || '<p class="empty-msg">Nenhuma carta neste pacote.</p>'}
       <h4 class="pk-h">Taxa de Aparição</h4>
-      <table class="rates"><tr><td></td>${[1, 2, 3, 4].map(r => `<th>${rarityTrio(r)}${RARITY_NAMES[r]}</th>`).join('')}</tr>${[['Cartas 1–3', [100, 0, 0, 0]], ['Carta 4', [70, 22, 8, 0]], ['Carta 5', [0, 55, 31, 14]]].map(([n, v]) => `<tr><td><b>${n}</b></td>${v.map(x => `<td>${x ? x + '%' : '–'}</td>`).join('')}</tr>`).join('')}</table>
+      <table class="rates"><tr><td></td>${[1, 2, 3, 4].map(r => `<th>${rarityTrio(r)}${RARITY_NAMES[r]}</th>`).join('')}</tr>${[['Cartas 1–3', [100, 0, 0, 0]], ['Carta 4', [70, 22, 8, 0]], ['Carta 5', [0, 55, 31, 14]]].map(([n, v]) => `<tr><td><b>${n}</b></td>${v.map(x => `<td>${x ? x + '%' : '–'}</td>`).join('')}</tr>`).join('')}</table></div>
       <div class="mod-foot"><button class="btn-next" data-act="closeModal" style="min-width:140px">OK</button></div></div>`);
   },
+  // carta ampliada a partir de "Cartas e Taxas": tocar volta para a lista do pacote
+  pkZoom: d => modal(`<div class="zoom" data-act="rates" data-i="${d.i}">${cardHTML(CARD[d.id], 'foil')}<div class="zoom-info">${owned(d.id) ? 'Você tem ' + owned(d.id) : 'Você ainda não tem esta carta'} · toque para voltar</div></div>`, 'clear'),
   claim: async d => {
     const m = MISSIONS.find(x => x.id === d.id);
     if (online()) {

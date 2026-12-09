@@ -145,7 +145,7 @@ Object.assign(SCREENS, {
             : 'Nenhuma escolhida: saem as cartas marcadas com este pacote no Editor e as de "Todos os pacotes".'}</p>
           ${(() => { const pool = packPool(pk).sort((a, b) => b.rarity - a.rarity || a.name.localeCompare(b.name));
             return pool.length ? `<p class="dev-note"><b>${pool.length} carta(s) podem sair agora${pool.some(c => !hasArt(c)) ? ` · ${pool.filter(c => !hasArt(c)).length} sem imagem (⚠)` : ''}:</b></p>
-              <div class="dev-tags">${pool.map(c => `<span>${hasArt(c) ? '' : '⚠ '}${esc(c.name)}</span>`).join('')}</div>` : '<p class="dev-note">Nenhuma carta pode sair deste pacote ainda.</p>'; })()}
+              <div class="pk-grid dev-pk-grid">${pool.map(c => `<div class="gc" data-act="zoom" data-id="${c.id}">${cardHTML(c)}${hasArt(c) ? '' : '<span class="pk-miss warn">⚠ Sem imagem</span>'}</div>`).join('')}</div>` : '<p class="dev-note">Nenhuma carta pode sair deste pacote ainda.</p>'; })()}
           <button class="pill" data-act="devPick" data-k="${k}" data-i="${i}">Escolher cartas</button>
         </div>
         <div id="devpub" class="dev-pub-w">${devPubHTML(k)}</div>
