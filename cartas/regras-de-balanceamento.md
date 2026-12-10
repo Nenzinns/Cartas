@@ -26,18 +26,18 @@ Todo personagem começa com a Vida base da raridade, e o que ele tem desconta Vi
 
 | Raridade | Vida base |
 |---|---|
-| Bronze | 50 |
+| Bronze | 55 |
 | Prata | 60 |
-| Ouro | 70 |
-| Colorido | 80 |
+| Ouro | 65 |
+| Colorido | 70 |
 
 ## 4. O que desconta Vida
 
 **Só a habilidade mais cara é cobrada. As outras não são.** O custo de cada habilidade já inclui o alcance dela.
 
 **Alcance** (de cada habilidade; é a forma do ícone: círculo, losango ou hexágono): (1) corpo a corpo **0** ·
-(2) meia distância **−6** · (3) à distância **−9**. Soma ao custo da habilidade depois do grau (o grau não muda o custo do alcance).
-Ex.: uma habilidade à distância que custa −8 custa −17; se ela for a mais cara, a carta perde 17.
+(2) meia distância **−3** · (3) à distância **−6**. Soma ao custo da habilidade depois do grau (o grau não muda o custo do alcance).
+Ex.: uma habilidade à distância que custa −8 custa −14; se ela for a mais cara, a carta perde 14.
 
 Imagine a mesa como uma grade de 3 colunas por 4 fileiras (a de trás e a da frente de cada jogador). O alcance é quantas
 fileiras à frente a habilidade acerta: 1 = a fileira logo à frente, 2 = até duas, 3 = até três. Da sua fileira da frente,
@@ -48,7 +48,7 @@ acerta qualquer um. O alcance vale para todas as áreas: quem está fora dele n�
 atinge só a linha de frente do adversário). Suporte segue a mesma regra nos aliados: a própria fileira está a 1 e a outra
 fileira a 2 (corpo a corpo só alcança aliados na mesma fileira).
 
-**Dano:** custo da área **+ 1 a cada 3 de dano**. Ex.: 9 de dano em alvo único = 1 + 3 = **−4**.
+**Dano:** custo da área **+ 1 a cada 3 de Ataque** (o número que está escrito na habilidade). Ex.: Ataque 9 em alvo único = 1 + 3 = **−4**.
 
 | Área | Custo da área |
 |---|---|
@@ -114,12 +114,12 @@ Habilidades em área nunca dão mais que uma de alvo único do mesmo grau. O Edi
 
 | Personagem | Habilidade | Vida |
 |---|---|---|
-| Bronze corpo a corpo | alvo único 15 | 50 − (1 + 5) = **44** |
-| Bronze meia distância | alvo único 15 | 50 − 6 − (1 + 5) = **38** |
-| Bronze à distância | alvo único 15 | 50 − 9 − (1 + 5) = **35** |
+| Bronze corpo a corpo | alvo único 15 | 55 − (1 + 5) = **49** |
+| Bronze meia distância | alvo único 15 | 55 − 3 − (1 + 5) = **46** |
+| Bronze à distância | alvo único 15 | 55 − 6 − (1 + 5) = **43** |
 | Prata | linha de frente 12 | 60 − (3 + 4) = **53** |
-| Bronze com efeito | alvo único 15 + Queimar 2 turnos | 50 − (1 + 5) − 2 × 2 = **40** |
-| Bronze curandeiro à distância | cura 9 num aliado | 50 − 9 − (4 + 9) = **28** |
+| Bronze com efeito | alvo único 15 + Queimar 2 turnos | 55 − (1 + 5) − 2 × 2 = **45** |
+| Bronze curandeiro à distância | cura 9 num aliado | 55 − 6 − (4 + 9) = **36** |
 
 ## 8. Resultado
 

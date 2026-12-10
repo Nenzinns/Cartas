@@ -213,8 +213,8 @@ const cardPower = c => c.kind !== 'criatura' ? Math.round(4 * atkValue({ ...E.us
 /* Regra da Vida (cartas/regras-de-balanceamento.md): o personagem começa com a Vida base da raridade e cada coisa
    que ele tem desconta Vida. Grau 2/3 compra ×1,25/×1,5 pelo mesmo custo. Só a habilidade mais cara desconta Vida;
    as outras não custam nada. Devolve a Vida que a carta deveria ter e o que custou cada parte. */
-const HP_BASE = r => 40 + 10 * (r || 1);                                // Bronze 50, Prata 60, Ouro 70, Colorido 80
-const HP_DIST = { melee: 0, mid: 6, ranged: 9 };                        // alcance de cada habilidade: corpo a corpo 0, meia distância −6, distância −9
+const HP_BASE = r => 50 + 5 * (r || 1);                                 // Bronze 55, Prata 60, Ouro 65, Colorido 70
+const HP_DIST = { melee: 0, mid: 3, ranged: 6 };                        // alcance de cada habilidade: corpo a corpo 0, meia distância −3, distância −6
 const HP_COMBO = 12;                                                    // habilidade com efeitos somados (2 ou mais além do dano)
 const HP_DMG = { single: 1, line: 2, front: 3, all: 6, none: 0 };      // custo da área do dano (mais 1 a cada 3 de dano)
 const HP_HEAL = { single: 4, line: 5, front: 6, all: 12, none: 4 };    // custo da área da cura (mais 1 por ponto de cura)
@@ -233,7 +233,7 @@ const dmgBase = (area, lvl) => (DMG_BASE[area] ? Math.round(DMG_BASE[area] * HP_
 // ação: custo × cartas compradas × alvos (quando a ação vale para cada alvo da área)
 const hpAct = a => { const f = a.fx || {}, k = f.act && f.act[0], A2 = ACTIONS[k] || {}; if (!k) return 0;
   return (HP_ACT[k] ?? 3) * (k === 'comprar' ? actN(f.act) : 1) * (A2.on && !A2.one ? HP_TARGETS[a.area] || 1 : 1); };
-// dano: custo da área + 1 a cada 3 pontos (9 de dano em alvo único = 1 + 3 = 4); cura: custo da área + 1 por ponto (cura 9 num aliado = 4 + 9 = 13)
+// dano: custo da área + 1 a cada 3 de Ataque (o número escrito na habilidade) (9 de dano em alvo único = 1 + 3 = 4); cura: custo da área + 1 por ponto (cura 9 num aliado = 4 + 9 = 13)
 const hpPts = (n, area, per = 3) => (+n > 0 ? area + n / per : 0);
 // efeito de status (com ou sem número): custo da área × turnos
 const hpFx = (e, area) => (e ? (HP_FX[area] ?? 2) * Math.max(1, +e[1] || 1) : 0);
