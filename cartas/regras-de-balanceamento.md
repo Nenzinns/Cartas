@@ -16,9 +16,12 @@ Todo personagem começa com uma Vida base, e tudo o que ele tem desconta Vida.
 | Raridade | Vida base |
 |---|---|
 | Bronze | 50 |
-| Prata | 60 |
-| Ouro | 70 |
-| Colorido | 80 |
+| Prata | 55 |
+| Ouro | 60 |
+| Colorido | 65 |
+
+**Quantas habilidades** (habilidades ativas; as passivas não contam aqui): **Bronze 1 · Prata 1 ou 2 ·
+Ouro 2 ou 3 · Colorido 3**. O Editor avisa quando a carta foge disso.
 
 | O personagem tem | Custo em Vida |
 |---|---|
@@ -27,19 +30,20 @@ Todo personagem começa com uma Vida base, e tudo o que ele tem desconta Vida.
 | 1 de dano, fila | −2 |
 | 1 de dano, linha de frente | −3 |
 | 1 de dano, todos | −6 |
-| Segunda habilidade de ataque | metade do custo dela |
+| Outras habilidades (a segunda, a terceira) | sem custo: só a mais cara desconta Vida |
 | Fúria, Escudo, Regeneração, Queimar, Veneno, Exposto, Enfraquecer | 1 ponto × turnos, com o custo da área (como o dano) |
 | 1 de cura, num aliado | −4 |
 | 1 de cura, em todos | −12 |
+| Passiva (Couraça, Espinhos, Vigor, Liderança) | −1 por ponto |
 
 - **Dano mínimo** de uma habilidade de ataque: **9**.
 - **Grau** (nível da habilidade: 1 Emerald, 2 Amber, 3 Ruby) é o tempo de espera. Não custa mais Vida,
   mas o mesmo custo compra mais: **grau 2 = ×1,25** e **grau 3 = ×1,5** de dano, cura ou efeito.
 - **A cura é mais cara que o dano** porque cada curandeiro cura todo turno, e só um personagem ataca por turno.
-- **Efeitos sem número** (custo em Vida, dividido pelo grau): Atordoar 11 por turno e alvo, Isolar 9,
-  Enlamear 8, Perfurar 3, efeito em si mesmo (Provocar, Oculto) 3, Protegido/Oculto/Provocar num aliado 8,
-  Banir 25, Trocar 9, Comprar carta 7, Drenar 3, Dissipar 1, Energia 12, Recarregar 9, Limpar 4,
-  Devolver à mão 0. Em área, multiplique por alvos (fila 1,5 · linha de frente 2,3 · todos 3,8).
+- **Efeitos sem número** (custo em Vida por turno × alvo, dividido pelo grau): **Atordoar 3, Isolar 3,
+  Enlamear 3, Comprar carta 3 (por carta), Energia 3, Trocar 3, Recarregar 3, Limpar 3, Perfurar 3, Drenar 3,
+  Dissipar 3, Banir 9 e Devolver à mão 9**. Efeito em si mesmo (Provocar, Oculto) 3; Protegido/Oculto/Provocar
+  num aliado 8. Em área, multiplique por alvos (fila 1,5 · linha de frente 2,3 · todos 3,8).
 - **Itens** não têm Vida: valem os números de hoje.
 
 ### Exemplos (Bronze)
@@ -53,6 +57,9 @@ Todo personagem começa com uma Vida base, e tudo o que ele tem desconta Vida.
 | Curandeiro | cura 8 num aliado | 50 − 5 − 32 = **13** |
 
 ## 3. Resultado
+
+> A tabela abaixo é do balanceamento aplicado em dezembro de 2026, antes destas mudanças: só a habilidade
+> mais cara desconta Vida, Vida base 50/55/60/65, passivas a 1 por ponto e novos custos de efeitos.
 
 Com as 56 cartas refeitas por esta regra, a diferença entre as cartas caiu de 8,7 para 4,2 pontos
 (desvio das vitórias) e as partidas duram ~48 turnos. Antes: de 41% a 90%; agora quase todas entre 44% e 56%.
