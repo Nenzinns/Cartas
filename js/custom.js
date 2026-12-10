@@ -166,6 +166,9 @@ function baseDef(id, factory) {
 // o que importa para comparar a carta local com a publicada (usado no Editor). A numeração do rodapé é calculada, não entra.
 const pubKey = d => { const { setInfo, ...look } = d.look || {};
   return JSON.stringify({ kind: d.kind, look, abil: d.abil, pass: d.pass, effect: d.effect, effN: d.effN, effT: d.effT, ...(d.use ? { use: d.use } : {}), rarity: d.rarity, pack: d.pack, collection: colOf(d), num: +d.num || 0 }); };
+// compara duas marcas sem depender da ordem dos campos (o servidor reordena os campos da carta)
+const sortedKeys = v => Array.isArray(v) ? v.map(sortedKeys) : v && typeof v === 'object' ? Object.fromEntries(Object.keys(v).sort().map(k => [k, sortedKeys(v[k])])) : v;
+const samePubKey = (a, b) => a === b || (!!a && !!b && JSON.stringify(sortedKeys(JSON.parse(a))) === JSON.stringify(sortedKeys(JSON.parse(b))));
 // a mesma comparação quando o alcance era da carta (para uma carta publicada não aparecer como alterada só por ter sido convertida)
 const pubKeyRange = d => { const { setInfo, ...look } = d.look || {};
   return JSON.stringify({ kind: d.kind, look, abil: d.abil, pass: d.pass, effect: d.effect, effN: d.effN, effT: d.effT, ...(d.use ? { use: d.use } : {}), range: d.range, rarity: d.rarity, pack: d.pack, collection: colOf(d), num: +d.num || 0 }); };

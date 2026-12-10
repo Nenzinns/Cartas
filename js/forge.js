@@ -599,7 +599,7 @@ function pubStatus(d) {
     return !o ? { k: 'base', n: 'Original' } : o.active ? { k: 'pub', n: 'Publicada' } : { k: 'off', n: 'Fora dos pacotes' };
   }
   if (!o) return { k: 'draft', n: 'Rascunho' };
-  if (d.pubKey !== pubKey(d)) return { k: 'changed', n: 'Alterada (publique de novo)' };
+  if (!samePubKey(d.pubKey, pubKey(d))) return { k: 'changed', n: 'Alterada (publique de novo)' };
   return o.active ? { k: 'pub', n: 'Publicada' } : { k: 'off', n: 'Fora dos pacotes' };
 }
 // envia a arte para o Storage (se ainda estiver só neste navegador) e devolve o endereço público

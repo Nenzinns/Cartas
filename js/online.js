@@ -242,7 +242,7 @@ async function loadOfficial() {
         const c = CARD[r.id]; if (c) { c.official = true; c.active = r.active; }
         // cópia local igual à do servidor mas sem a marca de publicada (ex.: trocada pela do servidor numa versão antiga do jogo)
         const L = CUSTOM[k];
-        if (k >= 0 && L.pubKey !== pubKey(L) && pubKey(L) === pubKey(normalizeDef({ ...clone(r.def), id: r.id }))) { L.pubKey = pubKey(L); L.pubAt = r.updated_at; stale++; }
+        if (k >= 0 && !samePubKey(L.pubKey, pubKey(L)) && samePubKey(pubKey(L), pubKey(normalizeDef({ ...clone(r.def), id: r.id })))) { L.pubKey = pubKey(L); L.pubAt = r.updated_at; stale++; }
       }
     });
     if (stale) saveCustom();
