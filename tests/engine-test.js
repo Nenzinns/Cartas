@@ -197,7 +197,7 @@ const ITT = (() => {
   let x = setup(['i_1'], [0], 'espada', 7); use(x, 0); hitWith(x, 0, 0); out.espada = x.op.field[0].dmg === 8;
   x = setup(['i_1'], [0], 'machado', 14); use(x, 0); hitWith(x, 0, 0); out.machado = x.op.field[0].dmg === 15 && E.stPow(x.me.field[0], 'exposto') === 7;
   const armored = () => { const y = setup(['i_1'], [0], 'adaga', 7); Object.assign(y.op.field[0], { st: { escudo: 2 }, sv: { escudo: { n: 7, c: 0 } } }); return y; };
-  x = armored(); use(x, 0); out.adaga = x.op.field[0].dmg === 0;
+  x = armored(); use(x, 0); out.adaga = x.op.field[0].dmg === 1;   // Escudo 7 contra 7 de dano: passa o mínimo de 1
   x = armored(); x.me.hand = [inst(item('arco', 7))]; use(x, 0); out.arco = x.op.field[0].dmg === 7;
   x = setup(['i_1'], [0, 4], 'bomba', 7); use(x); out.bomba = x.op.field[0].dmg === 7 && x.op.field[4].dmg === 7;
   x = setup(['i_1'], [0], 'capacete', 7); use(x, 0); out.capacete = E.stPow(x.me.field[0], 'escudo') === 7 && x.me.field[0].st.escudo === 2;
