@@ -66,23 +66,25 @@ const reachHTML = c => `<span class="rar" title="${REACH_NAMES[reachOf(c)]} · $
 const rarityTrio = r => `<span class="rar trio" title="${RARITY_NAMES[r]}">${['melee', 'ranged', 'item'].map(k => scReachSVG(k, r)).join('')}</span>`;
 // desenho da carta do jogo, com o que não fica no desenho (alcance e raridade)
 const cardStudioHTML = c => studioCardHTML(c.studio, { ...(c.studioOv || {}), reach: reachOf(c), rarity: c.rarity });
-const TARGET_PATTERNS = { alvo: [1], fileira: [0, 1, 2], coluna: [1, 4], todos: [0, 1, 2, 3, 4, 5] };
-function scTargetGridSVG(hits, fillColor = 'currentColor') {
-  let cells = '';
-  for (let i = 0; i < 6; i++) {
-    const x = 3 + (i % 3) * 50, y = 3 + Math.floor(i / 3) * 50, hit = hits.includes(i);
-    cells += `<rect x="${x}" y="${y}" width="44" height="44" rx="7" fill="${hit ? fillColor : 'none'}" stroke="currentColor" stroke-width="${hit ? 5 : 6}"/>`;
-  }
-  return `<svg viewBox="0 0 150 100" width="100%" height="100%">${cells}</svg>`;
+/* ícone de alvos: círculo na cor do grau com pontos pretos que mostram a área
+   alvo único = ponto no centro · linha de frente = 3 na horizontal · fila = 3 na vertical · todos = 4 pontos
+   sem área = círculo vazio na cor do grau · passiva = círculo vazio cinza */
+const TARGET_DOTS = { alvo: ['c'], fileira: ['l', 'c', 'r'], coluna: ['t', 'c', 'b'], todos: ['t', 'l', 'r', 'b'], nada: [] };
+const TARGET_NAMES = { alvo: 'Alvo único', fileira: 'Linha de frente', coluna: 'Fila', todos: 'Todos', nada: 'Sem área', passiva: 'Passiva' };
+const DOT_AT = { c: [15, 15], t: [15, 7], b: [15, 23], l: [7, 15], r: [23, 15] };
+function scTargetSVG(kind, color) {
+  const dots = (TARGET_DOTS[kind] || []).map(k => `<circle cx="${DOT_AT[k][0]}" cy="${DOT_AT[k][1]}" r="3" fill="#0b0d14"/>`).join('');
+  return `<svg viewBox="0 0 30 30" width="100%" height="100%"><circle cx="15" cy="15" r="13" fill="${color}" stroke="#f5ecd8" stroke-width="1.6"/>${dots}</svg>`;
 }
+const targetIcon = (kind, color) => `<span class="inline-symbol target-icon" title="${TARGET_NAMES[kind] || ''}">${scTargetSVG(kind, color)}</span>`;
 // recebe texto JÁ escapado (sem < >) e troca os códigos {…} pelos símbolos: área {alvo ruby}, passiva {passiva} e nível {ruby}
 function scInline(str) {
   const pal = k => (INK_PALETTES[String(k).toLowerCase()] || {}).primary;
   return str
     .replace(new RegExp(`\\{(alvo|fileira|coluna|todos)(?:[\\s_-]+(${INK_RE}))?\\}`, 'gi'), (_, kind, ink) =>
-      `<span class="inline-symbol target-grid">${scTargetGridSVG(TARGET_PATTERNS[kind.toLowerCase()], ink ? pal(ink) || 'currentColor' : 'currentColor')}</span>`)
-    .replace(/\{passiva\}/gi, () => `<span class="inline-symbol" title="Passiva">${scSymbolSVG('passive')}</span>`)
-    .replace(new RegExp(`\\{(${INK_RE})\\}`, 'gi'), (_, ink) => `<span class="inline-symbol">${scSymbolSVG('gem', pal(ink) || '#060608')}</span>`);
+      targetIcon(kind.toLowerCase(), (ink && pal(ink)) || pal('emerald')))
+    .replace(/\{passiva\}/gi, () => targetIcon('passiva', pal('steel')))
+    .replace(new RegExp(`\\{(${INK_RE})\\}`, 'gi'), (_, ink) => targetIcon('nada', pal(ink) || pal('emerald')));
 }
 function scRules(raw) {
   if (!String(raw).trim()) return '';

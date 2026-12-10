@@ -503,8 +503,10 @@
   justify-content: center;
 }
 
-.lorcana-card .inline-symbol.target-grid {
-  width: 1.45em;
+.lorcana-card .inline-symbol.target-icon {
+  width: 1.1em;
+  height: 1.1em;
+  vertical-align: -0.2em;
 }
 
 .lorcana-card .flavor-divider {
