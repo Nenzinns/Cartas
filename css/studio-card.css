@@ -508,6 +508,9 @@
   height: 1.1em;
   vertical-align: -0.2em;
 }
+/* na faixa do nome: o ícone encosta na borda e fica separado do nome */
+.lorcana-card .ability-badge:has(> .target-icon:first-child) { padding-left: 0.15em; }
+.lorcana-card .ability-badge > .target-icon:first-child { margin: 0 0.35em 0 0; }
 
 .lorcana-card .flavor-divider {
   width: 85%;
