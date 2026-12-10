@@ -40,12 +40,13 @@ Tudo num só lugar, dentro do jogo (sem programas à parte). O formulário segue
 2. **Carta**: nome, subtítulo, Raça • Classe • Elemento (botões, na ordem do ciclo), tintas (cor),
    formato **Padrão** ou **Full art** (a arte ocupa a carta inteira, com qualquer borda; escolha a faixa do nome e o fundo do texto), borda,
    brilho (independente da borda).
-3. **Números** (personagem): ❤ Pontos de Vida (na caixa escura ao lado do nome, em torno de 50) e alcance.
-   "Usar sugestão" preenche o alcance pela classe (`CLASS_RANGE`).
+3. **Números** (personagem): ❤ Pontos de Vida (na caixa escura ao lado do nome, em torno de 50).
+   "Usar em todas as habilidades" preenche o alcance de todas as habilidades pela classe (`CLASS_RANGE`).
 4. **Habilidades** (personagem): montadas em campos — nome, nível (Emerald 1, Amber 2, Ruby 3 = recarga em turnos), área
-   (alvo único, fila, linha de frente ou todos), mira (**Ataque** nos inimigos ou **Suporte** nos seus personagens),
+   (alvo único, fila, linha de frente ou todos), alcance (corpo a corpo, meia distância ou distância), mira (**Ataque** nos inimigos ou **Suporte** nos seus personagens),
    dano e efeito no alvo (com força, turnos e, no Queimado, chance de espalhar), ou cura e efeito positivo nos aliados, moeda e um texto extra opcional. **O texto da carta é gerado a partir disso**, então o que está
-   escrito é sempre o que acontece no jogo. **＋ Passiva** adiciona uma habilidade passiva (`PASSIVES` em `js/data.js`):
+   escrito é sempre o que acontece no jogo. O ícone de cada habilidade mostra o nível pela cor, o alcance pela forma
+   (círculo, losango, hexágono) e a área pelos pontos; a passiva é um círculo cinza sem ponto. **＋ Passiva** adiciona uma habilidade passiva (`PASSIVES` em `js/data.js`):
    Couraça, Espinhos, Vigor ou Liderança, com valor e nome opcional.
 5. **Coleção** e numeração "003/040 • PT • A2": cada carta guarda o seu número na coleção (`num`), dado ao salvar (o próximo livre) e trocado só se ela mudar de coleção; o total é contado na hora. As cartas originais começam na **Coleção Base** (na ordem de `data.js`). O código no fim é o do pacote (`packCode` em `js/data.js`; TD = todos os pacotes; códigos repetidos ganham o próximo livre).
 5. **Efeito do item** (item): efeito + quantidade + turnos (`ITEM_FX` em `js/data.js`; os turnos aparecem nos efeitos que duram, como Pote de Veneno, Capacete, Manto e Isolamento, e ficam em `effT`); o texto também é gerado. São 27 efeitos: Espada, Adaga, Machado, Arco, Bomba, Capacete, Armadura, Bota, Escudo, Manto, Poção, Elixir, Pote de Veneno, Pote de Energia, Pergaminho, Amuleto, Anel, Ampulheta, Efusão de cura, Reabastecimento, Retirada Forçada, Isolamento, Presa de vampiro, Passe de Batalha, Comprar cartas, Mais dano e Recarregar. `aim` diz em quem se usa (um personagem seu ou do adversário) e `two` o segundo alvo (Bota: para onde vai; Anel: o personagem do adversário). Manto, Escudo e Isolamento usam os efeitos só de itens Oculto, Protegido e Isolado.
@@ -53,7 +54,7 @@ Tudo num só lugar, dentro do jogo (sem programas à parte). O formulário segue
    golpe mais forte dela em você e um medidor de **força** comparado com a média das cartas de teste da mesma raridade.
 7. **Avisos**: falta de nome, raça/classe/elemento, habilidade sem efeito, nomes repetidos, vida fora do normal…
 8. **Arte**: imagem, zoom, posição (arraste na prévia, use a rodinha ou "Preencher a área") e texto de ambientação.
-9. **Coleção**: raridade (Bronze, Prata, Ouro ou Colorido: a cor do símbolo do rodapé; uma estrela; o alcance são os hexágonos ao lado do nome — 1 corpo a corpo, 2 meia distância, 3 distância), pacote, coleção e artista. A numeração é automática.
+9. **Coleção**: raridade (Bronze, Prata, Ouro ou Colorido: a cor da estrela do rodapé), pacote, coleção e artista. A numeração é automática.
 
 A prévia fica fixa no topo enquanto você rola. Desfazer (Ctrl+Z) e Refazer (Ctrl+Y), ampliar, baixar **PNG** e
 **.json**, duplicar. Uma carta nova não salva fica guardada como **rascunho** e volta ao abrir "Nova carta".
@@ -109,7 +110,7 @@ Os três eixos somam (de −9 a +9). Na escolha do alvo, cada inimigo mostra o b
 As regras de balanceamento das cartas estão em `cartas/regras-de-balanceamento.md`.
 **Passivas** (`PASSIVES`): Couraça (recebe N a menos), Espinhos (quem acerta recebe N), Vigor (cura N no início do
 turno) e Liderança (os outros personagens causam +N).
-Alcance pela grade da mesa (3 colunas × 4 fileiras): corpo a corpo (1) acerta a fileira logo à frente, meia distância (2) até duas e distância (3) até três; quem está na fileira de trás conta 1 a mais (fileira da frente vazia: a de trás vira frente). Ao escolher o alvo, quem está fora do alcance fica escurecido.
+Alcance (de cada habilidade) pela grade da mesa (3 colunas × 4 fileiras): corpo a corpo (1) acerta a fileira logo à frente, meia distância (2) até duas e distância (3) até três; quem está na fileira de trás conta 1 a mais (fileira da frente vazia: a de trás vira frente). Vale para todas as áreas; no suporte, a própria fileira está a 1 e a outra a 2. Ao escolher o alvo, quem está fora do alcance fica escurecido.
 Efeitos (`STATUS`): cada habilidade diz a força e os turnos, `hit: ['queimado', turnos, força, chance]`.
 **Envenenado** perde PV por turno. **Queimado** também e, no início do turno, tem a chance escrita na carta de passar para
 um aliado vizinho (lado, frente ou trás), que queima pelos turnos que faltam. **Molhado** não pega fogo (e apaga o que

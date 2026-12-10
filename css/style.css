@@ -680,6 +680,10 @@ button:disabled{cursor:default}
 .ar i{width:1.4cqw;height:1.4cqw;border-radius:.3cqw;background:#4a5262}
 .ar i.on{background:#ff6b5c}
 .ar.none{display:block;padding:0 .8cqw;font-size:3.6cqw;color:#7fe3c4;background:none}
+/* ícone da habilidade (scTargetSVG): cor = nível, forma = alcance, pontos = área */
+.ar.ic{display:block;width:5cqw;height:5cqw;padding:0;background:none}
+.ar.ic svg{display:block;width:100%;height:100%}
+.atk-btn .ar.ic,.ff-areas .ar.ic,.ff-atk-h .ar.ic{width:22px;height:22px;padding:0}
 .cf .rg{font-size:3.4cqw;color:#c3cad6;white-space:nowrap}
 
 /* ---------- batalha: filas, efeitos e PA ---------- */

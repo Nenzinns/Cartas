@@ -172,10 +172,12 @@ function typeIcon(t, cls = '') {
 // lvl = nível da habilidade (cor em LEVELS) = recarga em turnos; sem nível usa o dourado das cartas de teste
 const recharge = l => (+l > 1 ? `recarrega a cada ${l} turnos` : 'pode ser usada todo turno');
 const paHTML = (n, lvl) => LEVELS[lvl] ? `<span class="pa lv" style="--lc:${LEVELS[lvl].c}" title="Nível ${lvl} (${LEVELS[lvl].n}) · ${recharge(lvl)}">${lvl}</span>` : `<span class="pa" title="Nível ${n} · ${recharge(n)}">${n}</span>`;
-const areaHTML = (a, lvl) => !AREAS[a] || a === 'none' ? `<span class="ar none" ${LEVELS[lvl] ? `style="color:${LEVELS[lvl].c}"` : ''} title="Suporte">✦</span>` : `<span class="ar" ${LEVELS[lvl] ? `style="--lc:${LEVELS[lvl].c}"` : ''} title="${AREAS[a].n}">${[3, 4, 5, 0, 1, 2].map(i => `<i class="${AREAS[a].cells.includes(i) ? 'on' : ''}"></i>`).join('')}</span>`;
+// ícone da habilidade (o mesmo da carta): cor = nível, forma = alcance (range; sem alcance = círculo, ex.: itens), pontos = área
+const areaHTML = (a, lvl, range) => { const c = (inkPal(LEVEL_INK[lvl] || 'emerald') || {}).primary, n = RANGE_N[range] || 0;
+  return !AREAS[a] || a === 'none' ? `<span class="ar none" ${LEVELS[lvl] ? `style="color:${LEVELS[lvl].c}"` : ''} title="Sem alvo">✦</span>`
+    : `<span class="ar ic" title="${[AREAS[a].n, RANGE_TITLE[n]].filter(Boolean).join(' · ')}">${scTargetSVG(AREA_TAG[a], c, n)}</span>`; };
 const raceName = c => RACES[c.race] || '', clsName = c => CLASSES[c.cls] || '';
 const lineage = c => [raceName(c), clsName(c), c.type && TYPES[c.type] ? TYPES[c.type].n : ''].filter(Boolean).map(esc).join(' • ');
-const rangeHTML = r => `<span class="rg">${{ melee: '⬢ Corpo a corpo', mid: '⬢⬢ Meia distância' }[r] || '⬢⬢⬢ Distância'}</span>`;
 const artHTML = c => c.art ? `<div class="cart" style="background-image:url('${artURL(c.art)}');background-position:50% ${c.artY == null ? 50 : c.artY}%"></div>` : '<div class="cart"></div>';
 function cardHTML(c, extra = '') {
   if (!c) return '';
@@ -188,14 +190,14 @@ function cardHTML(c, extra = '') {
     body = `<div class="ch"><span class="cst">PERSONAGEM</span><b class="cn">${esc(c.name)}</b><span class="chp"><small>PV</small>${c.hp}</span>${typeIcon(c.type)}</div>
       <div class="cev">${lineage(c) || '&nbsp;'}</div>
       ${artHTML(c)}
-      <div class="catks">${c.attacks.map(a => `<div class="ca">${paHTML(a.pa, a.lvl)}<b>${esc(a.name)}</b>${areaHTML(a.area, a.lvl)}<span class="cd">${a.dmg || ''}</span></div>${a.text ? `<div class="ct">${esc(a.text)}</div>` : ''}`).join('')}</div>
-      <div class="cf">${rangeHTML(c.range)}</div>`;
+      <div class="catks">${c.attacks.map(a => `<div class="ca">${paHTML(a.pa, a.lvl)}<b>${esc(a.name)}</b>${areaHTML(a.area, a.lvl, a.range)}<span class="cd">${a.dmg || ''}</span></div>${a.text ? `<div class="ct">${esc(a.text)}</div>` : ''}`).join('')}</div>
+`;
   } else {
     body = `<div class="ch"><span class="cst">ITEM</span><b class="cn">${esc(c.name)}</b><span class="ctr">UTILIZÁVEL</span></div>
       ${artHTML(c)}<div class="ctext">${esc(c.text)}</div>
 `;
   }
-  return `<div class="${cls}" style="${style}"><div class="cface">${body}<div class="crar">${reachHTML(c)}</div></div></div>`;
+  return `<div class="${cls}" style="${style}"><div class="cface">${body}<div class="crar">${rarityHTML(c)}</div></div></div>`;
 }
 /* contorno do pacote: lacres serrilhados em cima/embaixo e corpo "estufado" nas laterais */
 const PACK_CLIP = (() => {

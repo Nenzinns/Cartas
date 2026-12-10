@@ -8,7 +8,6 @@
       "kind": "criatura",
       "collection": "Coleção Principal",
       "num": 1,
-      "range": "melee",
       "pack": "todos",
       "rarity": 1,
       "effect": "draw",
@@ -38,7 +37,8 @@
           "kind": "attack",
           "lvl": 1,
           "area": "single",
-          "dmg": 3
+          "dmg": 3,
+          "range": "melee"
         }
       ],
       "pass": [],
@@ -76,7 +76,6 @@
       "kind": "criatura",
       "collection": "Coleção Principal",
       "num": 2,
-      "range": "ranged",
       "pack": "todos",
       "rarity": 1,
       "effect": "draw",
@@ -106,7 +105,8 @@
           "kind": "attack",
           "lvl": 2,
           "area": "single",
-          "dmg": 2
+          "dmg": 2,
+          "range": "ranged"
         }
       ],
       "pass": [],
@@ -144,7 +144,6 @@
       "kind": "criatura",
       "collection": "Coleção Principal",
       "num": 3,
-      "range": "ranged",
       "pack": "todos",
       "rarity": 2,
       "effect": "draw",
@@ -174,7 +173,8 @@
           "kind": "attack",
           "lvl": 1,
           "area": "single",
-          "dmg": 2
+          "dmg": 2,
+          "range": "ranged"
         },
         {
           "hit": "enlameado",
@@ -199,7 +199,8 @@
           "kind": "attack",
           "lvl": 3,
           "area": "all",
-          "dmg": 4
+          "dmg": 4,
+          "range": "ranged"
         }
       ],
       "pass": [],
@@ -237,7 +238,6 @@
       "kind": "criatura",
       "collection": "Coleção Principal",
       "num": 4,
-      "range": "ranged",
       "pack": "todos",
       "rarity": 1,
       "effect": "draw",
@@ -267,7 +267,8 @@
           "kind": "support",
           "lvl": 2,
           "area": "single",
-          "dmg": 0
+          "dmg": 0,
+          "range": "ranged"
         }
       ],
       "pass": [],
@@ -305,7 +306,6 @@
       "kind": "criatura",
       "collection": "Coleção Principal",
       "num": 5,
-      "range": "melee",
       "pack": "todos",
       "rarity": 1,
       "effect": "draw",
@@ -335,7 +335,8 @@
           "kind": "attack",
           "lvl": 1,
           "area": "single",
-          "dmg": 3
+          "dmg": 3,
+          "range": "melee"
         }
       ],
       "pass": [],
@@ -373,7 +374,6 @@
       "kind": "criatura",
       "collection": "Coleção Principal",
       "num": 6,
-      "range": "melee",
       "pack": "todos",
       "rarity": 2,
       "effect": "draw",
@@ -403,7 +403,8 @@
           "kind": "attack",
           "lvl": 1,
           "area": "single",
-          "dmg": 3
+          "dmg": 3,
+          "range": "melee"
         },
         {
           "hit": "",
@@ -428,7 +429,8 @@
           "kind": "support",
           "lvl": 2,
           "area": "single",
-          "dmg": 0
+          "dmg": 0,
+          "range": "melee"
         }
       ],
       "pass": [],
@@ -466,7 +468,6 @@
       "kind": "criatura",
       "collection": "Coleção Principal",
       "num": 7,
-      "range": "ranged",
       "pack": "todos",
       "rarity": 1,
       "effect": "draw",
@@ -496,7 +497,8 @@
           "kind": "attack",
           "lvl": 2,
           "area": "front",
-          "dmg": 3
+          "dmg": 3,
+          "range": "ranged"
         }
       ],
       "pass": [],
@@ -534,7 +536,6 @@
       "kind": "criatura",
       "collection": "Coleção Principal",
       "num": 8,
-      "range": "ranged",
       "pack": "todos",
       "rarity": 1,
       "effect": "draw",
@@ -564,7 +565,8 @@
           "kind": "attack",
           "lvl": 1,
           "area": "single",
-          "dmg": 4
+          "dmg": 4,
+          "range": "ranged"
         }
       ],
       "pass": [],
@@ -602,7 +604,6 @@
       "kind": "criatura",
       "collection": "Coleção Principal",
       "num": 9,
-      "range": "melee",
       "pack": "todos",
       "rarity": 1,
       "effect": "draw",
@@ -632,7 +633,8 @@
           "kind": "attack",
           "lvl": 1,
           "area": "single",
-          "dmg": 3
+          "dmg": 3,
+          "range": "melee"
         }
       ],
       "pass": [],
@@ -670,7 +672,6 @@
       "kind": "criatura",
       "collection": "Coleção Principal",
       "num": 10,
-      "range": "melee",
       "pack": "todos",
       "rarity": 1,
       "effect": "draw",
@@ -700,7 +701,8 @@
           "kind": "support",
           "lvl": 2,
           "area": "single",
-          "dmg": 0
+          "dmg": 0,
+          "range": "melee"
         }
       ],
       "pass": [],
@@ -738,7 +740,6 @@
       "kind": "criatura",
       "collection": "Coleção Principal",
       "num": 11,
-      "range": "melee",
       "pack": "todos",
       "rarity": 2,
       "effect": "draw",
@@ -768,7 +769,8 @@
           "kind": "attack",
           "lvl": 1,
           "area": "single",
-          "dmg": 3
+          "dmg": 3,
+          "range": "melee"
         },
         {
           "hit": "",
@@ -793,7 +795,8 @@
           "kind": "support",
           "lvl": 2,
           "area": "single",
-          "dmg": 0
+          "dmg": 0,
+          "range": "melee"
         }
       ],
       "pass": [],
@@ -831,7 +834,6 @@
       "kind": "criatura",
       "collection": "Coleção Principal",
       "num": 12,
-      "range": "ranged",
       "pack": "todos",
       "rarity": 1,
       "effect": "draw",
@@ -861,7 +863,8 @@
           "kind": "support",
           "lvl": 1,
           "area": "single",
-          "dmg": 0
+          "dmg": 0,
+          "range": "ranged"
         }
       ],
       "pass": [],
@@ -899,7 +902,6 @@
       "kind": "criatura",
       "collection": "Coleção Principal",
       "num": 13,
-      "range": "melee",
       "pack": "todos",
       "rarity": 3,
       "effect": "draw",
@@ -929,7 +931,8 @@
           "kind": "attack",
           "lvl": 1,
           "area": "single",
-          "dmg": 3
+          "dmg": 3,
+          "range": "melee"
         },
         {
           "hit": "enlameado",
@@ -954,7 +957,8 @@
           "kind": "attack",
           "lvl": 2,
           "area": "front",
-          "dmg": 2
+          "dmg": 2,
+          "range": "melee"
         },
         {
           "hit": "atordoado",
@@ -979,7 +983,8 @@
           "kind": "attack",
           "lvl": 3,
           "area": "front",
-          "dmg": 4
+          "dmg": 4,
+          "range": "melee"
         }
       ],
       "pass": [],
@@ -1017,7 +1022,6 @@
       "kind": "criatura",
       "collection": "Coleção Principal",
       "num": 14,
-      "range": "ranged",
       "pack": "todos",
       "rarity": 1,
       "effect": "draw",
@@ -1047,7 +1051,8 @@
           "kind": "attack",
           "lvl": 2,
           "area": "front",
-          "dmg": 3
+          "dmg": 3,
+          "range": "ranged"
         }
       ],
       "pass": [],
@@ -1085,7 +1090,6 @@
       "kind": "criatura",
       "collection": "Coleção Principal",
       "num": 15,
-      "range": "ranged",
       "pack": "todos",
       "rarity": 1,
       "effect": "draw",
@@ -1115,7 +1119,8 @@
           "kind": "attack",
           "lvl": 1,
           "area": "single",
-          "dmg": 4
+          "dmg": 4,
+          "range": "ranged"
         }
       ],
       "pass": [],
@@ -1153,7 +1158,6 @@
       "kind": "criatura",
       "collection": "Coleção Principal",
       "num": 16,
-      "range": "ranged",
       "pack": "todos",
       "rarity": 1,
       "effect": "draw",
@@ -1183,7 +1187,8 @@
           "kind": "support",
           "lvl": 2,
           "area": "single",
-          "dmg": 0
+          "dmg": 0,
+          "range": "ranged"
         }
       ],
       "pass": [],
@@ -1221,7 +1226,6 @@
       "kind": "criatura",
       "collection": "Coleção Principal",
       "num": 17,
-      "range": "ranged",
       "pack": "todos",
       "rarity": 1,
       "effect": "draw",
@@ -1251,7 +1255,8 @@
           "kind": "attack",
           "lvl": 2,
           "area": "single",
-          "dmg": 3
+          "dmg": 3,
+          "range": "ranged"
         }
       ],
       "pass": [],
@@ -1289,7 +1294,6 @@
       "kind": "criatura",
       "collection": "Coleção Principal",
       "num": 18,
-      "range": "melee",
       "pack": "todos",
       "rarity": 1,
       "effect": "draw",
@@ -1319,7 +1323,8 @@
           "kind": "attack",
           "lvl": 1,
           "area": "single",
-          "dmg": 3
+          "dmg": 3,
+          "range": "melee"
         }
       ],
       "pass": [],
@@ -1357,7 +1362,6 @@
       "kind": "criatura",
       "collection": "Coleção Principal",
       "num": 19,
-      "range": "melee",
       "pack": "todos",
       "rarity": 1,
       "effect": "draw",
@@ -1387,7 +1391,8 @@
           "kind": "attack",
           "lvl": 1,
           "area": "single",
-          "dmg": 3
+          "dmg": 3,
+          "range": "melee"
         }
       ],
       "pass": [],
@@ -1425,7 +1430,6 @@
       "kind": "criatura",
       "collection": "Coleção Principal",
       "num": 20,
-      "range": "ranged",
       "pack": "todos",
       "rarity": 1,
       "effect": "draw",
@@ -1455,7 +1459,8 @@
           "kind": "support",
           "lvl": 2,
           "area": "all",
-          "dmg": 0
+          "dmg": 0,
+          "range": "ranged"
         }
       ],
       "pass": [],
@@ -1493,7 +1498,6 @@
       "kind": "criatura",
       "collection": "Coleção Principal",
       "num": 21,
-      "range": "melee",
       "pack": "todos",
       "rarity": 1,
       "effect": "draw",
@@ -1523,7 +1527,8 @@
           "kind": "attack",
           "lvl": 1,
           "area": "single",
-          "dmg": 3
+          "dmg": 3,
+          "range": "melee"
         }
       ],
       "pass": [],
@@ -1561,7 +1566,6 @@
       "kind": "criatura",
       "collection": "Coleção Principal",
       "num": 22,
-      "range": "ranged",
       "pack": "todos",
       "rarity": 1,
       "effect": "draw",
@@ -1591,7 +1595,8 @@
           "kind": "attack",
           "lvl": 2,
           "area": "single",
-          "dmg": 1
+          "dmg": 1,
+          "range": "ranged"
         }
       ],
       "pass": [],
@@ -1629,7 +1634,6 @@
       "kind": "criatura",
       "collection": "Coleção Principal",
       "num": 23,
-      "range": "ranged",
       "pack": "todos",
       "rarity": 1,
       "effect": "draw",
@@ -1659,7 +1663,8 @@
           "kind": "attack",
           "lvl": 1,
           "area": "single",
-          "dmg": 3
+          "dmg": 3,
+          "range": "ranged"
         }
       ],
       "pass": [],
@@ -1697,7 +1702,6 @@
       "kind": "criatura",
       "collection": "Coleção Principal",
       "num": 24,
-      "range": "ranged",
       "pack": "todos",
       "rarity": 1,
       "effect": "draw",
@@ -1727,7 +1731,8 @@
           "kind": "support",
           "lvl": 2,
           "area": "all",
-          "dmg": 0
+          "dmg": 0,
+          "range": "ranged"
         }
       ],
       "pass": [],
@@ -1765,7 +1770,6 @@
       "kind": "criatura",
       "collection": "Coleção Principal",
       "num": 25,
-      "range": "melee",
       "pack": "todos",
       "rarity": 1,
       "effect": "draw",
@@ -1795,7 +1799,8 @@
           "kind": "attack",
           "lvl": 1,
           "area": "line",
-          "dmg": 3
+          "dmg": 3,
+          "range": "melee"
         }
       ],
       "pass": [],
@@ -1833,7 +1838,6 @@
       "kind": "criatura",
       "collection": "Coleção Principal",
       "num": 26,
-      "range": "melee",
       "pack": "todos",
       "rarity": 1,
       "effect": "draw",
@@ -1863,7 +1867,8 @@
           "kind": "attack",
           "lvl": 1,
           "area": "single",
-          "dmg": 3
+          "dmg": 3,
+          "range": "melee"
         }
       ],
       "pass": [],
@@ -1901,7 +1906,6 @@
       "kind": "criatura",
       "collection": "Coleção Principal",
       "num": 27,
-      "range": "melee",
       "pack": "todos",
       "rarity": 1,
       "effect": "draw",
@@ -1931,7 +1935,8 @@
           "kind": "support",
           "lvl": 2,
           "area": "single",
-          "dmg": 0
+          "dmg": 0,
+          "range": "melee"
         }
       ],
       "pass": [],
@@ -1969,7 +1974,6 @@
       "kind": "criatura",
       "collection": "Coleção Principal",
       "num": 28,
-      "range": "ranged",
       "pack": "todos",
       "rarity": 2,
       "effect": "draw",
@@ -1999,7 +2003,8 @@
           "kind": "attack",
           "lvl": 1,
           "area": "single",
-          "dmg": 2
+          "dmg": 2,
+          "range": "ranged"
         },
         {
           "hit": "",
@@ -2024,7 +2029,8 @@
           "kind": "attack",
           "lvl": 3,
           "area": "all",
-          "dmg": 4
+          "dmg": 4,
+          "range": "ranged"
         }
       ],
       "pass": [],

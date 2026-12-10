@@ -141,7 +141,7 @@ function defFromLook(look, id, collection) {
 // carta nova a partir de uma carta de teste (o "Começar de um modelo" do Editor)
 function defFromCard(c, id) {
   const d = { id: id || newCardId(), kind: c.kind === 'criatura' ? 'criatura' : 'item', look: lookFromCard(c, 1, 1), collection: BASE_CARDS[id] ? BASE_COL : DEF_COL,
-    range: c.range || 'ranged', rarity: c.rarity || 1, pack: 'todos', effect: c.effect || 'draw', effN: c.n, effT: c.t || undefined,
+    rarity: c.rarity || 1, pack: 'todos', effect: c.effect || 'draw', effN: c.n, effT: c.t || undefined,
     abil: (c.attacks || []).map(abilFromAtk), pass: (c.passives || []).map(p => ({ k: p.k, n: p.n, name: p.name === (PASSIVES[p.k] || {}).n ? '' : p.name })),
     review: false, updatedAt: new Date().toISOString() };
   return normalizeDef(d);
@@ -161,9 +161,13 @@ function baseDef(id, factory) {
 /* ---------------- migração das versões anteriores ----------------
    v1 = Oficina + CardStudio separado (cs_cards). v2 = desenho dentro da carta, habilidades escritas no texto.
    v3 = habilidades e itens em campos, texto gerado. v4 = habilidades de Ataque ou Suporte (sem a área "sem alvo").
-   v5 = Vida em torno de 50, sem PA, punhos, Ações e carta ex; passivas (ver normalizeDef em js/cards-core.js). */
+   v5 = Vida em torno de 50, sem PA, punhos, Ações e carta ex; passivas (ver normalizeDef em js/cards-core.js).
+   Depois, ainda na v5, o alcance saiu da carta (d.range) e foi para cada habilidade (abil[i].range). */
 // o que importa para comparar a carta local com a publicada (usado no Editor). A numeração do rodapé é calculada, não entra.
 const pubKey = d => { const { setInfo, ...look } = d.look || {};
+  return JSON.stringify({ kind: d.kind, look, abil: d.abil, pass: d.pass, effect: d.effect, effN: d.effN, effT: d.effT, ...(d.use ? { use: d.use } : {}), rarity: d.rarity, pack: d.pack, collection: colOf(d), num: +d.num || 0 }); };
+// a mesma comparação quando o alcance era da carta (para uma carta publicada não aparecer como alterada só por ter sido convertida)
+const pubKeyRange = d => { const { setInfo, ...look } = d.look || {};
   return JSON.stringify({ kind: d.kind, look, abil: d.abil, pass: d.pass, effect: d.effect, effN: d.effN, effT: d.effT, ...(d.use ? { use: d.use } : {}), range: d.range, rarity: d.rarity, pack: d.pack, collection: colOf(d), num: +d.num || 0 }); };
 // a mesma comparação antes da numeração fixa
 const pubKeyV5 = d => JSON.stringify({ kind: d.kind, look: d.look, abil: d.abil, pass: d.pass, effect: d.effect, effN: d.effN, effT: d.effT, range: d.range, rarity: d.rarity, pack: d.pack });
@@ -177,7 +181,8 @@ function migrateCustom() {
   let changed = false;
   // o texto da carta é sempre gerado de novo ao abrir (assim pega mudanças no jeito de escrever)
   CUSTOM = CUSTOM.map(d => {
-    if (d.v === 5) return syncLook(d);
+    if (d.v === 5 && !('range' in d)) return syncLook(d);
+    if (d.v === 5) { changed = true; const same = d.pubKey && d.pubKey === pubKeyRange(d); normalizeDef(d); if (same) d.pubKey = pubKey(d); return d; }
     changed = true;
     if (d.v < 2 || d.v == null) return migrateDef(d, studioLib);
     const same = d.v === 4 && d.pubKey && d.pubKey === pubKeyV4(d);

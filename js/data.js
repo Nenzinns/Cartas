@@ -101,7 +101,7 @@ const STATUS = {
 
 /* Áreas das habilidades: single = alvo único, line = fila (o alvo e quem está atrás/à frente dele),
    front = todos da linha de frente, all = todos. Ataque mira o oponente; Suporte mira os seus personagens.
-   none = sem alvo (só cartas antigas). */
+   none = sem alvo (só itens: habilidades sempre têm área). */
 const AREAS = {
   single: { n:'Alvo único',  cells:[1] },
   line:   { n:'Fila',        cells:[1,4] },
@@ -190,12 +190,14 @@ const A  = (name, pa, dmg, area, fx, support) => ({ name, pa, dmg: support ? 0 :
 const Sp = (name, pa, area, fx) => A(name, pa, 0, area, fx, true);
 /* Dois tipos de carta: Personagens (cr) e Itens, as cartas utilizáveis (it). Ainda não existem evoluções.
    cr(id, nome, 'elemento/raça/classe', PV, alcance 'melee'|'mid'|'ranged', habilidades, raridade, pacote, passivas)
+   O alcance é de cada habilidade: o de cr vale para as habilidades que não dizem o seu (a.range).
    Não há mais ataque básico nem defesa própria: o personagem age só pelas habilidades. */
 /* alcance sugerido pela classe (usado no Editor) */
 const CLASS_RANGE = { vanguarda:'melee', furtivos:'melee', atiradores:'ranged', conjuradores:'ranged', canalizadores:'ranged', suporte:'ranged', artifices:'melee' };
 const cr = (id, name, erc, hp, range, attacks, rarity, pack, passives) => {
   const [type, race, cls] = erc.split('/');
-  return { id, name, kind:'criatura', type, race, cls, hp, range, attacks, rarity, pack, passives: passives || [], img: null };
+  attacks = attacks.map(a => ({ ...a, range: a.range || range }));
+  return { id, name, kind:'criatura', type, race, cls, hp, attacks, rarity, pack, passives: passives || [], img: null };
 };
 const atksOf = c => c.kind !== 'criatura' ? [] : c.attacks;
 /* Habilidades passivas: valem o tempo todo, sem gastar a ação do turno. Na carta: { k, n, name }. */

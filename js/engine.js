@@ -38,10 +38,12 @@ const E = (() => {
   const frontRow = s => ([0, 1, 2].some(i => s.field[i]) ? [0, 1, 2] : [3, 4, 5]);
   /* Alcance pela grade da mesa (3 colunas × 4 fileiras: trás e frente de cada lado). Distância em fileiras:
      da sua frente até a frente do adversário = 1, até a fileira de trás dele = 2; da sua fileira de trás, +1.
-     Fileira de frente vazia: a de trás passa a ser a frente (dos dois lados). Corpo a corpo 1, meia distância 2, distância 3. */
+     Fileira de frente vazia: a de trás passa a ser a frente (dos dois lados). Corpo a corpo 1, meia distância 2, distância 3.
+     O alcance é de cada habilidade (atk.range). Nos aliados (suporte): a própria fileira está a 1 e a outra fileira a 2. */
   const REACH = { melee: 1, mid: 2, ranged: 3 };
-  const reachOf = c => REACH[c && c.range] || 3;
+  const reachOf = atk => REACH[atk && atk.range] || 3;
   const rowDist = (s, idx, o, t) => (frontRow(s).includes(idx) ? 1 : 2) + (frontRow(o).includes(t) ? 0 : 1);
+  const allyDist = (idx, t) => ((idx < 3) === (t < 3) ? 1 : 2);
   const hpLeft = x => C(x).hp - x.dmg;
   const hasSt = (x, k) => !!(x.st[k] > 0);
   // força do efeito k em x (0 = não tem) e a soma com sinal de um campo ('out' ou 'inc') de todos os efeitos
@@ -77,18 +79,19 @@ const E = (() => {
   const aimSide = (g, who, atk) => (atk.support ? g[who] : g[other(who)]);
   // é ataque? (mira o oponente). Suporte e habilidades sem alvo (defesa, cura em si) não são
   const isOffense = atk => !!atk && !atk.support && atk.area !== 'none';
+  // espaços ao alcance da habilidade atk de quem está em idx (no lado que ela mira), ocupados ou não
+  const inReach = (g, who, idx, atk) => [0, 1, 2, 3, 4, 5].filter(t => (atk.support ? allyDist(idx, t) : rowDist(g[who], idx, g[other(who)], t)) <= reachOf(atk));
   // espaços que o jogador pode tocar como alvo (null = sem escolha)
   function clickTargets(g, who, idx, ai) {
     const a = g[who].field[idx]; if (!a) return [];
     const atk = atkOf(a, ai), o = aimSide(g, who, atk);
     if (atk.area !== 'single' && atk.area !== 'line') return null;
-    const pool = atk.support ? [0, 1, 2, 3, 4, 5] : [0, 1, 2, 3, 4, 5].filter(t => rowDist(g[who], idx, o, t) <= reachOf(C(a)));
-    const list = pool.filter(i => o.field[i] && (atk.support || !hidden(o.field[i])));
+    const list = inReach(g, who, idx, atk).filter(i => o.field[i] && (atk.support || !hidden(o.field[i])));
     return atk.support ? list : taunted(o, list);
   }
-  // quem é atingido de fato (no lado `o`, a partir do alvo t)
-  function hitsFor(atk, o, t) {
-    const ok = i => o.field[i] && (atk.support || !hidden(o.field[i]));
+  // quem é atingido de fato (no lado `o`, a partir do alvo t). reach = espaços ao alcance (sem reach = todos: itens)
+  function hitsFor(atk, o, t, reach) {
+    const ok = i => o.field[i] && (atk.support || !hidden(o.field[i])) && (!reach || reach.includes(i));
     if (atk.area === 'single') return t == null ? [] : [t];
     if (atk.area === 'line') return t == null ? [] : [t % 3, (t % 3) + 3].filter(ok);
     if (atk.area === 'front') return frontRow(o).filter(ok);
@@ -125,6 +128,7 @@ const E = (() => {
     if (!min2Ok(g, who, atk)) return 'O adversário precisa ter 2 ou mais personagens em campo';
     const ct = clickTargets(g, who, idx, ai);
     if (ct && !ct.length) return 'Sem alvos ao alcance';
+    if (!ct && atk.area !== 'none' && !hitsFor(atk, aimSide(g, who, atk), null, inReach(g, who, idx, atk)).length) return 'Sem alvos ao alcance';
     return '';
   }
   const canAttack = (g, who, idx, ai) => !whyNot(g, who, idx, ai);
@@ -265,7 +269,7 @@ const E = (() => {
     const heal = (x, n) => { const v = Math.min(x.dmg, n); if (v) { x.dmg -= v; pops[x.uid] = { txt: `+${v}`, heal: true }; } };
     const swap = (x, d) => { const hx = hpLeft(x), hd = hpLeft(d); x.dmg = C(x).hp - Math.min(hd, C(x).hp); d.dmg = C(d).hp - Math.min(hx, C(d).hp);
       pops[x.uid] = { txt: `${hpLeft(x)} PV`, heal: true }; pops[d.uid] = { txt: `${hpLeft(d)} PV` }; };
-    const hits = u.area === 'none' || two ? [] : hitsFor(u, aim, t);
+    const hits = u.area === 'none' || two ? [] : hitsFor(u, aim, t, a ? inReach(g, who, s.field.indexOf(a), u) : null);
     // itens com dois alvos: Mudar de lugar (no seu campo) e Trocar a vida (um seu com um do adversário)
     if (two && land) {
       if (act === 'mover') { const x = s.field[t]; s.field[t] = s.field[t2]; s.field[t2] = x; }
@@ -449,7 +453,7 @@ const E = (() => {
 
   return {
     setCards, card: C, rand, shuffle, newSeed,
-    other, side, isOffense, occupied, frontRow, rowDist, reachOf, hpLeft, stPow, modOf, weakMod, immune, pasOf, cdOf, lvlOf, hasSt, negOf, isChar, atkOf, aimSide, fieldLimit, canPlaceMore, justIn,
+    other, side, isOffense, occupied, frontRow, rowDist, allyDist, reachOf, inReach, hpLeft, stPow, modOf, weakMod, immune, pasOf, cdOf, lvlOf, hasSt, negOf, isChar, atkOf, aimSide, fieldLimit, canPlaceMore, justIn,
     clickTargets, hitsFor, calcDmg, previewDmg, whyNot, canAttack, canAnyAttack, canDoAnything, itemTargets, itemTargets2, itemSide, itemTwo, itemOk, useOf, actOf, canPlay, hidden, actLimit,
     create, place, useItem, attack, endTurn, timeout, concede, waitingFor,
   };

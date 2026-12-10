@@ -13,6 +13,10 @@ const nrm = t => String(t || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]
 const INK_OF_TYPE = { fogo: 'ruby', ar: 'sapphire', eletricidade: 'amber', agua: 'sapphire', planta: 'emerald', terra: 'steel', vazio: 'amethyst', neutro: 'steel' };
 const LEVEL_INK = { 1: 'emerald', 2: 'amber', 3: 'ruby' };
 const AREA_TAG = { single: 'alvo', line: 'coluna', front: 'fileira', all: 'todos', none: 'alvo' };
+// alcance de cada habilidade (quantas fileiras à frente ela chega, ver js/engine.js): corpo a corpo 1, meia distância 2, distância 3
+const RANGES = ['melee', 'mid', 'ranged'];
+const RANGE_N = { melee: 1, mid: 2, ranged: 3 };
+const rangeKey = r => (RANGES.includes(r) ? r : 'ranged');
 const RARITY_LOOK = { 1: 'triangle-bronze', 2: 'diamond-silver', 3: 'pentagon-gold', 4: 'hexagon-rainbow' };
 function defaultLook() {
   return {
@@ -62,7 +66,7 @@ const FX_KEYS = ['hit', 'hitT', 'hitN', 'hitC', 'self', 'selfT', 'selfN', 'allie
 // o "custo") e mend (cura) nos aliados da área · os dois: act (ação na hora, ver ACTIONS), actN (quantidade), actT (turnos)
 const noFx = () => ({ hit: '', hitT: 2, hitN: 0, hitC: 0, self: '', selfT: 1, selfN: 0, allies: '', alliesT: 1, alliesN: 0, heal: 0, healAll: 0, coin: false, aid: '', aidT: 2, aidN: 0, mend: 0,
   bane: '', baneT: 1, baneN: 0, act: '', actN: 0, actT: 1, pierce: false });
-const newAbility = () => ({ name: 'Habilidade', kind: 'attack', lvl: 1, area: 'single', dmg: 2, ...noFx(), note: '' });
+const newAbility = (range = 'melee') => ({ name: 'Habilidade', kind: 'attack', lvl: 1, area: 'single', range, dmg: 2, ...noFx(), note: '' });
 const newPassive = () => ({ k: 'couraca', n: PASSIVES.couraca.def, name: '' });
 function normalizePassive(p) {
   p = { ...newPassive(), ...(p || {}) };
@@ -83,6 +87,7 @@ function normalizeAbil(a) {
   }
   if (a.kind !== 'support') a.kind = 'attack';
   if (!AREAS[a.area] || a.area === 'none') a.area = 'single';
+  a.range = rangeKey(a.range);
   return a;
 }
 // campos do editor -> [efeito, turnos, força, chance] (o que é padrão fica de fora)
@@ -161,12 +166,13 @@ function useText(u) {
   return parts.join(' ') || 'Sem efeito.';
 }
 // habilidade de uma carta do jogo -> campos do editor
-const abilFromAtk = a => normalizeAbil({ name: a.name, kind: a.support ? 'support' : 'attack', lvl: a.lvl, area: a.area, dmg: a.dmg, ...flatFx(a.fx), note: '' });
-// linha do texto da carta: "[{alvo emerald}Nome] 2 de dano. Deixa o alvo Queimado (2 turnos)."
+const abilFromAtk = a => normalizeAbil({ name: a.name, kind: a.support ? 'support' : 'attack', lvl: a.lvl, area: a.area, range: a.range, dmg: a.dmg, ...flatFx(a.fx), note: '' });
+// linha do texto da carta: "[{alvo emerald 1}Nome] 2 de dano. Deixa o alvo Queimado (2 turnos)."
+// no código do ícone: área (pontos), nível (cor) e alcance (forma: 1 círculo, 2 losango, 3 hexágono)
 function abilityLine(a) {
   const ink = LEVEL_INK[a.lvl] || 'emerald', dmg = +a.dmg || 0, parts = [], sup = a.kind === 'support';
-  const tag = a.area === 'none' ? `{${ink}}` : `{${AREA_TAG[a.area] || 'alvo'} ${ink}}`;
-  if (!sup && a.area !== 'none' && dmg) parts.push(`${dmg} de dano.`);
+  const tag = `{${AREA_TAG[a.area] || 'alvo'} ${ink} ${RANGE_N[rangeKey(a.range)]}}`;
+  if (!sup && dmg) parts.push(`${dmg} de dano.`);
   const t = fxText(a.area, abilFx(a), sup); if (t) parts.push(t);
   if (String(a.note || '').trim()) parts.push(String(a.note).trim());
   return `[${tag}${String(a.name || 'Habilidade').trim() || 'Habilidade'}] ${parts.join(' ')}`.trim();
@@ -199,7 +205,8 @@ function parseAbility(line) {
 }
 
 /* ---------------- carta do editor (def) ----------------
-   def = { id, kind: 'criatura'|'item', look, abil: [...], pass: [...], effect, effN, effT, range, rarity, pack, collection, num }
+   def = { id, kind: 'criatura'|'item', look, abil: [...], pass: [...], effect, effN, effT, rarity, pack, collection, num }
+   O alcance é de cada habilidade (abil[i].range); o `range` da carta, das versões anteriores, passa para as habilidades.
    num = número fixo da carta na coleção (ver setInfoOf em js/custom.js)
    v5 = Vida em torno de 50, sem PA, punhos, Ações e carta ex (as versões 2 a 4 são convertidas abaixo). */
 // força padrão dos efeitos até a v4 (para converter a força escrita nas cartas antigas)
@@ -235,6 +242,8 @@ function normalizeDef(d) {
     return o ? { ...a, ...Object.fromEntries(FX_KEYS.filter(k => k in o).map(k => [k, o[k]])) } : a;
   });
   delete d.fx;
+  // alcance antigo da carta: as habilidades que ainda não têm o próprio ficam com ele
+  if ('range' in d) { const r = rangeKey(d.range); d.abil.forEach(a => { if (!RANGES.includes(a.range)) a.range = r; }); delete d.range; }
   d.abil = d.abil.map(normalizeAbil);
   if (upgrade) upgradeV5(d);
   d.abil.forEach(a => delete a.plus);
@@ -247,7 +256,6 @@ function normalizeDef(d) {
   if (d.effN == null || d.effN === '') d.effN = ITEM_FX[d.effect].def || 0;
   if (ITEM_FX[d.effect].turns) d.effT = Math.max(1, +d.effT || ITEM_FX[d.effect].turns); else delete d.effT;   // turnos do efeito
   d.rarity = Math.min(4, Math.max(1, +d.rarity || 1));
-  d.range = ['melee', 'mid'].includes(d.range) ? d.range : 'ranged';
   d.pack = d.pack || 'todos';
   d.v = 5;
   return syncLook(d);
@@ -283,13 +291,13 @@ function customToCard(d) {
   if (!cr) return { ...base, kind: 'item', effect: d.use ? '' : d.effect, n: +d.effN || 0, t: +d.effT || 0,
     use: d.use ? cardUse(normalizeUse(d.use)) : itemUse(d.effect, d.effN, d.effT), text: d.use ? useText(d.use) : itemText(d.effect, d.effN, d.effT) };
   return { ...base, kind: 'criatura', type: I.type,
-    hp: I.hp, range: d.range, weak: null, race: I.race, cls: I.cls,
+    hp: I.hp, weak: null, race: I.race, cls: I.cls,
     passives: I.passives.map(p => ({ k: p.k, n: +p.n || 0, name: p.name || PASSIVES[p.k].n })),
     attacks: I.abilities.map(a => {
       // o nível da habilidade (cor) é a sua recarga
       const sup = a.kind === 'support', area = AREAS[a.area] ? a.area : 'single';
       const dmg = sup || area === 'none' ? 0 : Math.max(0, +a.dmg || 0);
-      return { ...A(a.name || 'Habilidade', a.lvl, dmg, area, abilFx(a), sup), lvl: a.lvl };
+      return { ...A(a.name || 'Habilidade', a.lvl, dmg, area, abilFx(a), sup), lvl: a.lvl, range: rangeKey(a.range) };
     }) };
 }
 

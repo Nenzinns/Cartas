@@ -1,7 +1,7 @@
 /* =========================================================
    CARTA NO LAYOUT DO CARDSTUDIO
    Desenho da carta (layout do CardStudio), usado em todo o jogo e no Editor de Cartas, em JS puro.
-   A Vida fica na caixa escura ao lado do nome; a forma do símbolo do rodapé é o alcance.
+   A Vida fica na caixa escura ao lado do nome; a estrela do rodapé é a raridade. O alcance é de cada habilidade (forma do ícone).
    A carta tem 450×630 px e é escalada para caber no espaço (ver fitStudioCards).
    ========================================================= */
 const STUDIO_W = 450, STUDIO_H = 630;
@@ -38,62 +38,48 @@ function scSymbolSVG(kind, fillColor = '#060608', strokeColor = '#ffffff') {
   if (kind === 'passive') return `<svg viewBox="0 0 100 100" width="100%" height="100%"><polygon points="50,6 90,28 90,72 50,94 10,72 10,28" fill="#060608" ${s}/><circle cx="50" cy="50" r="17" fill="none" stroke="${strokeColor}" stroke-width="9"/></svg>`;
   return `<svg viewBox="0 0 100 100" width="100%" height="100%"><polygon points="50,6 90,28 90,72 50,94 10,72 10,28" fill="${fillColor}" ${s}/></svg>`;
 }
-/* raridade: estrela de quatro pontas (curvas) na cor da raridade, com contorno escuro para aparecer em qualquer fundo.
-   alcance: hexágonos em pé (1 = corpo a corpo, 2 = meia distância, 3 = distância) */
+/* raridade: estrela de quatro pontas (curvas) na cor da raridade, com contorno escuro para aparecer em qualquer fundo. */
 const RARITY_NAMES = { 1: 'Bronze', 2: 'Prata', 3: 'Ouro', 4: 'Colorido' };
 const RARITY_STOPS = { 1: ['#ffd2a6', '#c9783a', '#8a4a1c'], 2: ['#ffffff', '#cfd8e3', '#8794a6'], 3: ['#fff6b0', '#f7b51c', '#b87408'],
   4: ['#ff5e7e', '#facc15', '#4ade80', '#38bdf8', '#c084fc'] };
 const REACH_NAMES = { melee: 'Corpo a corpo', mid: 'Meia distância', ranged: 'Distância', item: 'Item' };
-const REACH_HEX = { melee: 1, mid: 2, ranged: 3 };
-const reachOf = c => (c.kind === 'criatura' ? (REACH_HEX[c.range] ? c.range : 'ranged') : 'item');
 const STAR_PATH = 'M15,2 C16.2,10.5 19.5,13.8 28,15 C19.5,16.2 16.2,19.5 15,28 C13.8,19.5 10.5,16.2 2,15 C10.5,13.8 13.8,10.5 15,2 Z';
 function scRaritySVG(rarity) {
   const id = sid('rr'), st = RARITY_STOPS[rarity] || RARITY_STOPS[1];
   return `<svg viewBox="0 0 30 30" role="img" aria-label="${RARITY_NAMES[rarity] || ''}"><defs><linearGradient id="${id}" gradientUnits="userSpaceOnUse" x1="3" y1="3" x2="27" y2="27">${st.map((c, i) => `<stop offset="${Math.round(i / (st.length - 1) * 100)}%" stop-color="${c}"/>`).join('')}</linearGradient></defs>`
     + `<path d="${STAR_PATH}" fill="#0b0d14" stroke="#0b0d14" stroke-width="3.4" stroke-linejoin="round"/><path d="${STAR_PATH}" fill="url(#${id})"/></svg>`;
 }
-// nome antigo: o símbolo do rodapé agora é só a raridade (o alcance foi para os hexágonos)
-const scReachSVG = (kind, rarity) => scRaritySVG(rarity);
-// hexágono em pé (ponta para cima) de raio r com centro em (cx, cy)
-const hexPts = (cx, cy, r) => [0, 1, 2, 3, 4, 5].map(i => { const t = Math.PI / 180 * (-90 + 60 * i); return `${(cx + r * Math.cos(t)).toFixed(2)},${(cy + r * Math.sin(t)).toFixed(2)}`; }).join(' ');
-// alcance fora da carta (listas, combate): hexágonos encaixados subindo em diagonal
-function scRangeSVG(kind, color = '#f5ecd8') {
-  const n = REACH_HEX[kind] || 0, r = 6, dx = r * Math.sqrt(3) / 2, dy = r * 1.5;
-  if (!n) return '';
-  const W = 2 * dx + (n - 1) * dx + 2, H = 2 * r + (n - 1) * dy + 2;
-  const hx = [...Array(n)].map((_, i) => `<polygon points="${hexPts(W - 1 - dx - i * dx, H - 1 - r - i * dy, r)}" fill="${color}" stroke="#0b0d14" stroke-width="1.3" stroke-linejoin="round"/>`).join('');
-  return `<svg class="rng" viewBox="0 0 ${W.toFixed(1)} ${H.toFixed(1)}" role="img" aria-label="${REACH_NAMES[kind]}">${hx}</svg>`;
-}
-/* alcance na carta: hexágonos em pé sobre a diagonal que separa o nome da Vida, na cor clara da tinta.
-   A inclinação da diagonal muda com a altura da faixa do nome; o ângulo sai do tamanho da caixa (atan2 em CSS) */
-function scHpHexHTML(kind) {
-  const n = REACH_HEX[kind] || 0;
-  if (!n) return '';
-  return `<div class="hp-hex" title="${REACH_NAMES[kind]}"><div class="hx-line">${[...Array(n)].map((_, i) => `<svg class="hx" style="--i:${i}" viewBox="0 0 22 24"><polygon points="${hexPts(11, 12, 10.4)}"/></svg>`).join('')}</div></div>`;
-}
-// o símbolo de uma carta, para usar em textos e listas: alcance (hexágonos) e raridade (estrela)
-const reachHTML = c => `<span class="rar" title="${c.kind === 'criatura' ? REACH_NAMES[reachOf(c)] + ' · ' : ''}${RARITY_NAMES[c.rarity]}">${scRangeSVG(reachOf(c))}${scRaritySVG(c.rarity)}</span>`;
+// raridade de uma carta, para usar em textos e listas
+const rarityHTML = c => `<span class="rar" title="${RARITY_NAMES[c.rarity]}">${scRaritySVG(c.rarity)}</span>`;
 // raridade sem uma carta específica
 const rarityTrio = r => `<span class="rar trio" title="${RARITY_NAMES[r]}">${scRaritySVG(r)}</span>`;
-// desenho da carta do jogo, com o que não fica no desenho (alcance e raridade)
-const cardStudioHTML = c => studioCardHTML(c.studio, { ...(c.studioOv || {}), reach: reachOf(c), rarity: c.rarity });
-/* ícone de alvos: círculo na cor do grau com pontos pretos que mostram a área
-   alvo único = ponto no centro · linha de frente = 3 na horizontal · fila = 3 na vertical · todos = 4 pontos
-   sem área = círculo vazio na cor do grau · passiva = círculo vazio cinza */
+// desenho da carta do jogo, com o que não fica no desenho (raridade)
+const cardStudioHTML = c => studioCardHTML(c.studio, { ...(c.studioOv || {}), rarity: c.rarity });
+/* ícone da habilidade: a cor é o grau, a forma é o alcance e os pontos pretos são a área
+   forma: 1 círculo = corpo a corpo · 2 losango = meia distância · 3 hexágono = distância
+   área: alvo único = ponto no centro · linha de frente = 3 na horizontal · fila = 3 na vertical · todos = 4 pontos
+   passiva = círculo cinza sem ponto */
 const TARGET_DOTS = { alvo: ['c'], fileira: ['l', 'c', 'r'], coluna: ['t', 'c', 'b'], todos: ['t', 'l', 'r', 'b'], nada: [] };
 const TARGET_NAMES = { alvo: 'Alvo único', fileira: 'Linha de frente', coluna: 'Fila', todos: 'Todos', nada: 'Sem área', passiva: 'Passiva' };
 const DOT_AT = { c: [15, 15], t: [15, 7], b: [15, 23], l: [7, 15], r: [23, 15] };
-function scTargetSVG(kind, color) {
-  const dots = (TARGET_DOTS[kind] || []).map(k => `<circle cx="${DOT_AT[k][0]}" cy="${DOT_AT[k][1]}" r="3" fill="#0b0d14"/>`).join('');
-  return `<svg viewBox="0 0 30 30" width="100%" height="100%"><circle cx="15" cy="15" r="13" fill="${color}" stroke="#f5ecd8" stroke-width="1.6"/>${dots}</svg>`;
+const RANGE_TITLE = { 1: 'Corpo a corpo', 2: 'Meia distância', 3: 'Distância' };
+function scTargetSVG(kind, color, n) {
+  const st = `fill="${color}" stroke="#f5ecd8" stroke-width="1.6" stroke-linejoin="round"`;
+  const shape = n == 2 ? `<rect x="5" y="5" width="20" height="20" rx="2.5" transform="rotate(45 15 15)" ${st}/>`
+    : n == 3 ? `<polygon points="15,1.5 26.7,8.25 26.7,21.75 15,28.5 3.3,21.75 3.3,8.25" ${st}/>`
+    : `<circle cx="15" cy="15" r="13" ${st}/>`;
+  const s = n == 2 || n == 3 ? .85 : 1;   // no losango e no hexágono os pontos ficam um pouco mais juntos
+  const dots = (TARGET_DOTS[kind] || []).map(k => `<circle cx="${15 + (DOT_AT[k][0] - 15) * s}" cy="${15 + (DOT_AT[k][1] - 15) * s}" r="${3 * s}" fill="#0b0d14"/>`).join('');
+  return `<svg viewBox="0 0 30 30" width="100%" height="100%" overflow="visible">${shape}${dots}</svg>`;
 }
-const targetIcon = (kind, color) => `<span class="inline-symbol target-icon" title="${TARGET_NAMES[kind] || ''}">${scTargetSVG(kind, color)}</span>`;
-// recebe texto JÁ escapado (sem < >) e troca os códigos {…} pelos símbolos: área {alvo ruby}, passiva {passiva} e nível {ruby}
+const targetIcon = (kind, color, n) => `<span class="inline-symbol target-icon" title="${[TARGET_NAMES[kind], RANGE_TITLE[n]].filter(Boolean).join(' · ')}">${scTargetSVG(kind, color, n)}</span>`;
+// recebe texto JÁ escapado (sem < >) e troca os códigos {…} pelos símbolos: habilidade {alvo ruby 2} (área, nível e alcance 1 a 3),
+// passiva {passiva} e nível {ruby}
 function scInline(str) {
   const pal = k => (INK_PALETTES[String(k).toLowerCase()] || {}).primary;
   return str
-    .replace(new RegExp(`\\{(alvo|fileira|coluna|todos)(?:[\\s_-]+(${INK_RE}))?\\}`, 'gi'), (_, kind, ink) =>
-      targetIcon(kind.toLowerCase(), (ink && pal(ink)) || pal('emerald')))
+    .replace(new RegExp(`\\{(alvo|fileira|coluna|todos)(?:[\\s_-]+(${INK_RE}))?(?:[\\s_-]+([123]))?\\}`, 'gi'), (_, kind, ink, n) =>
+      targetIcon(kind.toLowerCase(), (ink && pal(ink)) || pal('emerald'), +n || 0))
     .replace(/\{passiva\}/gi, () => targetIcon('passiva', pal('steel')))
     .replace(new RegExp(`\\{(${INK_RE})\\}`, 'gi'), (_, ink) => targetIcon('nada', pal(ink) || pal('emerald')));
 }
@@ -135,7 +121,6 @@ function studioCardHTML(d, ov = {}) {
         ${title ? `<div class="card-title-text">${esc(title)}${border === 'prism' && !title.includes('♢') ? ' ♢' : ''}</div>` : ''}
         ${subt ? `<div class="card-subtitle-text">${esc(subt)}</div>` : ''}
         ${ch ? `<div class="hp-box" title="Pontos de Vida"><span>${esc(String(card.hp ?? '').trim() || '0')}</span></div>` : ''}
-        ${ch ? scHpHexHTML(card.reach) : ''}
       </div>
       ${s(card.cardClass).trim() ? `<div class="classification-bar"><div class="classification-label">${esc(card.cardClass)}</div></div>` : ''}
     </div>
@@ -150,7 +135,7 @@ function studioCardHTML(d, ov = {}) {
         ${card.chkArtist && card.artistName ? `<div class="artist-row"><svg width="14" height="10" viewBox="0 0 20 14"><polygon points="0,7 13,1 20,7 13,13" fill="#ffffff"/><circle cx="12" cy="7" r="2" fill="#060608"/></svg><span>${esc(card.artistName)}</span></div>` : ''}
         ${card.setInfo ? `<div class="set-number-row">${esc(card.setInfo)}</div>` : ''}
       </div>
-      <div class="footer-center-rarity">${scReachSVG(card.reach, card.rarity)}</div>
+      <div class="footer-center-rarity">${scRaritySVG(card.rarity)}</div>
       <div class="footer-right-col">NënzinNS | Jabuticaba®</div>
     </div>
   </div>`;

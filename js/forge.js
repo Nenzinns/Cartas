@@ -214,7 +214,7 @@ const cardPower = c => c.kind !== 'criatura' ? Math.round(4 * atkValue({ ...E.us
    que ele tem desconta Vida. Grau 2/3 compra ×1,25/×1,5 pelo mesmo custo. Só a habilidade mais cara desconta Vida;
    as outras não custam nada. Devolve a Vida que a carta deveria ter e o que custou cada parte. */
 const HP_BASE = r => 40 + 10 * (r || 1);                                // Bronze 50, Prata 60, Ouro 70, Colorido 80
-const HP_DIST = { melee: 0, mid: 6, ranged: 9 };                        // alcance: corpo a corpo 0, meia distância −6, distância −9
+const HP_DIST = { melee: 0, mid: 6, ranged: 9 };                        // alcance de cada habilidade: corpo a corpo 0, meia distância −6, distância −9
 const HP_COMBO = 12;                                                    // habilidade com efeitos somados (2 ou mais além do dano)
 const HP_DMG = { single: 1, line: 2, front: 3, all: 6, none: 0 };      // custo da área do dano (mais 1 a cada 3 de dano)
 const HP_HEAL = { single: 4, line: 5, front: 6, all: 12, none: 4 };    // custo da área da cura (mais 1 por ponto de cura)
@@ -239,7 +239,6 @@ const hpPts = (n, area, per = 3) => (+n > 0 ? area + n / per : 0);
 const hpFx = (e, area) => (e ? (HP_FX[area] ?? 2) * Math.max(1, +e[1] || 1) : 0);
 function hpRule(c) {
   const parts = [], add = (n, v) => { if (v > .05) parts.push([n, v]); };
-  add(REACH_NAMES[c.range] || 'Distância', HP_DIST[c.range] ?? HP_DIST.ranged);
   (c.passives || []).forEach(p => add(p.name || PASSIVES[p.k].n, HP_PAS * (+p.n || 0)));
   const ab = [];
   c.attacks.forEach(a => {
@@ -251,13 +250,15 @@ function hpRule(c) {
     // efeitos somados: cura, efeitos de status, ação e perfurar contam; o dano não (dano + 1 efeito é o normal)
     const extras = a.support ? [f.mend, f.aid, f.bane, f.act] : [f.hit, f.self, f.allies, f.heal, f.healAll, f.act, f.pierce];
     if (extras.filter(Boolean).length >= 2) v += HP_COMBO;
-    ab.push({ n: a.name, v: v / g * coin });   // o grau faz o mesmo custo valer ×1,25 ou ×1,5
+    // o grau faz o mesmo custo valer ×1,25 ou ×1,5; o alcance da habilidade soma depois (não muda com o grau)
+    const r = rangeKey(a.range), dist = HP_DIST[r];
+    ab.push({ n: dist ? `${a.name} (com ${REACH_NAMES[r].toLowerCase()} −${dist})` : a.name, name: a.name, v: v / g * coin + dist });
   });
   // só a habilidade mais cara desconta Vida; as outras não custam nada
   ab.sort((x, y) => y.v - x.v);
   if (ab[0]) add(ab[0].n, ab[0].v);
   const base = HP_BASE(c.rarity), cost = parts.reduce((s, p) => s + p[1], 0);
-  return { base, parts, free: ab.slice(1).map(x => x.n), hp: Math.round(base - cost) };
+  return { base, parts, free: ab.slice(1).map(x => x.name), hp: Math.round(base - cost) };
 }
 function ruleHTML(c) {
   const R = hpRule(c), d = c.hp - R.hp;
@@ -436,7 +437,9 @@ function abilityHTML(a, i, n) {
     <small class="ff-lbl">Nível (recarga: de quantos em quantos turnos pode ser usada)</small>
     <div class="ff-seg">${[1, 2, 3].map(l => `<button type="button" class="${a.lvl == l ? 'on' : ''}" style="--lc:${LEVELS[l].c}" data-act="edAb" data-i="${i}" data-k="lvl" data-v="${l}">${LEVELS[l].n} · ${l === 1 ? 'todo turno' : `a cada ${l}`}</button>`).join('')}</div>`}
     <small class="ff-lbl">Área</small>
-    <div class="ff-seg ff-areas">${areas.map(ar => `<button type="button" class="${a.area === ar ? 'on' : ''}" data-act="edAb" data-i="${i}" data-k="area" data-v="${ar}">${areaHTML(ar, a.lvl)}<small>${ar === 'none' ? 'Sem alvo' : AREAS[ar].n}</small></button>`).join('')}</div>
+    <div class="ff-seg ff-areas">${areas.map(ar => `<button type="button" class="${a.area === ar ? 'on' : ''}" data-act="edAb" data-i="${i}" data-k="area" data-v="${ar}">${areaHTML(ar, a.lvl, item ? 0 : a.range)}<small>${ar === 'none' ? 'Sem alvo' : AREAS[ar].n}</small></button>`).join('')}</div>
+    ${item ? '' : `<small class="ff-lbl">Alcance (a forma do ícone: até quantas fileiras à frente chega)</small>
+    <div class="ff-seg ff-areas">${RANGES.map(r => `<button type="button" class="${a.range === r ? 'on' : ''}" data-act="edAb" data-i="${i}" data-k="range" data-v="${r}">${areaHTML(a.area, a.lvl, r)}<small>${REACH_NAMES[r]} (${RANGE_N[r]})${HP_DIST[r] ? ` · −${HP_DIST[r]} Vida` : ''}</small></button>`).join('')}</div>`}
     ${none ? `${actFields(A_, a, item)}<p class="ff-hint">Sem alvo: o item só faz uma ação geral (comprar cartas, buscar personagem…).</p>` : `
     <small class="ff-lbl">Mira</small>
     <div class="ff-seg ff-aim">${[['attack', '⚔ Ataque', 'nos inimigos'], ['support', '✚ Suporte', 'nos seus personagens']].map(([k, n, h]) => `<button type="button" class="${a.kind === k ? 'on' : ''}" data-act="edAb" data-i="${i}" data-k="kind" data-v="${k}">${n}<small>${h}</small></button>`).join('')}</div>
@@ -496,10 +499,9 @@ function editorFormHTML() {
   </div>
 
   ${isCr ? `<div class="ff-sec"><h4>Números</h4>
-    <div class="ff-row">${fld('❤ Pontos de Vida', numIn(Lk('hp'), L.hp, 1, 200))}
-      ${fld('Alcance', sel(G('range'), d.range, [['melee', '⬢ Corpo a corpo (1)'], ['mid', '⬢⬢ Meia distância (2) · −6 Vida'], ['ranged', '⬢⬢⬢ Distância (3) · −9 Vida']]), { w: 'w2' })}</div>
-    <p class="ff-hint">Vida em torno de 50 (de 40 a 65 nas cartas de teste).
-      ${sug ? `<br>Sugestão para ${CLASSES[I.cls]}: ${REACH_NAMES[sug]}. <button type="button" class="lnk" data-act="edSuggest">Usar sugestão</button>` : ''}</p>
+    <div class="ff-row">${fld('❤ Pontos de Vida', numIn(Lk('hp'), L.hp, 1, 200))}</div>
+    <p class="ff-hint">Vida em torno de 50 (de 40 a 65 nas cartas de teste). O alcance é escolhido em cada habilidade.
+      ${sug ? `<br>Alcance sugerido para ${CLASSES[I.cls]}: ${REACH_NAMES[sug]}. <button type="button" class="lnk" data-act="edSuggest">Usar em todas as habilidades</button>` : ''}</p>
   </div>
 
   <div class="ff-sec"><h4>Habilidades</h4>
@@ -521,11 +523,11 @@ function editorFormHTML() {
   <div class="ff-sec"><h4>Avisos</h4><div id="edwarn">${warnHTML()}</div></div>
 
   <div class="ff-sec"><h4>Coleção</h4>
-    <div class="ff-row">${fld('Raridade', `<div class="ff-rar">${sel(G('rarity'), d.rarity, Object.entries(RARITY_NAMES))}<span>${scReachSVG(isCr ? d.range : 'item', d.rarity)}</span></div>`, { w: 'w2' })}
+    <div class="ff-row">${fld('Raridade', `<div class="ff-rar">${sel(G('rarity'), d.rarity, Object.entries(RARITY_NAMES))}<span>${scRaritySVG(d.rarity)}</span></div>`, { w: 'w2' })}
       ${fld('Aparece no pacote', sel(G('pack'), d.pack, [['todos', 'Todos os pacotes'], ...PACKS.map(p => [p.id, p.name])]), { w: 'w2' })}</div>
     <div class="ff-row">${fld('Coleção', `${txtIn(`${G('collection')} list="edcols"`, d.collection || '', 'Coleção Principal')}<datalist id="edcols">${cols.map(c => `<option value="${esc(c)}">`).join('')}</datalist>`, { w: 'w2' })}
       ${fld('Artista', txtIn(Lk('artistName'), L.artistName), { chk: 'chkArtist', w: 'w2' })}</div>
-    <p class="ff-hint">Numeração: <b>${esc(setInfoOf(d))}</b> (número da carta na coleção, que não muda; o total conta todas as cartas da coleção; no fim, o código do pacote, TD = todos). O símbolo no rodapé mostra o alcance (1 triângulo = corpo a corpo, 2 = distância, poção para itens) na cor da raridade.</p>
+    <p class="ff-hint">Numeração: <b>${esc(setInfoOf(d))}</b> (número da carta na coleção, que não muda; o total conta todas as cartas da coleção; no fim, o código do pacote, TD = todos). A estrela no rodapé mostra a raridade pela cor.</p>
   </div>`;
 }
 function refreshPreview() {
@@ -588,7 +590,7 @@ function devLockedHTML() {
 // cartas originais: compara com a versão que está no jogo, sem depender da ordem dos campos (o servidor reordena)
 const stable = v => Array.isArray(v) ? v.map(stable) : v && typeof v === 'object' ? Object.fromEntries(Object.keys(v).sort().map(k => [k, stable(v[k])])) : v;
 const baseKey = d => { const { setInfo, ...look } = d.look;
-  return JSON.stringify(stable({ kind: d.kind, look, abil: d.abil, pass: d.pass || [], effect: d.effect, effN: +d.effN || 0, effT: +d.effT || 0, ...(d.use ? { use: d.use } : {}), range: d.range, rarity: +d.rarity, pack: d.pack, collection: colOf(d), num: +d.num || 0 })); };
+  return JSON.stringify(stable({ kind: d.kind, look, abil: d.abil, pass: d.pass || [], effect: d.effect, effN: +d.effN || 0, effT: +d.effT || 0, ...(d.use ? { use: d.use } : {}), rarity: +d.rarity, pack: d.pack, collection: colOf(d), num: +d.num || 0 })); };
 const baseChanged = d => baseKey(d) !== baseKey(baseDef(d.id));
 function pubStatus(d) {
   const o = typeof OFFICIAL !== 'undefined' && OFFICIAL.get(d.id);
@@ -905,7 +907,7 @@ Object.assign(SCREENS, {
       return false;
     };
     // campos que mudam o próprio formulário (ex.: o efeito do item mostra ou esconde a quantidade)
-    const FULL = ['rarity', 'range', 'collection', 'pack'], ST_F = ['hit', 'self', 'aid', 'bane', 'act'];
+    const FULL = ['rarity', 'collection', 'pack'], ST_F = ['hit', 'self', 'aid', 'bane', 'act'];
     form.addEventListener('input', e => {
       const t = e.target; if (t.type === 'file' || t.tagName === 'SELECT' || t.type === 'checkbox') return;
       if (apply(t, true)) {
@@ -959,7 +961,8 @@ function pubDiff(d) {
   const a = customToCard(live), b = customToCard(d), out = [], L0 = live.look || {}, L1 = d.look || {};
   const ch = (n, x, y) => { if (String(x ?? '') !== String(y ?? '')) out.push(`${n}: ${x === '' || x == null ? '—' : x} → ${y === '' || y == null ? '—' : y}`); };
   ch('Nome', a.name, b.name); ch('Subtítulo', L0.cardSubtitle, L1.cardSubtitle); ch('Raça • Classe • Elemento', L0.cardClass, L1.cardClass);
-  if (b.kind === 'criatura') { ch('Vida', a.hp, b.hp); ch('Alcance', (REACH_NAMES[a.range] || 'Distância').toLowerCase(), (REACH_NAMES[b.range] || 'Distância').toLowerCase()); }
+  if (b.kind === 'criatura') { ch('Vida', a.hp, b.hp);
+    b.attacks.forEach(x => { const y = a.attacks.find(z => nrm(z.name) === nrm(x.name)); if (y) ch(`Alcance de ${x.name}`, REACH_NAMES[y.range].toLowerCase(), REACH_NAMES[x.range].toLowerCase()); }); }
   ch('Raridade', RARITY_NAMES[live.rarity], RARITY_NAMES[d.rarity]); ch('Pacote', live.pack, d.pack); ch('Coleção', colOf(live), colOf(d));
   const lines = t => String(t || '').split(/\r?\n/).map(x => x.trim()).filter(Boolean);
   const r0 = lines(L0.rulesText), r1 = lines(L1.rulesText);
@@ -1102,13 +1105,13 @@ Object.assign(ACT, {
   },
   edSuggest: () => {
     const I = cardInfo(ED.def), s = CLASS_RANGE[I.cls]; if (!s) return;
-    edSnap('sug', false); ED.def.range = s;
-    edChanged(true); toast('Sugestão da classe aplicada');
+    edSnap('sug', false); ED.def.abil.forEach(a => { a.range = s; });
+    edChanged(true); toast('Alcance sugerido aplicado em todas as habilidades');
   },
   edAb: d => { if (d.i !== 'u' && !ED.def.abil[+d.i]) return; edSnap('abb', false); const a = abilAt(d.i); a[d.k] = d.k === 'lvl' ? +d.v : d.v;
     if (a.act && !actFits(a.act, a.kind, a.area, d.i === 'u')) a.act = '';   // mudou a mira ou a área: a ação que não cabe sai
     edChanged(true); },
-  edAbAdd: () => { edSnap('abadd', false); ED.def.abil.push(newAbility()); edChanged(true); },
+  edAbAdd: () => { edSnap('abadd', false); ED.def.abil.push(newAbility(CLASS_RANGE[cardInfo(ED.def).cls] || 'melee')); edChanged(true); },
   edAbDup: d => { const a = ED.def.abil[+d.i]; if (!a) return; edSnap('abdup', false);
     const c = clone(a), names = ED.def.abil.map(x => nrm(x.name)); let k = 2; while (names.includes(nrm(`${a.name} ${k}`))) k++;
     c.name = `${a.name} ${k}`; ED.def.abil.splice(+d.i + 1, 0, c); edChanged(true); },

@@ -353,7 +353,7 @@ function devPickRows() {
     .sort((a, b) => (P.f === 'cards' ? P.top.has(b.id) - P.top.has(a.id) : 0) || (a.kind === b.kind ? 0 : a.kind === 'criatura' ? -1 : 1) || b.rarity - a.rarity || a.name.localeCompare(b.name));
   $('#dpcount').textContent = deck ? `${sel.length}/${deckMax()} cartas` : max ? `${sel.length}/${max} · na ordem em que você tocar${P.f === 'art' ? '; a 1ª fica na frente' : ''}` : `${sel.length} carta(s) no pacote · toque para adicionar ou tirar`;
   $('#dpl').innerHTML = cards.map(c => {
-    const n = cnt(c.id), meta = `<span class="dev-rar">${reachHTML(c)}</span><b>${esc(c.name)}</b><small>${c.kind === 'criatura' ? typeIcon(c.type) : 'Item'}</small>`;
+    const n = cnt(c.id), meta = `<span class="dev-rar">${rarityHTML(c)}</span><b>${esc(c.name)}</b><small>${c.kind === 'criatura' ? typeIcon(c.type) : 'Item'}</small>`;
     // pacotes: a carta de verdade (para ver o que entra); baralho do oponente: a lista com − e ＋
     return deck
       ? `<div class="dev-pr ${n ? 'on' : ''}">${meta}<button class="round sm" data-act="devPickN" data-id="${c.id}" data-n="-1" ${n ? '' : 'disabled'}>−</button><i>${n}</i><button class="round sm" data-act="devPickN" data-id="${c.id}" data-n="1">＋</button></div>`

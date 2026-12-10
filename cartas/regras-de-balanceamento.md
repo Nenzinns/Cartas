@@ -33,16 +33,20 @@ Todo personagem começa com a Vida base da raridade, e o que ele tem desconta Vi
 
 ## 4. O que desconta Vida
 
-**Só a habilidade mais cara é cobrada. As outras não são.**
+**Só a habilidade mais cara é cobrada. As outras não são.** O custo de cada habilidade já inclui o alcance dela.
 
-**Alcance** (os hexágonos ao lado do nome): (1) corpo a corpo **0** · (2) meia distância **−6** · (3) à distância **−9**.
+**Alcance** (de cada habilidade; é a forma do ícone: círculo, losango ou hexágono): (1) corpo a corpo **0** ·
+(2) meia distância **−6** · (3) à distância **−9**. Soma ao custo da habilidade depois do grau (o grau não muda o custo do alcance).
+Ex.: uma habilidade à distância que custa −8 custa −17; se ela for a mais cara, a carta perde 17.
 
 Imagine a mesa como uma grade de 3 colunas por 4 fileiras (a de trás e a da frente de cada jogador). O alcance é quantas
-fileiras à frente o personagem acerta: 1 = a fileira logo à frente, 2 = até duas, 3 = até três. Da sua fileira da frente,
+fileiras à frente a habilidade acerta: 1 = a fileira logo à frente, 2 = até duas, 3 = até três. Da sua fileira da frente,
 a frente do adversário está a 1 e a fileira de trás dele a 2; da sua fileira de trás, some 1. Se uma fileira da frente
 estiver vazia, a de trás conta como frente. Assim, da frente: corpo a corpo acerta a frente do adversário e meia distância
 ou distância acertam qualquer um; de trás: corpo a corpo não alcança ninguém, meia distância acerta a frente e distância
-acerta qualquer um. O alcance vale para ataques de alvo único e fila; linha de frente, todos e suporte não dependem dele.
+acerta qualquer um. O alcance vale para todas as áreas: quem está fora dele não é atingido (ex.: "todos" corpo a corpo
+atinge só a linha de frente do adversário). Suporte segue a mesma regra nos aliados: a própria fileira está a 1 e a outra
+fileira a 2 (corpo a corpo só alcança aliados na mesma fileira).
 
 **Dano:** custo da área **+ 1 a cada 3 de dano**. Ex.: 9 de dano em alvo único = 1 + 3 = **−4**.
 

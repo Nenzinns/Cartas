@@ -169,19 +169,20 @@ function finish(winnerSide) {
 
 /* ---------------- IA ---------------- */
 function aiSlotFor(s, inst) {
-  const pref = C(inst).range === 'melee' ? [1, 0, 2, 4, 3, 5] : [4, 3, 5, 1, 0, 2];
+  // quem tem algum ataque corpo a corpo vai para a frente (de trás ele não alcança ninguém)
+  const pref = atksOf(C(inst)).some(a => !a.support && a.range === 'melee') ? [1, 0, 2, 4, 3, 5] : [4, 3, 5, 1, 0, 2];
   // a linha de frente nunca fica vazia se der para evitar
   if (![0, 1, 2].some(i => s.field[i])) return pref.find(i => i < 3 && !s.field[i]);
   return pref.find(i => !s.field[i]);
 }
 // quanto vale usar esta habilidade neste alvo (só estimativa, não muda o estado)
 function scoreAttack(g, who, idx, ai, t) {
-  const s = g[who], o = g[E.other(who)], a = s.field[idx], atk = E.atkOf(a, ai);
+  const s = g[who], o = g[E.other(who)], a = s.field[idx], atk = E.atkOf(a, ai), reach = E.inReach(g, who, idx, atk);
   let v = 0;
   const p = atk.fx.coin ? .5 : 1;
   if (atk.support) {
     const A2 = E.actOf(atk), act = A2 ? atk.fx.act[0] : '';
-    E.hitsFor(atk, s, t).forEach(i => { const x = s.field[i]; if (!x) return;
+    E.hitsFor(atk, s, t, reach).forEach(i => { const x = s.field[i]; if (!x) return;
       if (atk.fx.mend) v += Math.min(x.dmg, atk.fx.mend) * p;
       if (atk.fx.aid && !E.hasSt(x, atk.fx.aid[0])) v += 1.5 * p;
       if (act === 'limpar') v += E.negOf(x).length * 1.5 * p;
@@ -189,7 +190,7 @@ function scoreAttack(g, who, idx, ai, t) {
     if (A2 && !A2.on) v += 1;
     return v;
   }
-  const hits = atk.area === 'none' ? [] : E.hitsFor(atk, o, t), A2 = E.actOf(atk), act = A2 ? atk.fx.act[0] : '';
+  const hits = atk.area === 'none' ? [] : E.hitsFor(atk, o, t, reach), A2 = E.actOf(atk), act = A2 ? atk.fx.act[0] : '';
   hits.forEach(i => {
     const d = o.field[i]; if (!d) return;
     const dmg = E.calcDmg(g, who, a, atk, d), left = E.hpLeft(d);
@@ -379,7 +380,8 @@ function outOfReach(sel) {
   if (!sel || sel.kind !== 'attack') return [];
   const g = G(), a = g[myK()].field[sel.idx], atk = a && E.atkOf(a, sel.ai), op = g[opK()];
   if (!atk || atk.support) return [];
-  const hit = new Set((E.clickTargets(g, myK(), sel.idx, sel.ai) || [null]).flatMap(t => E.hitsFor(atk, op, t)));
+  const reach = E.inReach(g, myK(), sel.idx, atk);
+  const hit = new Set((E.clickTargets(g, myK(), sel.idx, sel.ai) || [null]).flatMap(t => E.hitsFor(atk, op, t, reach)));
   return E.occupied(op).filter(i => !hit.has(i));
 }
 function onSlot(view, pos) {
@@ -387,7 +389,7 @@ function onSlot(view, pos) {
   if (st.sel) {
     const sel = st.sel, okT = selTargets()[view].includes(pos);
     if (!okT) {
-      if (sel.kind === 'attack' && view === 'op' && inst) toast(outOfReach(sel).includes(pos) ? 'Fora de alcance: corpo a corpo só acerta a linha de frente' : 'Toque em quem está na frente desta fila');
+      if (sel.kind === 'attack' && view === 'op' && inst) toast(outOfReach(sel).includes(pos) ? 'Fora do alcance desta habilidade' : 'Toque em quem está na frente desta fila');
       return;
     }
     clearSel();
@@ -414,14 +416,12 @@ function attackMenu(idx) {
   const g = G(), me = g[myK()], a = me.field[idx], c = C(a);
   const bonus = me.buff + E.modOf(a, 'out');
   const all = atksOf(c);
-  // símbolo do alcance, sem caixa, depois das habilidades
-  const reach = `<div class="atk-fists"><span class="atk-rg">${reachHTML(c)}</span></div>`;
   const atks = all.map((x, ai) => {
     const why = E.whyNot(g, myK(), idx, ai);
     const dmg = x.support ? (x.fx.mend ? '+' + x.fx.mend : '') : x.dmg ? Math.max(0, x.dmg + bonus) : '';
-    return `<button class="atk-btn" data-b="atk" data-idx="${idx}" data-ai="${ai}" ${why ? 'disabled' : ''}>${paHTML(E.lvlOf(x), E.lvlOf(x))}<b>${esc(x.name)}</b>${areaHTML(x.area, x.lvl)}<span class="d">${dmg}</span><small>${x.support ? 'Suporte · ' : ''}${AREAS[x.area].n}${x.text ? ' · ' + esc(x.text) : ''}${why ? ` <em>(${why})</em>` : ''}</small></button>`;
+    return `<button class="atk-btn" data-b="atk" data-idx="${idx}" data-ai="${ai}" ${why ? 'disabled' : ''}>${paHTML(E.lvlOf(x), E.lvlOf(x))}<b>${esc(x.name)}</b>${areaHTML(x.area, x.lvl, x.range)}<span class="d">${dmg}</span><small>${x.support ? 'Suporte · ' : ''}${AREAS[x.area].n} · ${REACH_NAMES[x.range] || 'Distância'}${x.text ? ' · ' + esc(x.text) : ''}${why ? ` <em>(${why})</em>` : ''}</small></button>`;
   }).join('');
-  modal(`<div class="atk-menu">${cardHTML(c)}<div class="atk-list">${atks}${reach}</div></div>`, 'clear');
+  modal(`<div class="atk-menu">${cardHTML(c)}<div class="atk-list">${atks}</div></div>`, 'clear');
 }
 function battleMenu() {
   modal(`<div class="mod"><h3>Menu da batalha</h3>

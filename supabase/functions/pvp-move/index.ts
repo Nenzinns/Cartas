@@ -1,6 +1,6 @@
 // @ts-nocheck
 // GERADO por supabase/build-function.js a partir de js/data.js, js/cards-core.js, js/engine.js e supabase/function-handler.js.
-// Não edite à mão: mude os arquivos do jogo e gere de novo. (tamanho das regras: 88934)
+// Não edite à mão: mude os arquivos do jogo e gere de novo. (tamanho das regras: 91740)
 import { createClient } from 'npm:@supabase/supabase-js@2.45.4';
 
 // ===== js/data.js =====
@@ -107,7 +107,7 @@ const STATUS = {
 
 /* Áreas das habilidades: single = alvo único, line = fila (o alvo e quem está atrás/à frente dele),
    front = todos da linha de frente, all = todos. Ataque mira o oponente; Suporte mira os seus personagens.
-   none = sem alvo (só cartas antigas). */
+   none = sem alvo (só itens: habilidades sempre têm área). */
 const AREAS = {
   single: { n:'Alvo único',  cells:[1] },
   line:   { n:'Fila',        cells:[1,4] },
@@ -196,12 +196,14 @@ const A  = (name, pa, dmg, area, fx, support) => ({ name, pa, dmg: support ? 0 :
 const Sp = (name, pa, area, fx) => A(name, pa, 0, area, fx, true);
 /* Dois tipos de carta: Personagens (cr) e Itens, as cartas utilizáveis (it). Ainda não existem evoluções.
    cr(id, nome, 'elemento/raça/classe', PV, alcance 'melee'|'mid'|'ranged', habilidades, raridade, pacote, passivas)
+   O alcance é de cada habilidade: o de cr vale para as habilidades que não dizem o seu (a.range).
    Não há mais ataque básico nem defesa própria: o personagem age só pelas habilidades. */
 /* alcance sugerido pela classe (usado no Editor) */
 const CLASS_RANGE = { vanguarda:'melee', furtivos:'melee', atiradores:'ranged', conjuradores:'ranged', canalizadores:'ranged', suporte:'ranged', artifices:'melee' };
 const cr = (id, name, erc, hp, range, attacks, rarity, pack, passives) => {
   const [type, race, cls] = erc.split('/');
-  return { id, name, kind:'criatura', type, race, cls, hp, range, attacks, rarity, pack, passives: passives || [], img: null };
+  attacks = attacks.map(a => ({ ...a, range: a.range || range }));
+  return { id, name, kind:'criatura', type, race, cls, hp, attacks, rarity, pack, passives: passives || [], img: null };
 };
 const atksOf = c => c.kind !== 'criatura' ? [] : c.attacks;
 /* Habilidades passivas: valem o tempo todo, sem gastar a ação do turno. Na carta: { k, n, name }. */
@@ -485,6 +487,10 @@ const nrm = t => String(t || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]
 const INK_OF_TYPE = { fogo: 'ruby', ar: 'sapphire', eletricidade: 'amber', agua: 'sapphire', planta: 'emerald', terra: 'steel', vazio: 'amethyst', neutro: 'steel' };
 const LEVEL_INK = { 1: 'emerald', 2: 'amber', 3: 'ruby' };
 const AREA_TAG = { single: 'alvo', line: 'coluna', front: 'fileira', all: 'todos', none: 'alvo' };
+// alcance de cada habilidade (quantas fileiras à frente ela chega, ver js/engine.js): corpo a corpo 1, meia distância 2, distância 3
+const RANGES = ['melee', 'mid', 'ranged'];
+const RANGE_N = { melee: 1, mid: 2, ranged: 3 };
+const rangeKey = r => (RANGES.includes(r) ? r : 'ranged');
 const RARITY_LOOK = { 1: 'triangle-bronze', 2: 'diamond-silver', 3: 'pentagon-gold', 4: 'hexagon-rainbow' };
 function defaultLook() {
   return {
@@ -534,7 +540,7 @@ const FX_KEYS = ['hit', 'hitT', 'hitN', 'hitC', 'self', 'selfT', 'selfN', 'allie
 // o "custo") e mend (cura) nos aliados da área · os dois: act (ação na hora, ver ACTIONS), actN (quantidade), actT (turnos)
 const noFx = () => ({ hit: '', hitT: 2, hitN: 0, hitC: 0, self: '', selfT: 1, selfN: 0, allies: '', alliesT: 1, alliesN: 0, heal: 0, healAll: 0, coin: false, aid: '', aidT: 2, aidN: 0, mend: 0,
   bane: '', baneT: 1, baneN: 0, act: '', actN: 0, actT: 1, pierce: false });
-const newAbility = () => ({ name: 'Habilidade', kind: 'attack', lvl: 1, area: 'single', dmg: 2, ...noFx(), note: '' });
+const newAbility = (range = 'melee') => ({ name: 'Habilidade', kind: 'attack', lvl: 1, area: 'single', range, dmg: 2, ...noFx(), note: '' });
 const newPassive = () => ({ k: 'couraca', n: PASSIVES.couraca.def, name: '' });
 function normalizePassive(p) {
   p = { ...newPassive(), ...(p || {}) };
@@ -555,6 +561,7 @@ function normalizeAbil(a) {
   }
   if (a.kind !== 'support') a.kind = 'attack';
   if (!AREAS[a.area] || a.area === 'none') a.area = 'single';
+  a.range = rangeKey(a.range);
   return a;
 }
 // campos do editor -> [efeito, turnos, força, chance] (o que é padrão fica de fora)
@@ -633,12 +640,13 @@ function useText(u) {
   return parts.join(' ') || 'Sem efeito.';
 }
 // habilidade de uma carta do jogo -> campos do editor
-const abilFromAtk = a => normalizeAbil({ name: a.name, kind: a.support ? 'support' : 'attack', lvl: a.lvl, area: a.area, dmg: a.dmg, ...flatFx(a.fx), note: '' });
-// linha do texto da carta: "[{alvo emerald}Nome] 2 de dano. Deixa o alvo Queimado (2 turnos)."
+const abilFromAtk = a => normalizeAbil({ name: a.name, kind: a.support ? 'support' : 'attack', lvl: a.lvl, area: a.area, range: a.range, dmg: a.dmg, ...flatFx(a.fx), note: '' });
+// linha do texto da carta: "[{alvo emerald 1}Nome] 2 de dano. Deixa o alvo Queimado (2 turnos)."
+// no código do ícone: área (pontos), nível (cor) e alcance (forma: 1 círculo, 2 losango, 3 hexágono)
 function abilityLine(a) {
   const ink = LEVEL_INK[a.lvl] || 'emerald', dmg = +a.dmg || 0, parts = [], sup = a.kind === 'support';
-  const tag = a.area === 'none' ? `{${ink}}` : `{${AREA_TAG[a.area] || 'alvo'} ${ink}}`;
-  if (!sup && a.area !== 'none' && dmg) parts.push(`${dmg} de dano.`);
+  const tag = `{${AREA_TAG[a.area] || 'alvo'} ${ink} ${RANGE_N[rangeKey(a.range)]}}`;
+  if (!sup && dmg) parts.push(`${dmg} de dano.`);
   const t = fxText(a.area, abilFx(a), sup); if (t) parts.push(t);
   if (String(a.note || '').trim()) parts.push(String(a.note).trim());
   return `[${tag}${String(a.name || 'Habilidade').trim() || 'Habilidade'}] ${parts.join(' ')}`.trim();
@@ -671,7 +679,8 @@ function parseAbility(line) {
 }
 
 /* ---------------- carta do editor (def) ----------------
-   def = { id, kind: 'criatura'|'item', look, abil: [...], pass: [...], effect, effN, effT, range, rarity, pack, collection, num }
+   def = { id, kind: 'criatura'|'item', look, abil: [...], pass: [...], effect, effN, effT, rarity, pack, collection, num }
+   O alcance é de cada habilidade (abil[i].range); o `range` da carta, das versões anteriores, passa para as habilidades.
    num = número fixo da carta na coleção (ver setInfoOf em js/custom.js)
    v5 = Vida em torno de 50, sem PA, punhos, Ações e carta ex (as versões 2 a 4 são convertidas abaixo). */
 // força padrão dos efeitos até a v4 (para converter a força escrita nas cartas antigas)
@@ -707,6 +716,8 @@ function normalizeDef(d) {
     return o ? { ...a, ...Object.fromEntries(FX_KEYS.filter(k => k in o).map(k => [k, o[k]])) } : a;
   });
   delete d.fx;
+  // alcance antigo da carta: as habilidades que ainda não têm o próprio ficam com ele
+  if ('range' in d) { const r = rangeKey(d.range); d.abil.forEach(a => { if (!RANGES.includes(a.range)) a.range = r; }); delete d.range; }
   d.abil = d.abil.map(normalizeAbil);
   if (upgrade) upgradeV5(d);
   d.abil.forEach(a => delete a.plus);
@@ -719,7 +730,6 @@ function normalizeDef(d) {
   if (d.effN == null || d.effN === '') d.effN = ITEM_FX[d.effect].def || 0;
   if (ITEM_FX[d.effect].turns) d.effT = Math.max(1, +d.effT || ITEM_FX[d.effect].turns); else delete d.effT;   // turnos do efeito
   d.rarity = Math.min(4, Math.max(1, +d.rarity || 1));
-  d.range = ['melee', 'mid'].includes(d.range) ? d.range : 'ranged';
   d.pack = d.pack || 'todos';
   d.v = 5;
   return syncLook(d);
@@ -755,13 +765,13 @@ function customToCard(d) {
   if (!cr) return { ...base, kind: 'item', effect: d.use ? '' : d.effect, n: +d.effN || 0, t: +d.effT || 0,
     use: d.use ? cardUse(normalizeUse(d.use)) : itemUse(d.effect, d.effN, d.effT), text: d.use ? useText(d.use) : itemText(d.effect, d.effN, d.effT) };
   return { ...base, kind: 'criatura', type: I.type,
-    hp: I.hp, range: d.range, weak: null, race: I.race, cls: I.cls,
+    hp: I.hp, weak: null, race: I.race, cls: I.cls,
     passives: I.passives.map(p => ({ k: p.k, n: +p.n || 0, name: p.name || PASSIVES[p.k].n })),
     attacks: I.abilities.map(a => {
       // o nível da habilidade (cor) é a sua recarga
       const sup = a.kind === 'support', area = AREAS[a.area] ? a.area : 'single';
       const dmg = sup || area === 'none' ? 0 : Math.max(0, +a.dmg || 0);
-      return { ...A(a.name || 'Habilidade', a.lvl, dmg, area, abilFx(a), sup), lvl: a.lvl };
+      return { ...A(a.name || 'Habilidade', a.lvl, dmg, area, abilFx(a), sup), lvl: a.lvl, range: rangeKey(a.range) };
     }) };
 }
 
@@ -830,10 +840,12 @@ const E = (() => {
   const frontRow = s => ([0, 1, 2].some(i => s.field[i]) ? [0, 1, 2] : [3, 4, 5]);
   /* Alcance pela grade da mesa (3 colunas × 4 fileiras: trás e frente de cada lado). Distância em fileiras:
      da sua frente até a frente do adversário = 1, até a fileira de trás dele = 2; da sua fileira de trás, +1.
-     Fileira de frente vazia: a de trás passa a ser a frente (dos dois lados). Corpo a corpo 1, meia distância 2, distância 3. */
+     Fileira de frente vazia: a de trás passa a ser a frente (dos dois lados). Corpo a corpo 1, meia distância 2, distância 3.
+     O alcance é de cada habilidade (atk.range). Nos aliados (suporte): a própria fileira está a 1 e a outra fileira a 2. */
   const REACH = { melee: 1, mid: 2, ranged: 3 };
-  const reachOf = c => REACH[c && c.range] || 3;
+  const reachOf = atk => REACH[atk && atk.range] || 3;
   const rowDist = (s, idx, o, t) => (frontRow(s).includes(idx) ? 1 : 2) + (frontRow(o).includes(t) ? 0 : 1);
+  const allyDist = (idx, t) => ((idx < 3) === (t < 3) ? 1 : 2);
   const hpLeft = x => C(x).hp - x.dmg;
   const hasSt = (x, k) => !!(x.st[k] > 0);
   // força do efeito k em x (0 = não tem) e a soma com sinal de um campo ('out' ou 'inc') de todos os efeitos
@@ -869,18 +881,19 @@ const E = (() => {
   const aimSide = (g, who, atk) => (atk.support ? g[who] : g[other(who)]);
   // é ataque? (mira o oponente). Suporte e habilidades sem alvo (defesa, cura em si) não são
   const isOffense = atk => !!atk && !atk.support && atk.area !== 'none';
+  // espaços ao alcance da habilidade atk de quem está em idx (no lado que ela mira), ocupados ou não
+  const inReach = (g, who, idx, atk) => [0, 1, 2, 3, 4, 5].filter(t => (atk.support ? allyDist(idx, t) : rowDist(g[who], idx, g[other(who)], t)) <= reachOf(atk));
   // espaços que o jogador pode tocar como alvo (null = sem escolha)
   function clickTargets(g, who, idx, ai) {
     const a = g[who].field[idx]; if (!a) return [];
     const atk = atkOf(a, ai), o = aimSide(g, who, atk);
     if (atk.area !== 'single' && atk.area !== 'line') return null;
-    const pool = atk.support ? [0, 1, 2, 3, 4, 5] : [0, 1, 2, 3, 4, 5].filter(t => rowDist(g[who], idx, o, t) <= reachOf(C(a)));
-    const list = pool.filter(i => o.field[i] && (atk.support || !hidden(o.field[i])));
+    const list = inReach(g, who, idx, atk).filter(i => o.field[i] && (atk.support || !hidden(o.field[i])));
     return atk.support ? list : taunted(o, list);
   }
-  // quem é atingido de fato (no lado `o`, a partir do alvo t)
-  function hitsFor(atk, o, t) {
-    const ok = i => o.field[i] && (atk.support || !hidden(o.field[i]));
+  // quem é atingido de fato (no lado `o`, a partir do alvo t). reach = espaços ao alcance (sem reach = todos: itens)
+  function hitsFor(atk, o, t, reach) {
+    const ok = i => o.field[i] && (atk.support || !hidden(o.field[i])) && (!reach || reach.includes(i));
     if (atk.area === 'single') return t == null ? [] : [t];
     if (atk.area === 'line') return t == null ? [] : [t % 3, (t % 3) + 3].filter(ok);
     if (atk.area === 'front') return frontRow(o).filter(ok);
@@ -917,6 +930,7 @@ const E = (() => {
     if (!min2Ok(g, who, atk)) return 'O adversário precisa ter 2 ou mais personagens em campo';
     const ct = clickTargets(g, who, idx, ai);
     if (ct && !ct.length) return 'Sem alvos ao alcance';
+    if (!ct && atk.area !== 'none' && !hitsFor(atk, aimSide(g, who, atk), null, inReach(g, who, idx, atk)).length) return 'Sem alvos ao alcance';
     return '';
   }
   const canAttack = (g, who, idx, ai) => !whyNot(g, who, idx, ai);
@@ -1057,7 +1071,7 @@ const E = (() => {
     const heal = (x, n) => { const v = Math.min(x.dmg, n); if (v) { x.dmg -= v; pops[x.uid] = { txt: `+${v}`, heal: true }; } };
     const swap = (x, d) => { const hx = hpLeft(x), hd = hpLeft(d); x.dmg = C(x).hp - Math.min(hd, C(x).hp); d.dmg = C(d).hp - Math.min(hx, C(d).hp);
       pops[x.uid] = { txt: `${hpLeft(x)} PV`, heal: true }; pops[d.uid] = { txt: `${hpLeft(d)} PV` }; };
-    const hits = u.area === 'none' || two ? [] : hitsFor(u, aim, t);
+    const hits = u.area === 'none' || two ? [] : hitsFor(u, aim, t, a ? inReach(g, who, s.field.indexOf(a), u) : null);
     // itens com dois alvos: Mudar de lugar (no seu campo) e Trocar a vida (um seu com um do adversário)
     if (two && land) {
       if (act === 'mover') { const x = s.field[t]; s.field[t] = s.field[t2]; s.field[t2] = x; }
@@ -1241,7 +1255,7 @@ const E = (() => {
 
   return {
     setCards, card: C, rand, shuffle, newSeed,
-    other, side, isOffense, occupied, frontRow, rowDist, reachOf, hpLeft, stPow, modOf, weakMod, immune, pasOf, cdOf, lvlOf, hasSt, negOf, isChar, atkOf, aimSide, fieldLimit, canPlaceMore, justIn,
+    other, side, isOffense, occupied, frontRow, rowDist, allyDist, reachOf, inReach, hpLeft, stPow, modOf, weakMod, immune, pasOf, cdOf, lvlOf, hasSt, negOf, isChar, atkOf, aimSide, fieldLimit, canPlaceMore, justIn,
     clickTargets, hitsFor, calcDmg, previewDmg, whyNot, canAttack, canAnyAttack, canDoAnything, itemTargets, itemTargets2, itemSide, itemTwo, itemOk, useOf, actOf, canPlay, hidden, actLimit,
     create, place, useItem, attack, endTurn, timeout, concede, waitingFor,
   };
