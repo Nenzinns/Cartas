@@ -38,32 +38,43 @@ function scSymbolSVG(kind, fillColor = '#060608', strokeColor = '#ffffff') {
   if (kind === 'passive') return `<svg viewBox="0 0 100 100" width="100%" height="100%"><polygon points="50,6 90,28 90,72 50,94 10,72 10,28" fill="#060608" ${s}/><circle cx="50" cy="50" r="17" fill="none" stroke="${strokeColor}" stroke-width="9"/></svg>`;
   return `<svg viewBox="0 0 100 100" width="100%" height="100%"><polygon points="50,6 90,28 90,72 50,94 10,72 10,28" fill="${fillColor}" ${s}/></svg>`;
 }
-/* símbolo do rodapé: a FORMA é o alcance (1 triângulo = corpo a corpo, 2 triângulos = distância, poção = item)
-   e a COR é a raridade (bronze, prata, ouro, colorido), sempre com contorno escuro para aparecer em qualquer fundo */
+/* raridade: estrela de quatro pontas (curvas) na cor da raridade, com contorno escuro para aparecer em qualquer fundo.
+   alcance: hexágonos em pé (1 = corpo a corpo, 2 = meia distância, 3 = distância) */
 const RARITY_NAMES = { 1: 'Bronze', 2: 'Prata', 3: 'Ouro', 4: 'Colorido' };
 const RARITY_STOPS = { 1: ['#ffd2a6', '#c9783a', '#8a4a1c'], 2: ['#ffffff', '#cfd8e3', '#8794a6'], 3: ['#fff6b0', '#f7b51c', '#b87408'],
   4: ['#ff5e7e', '#facc15', '#4ade80', '#38bdf8', '#c084fc'] };
-const REACH_NAMES = { melee: 'Corpo a corpo', ranged: 'Distância', item: 'Item' };
-const reachOf = c => (c.kind === 'criatura' ? (c.range === 'melee' ? 'melee' : 'ranged') : 'item');
-function scReachSVG(kind, rarity) {
-  const id = sid('rr'), st = RARITY_STOPS[rarity] || RARITY_STOPS[1], g = `url(#${id})`, dk = '#0b0d14';
-  const defs = `<defs><linearGradient id="${id}" gradientUnits="userSpaceOnUse" x1="3" y1="3" x2="27" y2="27">${st.map((c, i) => `<stop offset="${Math.round(i / (st.length - 1) * 100)}%" stop-color="${c}"/>`).join('')}</linearGradient></defs>`;
-  // cada forma é desenhada duas vezes: o contorno escuro embaixo e a cor por cima
-  const two = f => f(true) + f(false);
-  const solid = shapes => two(o => `<g ${o ? `fill="${dk}" stroke="${dk}" stroke-width="3.6" stroke-linejoin="round"` : `fill="${g}"`}>${shapes}</g>`);
-  let body;
-  // personagens: círculo na cor da raridade com triângulos brancos (1 = corpo a corpo, 2 empilhados = distância)
-  const tri = (top, base) => `<polygon points="15,${top} 22.5,${base} 7.5,${base}"/>`;
-  if (kind === 'melee' || kind === 'ranged') body = solid('<circle cx="15" cy="15" r="13.6"/>')
-    + two(o => `<g fill="${o ? dk : '#ffffff'}" stroke="${o ? dk : '#ffffff'}" stroke-width="${o ? 2.6 : 1}" stroke-linejoin="round" ${o ? 'stroke-opacity=".55" fill-opacity=".55"' : ''}>${kind === 'melee' ? tri(7.5, 18.5) : tri(3, 14) + tri(14, 24.35)}</g>`);   // contorno escuro: aparece até na prata
-  else body = solid('<rect x="9.8" y="2" width="10.4" height="3.8" rx="1.4"/><path d="M12,6.5 H18 V11 L24.6,20.6 A4.6,4.6 0 0 1 20.8,27.8 H9.2 A4.6,4.6 0 0 1 5.4,20.6 L12,11 Z"/>')
-    + `<path d="M9.4,19.5 H20.6" stroke="${dk}" stroke-opacity=".5" stroke-width="1.6" stroke-linecap="round"/><circle cx="13" cy="23.4" r="1.3" fill="${dk}" fill-opacity=".45"/><circle cx="17.4" cy="22.6" r=".9" fill="${dk}" fill-opacity=".45"/>`;
-  return `<svg viewBox="0 0 30 30" role="img" aria-label="${REACH_NAMES[kind] || ''} · ${RARITY_NAMES[rarity] || ''}">${defs}${body}</svg>`;
+const REACH_NAMES = { melee: 'Corpo a corpo', mid: 'Meia distância', ranged: 'Distância', item: 'Item' };
+const REACH_HEX = { melee: 1, mid: 2, ranged: 3 };
+const reachOf = c => (c.kind === 'criatura' ? (REACH_HEX[c.range] ? c.range : 'ranged') : 'item');
+const STAR_PATH = 'M15,2 C16.2,10.5 19.5,13.8 28,15 C19.5,16.2 16.2,19.5 15,28 C13.8,19.5 10.5,16.2 2,15 C10.5,13.8 13.8,10.5 15,2 Z';
+function scRaritySVG(rarity) {
+  const id = sid('rr'), st = RARITY_STOPS[rarity] || RARITY_STOPS[1];
+  return `<svg viewBox="0 0 30 30" role="img" aria-label="${RARITY_NAMES[rarity] || ''}"><defs><linearGradient id="${id}" gradientUnits="userSpaceOnUse" x1="3" y1="3" x2="27" y2="27">${st.map((c, i) => `<stop offset="${Math.round(i / (st.length - 1) * 100)}%" stop-color="${c}"/>`).join('')}</linearGradient></defs>`
+    + `<path d="${STAR_PATH}" fill="#0b0d14" stroke="#0b0d14" stroke-width="3.4" stroke-linejoin="round"/><path d="${STAR_PATH}" fill="url(#${id})"/></svg>`;
 }
-// o símbolo de uma carta, para usar em textos e listas
-const reachHTML = c => `<span class="rar" title="${REACH_NAMES[reachOf(c)]} · ${RARITY_NAMES[c.rarity]}">${scReachSVG(reachOf(c), c.rarity)}</span>`;
-// raridade sem uma carta específica: os três símbolos na cor dela
-const rarityTrio = r => `<span class="rar trio" title="${RARITY_NAMES[r]}">${['melee', 'ranged', 'item'].map(k => scReachSVG(k, r)).join('')}</span>`;
+// nome antigo: o símbolo do rodapé agora é só a raridade (o alcance foi para os hexágonos)
+const scReachSVG = (kind, rarity) => scRaritySVG(rarity);
+// hexágono em pé (ponta para cima) de raio r com centro em (cx, cy)
+const hexPts = (cx, cy, r) => [0, 1, 2, 3, 4, 5].map(i => { const t = Math.PI / 180 * (-90 + 60 * i); return `${(cx + r * Math.cos(t)).toFixed(2)},${(cy + r * Math.sin(t)).toFixed(2)}`; }).join(' ');
+// alcance fora da carta (listas, combate): hexágonos encaixados subindo em diagonal
+function scRangeSVG(kind, color = '#f5ecd8') {
+  const n = REACH_HEX[kind] || 0, r = 6, dx = r * Math.sqrt(3) / 2, dy = r * 1.5;
+  if (!n) return '';
+  const W = 2 * dx + (n - 1) * dx + 2, H = 2 * r + (n - 1) * dy + 2;
+  const hx = [...Array(n)].map((_, i) => `<polygon points="${hexPts(W - 1 - dx - i * dx, H - 1 - r - i * dy, r)}" fill="${color}" stroke="#0b0d14" stroke-width="1.3" stroke-linejoin="round"/>`).join('');
+  return `<svg class="rng" viewBox="0 0 ${W.toFixed(1)} ${H.toFixed(1)}" role="img" aria-label="${REACH_NAMES[kind]}">${hx}</svg>`;
+}
+/* alcance na carta: hexágonos em pé sobre a diagonal que separa o nome da Vida, na cor clara da tinta.
+   A inclinação da diagonal muda com a altura da faixa do nome; o ângulo sai do tamanho da caixa (atan2 em CSS) */
+function scHpHexHTML(kind) {
+  const n = REACH_HEX[kind] || 0;
+  if (!n) return '';
+  return `<div class="hp-hex" title="${REACH_NAMES[kind]}"><div class="hx-line">${[...Array(n)].map((_, i) => `<svg class="hx" style="--i:${i}" viewBox="0 0 22 24"><polygon points="${hexPts(11, 12, 10.4)}"/></svg>`).join('')}</div></div>`;
+}
+// o símbolo de uma carta, para usar em textos e listas: alcance (hexágonos) e raridade (estrela)
+const reachHTML = c => `<span class="rar" title="${c.kind === 'criatura' ? REACH_NAMES[reachOf(c)] + ' · ' : ''}${RARITY_NAMES[c.rarity]}">${scRangeSVG(reachOf(c))}${scRaritySVG(c.rarity)}</span>`;
+// raridade sem uma carta específica
+const rarityTrio = r => `<span class="rar trio" title="${RARITY_NAMES[r]}">${scRaritySVG(r)}</span>`;
 // desenho da carta do jogo, com o que não fica no desenho (alcance e raridade)
 const cardStudioHTML = c => studioCardHTML(c.studio, { ...(c.studioOv || {}), reach: reachOf(c), rarity: c.rarity });
 /* ícone de alvos: círculo na cor do grau com pontos pretos que mostram a área
@@ -124,6 +135,7 @@ function studioCardHTML(d, ov = {}) {
         ${title ? `<div class="card-title-text">${esc(title)}${border === 'prism' && !title.includes('♢') ? ' ♢' : ''}</div>` : ''}
         ${subt ? `<div class="card-subtitle-text">${esc(subt)}</div>` : ''}
         ${ch ? `<div class="hp-box" title="Pontos de Vida"><span>${esc(String(card.hp ?? '').trim() || '0')}</span></div>` : ''}
+        ${ch ? scHpHexHTML(card.reach) : ''}
       </div>
       ${s(card.cardClass).trim() ? `<div class="classification-bar"><div class="classification-label">${esc(card.cardClass)}</div></div>` : ''}
     </div>

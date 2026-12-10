@@ -422,6 +422,45 @@
   text-shadow: 0 2px 4px rgba(0, 0, 0, 0.8);
 }
 
+/* ALCANCE: hexágonos em pé sobre a diagonal entre o nome e a Vida.
+   A caixa abaixo tem o mesmo tamanho da .hp-box; a diagonal vai do canto de cima (0) até 22% da largura embaixo.
+   --a é a inclinação dessa diagonal, que muda com a altura da faixa do nome (cqw/cqh = largura/altura da caixa). */
+.lorcana-card .hp-hex {
+  position: absolute;
+  top: -2px;
+  bottom: 0;
+  right: -12px;
+  width: 112px;
+  container-type: size;
+  pointer-events: none;
+  z-index: 36;
+}
+.lorcana-card .hp-hex .hx-line {
+  --a: atan2(22cqw, 100cqh);
+  position: absolute;
+  left: 22%;
+  bottom: 0;
+  width: 0;
+  height: 0;
+  transform: rotate(calc(-1 * var(--a)));
+}
+/* cada hexágono fica em pé (gira de volta) e encosta no anterior ao longo da diagonal */
+.lorcana-card .hp-hex .hx {
+  position: absolute;
+  width: 22px;
+  height: 24px;
+  left: -11px;
+  top: calc(-14px - 12px - var(--i) * 19px);
+  transform: rotate(var(--a));
+  overflow: visible;
+}
+.lorcana-card .hp-hex .hx polygon {
+  fill: color-mix(in srgb, var(--ink-accent) 70%, #ffffff);
+  stroke: #0b0d14;
+  stroke-width: 2.2;
+  stroke-linejoin: round;
+}
+
 /* BARRA DE CLASSIFICAÇÃO DUAL-INK */
 .lorcana-card .classification-bar {
   height: 25px;
