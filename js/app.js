@@ -175,7 +175,7 @@ const paHTML = (n, lvl) => LEVELS[lvl] ? `<span class="pa lv" style="--lc:${LEVE
 const areaHTML = (a, lvl) => !AREAS[a] || a === 'none' ? `<span class="ar none" ${LEVELS[lvl] ? `style="color:${LEVELS[lvl].c}"` : ''} title="Suporte">✦</span>` : `<span class="ar" ${LEVELS[lvl] ? `style="--lc:${LEVELS[lvl].c}"` : ''} title="${AREAS[a].n}">${[3, 4, 5, 0, 1, 2].map(i => `<i class="${AREAS[a].cells.includes(i) ? 'on' : ''}"></i>`).join('')}</span>`;
 const raceName = c => RACES[c.race] || '', clsName = c => CLASSES[c.cls] || '';
 const lineage = c => [raceName(c), clsName(c), c.type && TYPES[c.type] ? TYPES[c.type].n : ''].filter(Boolean).map(esc).join(' • ');
-const rangeHTML = r => `<span class="rg">${r === 'ranged' ? '▲▲ Distância' : '▲ Corpo a corpo'}</span>`;
+const rangeHTML = r => `<span class="rg">${{ melee: '⬢ Corpo a corpo', mid: '⬢⬢ Meia distância' }[r] || '⬢⬢⬢ Distância'}</span>`;
 const artHTML = c => c.art ? `<div class="cart" style="background-image:url('${artURL(c.art)}');background-position:50% ${c.artY == null ? 50 : c.artY}%"></div>` : '<div class="cart"></div>';
 function cardHTML(c, extra = '') {
   if (!c) return '';

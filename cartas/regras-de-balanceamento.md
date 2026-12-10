@@ -35,7 +35,14 @@ Todo personagem começa com a Vida base da raridade, e o que ele tem desconta Vi
 
 **Só a habilidade mais cara é cobrada. As outras não são.**
 
-**Distância:** corpo a corpo 0 · ataque à distância **−6**.
+**Alcance** (os hexágonos ao lado do nome): (1) corpo a corpo **0** · (2) meia distância **−6** · (3) à distância **−9**.
+
+Imagine a mesa como uma grade de 3 colunas por 4 fileiras (a de trás e a da frente de cada jogador). O alcance é quantas
+fileiras à frente o personagem acerta: 1 = a fileira logo à frente, 2 = até duas, 3 = até três. Da sua fileira da frente,
+a frente do adversário está a 1 e a fileira de trás dele a 2; da sua fileira de trás, some 1. Se uma fileira da frente
+estiver vazia, a de trás conta como frente. Assim, da frente: corpo a corpo acerta a frente do adversário e meia distância
+ou distância acertam qualquer um; de trás: corpo a corpo não alcança ninguém, meia distância acerta a frente e distância
+acerta qualquer um. O alcance vale para ataques de alvo único e fila; linha de frente, todos e suporte não dependem dele.
 
 **Dano:** custo da área **+ 1 a cada 3 de dano**. Ex.: 9 de dano em alvo único = 1 + 3 = **−4**.
 
@@ -104,10 +111,11 @@ Habilidades em área nunca dão mais que uma de alvo único do mesmo grau. O Edi
 | Personagem | Habilidade | Vida |
 |---|---|---|
 | Bronze corpo a corpo | alvo único 15 | 50 − (1 + 5) = **44** |
-| Bronze à distância | alvo único 15 | 50 − 6 − (1 + 5) = **38** |
+| Bronze meia distância | alvo único 15 | 50 − 6 − (1 + 5) = **38** |
+| Bronze à distância | alvo único 15 | 50 − 9 − (1 + 5) = **35** |
 | Prata | linha de frente 12 | 60 − (3 + 4) = **53** |
 | Bronze com efeito | alvo único 15 + Queimar 2 turnos | 50 − (1 + 5) − 2 × 2 = **40** |
-| Bronze curandeiro à distância | cura 9 num aliado | 50 − 6 − (4 + 9) = **31** |
+| Bronze curandeiro à distância | cura 9 num aliado | 50 − 9 − (4 + 9) = **28** |
 
 ## 8. Resultado
 

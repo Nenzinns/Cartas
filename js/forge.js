@@ -214,7 +214,7 @@ const cardPower = c => c.kind !== 'criatura' ? Math.round(4 * atkValue({ ...E.us
    que ele tem desconta Vida. Grau 2/3 compra ×1,25/×1,5 pelo mesmo custo. Só a habilidade mais cara desconta Vida;
    as outras não custam nada. Devolve a Vida que a carta deveria ter e o que custou cada parte. */
 const HP_BASE = r => 40 + 10 * (r || 1);                                // Bronze 50, Prata 60, Ouro 70, Colorido 80
-const HP_DIST = 6;                                                      // ataque à distância
+const HP_DIST = { melee: 0, mid: 6, ranged: 9 };                        // alcance: corpo a corpo 0, meia distância −6, distância −9
 const HP_COMBO = 12;                                                    // habilidade com efeitos somados (2 ou mais além do dano)
 const HP_DMG = { single: 1, line: 2, front: 3, all: 6, none: 0 };      // custo da área do dano (mais 1 a cada 3 de dano)
 const HP_HEAL = { single: 4, line: 5, front: 6, all: 12, none: 4 };    // custo da área da cura (mais 1 por ponto de cura)
@@ -239,7 +239,7 @@ const hpPts = (n, area, per = 3) => (+n > 0 ? area + n / per : 0);
 const hpFx = (e, area) => (e ? (HP_FX[area] ?? 2) * Math.max(1, +e[1] || 1) : 0);
 function hpRule(c) {
   const parts = [], add = (n, v) => { if (v > .05) parts.push([n, v]); };
-  if (c.range === 'ranged') add('Distância', HP_DIST);
+  add(REACH_NAMES[c.range] || 'Distância', HP_DIST[c.range] ?? HP_DIST.ranged);
   (c.passives || []).forEach(p => add(p.name || PASSIVES[p.k].n, HP_PAS * (+p.n || 0)));
   const ab = [];
   c.attacks.forEach(a => {
@@ -497,9 +497,9 @@ function editorFormHTML() {
 
   ${isCr ? `<div class="ff-sec"><h4>Números</h4>
     <div class="ff-row">${fld('❤ Pontos de Vida', numIn(Lk('hp'), L.hp, 1, 200))}
-      ${fld('Alcance', sel(G('range'), d.range, [['melee', '▲ Corpo a corpo'], ['ranged', '▲▲ Distância']]), { w: 'w2' })}</div>
+      ${fld('Alcance', sel(G('range'), d.range, [['melee', '⬢ Corpo a corpo (1)'], ['mid', '⬢⬢ Meia distância (2) · −6 Vida'], ['ranged', '⬢⬢⬢ Distância (3) · −9 Vida']]), { w: 'w2' })}</div>
     <p class="ff-hint">Vida em torno de 50 (de 40 a 65 nas cartas de teste).
-      ${sug ? `<br>Sugestão para ${CLASSES[I.cls]}: ${sug === 'melee' ? '▲ Corpo a corpo' : '▲▲ Distância'}. <button type="button" class="lnk" data-act="edSuggest">Usar sugestão</button>` : ''}</p>
+      ${sug ? `<br>Sugestão para ${CLASSES[I.cls]}: ${REACH_NAMES[sug]}. <button type="button" class="lnk" data-act="edSuggest">Usar sugestão</button>` : ''}</p>
   </div>
 
   <div class="ff-sec"><h4>Habilidades</h4>
@@ -959,7 +959,7 @@ function pubDiff(d) {
   const a = customToCard(live), b = customToCard(d), out = [], L0 = live.look || {}, L1 = d.look || {};
   const ch = (n, x, y) => { if (String(x ?? '') !== String(y ?? '')) out.push(`${n}: ${x === '' || x == null ? '—' : x} → ${y === '' || y == null ? '—' : y}`); };
   ch('Nome', a.name, b.name); ch('Subtítulo', L0.cardSubtitle, L1.cardSubtitle); ch('Raça • Classe • Elemento', L0.cardClass, L1.cardClass);
-  if (b.kind === 'criatura') { ch('Vida', a.hp, b.hp); ch('Alcance', a.range === 'melee' ? 'corpo a corpo' : 'distância', b.range === 'melee' ? 'corpo a corpo' : 'distância'); }
+  if (b.kind === 'criatura') { ch('Vida', a.hp, b.hp); ch('Alcance', (REACH_NAMES[a.range] || 'Distância').toLowerCase(), (REACH_NAMES[b.range] || 'Distância').toLowerCase()); }
   ch('Raridade', RARITY_NAMES[live.rarity], RARITY_NAMES[d.rarity]); ch('Pacote', live.pack, d.pack); ch('Coleção', colOf(live), colOf(d));
   const lines = t => String(t || '').split(/\r?\n/).map(x => x.trim()).filter(Boolean);
   const r0 = lines(L0.rulesText), r1 = lines(L1.rulesText);

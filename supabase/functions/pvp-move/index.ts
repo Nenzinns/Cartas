@@ -1,6 +1,6 @@
 // @ts-nocheck
 // GERADO por supabase/build-function.js a partir de js/data.js, js/cards-core.js, js/engine.js e supabase/function-handler.js.
-// Não edite à mão: mude os arquivos do jogo e gere de novo. (tamanho das regras: 89248)
+// Não edite à mão: mude os arquivos do jogo e gere de novo. (tamanho das regras: 88934)
 import { createClient } from 'npm:@supabase/supabase-js@2.45.4';
 
 // ===== js/data.js =====
@@ -195,7 +195,7 @@ function fxText(area, fx, support, item) {
 const A  = (name, pa, dmg, area, fx, support) => ({ name, pa, dmg: support ? 0 : dmg, area, fx: fx || {}, support: !!support, text: fxText(area, fx || {}, support) });
 const Sp = (name, pa, area, fx) => A(name, pa, 0, area, fx, true);
 /* Dois tipos de carta: Personagens (cr) e Itens, as cartas utilizáveis (it). Ainda não existem evoluções.
-   cr(id, nome, 'elemento/raça/classe', PV, alcance 'melee'|'ranged', habilidades, raridade, pacote, passivas)
+   cr(id, nome, 'elemento/raça/classe', PV, alcance 'melee'|'mid'|'ranged', habilidades, raridade, pacote, passivas)
    Não há mais ataque básico nem defesa própria: o personagem age só pelas habilidades. */
 /* alcance sugerido pela classe (usado no Editor) */
 const CLASS_RANGE = { vanguarda:'melee', furtivos:'melee', atiradores:'ranged', conjuradores:'ranged', canalizadores:'ranged', suporte:'ranged', artifices:'melee' };
@@ -719,7 +719,7 @@ function normalizeDef(d) {
   if (d.effN == null || d.effN === '') d.effN = ITEM_FX[d.effect].def || 0;
   if (ITEM_FX[d.effect].turns) d.effT = Math.max(1, +d.effT || ITEM_FX[d.effect].turns); else delete d.effT;   // turnos do efeito
   d.rarity = Math.min(4, Math.max(1, +d.rarity || 1));
-  d.range = d.range === 'melee' ? 'melee' : 'ranged';
+  d.range = ['melee', 'mid'].includes(d.range) ? d.range : 'ranged';
   d.pack = d.pack || 'todos';
   d.v = 5;
   return syncLook(d);
@@ -755,7 +755,7 @@ function customToCard(d) {
   if (!cr) return { ...base, kind: 'item', effect: d.use ? '' : d.effect, n: +d.effN || 0, t: +d.effT || 0,
     use: d.use ? cardUse(normalizeUse(d.use)) : itemUse(d.effect, d.effN, d.effT), text: d.use ? useText(d.use) : itemText(d.effect, d.effN, d.effT) };
   return { ...base, kind: 'criatura', type: I.type,
-    hp: I.hp, range: d.range === 'melee' ? 'melee' : 'ranged', weak: null, race: I.race, cls: I.cls,
+    hp: I.hp, range: d.range, weak: null, race: I.race, cls: I.cls,
     passives: I.passives.map(p => ({ k: p.k, n: +p.n || 0, name: p.name || PASSIVES[p.k].n })),
     attacks: I.abilities.map(a => {
       // o nível da habilidade (cor) é a sua recarga
@@ -828,6 +828,12 @@ const E = (() => {
   const side = (g, w) => g[w];
   const occupied = s => s.field.map((x, i) => (x ? i : -1)).filter(i => i >= 0);
   const frontRow = s => ([0, 1, 2].some(i => s.field[i]) ? [0, 1, 2] : [3, 4, 5]);
+  /* Alcance pela grade da mesa (3 colunas × 4 fileiras: trás e frente de cada lado). Distância em fileiras:
+     da sua frente até a frente do adversário = 1, até a fileira de trás dele = 2; da sua fileira de trás, +1.
+     Fileira de frente vazia: a de trás passa a ser a frente (dos dois lados). Corpo a corpo 1, meia distância 2, distância 3. */
+  const REACH = { melee: 1, mid: 2, ranged: 3 };
+  const reachOf = c => REACH[c && c.range] || 3;
+  const rowDist = (s, idx, o, t) => (frontRow(s).includes(idx) ? 1 : 2) + (frontRow(o).includes(t) ? 0 : 1);
   const hpLeft = x => C(x).hp - x.dmg;
   const hasSt = (x, k) => !!(x.st[k] > 0);
   // força do efeito k em x (0 = não tem) e a soma com sinal de um campo ('out' ou 'inc') de todos os efeitos
@@ -868,7 +874,7 @@ const E = (() => {
     const a = g[who].field[idx]; if (!a) return [];
     const atk = atkOf(a, ai), o = aimSide(g, who, atk);
     if (atk.area !== 'single' && atk.area !== 'line') return null;
-    const pool = C(a).range === 'melee' && !atk.support ? frontRow(o) : [0, 1, 2, 3, 4, 5];
+    const pool = atk.support ? [0, 1, 2, 3, 4, 5] : [0, 1, 2, 3, 4, 5].filter(t => rowDist(g[who], idx, o, t) <= reachOf(C(a)));
     const list = pool.filter(i => o.field[i] && (atk.support || !hidden(o.field[i])));
     return atk.support ? list : taunted(o, list);
   }
@@ -1235,7 +1241,7 @@ const E = (() => {
 
   return {
     setCards, card: C, rand, shuffle, newSeed,
-    other, side, isOffense, occupied, frontRow, hpLeft, stPow, modOf, weakMod, immune, pasOf, cdOf, lvlOf, hasSt, negOf, isChar, atkOf, aimSide, fieldLimit, canPlaceMore, justIn,
+    other, side, isOffense, occupied, frontRow, rowDist, reachOf, hpLeft, stPow, modOf, weakMod, immune, pasOf, cdOf, lvlOf, hasSt, negOf, isChar, atkOf, aimSide, fieldLimit, canPlaceMore, justIn,
     clickTargets, hitsFor, calcDmg, previewDmg, whyNot, canAttack, canAnyAttack, canDoAnything, itemTargets, itemTargets2, itemSide, itemTwo, itemOk, useOf, actOf, canPlay, hidden, actLimit,
     create, place, useItem, attack, endTurn, timeout, concede, waitingFor,
   };

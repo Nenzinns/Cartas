@@ -53,7 +53,7 @@ Tudo num só lugar, dentro do jogo (sem programas à parte). O formulário segue
    golpe mais forte dela em você e um medidor de **força** comparado com a média das cartas de teste da mesma raridade.
 7. **Avisos**: falta de nome, raça/classe/elemento, habilidade sem efeito, nomes repetidos, vida fora do normal…
 8. **Arte**: imagem, zoom, posição (arraste na prévia, use a rodinha ou "Preencher a área") e texto de ambientação.
-9. **Coleção**: raridade (Bronze, Prata, Ouro ou Colorido: a cor do símbolo do rodapé; a forma é o alcance — 1 triângulo para corpo a corpo, 2 para distância, poção para itens), pacote, coleção e artista. A numeração é automática.
+9. **Coleção**: raridade (Bronze, Prata, Ouro ou Colorido: a cor do símbolo do rodapé; uma estrela; o alcance são os hexágonos ao lado do nome — 1 corpo a corpo, 2 meia distância, 3 distância), pacote, coleção e artista. A numeração é automática.
 
 A prévia fica fixa no topo enquanto você rola. Desfazer (Ctrl+Z) e Refazer (Ctrl+Y), ampliar, baixar **PNG** e
 **.json**, duplicar. Uma carta nova não salva fica guardada como **rascunho** e volta ao abrir "Nova carta".
@@ -109,7 +109,7 @@ Os três eixos somam (de −9 a +9). Na escolha do alvo, cada inimigo mostra o b
 As regras de balanceamento das cartas estão em `cartas/regras-de-balanceamento.md`.
 **Passivas** (`PASSIVES`): Couraça (recebe N a menos), Espinhos (quem acerta recebe N), Vigor (cura N no início do
 turno) e Liderança (os outros personagens causam +N).
-Corpo a corpo só acerta a linha de frente; à distância acerta qualquer um. Ao escolher o alvo, quem está fora do alcance fica escurecido.
+Alcance pela grade da mesa (3 colunas × 4 fileiras): corpo a corpo (1) acerta a fileira logo à frente, meia distância (2) até duas e distância (3) até três; quem está na fileira de trás conta 1 a mais (fileira da frente vazia: a de trás vira frente). Ao escolher o alvo, quem está fora do alcance fica escurecido.
 Efeitos (`STATUS`): cada habilidade diz a força e os turnos, `hit: ['queimado', turnos, força, chance]`.
 **Envenenado** perde PV por turno. **Queimado** também e, no início do turno, tem a chance escrita na carta de passar para
 um aliado vizinho (lado, frente ou trás), que queima pelos turnos que faltam. **Molhado** não pega fogo (e apaga o que

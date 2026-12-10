@@ -189,7 +189,7 @@ function fxText(area, fx, support, item) {
 const A  = (name, pa, dmg, area, fx, support) => ({ name, pa, dmg: support ? 0 : dmg, area, fx: fx || {}, support: !!support, text: fxText(area, fx || {}, support) });
 const Sp = (name, pa, area, fx) => A(name, pa, 0, area, fx, true);
 /* Dois tipos de carta: Personagens (cr) e Itens, as cartas utilizáveis (it). Ainda não existem evoluções.
-   cr(id, nome, 'elemento/raça/classe', PV, alcance 'melee'|'ranged', habilidades, raridade, pacote, passivas)
+   cr(id, nome, 'elemento/raça/classe', PV, alcance 'melee'|'mid'|'ranged', habilidades, raridade, pacote, passivas)
    Não há mais ataque básico nem defesa própria: o personagem age só pelas habilidades. */
 /* alcance sugerido pela classe (usado no Editor) */
 const CLASS_RANGE = { vanguarda:'melee', furtivos:'melee', atiradores:'ranged', conjuradores:'ranged', canalizadores:'ranged', suporte:'ranged', artifices:'melee' };

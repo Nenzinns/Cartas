@@ -247,7 +247,7 @@ function normalizeDef(d) {
   if (d.effN == null || d.effN === '') d.effN = ITEM_FX[d.effect].def || 0;
   if (ITEM_FX[d.effect].turns) d.effT = Math.max(1, +d.effT || ITEM_FX[d.effect].turns); else delete d.effT;   // turnos do efeito
   d.rarity = Math.min(4, Math.max(1, +d.rarity || 1));
-  d.range = d.range === 'melee' ? 'melee' : 'ranged';
+  d.range = ['melee', 'mid'].includes(d.range) ? d.range : 'ranged';
   d.pack = d.pack || 'todos';
   d.v = 5;
   return syncLook(d);
@@ -283,7 +283,7 @@ function customToCard(d) {
   if (!cr) return { ...base, kind: 'item', effect: d.use ? '' : d.effect, n: +d.effN || 0, t: +d.effT || 0,
     use: d.use ? cardUse(normalizeUse(d.use)) : itemUse(d.effect, d.effN, d.effT), text: d.use ? useText(d.use) : itemText(d.effect, d.effN, d.effT) };
   return { ...base, kind: 'criatura', type: I.type,
-    hp: I.hp, range: d.range === 'melee' ? 'melee' : 'ranged', weak: null, race: I.race, cls: I.cls,
+    hp: I.hp, range: d.range, weak: null, race: I.race, cls: I.cls,
     passives: I.passives.map(p => ({ k: p.k, n: +p.n || 0, name: p.name || PASSIVES[p.k].n })),
     attacks: I.abilities.map(a => {
       // o nível da habilidade (cor) é a sua recarga

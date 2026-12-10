@@ -36,6 +36,12 @@ const E = (() => {
   const side = (g, w) => g[w];
   const occupied = s => s.field.map((x, i) => (x ? i : -1)).filter(i => i >= 0);
   const frontRow = s => ([0, 1, 2].some(i => s.field[i]) ? [0, 1, 2] : [3, 4, 5]);
+  /* Alcance pela grade da mesa (3 colunas × 4 fileiras: trás e frente de cada lado). Distância em fileiras:
+     da sua frente até a frente do adversário = 1, até a fileira de trás dele = 2; da sua fileira de trás, +1.
+     Fileira de frente vazia: a de trás passa a ser a frente (dos dois lados). Corpo a corpo 1, meia distância 2, distância 3. */
+  const REACH = { melee: 1, mid: 2, ranged: 3 };
+  const reachOf = c => REACH[c && c.range] || 3;
+  const rowDist = (s, idx, o, t) => (frontRow(s).includes(idx) ? 1 : 2) + (frontRow(o).includes(t) ? 0 : 1);
   const hpLeft = x => C(x).hp - x.dmg;
   const hasSt = (x, k) => !!(x.st[k] > 0);
   // força do efeito k em x (0 = não tem) e a soma com sinal de um campo ('out' ou 'inc') de todos os efeitos
@@ -76,7 +82,7 @@ const E = (() => {
     const a = g[who].field[idx]; if (!a) return [];
     const atk = atkOf(a, ai), o = aimSide(g, who, atk);
     if (atk.area !== 'single' && atk.area !== 'line') return null;
-    const pool = C(a).range === 'melee' && !atk.support ? frontRow(o) : [0, 1, 2, 3, 4, 5];
+    const pool = atk.support ? [0, 1, 2, 3, 4, 5] : [0, 1, 2, 3, 4, 5].filter(t => rowDist(g[who], idx, o, t) <= reachOf(C(a)));
     const list = pool.filter(i => o.field[i] && (atk.support || !hidden(o.field[i])));
     return atk.support ? list : taunted(o, list);
   }
@@ -443,7 +449,7 @@ const E = (() => {
 
   return {
     setCards, card: C, rand, shuffle, newSeed,
-    other, side, isOffense, occupied, frontRow, hpLeft, stPow, modOf, weakMod, immune, pasOf, cdOf, lvlOf, hasSt, negOf, isChar, atkOf, aimSide, fieldLimit, canPlaceMore, justIn,
+    other, side, isOffense, occupied, frontRow, rowDist, reachOf, hpLeft, stPow, modOf, weakMod, immune, pasOf, cdOf, lvlOf, hasSt, negOf, isChar, atkOf, aimSide, fieldLimit, canPlaceMore, justIn,
     clickTargets, hitsFor, calcDmg, previewDmg, whyNot, canAttack, canAnyAttack, canDoAnything, itemTargets, itemTargets2, itemSide, itemTwo, itemOk, useOf, actOf, canPlay, hidden, actLimit,
     create, place, useItem, attack, endTurn, timeout, concede, waitingFor,
   };
