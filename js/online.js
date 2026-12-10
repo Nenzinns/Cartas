@@ -238,7 +238,12 @@ async function loadOfficial() {
       // a cópia nova é a publicada: guarda a marca de publicada (senão o Editor mostraria "publique de novo")
       if (old) { const d = normalizeDef({ ...clone(r.def), id: r.id, updatedAt: r.updated_at }); d.pubKey = pubKey(d); d.pubAt = r.updated_at; CUSTOM[k] = d; stale++; }
       if (k < 0 || old) registerOfficial(r);
-      else { const c = CARD[r.id]; if (c) { c.official = true; c.active = r.active; } }
+      else {
+        const c = CARD[r.id]; if (c) { c.official = true; c.active = r.active; }
+        // cópia local igual à do servidor mas sem a marca de publicada (ex.: trocada pela do servidor numa versão antiga do jogo)
+        const L = CUSTOM[k];
+        if (k >= 0 && L.pubKey !== pubKey(L) && pubKey(L) === pubKey(normalizeDef({ ...clone(r.def), id: r.id }))) { L.pubKey = pubKey(L); L.pubAt = r.updated_at; stale++; }
+      }
     });
     if (stale) saveCustom();
   } catch (e) { console.warn('cartas oficiais indisponíveis:', e && e.message); }
