@@ -213,39 +213,45 @@ const cardPower = c => c.kind !== 'criatura' ? Math.round(4 * atkValue({ ...E.us
 /* Regra da Vida (cartas/regras-de-balanceamento.md): o personagem começa com a Vida base da raridade e cada coisa
    que ele tem desconta Vida. Grau 2/3 compra ×1,25/×1,5 pelo mesmo custo. Só a habilidade mais cara desconta Vida;
    as outras não custam nada. Devolve a Vida que a carta deveria ter e o que custou cada parte. */
-const HP_BASE = r => 45 + 5 * (r || 1);                                 // Bronze 50, Prata 55, Ouro 60, Colorido 65
-const HP_AREA = { single: 1, line: 2, front: 3, all: 6, none: 0 };     // Vida por 1 de dano (ou ponto de efeito)
-const HP_TARGETS = { single: 1, line: 1.5, front: 2.3, all: 3.8, none: 1 };
+const HP_BASE = r => 40 + 10 * (r || 1);                                // Bronze 50, Prata 60, Ouro 70, Colorido 80
+const HP_DIST = 6;                                                      // ataque à distância
+const HP_COMBO = 12;                                                    // habilidade com efeitos somados (2 ou mais além do dano)
+const HP_DMG = { single: 1, line: 2, front: 3, all: 6, none: 0 };      // custo da área do dano (mais 1 a cada 3 de dano)
+const HP_HEAL = { single: 4, line: 5, front: 6, all: 12, none: 4 };    // custo da área da cura (mais 1 por ponto de cura)
+const HP_FX = { single: 2, line: 3, front: 4, all: 6, none: 2 };       // efeito (Fúria, Queimar, Atordoar…): Vida por turno
+const HP_TARGETS = { single: 1, line: 1.5, front: 2.3, all: 3.8, none: 1 };   // alvos em média (ações por alvo)
 const HP_GRAU = [1, 1, 1.25, 1.5];
-const HP_STAT = { atordoado: 3, isolado: 3, enlameado: 3 };              // efeitos sem número: por turno e por alvo
-const HP_ACT = { banir: 9, trocar: 3, comprar: 3, drenar: 3, dissipar: 3, devolver: 9, energia: 3, recarregar: 3, limpar: 3 };   // por alvo (Comprar: por carta)
+const HP_ACT = { banir: 9, devolver: 9, comprar: 3, energia: 3, trocar: 3, recarregar: 3, limpar: 3, drenar: 3, dissipar: 3 };   // por alvo (Comprar: por carta)
+const HP_PIERCE = 3;
 const ABIL_BY_RARITY = { 1: [1, 1], 2: [1, 2], 3: [2, 3], 4: [3, 3] };   // Bronze 1 · Prata 1 ou 2 · Ouro 2 ou 3 · Colorido 3
 const HP_PAS = 1;                                                       // passiva: por ponto
-// ação: custo × cartas compradas × alvos (quando a ação vale para cada alvo da área), dividido pelo grau
-const hpAct = (a, L) => { const f = a.fx || {}, k = f.act && f.act[0], A2 = ACTIONS[k] || {}; if (!k) return 0;
-  return (HP_ACT[k] || 0) * (k === 'comprar' ? actN(f.act) : 1) * (A2.on && !A2.one ? HP_TARGETS[a.area] || 1 : 1) / L; };
-const HP_PROT = { single: [7.5, 3.1, 2.5], all: [45, 23, 20.6] };        // Protegido / Oculto / Provocando num aliado ou em todos
+const HP_MIN = 9;                                                       // dano ou cura mínimo de uma habilidade
+// base de dano no grau 1 (alvo único 15, fila/linha de frente 12, todos 9); grau 2 ×1,25 e grau 3 ×1,5
+const AREA_TXT = { single: 'alvo único', line: 'fila', front: 'linha de frente', all: 'todos' };
+const DMG_BASE = { single: 15, line: 12, front: 12, all: 9 };
+const dmgBase = (area, lvl) => (DMG_BASE[area] ? Math.round(DMG_BASE[area] * HP_GRAU[Math.min(3, Math.max(1, +lvl || 1))]) : 0);
+// ação: custo × cartas compradas × alvos (quando a ação vale para cada alvo da área)
+const hpAct = a => { const f = a.fx || {}, k = f.act && f.act[0], A2 = ACTIONS[k] || {}; if (!k) return 0;
+  return (HP_ACT[k] ?? 3) * (k === 'comprar' ? actN(f.act) : 1) * (A2.on && !A2.one ? HP_TARGETS[a.area] || 1 : 1); };
+// dano: custo da área + 1 a cada 3 pontos (9 de dano em alvo único = 1 + 3 = 4); cura: custo da área + 1 por ponto (cura 9 num aliado = 4 + 9 = 13)
+const hpPts = (n, area, per = 3) => (+n > 0 ? area + n / per : 0);
+// efeito de status (com ou sem número): custo da área × turnos
+const hpFx = (e, area) => (e ? (HP_FX[area] ?? 2) * Math.max(1, +e[1] || 1) : 0);
 function hpRule(c) {
   const parts = [], add = (n, v) => { if (v > .05) parts.push([n, v]); };
-  if (c.range === 'ranged') add('Distância', 5);
+  if (c.range === 'ranged') add('Distância', HP_DIST);
   (c.passives || []).forEach(p => add(p.name || PASSIVES[p.k].n, HP_PAS * (+p.n || 0)));
-  const pts = s => s && STATUS[s[0]] && STATUS[s[0]].pow ? (s[2] || STATUS[s[0]].pow) * (s[1] || 1) : 0;
   const ab = [];
   c.attacks.forEach(a => {
     const f = a.fx || {}, L = Math.min(3, Math.max(1, a.lvl || a.pa || 1)), g = HP_GRAU[L], coin = f.coin ? .5 : 1;
-    if (a.support) {
-      const ar = a.area === 'all' ? 'all' : 'single';
-      let v = (f.mend || 0) * (ar === 'all' ? 12 : 4) / g + pts(f.aid) * HP_AREA[ar] / g;
-      if (f.aid && !pts(f.aid)) v += HP_PROT[ar][L - 1];
-      v += hpAct(a, L);
-      ab.push({ n: a.name, v: v * coin }); return;
-    }
-    let ef = pts(f.hit) * HP_AREA[a.area] / g + pts(f.self) / g;
-    if (f.hit && !pts(f.hit)) ef += (HP_STAT[f.hit[0]] || 0) * (f.hit[1] || 1) * HP_TARGETS[a.area] / L;
-    if (f.self && !pts(f.self)) ef += 3.1 / L;
-    if (f.pierce) ef += 3;
-    ef += hpAct(a, L);
-    ab.push({ n: a.name, v: ((a.dmg || 0) * HP_AREA[a.area] / g + ef) * coin });
+    let v;
+    if (a.support) v = hpPts(f.mend, HP_HEAL[a.area] ?? 4, 1) + hpFx(f.aid, a.area) + hpFx(f.bane, a.area) + hpAct(a);
+    else v = hpPts(a.dmg, HP_DMG[a.area] ?? 1) + hpFx(f.hit, a.area) + hpFx(f.self, 'single') + hpFx(f.allies, 'all')
+      + hpPts(f.heal, HP_HEAL.single, 1) + hpPts(f.healAll, HP_HEAL.all, 1) + (f.pierce ? HP_PIERCE : 0) + hpAct(a);
+    // efeitos somados: cura, efeitos de status, ação e perfurar contam; o dano não (dano + 1 efeito é o normal)
+    const extras = a.support ? [f.mend, f.aid, f.bane, f.act] : [f.hit, f.self, f.allies, f.heal, f.healAll, f.act, f.pierce];
+    if (extras.filter(Boolean).length >= 2) v += HP_COMBO;
+    ab.push({ n: a.name, v: v / g * coin });   // o grau faz o mesmo custo valer ×1,25 ou ×1,5
   });
   // só a habilidade mais cara desconta Vida; as outras não custam nada
   ab.sort((x, y) => y.v - x.v);
@@ -300,6 +306,11 @@ function warningsOf(d, c) {
   const names = d.abil.map(a => nrm(a.name));
   d.abil.forEach((a, i) => {
     const n = `“${a.name || 'sem nome'}”`;
+    if (d.kind === 'criatura') {   // regra de balanceamento: dano ou cura mínimo
+      const bd = dmgBase(a.area, a.lvl);
+      if (a.kind !== 'support' && +a.dmg > 0 && bd && +a.dmg !== bd) w.push(`${n}: ${a.dmg} de dano; a base para ${AREA_TXT[a.area] || a.area} no grau ${+a.lvl || 1} é ${bd}.`);
+      if (a.kind === 'support' && +a.mend > 0 && +a.mend < HP_MIN) w.push(`${n}: cura ${a.mend}; o mínimo é ${HP_MIN}.`);
+    }
     if (!String(a.name || '').trim()) w.push(`A habilidade ${i + 1} está sem nome.`);
     else if (names.indexOf(nrm(a.name)) !== i) w.push(`Duas habilidades com o nome ${n}.`);
     const fx = abilFx(a);

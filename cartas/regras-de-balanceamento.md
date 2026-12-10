@@ -3,60 +3,113 @@
 Regra em vigor desde dezembro de 2026. Medida em partidas simuladas (robô contra robô, baralhos
 aleatórios) e testada no jogo. Uma carta balanceada vence perto de **50%** das partidas.
 
-## 1. Afinidade
+## 1. Afinidade (no combate)
 
-Cada eixo (Elemento, Raça e Classe) é um ciclo de 7. Contra quem está 1, 2 ou 3 posições **depois**:
-**+3, +2, +1** de dano. Contra quem está 1, 2 ou 3 posições **antes** (o alvo resiste): **−3, −2, −1**.
-Mesmo valor: **0**. Os três eixos somam: **de −9 a +9**, média 0.
+Cada eixo (Raça, Classe e Elemento) é um ciclo de 7. Contra quem está 1, 2 ou 3 posições **depois**:
+**+3, +2, +1** de dano. Contra quem está 1, 2 ou 3 posições **antes**: **−3, −2, −1**. Mesmo valor: **0**.
+Os três eixos somam: **de −9 a +9**.
 
-## 2. Vida: a base do cálculo
+## 2. Número de habilidades por raridade
 
-Todo personagem começa com uma Vida base, e tudo o que ele tem desconta Vida.
+| Raridade | Habilidades |
+|---|---|
+| Bronze | 1 |
+| Prata | 1 ou 2 |
+| Ouro | 2 ou 3 |
+| Colorido | 3 |
+
+As passivas não contam. O Editor avisa quando a carta foge disso.
+
+## 3. Vida: a base do cálculo
+
+Todo personagem começa com a Vida base da raridade, e o que ele tem desconta Vida.
 
 | Raridade | Vida base |
 |---|---|
 | Bronze | 50 |
-| Prata | 55 |
-| Ouro | 60 |
-| Colorido | 65 |
+| Prata | 60 |
+| Ouro | 70 |
+| Colorido | 80 |
 
-**Quantas habilidades** (habilidades ativas; as passivas não contam aqui): **Bronze 1 · Prata 1 ou 2 ·
-Ouro 2 ou 3 · Colorido 3**. O Editor avisa quando a carta foge disso.
+## 4. O que desconta Vida
 
-| O personagem tem | Custo em Vida |
+**Só a habilidade mais cara é cobrada. As outras não são.**
+
+**Distância:** corpo a corpo 0 · ataque à distância **−6**.
+
+**Dano:** custo da área **+ 1 a cada 3 de dano**. Ex.: 9 de dano em alvo único = 1 + 3 = **−4**.
+
+| Área | Custo da área |
 |---|---|
-| Ataque à distância (em vez de corpo a corpo) | −5 |
-| 1 de dano, alvo único | −1 |
-| 1 de dano, fila | −2 |
-| 1 de dano, linha de frente | −3 |
-| 1 de dano, todos | −6 |
-| Outras habilidades (a segunda, a terceira) | sem custo: só a mais cara desconta Vida |
-| Fúria, Escudo, Regeneração, Queimar, Veneno, Exposto, Enfraquecer | 1 ponto × turnos, com o custo da área (como o dano) |
-| 1 de cura, num aliado | −4 |
-| 1 de cura, em todos | −12 |
-| Passiva (Couraça, Espinhos, Vigor, Liderança) | −1 por ponto |
+| Alvo único | −1 |
+| Fila | −2 |
+| Linha de frente | −3 |
+| Todos | −6 |
 
-- **Dano mínimo** de uma habilidade de ataque: **9**.
-- **Grau** (nível da habilidade: 1 Emerald, 2 Amber, 3 Ruby) é o tempo de espera. Não custa mais Vida,
-  mas o mesmo custo compra mais: **grau 2 = ×1,25** e **grau 3 = ×1,5** de dano, cura ou efeito.
-- **A cura é mais cara que o dano** porque cada curandeiro cura todo turno, e só um personagem ataca por turno.
-- **Efeitos sem número** (custo em Vida por turno × alvo, dividido pelo grau): **Atordoar 3, Isolar 3,
-  Enlamear 3, Comprar carta 3 (por carta), Energia 3, Trocar 3, Recarregar 3, Limpar 3, Perfurar 3, Drenar 3,
-  Dissipar 3, Banir 9 e Devolver à mão 9**. Efeito em si mesmo (Provocar, Oculto) 3; Protegido/Oculto/Provocar
-  num aliado 8. Em área, multiplique por alvos (fila 1,5 · linha de frente 2,3 · todos 3,8).
-- **Itens** não têm Vida: valem os números de hoje.
+**Cura:** custo da área da cura **+ 1 por ponto de cura**: num aliado (ou no próprio personagem) **−4** · fila **−5** ·
+linha de frente **−6** · todos **−12**. Ex.: cura 9 num aliado = 4 + 9 = **−13**.
 
-### Exemplos (Bronze)
+**Efeitos com número** (Fúria, Escudo, Regeneração, Queimar, Veneno, Exposto, Enfraquecer, Molhado,
+Atordoar, Isolar, Enlamear), por turno:
+
+| Área | Vida por turno |
+|---|---|
+| Num alvo (ou no próprio personagem) | −2 |
+| Fila | −3 |
+| Linha de frente | −4 |
+| Todos | −6 |
+
+O mesmo vale para Protegido, Oculto e Provocar.
+
+**Efeitos sem número**, por turno e por alvo (em área, × alvos em média: fila 1,5 · linha de frente 2,3 · todos 3,8):
+
+| Efeito | Custo |
+|---|---|
+| Comprar carta (por carta) | −3 |
+| Energia, Trocar, Recarregar, Limpar, Drenar, Dissipar | −3 |
+| Perfurar (ignora defesa e bloqueio) | −3 |
+| Banir | −9 |
+| Devolver à mão | −9 |
+
+**Efeito com chance (moeda):** custa metade.
+
+**Passivas** (Couraça, Espinhos, Vigor, Liderança): **−1 por ponto**.
+
+**Habilidade com efeitos somados:** **−12** quando a habilidade junta 2 ou mais efeitos além do dano
+(cura, efeitos de status, ações, perfurar). Dano com um efeito só não paga este custo. Ex.: cura + Escudo.
+
+## 5. Grau (o tempo de recarga)
+
+O grau não custa Vida a mais: o mesmo custo vale mais. **Grau 2 = ×1,25** e **grau 3 = ×1,5**
+(na conta, o custo da habilidade é dividido por 1,25 ou 1,5).
+
+## 6. Base de dano
+
+Toda habilidade de ataque dá o dano da base, pela área e pelo grau (grau 2 = ×1,25, grau 3 = ×1,5, arredondado).
+Habilidades em área nunca dão mais que uma de alvo único do mesmo grau. O Editor avisa quando o dano foge da base.
+
+| Área | Grau 1 | Grau 2 | Grau 3 |
+|---|---|---|---|
+| Alvo único | 15 | 19 | 23 |
+| Fila ou linha de frente | 12 | 15 | 18 |
+| Todos | 9 | 11 | 14 |
+
+## 7. Limites
+
+- Uma habilidade de cura dá no mínimo **9 de cura** (o dano segue a base acima). O Editor avisa.
+- **Itens** ficam fora desta regra: continuam com os valores de hoje.
+
+### Exemplos
 
 | Personagem | Habilidade | Vida |
 |---|---|---|
-| Atacante corpo a corpo | alvo único 12 | 50 − 12 = **38** |
-| Atacante à distância | alvo único 12 | 50 − 5 − 12 = **33** |
-| Área | linha de frente 9 (grau 2) | 50 − 5 − 9 × 3 ÷ 1,25 ≈ **23** |
-| Efeito | alvo único 10 + Queimar 7 × 2 turnos | 50 − 10 − 14 = **26** |
-| Curandeiro | cura 8 num aliado | 50 − 5 − 32 = **13** |
+| Bronze corpo a corpo | alvo único 15 | 50 − (1 + 5) = **44** |
+| Bronze à distância | alvo único 15 | 50 − 6 − (1 + 5) = **38** |
+| Prata | linha de frente 12 | 60 − (3 + 4) = **53** |
+| Bronze com efeito | alvo único 15 + Queimar 2 turnos | 50 − (1 + 5) − 2 × 2 = **40** |
+| Bronze curandeiro à distância | cura 9 num aliado | 50 − 6 − (4 + 9) = **31** |
 
-## 3. Resultado
+## 8. Resultado
 
 > A tabela abaixo é do balanceamento aplicado em dezembro de 2026, antes destas mudanças: só a habilidade
 > mais cara desconta Vida, Vida base 50/55/60/65, passivas a 1 por ponto e novos custos de efeitos.
