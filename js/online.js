@@ -235,7 +235,8 @@ async function loadOfficial() {
       // se o servidor mudou a carta depois (ex.: balanceamento), a cópia local é trocada pela do servidor
       const k = BASE_CARDS[r.id] ? -1 : CUSTOM.findIndex(d => d.id === r.id);
       const old = k >= 0 && Date.parse(CUSTOM[k].updatedAt || 0) + 15 * 60000 < Date.parse(r.updated_at || 0);   // margem: relógio do aparelho
-      if (old) { CUSTOM[k] = { ...clone(r.def), id: r.id, updatedAt: r.updated_at }; stale++; }
+      // a cópia nova é a publicada: guarda a marca de publicada (senão o Editor mostraria "publique de novo")
+      if (old) { const d = normalizeDef({ ...clone(r.def), id: r.id, updatedAt: r.updated_at }); d.pubKey = pubKey(d); d.pubAt = r.updated_at; CUSTOM[k] = d; stale++; }
       if (k < 0 || old) registerOfficial(r);
       else { const c = CARD[r.id]; if (c) { c.official = true; c.active = r.active; } }
     });
