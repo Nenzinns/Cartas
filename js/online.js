@@ -228,12 +228,18 @@ async function loadOfficial() {
     const { data, error } = await withTimeout(SB.from('cards').select('id, def, active, updated_at').not('def', 'is', null), 10000);
     if (error) throw error;
     OFFICIAL.clear();
+    let stale = 0;
     (data || []).forEach(r => {
       OFFICIAL.set(r.id, r);
-      // no aparelho do desenvolvedor, o rascunho local da mesma carta continua valendo para o Editor
-      if (BASE_CARDS[r.id] || !CUSTOM.some(d => d.id === r.id)) registerOfficial(r);
+      // no aparelho do desenvolvedor, a cópia local da mesma carta (Editor) só vale se for mais nova que a do servidor;
+      // se o servidor mudou a carta depois (ex.: balanceamento), a cópia local é trocada pela do servidor
+      const k = BASE_CARDS[r.id] ? -1 : CUSTOM.findIndex(d => d.id === r.id);
+      const old = k >= 0 && Date.parse(CUSTOM[k].updatedAt || 0) + 15 * 60000 < Date.parse(r.updated_at || 0);   // margem: relógio do aparelho
+      if (old) { CUSTOM[k] = { ...clone(r.def), id: r.id, updatedAt: r.updated_at }; stale++; }
+      if (k < 0 || old) registerOfficial(r);
       else { const c = CARD[r.id]; if (c) { c.official = true; c.active = r.active; } }
     });
+    if (stale) saveCustom();
   } catch (e) { console.warn('cartas oficiais indisponíveis:', e && e.message); }
 }
 // pacotes, progressão, missões e economia publicados pela Área do desenvolvedor (supabase/dev-content.sql)
