@@ -1,6 +1,6 @@
 // @ts-nocheck
 // GERADO por supabase/build-function.js a partir de js/data.js, js/cards-core.js, js/engine.js e supabase/function-handler.js.
-// Não edite à mão: mude os arquivos do jogo e gere de novo. (tamanho das regras: 88875)
+// Não edite à mão: mude os arquivos do jogo e gere de novo. (tamanho das regras: 89248)
 import { createClient } from 'npm:@supabase/supabase-js@2.45.4';
 
 // ===== js/data.js =====
@@ -890,7 +890,7 @@ const E = (() => {
     let v = atk.dmg + (pierce ? Math.max(0, inc) : inc);
     if (a) v += g[who].buff + modOf(a, 'out') + weakMod(C(a), d) + leadOf(g[who], a) + matchup(C(a), C(d)).total;   // Elemento + Raça + Classe
     if (!pierce) v -= pasOf(d, 'couraca');   // passiva Couraça
-    v = Math.max(1, v);   // quem acerta causa no mínimo 1 de dano (a afinidade −9 não zera o ataque)
+    v = Math.max(0, v);
     return stFlag(d, 'half') && !pierce ? Math.ceil(v / 2) : v;   // Protegido: metade do dano
   }
   // ação na hora do efeito (ver ACTIONS) e se ela pode ser usada agora
@@ -917,7 +917,7 @@ const E = (() => {
   // habilidades que o personagem a pode usar neste turno (Pote de Energia dá +1 ao personagem escolhido)
   const actLimit = (s, a) => (RULES.actionsPerTurn || 1) + (a && s.extraUid === a.uid ? s.extra || 0 : 0);
   // dano de uma carta em outra, sem partida (para o Editor): habilidade + afinidade − Couraça
-  const previewDmg = (aCard, atk, dCard) => (atk.dmg ? Math.max(1, atk.dmg + matchup(aCard, dCard).total - (dCard.passives || []).reduce((v, p) => v + (p.k === 'couraca' ? +p.n || 0 : 0), 0)) : 0);
+  const previewDmg = (aCard, atk, dCard) => (atk.dmg ? Math.max(0, atk.dmg + matchup(aCard, dCard).total - (dCard.passives || []).reduce((v, p) => v + (p.k === 'couraca' ? +p.n || 0 : 0), 0)) : 0);
   const canAnyAttack = (g, who, idx) => !!g[who].field[idx] && atksOf(C(g[who].field[idx])).some((_, ai) => canAttack(g, who, idx, ai));
   /* itens: o efeito (c.use) tem as mesmas peças de uma habilidade: { support, area, dmg, fx }.
      Em quem dá para usar: itemTargets (null = não escolhe alvo). Ações com dois alvos (Mudar de lugar, Trocar a vida):
