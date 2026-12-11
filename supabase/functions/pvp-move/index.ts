@@ -1,6 +1,6 @@
 // @ts-nocheck
 // GERADO por supabase/build-function.js a partir de js/data.js, js/cards-core.js, js/engine.js e supabase/function-handler.js.
-// Não edite à mão: mude os arquivos do jogo e gere de novo. (tamanho das regras: 97027)
+// Não edite à mão: mude os arquivos do jogo e gere de novo. (tamanho das regras: 97975)
 import { createClient } from 'npm:@supabase/supabase-js@2.45.4';
 
 // ===== js/data.js =====
@@ -87,10 +87,17 @@ const RULES = {
    (sem `pow` = efeito sem número) e `lbl` o nome dela no Editor; `val` é como ela aparece no texto da carta.
    tick = PV por turno · out/inc = dano causado/recebido · freeze = as habilidades não recarregam
    spread = chance (%) sugerida de passar para um aliado vizinho · blocks = efeito que não pega (e que é apagado)
-   weak = elemento que causa mais dano em quem está com o efeito */
+   weak = elemento que causa mais dano em quem está com o efeito · wet = o dano por turno dobra em quem está Molhado
+   bleed = perde PV ao usar uma habilidade · noheal = não pode ser curado · slow = recarga 1 turno mais longa
+   melt = elemento cujo ataque tira o efeito · thorns = quem acerta recebe dano · ward = não pega efeitos negativos novos
+   leech = recupera PV a cada ataque que acerta */
 const STATUS = {
   veneno:    { n:'Envenenado', ic:'☠', neg:true,  pow:4, tick:-1, lbl:'Dano por turno', val: n => `−${n} PV`, d:'perde PV no início de cada turno seu' },
-  queimado:  { n:'Queimado',   ic:'🔥', neg:true,  pow:5, tick:-1, spread:30, lbl:'Dano por turno', val: n => `−${n} PV`, d:'perde PV no início de cada turno seu e pode passar o fogo para um aliado vizinho' },
+  queimado:  { n:'Queimado',   ic:'🔥', neg:true,  pow:5, tick:-1, spread:30, blocks:'congelado', lbl:'Dano por turno', val: n => `−${n} PV`, d:'perde PV no início de cada turno seu e pode passar o fogo para um aliado vizinho (e derrete o gelo)' },
+  eletrocutado: { n:'Eletrocutado', ic:'⚡', neg:true, pow:4, tick:-1, wet:true, lbl:'Dano por turno', val: n => `−${n} PV`, d:'perde PV no início de cada turno seu (o dobro se estiver Molhado)' },
+  sangrando: { n:'Sangrando',  ic:'🩸', neg:true,  pow:4, bleed:true, lbl:'Dano ao agir', val: n => `−${n} PV a cada habilidade usada`, d:'perde PV cada vez que usa uma habilidade' },
+  amaldicoado: { n:'Amaldiçoado', ic:'💀', neg:true, noheal:true, d:'não pode ser curado (cura e Regeneração não funcionam nele)' },
+  congelado: { n:'Congelado',  ic:'❄', neg:true,  slow:true, melt:'fogo', d:'as habilidades dele levam 1 turno a mais para recarregar; ataques de Fogo e Queimado derretem o gelo' },
   molhado:   { n:'Molhado',    ic:'💧', neg:true,  pow:6, blocks:'queimado', weak:'eletricidade', lbl:'Dano elétrico +', val: n => `+${n} de dano elétrico`, d:'não pega fogo (e apaga o que tiver), mas recebe mais dano de personagens de Eletricidade' },
   enlameado: { n:'Enlameado',  ic:'🟤', neg:true,  freeze:true, d:'as habilidades dele não recarregam' },
   atordoado: { n:'Atordoado',  ic:'💫', neg:true,  stun:true, d:'não pode atacar' },
@@ -98,6 +105,9 @@ const STATUS = {
   exposto:   { n:'Exposto',    ic:'🎯', neg:true,  pow:6, inc:+1, lbl:'Dano a mais', val: n => `+${n} de dano recebido`, d:'recebe mais dano' },
   furia:     { n:'Fúria',      ic:'⚔', neg:false, pow:6, out:+1, lbl:'Dano a mais', val: n => `+${n} de dano`, d:'causa mais dano' },
   escudo:    { n:'Escudo',     ic:'🛡', neg:false, pow:6, inc:-1, lbl:'Dano a menos', val: n => `−${n} de dano recebido`, d:'recebe menos dano' },
+  espinhos:  { n:'Espinhos',   ic:'🌵', neg:false, pow:3, thorns:true, lbl:'Dano de volta', val: n => `${n} de dano em quem o atacar`, d:'quem ataca este personagem recebe dano' },
+  abencoado: { n:'Abençoado',  ic:'✨', neg:false, ward:true, d:'não recebe efeitos negativos novos' },
+  vampirismo:{ n:'Vampirismo', ic:'🧛', neg:false, pow:4, leech:true, lbl:'Cura por acerto', val: n => `+${n} PV a cada ataque que acertar`, d:'recupera PV a cada ataque que acerta' },
   regen:     { n:'Regeneração', ic:'✚', neg:false, pow:8, tick:+1, lbl:'Cura', val: n => `+${n} PV`, d:'recupera PV no início de cada turno seu' },
   protegido: { n:'Protegido',  ic:'◐', neg:false, half:true, d:'recebe só metade do dano dos ataques' },
   oculto:    { n:'Oculto',     ic:'🌫', neg:false, hide:true, d:'não pode ser alvo de ataques nem de efeitos do adversário' },
@@ -679,20 +689,21 @@ function parseAbility(line) {
 }
 
 /* ---------------- terrenos ----------------
-   Carta de terreno: só um em jogo na mesa inteira. Enquanto está em jogo muda o cenário da batalha (scene, ver SCENES)
+   Carta de terreno: só um em jogo na mesa inteira. Enquanto está em jogo a arte da carta vira o fundo da batalha
    e dá um efeito de status (st, força n) a quem ele diz: who = 'own' (personagens de quem jogou), 'opp' (do adversário)
    ou 'all' (todos); el = só os de um Elemento ('' = todos). Tem Vida e pode ser atacado (ver js/engine.js).
    Os efeitos que impedem de agir ou de ser alvo (Atordoado, Isolado, Oculto, Provocando) ficam de fora: travariam a partida. */
-const TER_STATUS = ['furia', 'escudo', 'regen', 'protegido', 'veneno', 'queimado', 'molhado', 'enlameado', 'fraco', 'exposto'];
+const TER_STATUS = ['furia', 'escudo', 'regen', 'protegido', 'espinhos', 'abencoado', 'vampirismo',
+  'veneno', 'queimado', 'eletrocutado', 'sangrando', 'molhado', 'congelado', 'enlameado', 'amaldicoado', 'fraco', 'exposto'];
 const TER_WHO = { own: 'seus personagens', opp: 'os personagens do adversário', all: 'todos os personagens' };
-const newTer = () => ({ st: 'furia', n: 0, who: 'own', el: '', scene: 'floresta' });
+const newTer = () => ({ st: 'furia', n: 0, who: 'own', el: '' });
 function normalizeTer(t) {
   t = { ...newTer(), ...(t || {}) };
   if (!TER_STATUS.includes(t.st)) t.st = 'furia';
   t.n = STATUS[t.st].pow ? Math.min(20, Math.max(0, Math.round(+t.n || 0))) : 0;
   if (!TER_WHO[t.who]) t.who = 'own';
   if (!ELEMENTS.includes(t.el)) t.el = '';
-  if (!SCENES[t.scene]) t.scene = 'floresta';
+  delete t.scene;
   return t;
 }
 // o efeito como o motor usa (força já resolvida) e o texto da carta
@@ -763,7 +774,7 @@ function normalizeDef(d) {
 function syncLook(d) {
   const L = d.look, cr = d.kind === 'criatura', ter = d.kind === 'terreno';
   L.char = cr || ter;   // personagem e terreno mostram a Vida
-  if (ter) { d.ter = normalizeTer(d.ter); L.cardClass = `Terreno • ${SCENES[d.ter.scene].n}`; }
+  if (ter) { d.ter = normalizeTer(d.ter); L.cardClass = 'Terreno'; }
   Object.keys(LOOK_OPT).forEach(k => { if (!LOOK_OPT[k].includes(L[k])) delete L[k]; });
   // a classe Elementais virou Canalizadores: cartas do Editor feitas antes trocam o texto sozinhas
   L.cardClass = String(L.cardClass || '').replace(/^([^•]*•\s*)elementa(?:is|l)(?=\s*(?:•|$))/i, '$1Canalizadores');
@@ -788,7 +799,7 @@ function customToCard(d) {
   // numeração: no navegador vem da posição na coleção (setInfoOf em js/custom.js); no servidor, a gravada na carta
   const studio = { ...d.look, cardClass: cr || d.kind === 'terreno' ? d.look.cardClass : 'Utilizável', setInfo: typeof setInfoOf === 'function' ? setInfoOf(d) : (d.look.setInfo || '') };
   const base = { id: d.id, name: I.name, rarity: +d.rarity || 1, pack: d.pack || 'todos', img: null, custom: !BASE_CARDS[d.id], studio, studioOv: null };
-  if (d.kind === 'terreno') return { ...base, kind: 'terreno', hp: I.hp, scene: d.ter.scene, aura: terAura(d.ter), text: terText(d.ter) };
+  if (d.kind === 'terreno') return { ...base, kind: 'terreno', hp: I.hp, aura: terAura(d.ter), text: terText(d.ter) };
   if (!cr) return { ...base, kind: 'item', effect: d.use ? '' : d.effect, n: +d.effN || 0, t: +d.effT || 0,
     use: d.use ? cardUse(normalizeUse(d.use)) : itemUse(d.effect, d.effN, d.effT), text: d.use ? useText(d.use) : itemText(d.effect, d.effN, d.effT) };
   return { ...base, kind: 'criatura', type: I.type,
@@ -1061,7 +1072,7 @@ const E = (() => {
   const ok = events => ({ ok: true, events });
   // st = turnos que faltam; sv = força (n) e chance de espalhar (c). Repetir o efeito fica com o maior de cada um.
   function addStatus(x, k, t, n, c) {
-    if (immune(x, k)) return false;
+    if (immune(x, k) || (STATUS[k].neg && stFlag(x, 'ward'))) return false;
     const S2 = STATUS[k], old = hasSt(x, k) ? { n: stPow(x, k), c: (x.sv[k] && x.sv[k].c) || 0 } : { n: 0, c: 0 };
     x.st[k] = Math.max(x.st[k] || 0, t);
     if (S2.pow) x.sv[k] = { n: Math.max(old.n, n || S2.pow), c: Math.max(old.c, c || 0) };
@@ -1140,7 +1151,7 @@ const E = (() => {
     let land = true, selfHurt = false;
     if (f.coin) { land = rand(g) < 0.5; ev.push({ t: 'coin', land }); }
     if (head) ev.push(head);
-    const heal = (x, n) => { const v = Math.min(x.dmg, n); if (v) { x.dmg -= v; pops[x.uid] = { txt: `+${v}`, heal: true }; } };
+    const heal = (x, n) => { const v = stFlag(x, 'noheal') ? 0 : Math.min(x.dmg, n); if (v) { x.dmg -= v; pops[x.uid] = { txt: `+${v}`, heal: true }; } };
     const swap = (x, d) => { const hx = hpLeft(x), hd = hpLeft(d); x.dmg = C(x).hp - Math.min(hd, C(x).hp); d.dmg = C(d).hp - Math.min(hx, C(d).hp);
       pops[x.uid] = { txt: `${hpLeft(x)} PV`, heal: true }; pops[d.uid] = { txt: `${hpLeft(d)} PV` }; };
     const hits = u.area === 'none' || two ? [] : hitsFor(u, aim, t, a ? inReach(g, who, s.field.indexOf(a), u) : null);
@@ -1169,7 +1180,8 @@ const E = (() => {
       const d = o.field[i]; if (!d) return;
       const dmg = land ? calcDmg(g, who, a, u, d) : 0;
       d.dmg += dmg; dealt += dmg;
-      if (a && dmg) thorns += pasOf(d, 'espinhos');   // passiva Espinhos: quem acertou recebe dano de volta
+      if (a && dmg) thorns += pasOf(d, 'espinhos') + stPow(d, 'espinhos');   // passiva e efeito Espinhos: quem acertou recebe dano de volta
+      if (a && dmg) Object.keys(d.st).forEach(k => { if (STATUS[k].melt && STATUS[k].melt === C(a).type) { delete d.st[k]; delete d.sv[k]; } });   // Fogo derrete o gelo
       const stuck = !!(land && f.hit && addStatus(d, ...f.hit));
       fx[d.uid] = dmg ? 'shake' : '';
       const mu = a ? matchup(C(a), C(d)).total + weakMod(C(a), d) : 0;
@@ -1209,12 +1221,15 @@ const E = (() => {
     // Drenar vida (da habilidade) e Presa de vampiro (do item): cura metade do dano causado
     if (a && land && act === 'drenar' && dealt) heal(a, Math.floor(dealt / 2));
     if (a && s.vamp > 0 && dealt) heal(a, Math.floor(dealt / 2));
+    if (a && dealt && hasSt(a, 'vampirismo')) heal(a, stPow(a, 'vampirismo'));   // efeito Vampirismo
+    const bleed = a ? Object.keys(a.st).reduce((v, k) => v + (STATUS[k].bleed ? stPow(a, k) : 0), 0) : 0;   // Sangrando: perde PV ao usar a habilidade
+    if (bleed) { a.dmg += bleed; selfHurt = true; }
     if (a && f.self) addStatus(a, ...f.self);
     if (f.allies) s.field.forEach(x => { if (x) { addStatus(x, ...f.allies); pops[x.uid] = { txt: STATUS[f.allies[0]].ic, heal: true }; } });
     if (a && f.heal) heal(a, f.heal);
     if (f.healAll) s.field.forEach(x => x && heal(x, f.healAll));
     if (a && f.self) pops[a.uid] = pops[a.uid] || { txt: STATUS[f.self[0]].ic, heal: true };
-    if (thorns) { pops[a.uid] = { txt: `-${thorns}` }; fx[a.uid] = 'shake'; }
+    if (thorns || bleed) { pops[a.uid] = { txt: `-${thorns + bleed}` }; fx[a.uid] = 'shake'; }
     if (a || Object.keys(pops).length) ev.push({ t: 'hits', fx, pops });
     if (terT) ev.push(...terKO(g));
     ev.push(...removeKOs(g, ow, who));
@@ -1247,7 +1262,7 @@ const E = (() => {
     const off = isOffense(atk);
     if (off) { s.acts = (s.acts || 0) + 1; s.acted = a.uid; }
     (a.used = a.used || []).push(ai);
-    (a.cd = a.cd || {})[ai] = lvlOf(atk);   // recarga: volta daqui a "nível" turnos do jogador
+    (a.cd = a.cd || {})[ai] = lvlOf(atk) + (stFlag(a, 'slow') ? 1 : 0);   // recarga: volta daqui a "nível" turnos do jogador (Congelado: 1 a mais)
     const ev = resolve(g, who, a, atk, t, null, { t: 'use', who, uid: a.uid, name: atk.name, card: C(a).name });
     // atacar é a última coisa do turno: a vez passa sozinha (e conta como ter jogado a tempo). Cura e defesa não passam a vez
     // (com Pote de Energia, o personagem ainda pode atacar de novo: a vez passa depois disso ou se não tiver mais o que usar)
@@ -1284,12 +1299,12 @@ const E = (() => {
       const hurt = [];
       for (const k in x.st) {
         const S2 = STATUS[k], n = stPow(x, k);
-        if (S2.tick < 0) { x.dmg += n; hurt.push(`${S2.ic} -${n}`); pops[x.uid] = { txt: hurt.join(' ') }; }
-        if (S2.tick > 0 && x.dmg > 0) { const v = Math.min(x.dmg, n); x.dmg -= v; if (!hurt.length) pops[x.uid] = { txt: `+${v}`, heal: true }; }
+        if (S2.tick < 0) { const v = n * (S2.wet && hasSt(x, 'molhado') ? 2 : 1); x.dmg += v; hurt.push(`${S2.ic} -${v}`); pops[x.uid] = { txt: hurt.join(' ') }; }
+        if (S2.tick > 0 && x.dmg > 0 && !stFlag(x, 'noheal')) { const v = Math.min(x.dmg, n); x.dmg -= v; if (!hurt.length) pops[x.uid] = { txt: `+${v}`, heal: true }; }
         if (!S2.neg && --x.st[k] <= 0) delete x.st[k];
       }
       const vg = pasOf(x, 'vigor');   // passiva Vigor
-      if (vg && x.dmg > 0) { const v = Math.min(x.dmg, vg); x.dmg -= v; if (!hurt.length) pops[x.uid] = { txt: `+${v}`, heal: true }; }
+      if (vg && x.dmg > 0 && !stFlag(x, 'noheal')) { const v = Math.min(x.dmg, vg); x.dmg -= v; if (!hurt.length) pops[x.uid] = { txt: `+${v}`, heal: true }; }
     });
     if (Object.keys(pops).length) ev.push({ t: 'ticks', pops });
     ev.push(...removeKOs(g, who, other(who)));

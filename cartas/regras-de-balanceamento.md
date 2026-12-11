@@ -60,8 +60,8 @@ fileira a 2 (corpo a corpo só alcança aliados na mesma fileira).
 **Cura:** custo da área da cura **+ 1 por ponto de cura**: num aliado (ou no próprio personagem) **−4** · fila **−5** ·
 linha de frente **−6** · todos **−12**. Ex.: cura 9 num aliado = 4 + 9 = **−13**.
 
-**Efeitos com número** (Fúria, Escudo, Regeneração, Queimar, Veneno, Exposto, Enfraquecer, Molhado,
-Atordoar, Isolar, Enlamear), por turno:
+**Efeitos com número** (Fúria, Escudo, Regeneração, Espinhos, Vampirismo, Queimar, Veneno, Eletrocutar, Sangrar,
+Exposto, Enfraquecer, Molhado, Atordoar, Isolar, Enlamear, Congelar), por turno:
 
 | Área | Vida por turno |
 |---|---|
@@ -70,7 +70,19 @@ Atordoar, Isolar, Enlamear), por turno:
 | Linha de frente | −4 |
 | Todos | −6 |
 
-O mesmo vale para Protegido, Oculto e Provocar.
+O mesmo vale para Protegido, Oculto, Provocar, Abençoado e Amaldiçoado.
+
+Os efeitos novos:
+
+| Efeito | O que faz |
+|---|---|
+| ⚡ Eletrocutado | Perde PV no começo de cada turno dele (padrão 4); se estiver Molhado, perde o dobro. |
+| 🩸 Sangrando | Perde PV cada vez que usa uma habilidade, de ataque ou de suporte (padrão 4). |
+| 💀 Amaldiçoado | Não pode ser curado: cura, Regeneração, Vigor e roubo de vida não funcionam nele. |
+| ❄ Congelado | As habilidades levam 1 turno a mais para recarregar. Ataque de Fogo ou Queimado derretem o gelo. |
+| 🌵 Espinhos | Quem acerta este personagem recebe dano (padrão 3). |
+| ✨ Abençoado | Não recebe efeitos negativos novos (os que já tinha continuam). |
+| 🧛 Vampirismo | Recupera PV a cada ataque que acerta (padrão 4). |
 
 **Efeitos sem número**, por turno e por alvo (em área, × alvos em média: fila 1,5 · linha de frente 2,3 · todos 3,8):
 
@@ -128,9 +140,9 @@ O terreno não segue as contas acima: ele não tem habilidades, só um efeito qu
 - **Vida pela raridade:** 15 + 5 por raridade, ou seja Bronze 20, Prata 25, Ouro 30, Colorido 35. O Editor avisa quando a Vida é outra.
 - **Um por mesa:** só um terreno fica em jogo, de qualquer jogador. Um novo só entra depois que o atual for destruído; ninguém pode descartar o terreno, nem o próprio.
 - **Jogar:** como um item, não passa a vez.
-- **Efeito:** um efeito de status (Fúria, Escudo, Regeneração, Protegido, Veneno, Queimado, Molhado, Enlameado, Fraco ou Exposto), com a força escolhida no Editor. Vale para os personagens de quem jogou, os do adversário ou todos, e pode valer só para um Elemento. Um personagem que já tem o mesmo efeito por outra carta fica com o dele.
+- **Efeito:** um efeito de status (Fúria, Escudo, Regeneração, Protegido, Espinhos, Abençoado, Vampirismo, Veneno, Queimado, Eletrocutado, Sangrando, Molhado, Congelado, Enlameado, Amaldiçoado, Fraco ou Exposto), com a força escolhida no Editor. Vale para os personagens de quem jogou, os do adversário ou todos, e pode valer só para um Elemento. Um personagem que já tem o mesmo efeito por outra carta fica com o dele.
 - **Destruir:** habilidades de ataque de alvo único (de qualquer alcance) podem mirar no terreno, e as de área "todos" também o acertam. Fila e linha de frente não acertam. O terreno destruído vai para o descarte de quem o jogou e o efeito sai na hora.
-- **Cenário:** enquanto está em jogo, a batalha usa o cenário do terreno.
+- **Cenário:** enquanto está em jogo, a arte da carta de terreno vira o fundo da batalha; sem terreno (ou sem arte), vale o cenário base (o primeiro da aba Cenários).
 
 ## 8. Resultado
 

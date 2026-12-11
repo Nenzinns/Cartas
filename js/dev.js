@@ -167,7 +167,7 @@ Object.assign(SCREENS, {
           <span class="dev-ord"><button class="round sm" data-act="devMove" data-k="opponents" data-i="${i}" data-d="-1" ${i ? '' : 'disabled'}>▲</button><b>${i + 1}</b>
             <button class="round sm" data-act="devMove" data-k="opponents" data-i="${i}" data-d="1" ${i < list.length - 1 ? '' : 'disabled'}>▼</button></span>
           <div class="grow" data-act="go" data-to="devOpp" data-i="${i}"><b>${typeIcon(o.type)} ${esc(o.name || 'Sem nome')}</b>
-            <small>${esc(o.diff || '')} · ${esc(arenaOf(o.arena).name || '')} · Nv. ${o.level || 1} · ${o.deck && o.deck.length ? `${o.deck.length} cartas` : 'baralho automático'} · ${o.expWin ?? ECONOMY.winExp}/${o.expLose ?? ECONOMY.loseExp} EXP${o.firstGold ? ` · ${o.firstGold} moedas` : ''}</small></div>
+            <small>${esc(o.diff || '')} · Nv. ${o.level || 1} · ${o.deck && o.deck.length ? `${o.deck.length} cartas` : 'baralho automático'} · ${o.expWin ?? ECONOMY.winExp}/${o.expLose ?? ECONOMY.loseExp} EXP${o.firstGold ? ` · ${o.firstGold} moedas` : ''}</small></div>
           <span data-act="go" data-to="devOpp" data-i="${i}">${icon('chev')}</span></div>`).join('')}
         <button class="btn-main dev-add" data-act="devAdd" data-k="opponents">＋ Novo oponente</button></div></div>`;
   }},
@@ -184,8 +184,7 @@ Object.assign(SCREENS, {
           ${row(dFld('Nome', dIn(k, i, 'name', o.name, 'Baralho Serpe'), 'w2'))}
           ${row(dFld('Dificuldade', dSel(k, i, 'diff', o.diff, [...new Set([...DIFFS, o.diff || DIFFS[0]])].map(x => [x, x]))), dFld('Elemento', dSel(k, i, 'type', o.type, elOpts())))}
           ${row(dFld('Carta de capa', dSel(k, i, 'boss', o.boss, chars.map(c => [c.id, c.name])), 'w2'))}
-          ${row(dFld('Cenário da batalha', dSel(k, i, 'arena', o.arena || '', [['', `Padrão (${esc((devGet('arenas')[0] || {}).name || '')})`], ...devGet('arenas').map(a => [a.id, a.name || 'Sem nome'])]), 'w2'))}
-          <p class="dev-note">Os cenários são criados na aba Cenários. A posição no mapa e os caminhos ficam em “Editar o mapa da campanha”.</p>
+          <p class="dev-note">O cenário da batalha é o cenário base (o primeiro da aba Cenários) ou o do terreno em jogo. A posição no mapa e os caminhos ficam em “Editar o mapa da campanha”.</p>
         </div>
         <div class="ff-sec"><h4>Nível e recompensas</h4>
           ${row(dFld('Nível mínimo do jogador', dNum(k, i, 'level', o.level || 1, 1, 999)), dFld('Moedas na 1ª vitória', dNum(k, i, 'firstGold', o.firstGold || 0, 0, 9999)))}
@@ -207,14 +206,14 @@ Object.assign(SCREENS, {
     if (devGuard()) return devGuard();
     const list = devArenasFix();
     return `<div class="col forge">${devHead('devArenas')}
-      <div class="col-panel"><p class="ff-intro">Os <b>cenários</b> das batalhas (floresta, cânion, rio, castelo…), cobrindo a tela inteira. Cada oponente da Progressão escolhe o seu (no editor do oponente);
-        o <b>primeiro</b> da lista é o padrão (online e oponentes sem escolha).</p><div id="devpub">${devPubHTML('arenas')}</div></div>
+      <div class="col-panel"><p class="ff-intro">Os <b>cenários</b> das batalhas (floresta, cânion, rio, castelo…), cobrindo a tela inteira. O <b>primeiro</b> da lista é o <b>cenário base</b>:
+        vale em todas as partidas (contra o robô e online) enquanto não há terreno em jogo. Com um terreno em jogo, o fundo é a arte da carta de terreno.</p><div id="devpub">${devPubHTML('arenas')}</div></div>
       <div class="list">${list.map((a, i) => `<div class="li dev-li">
           <span class="dev-ord"><button class="round sm" data-act="devMove" data-k="arenas" data-i="${i}" data-d="-1" ${i ? '' : 'disabled'}>▲</button><b>${i + 1}</b>
             <button class="round sm" data-act="devMove" data-k="arenas" data-i="${i}" data-d="1" ${i < list.length - 1 ? '' : 'disabled'}>▼</button></span>
           <div class="ar-sw">${sceneHTML(a)}</div>
           <div class="grow" data-act="go" data-to="devArena" data-i="${i}"><b>${esc(a.name || 'Sem nome')}</b>
-            <small>${i ? '' : 'Padrão · '}${esc((SCENES[a.scene] || {}).n || '')}${a.img ? ' · com imagem' : ''}${a.fx === false ? '' : ' · animado'} · usado por ${devGet('opponents').filter(o => (o.arena || (list[0] || {}).id) === a.id).length} oponente(s)</small></div>
+            <small>${i ? '' : 'Cenário base · '}${esc((SCENES[a.scene] || {}).n || '')}${a.img ? ' · com imagem' : ''}${a.fx === false ? '' : ' · animado'}</small></div>
           <span data-act="go" data-to="devArena" data-i="${i}">${icon('chev')}</span></div>`).join('')}
         <button class="btn-main dev-add" data-act="devAdd" data-k="arenas">＋ Novo cenário</button></div></div>`;
   }},

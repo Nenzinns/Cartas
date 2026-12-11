@@ -81,10 +81,17 @@ const RULES = {
    (sem `pow` = efeito sem número) e `lbl` o nome dela no Editor; `val` é como ela aparece no texto da carta.
    tick = PV por turno · out/inc = dano causado/recebido · freeze = as habilidades não recarregam
    spread = chance (%) sugerida de passar para um aliado vizinho · blocks = efeito que não pega (e que é apagado)
-   weak = elemento que causa mais dano em quem está com o efeito */
+   weak = elemento que causa mais dano em quem está com o efeito · wet = o dano por turno dobra em quem está Molhado
+   bleed = perde PV ao usar uma habilidade · noheal = não pode ser curado · slow = recarga 1 turno mais longa
+   melt = elemento cujo ataque tira o efeito · thorns = quem acerta recebe dano · ward = não pega efeitos negativos novos
+   leech = recupera PV a cada ataque que acerta */
 const STATUS = {
   veneno:    { n:'Envenenado', ic:'☠', neg:true,  pow:4, tick:-1, lbl:'Dano por turno', val: n => `−${n} PV`, d:'perde PV no início de cada turno seu' },
-  queimado:  { n:'Queimado',   ic:'🔥', neg:true,  pow:5, tick:-1, spread:30, lbl:'Dano por turno', val: n => `−${n} PV`, d:'perde PV no início de cada turno seu e pode passar o fogo para um aliado vizinho' },
+  queimado:  { n:'Queimado',   ic:'🔥', neg:true,  pow:5, tick:-1, spread:30, blocks:'congelado', lbl:'Dano por turno', val: n => `−${n} PV`, d:'perde PV no início de cada turno seu e pode passar o fogo para um aliado vizinho (e derrete o gelo)' },
+  eletrocutado: { n:'Eletrocutado', ic:'⚡', neg:true, pow:4, tick:-1, wet:true, lbl:'Dano por turno', val: n => `−${n} PV`, d:'perde PV no início de cada turno seu (o dobro se estiver Molhado)' },
+  sangrando: { n:'Sangrando',  ic:'🩸', neg:true,  pow:4, bleed:true, lbl:'Dano ao agir', val: n => `−${n} PV a cada habilidade usada`, d:'perde PV cada vez que usa uma habilidade' },
+  amaldicoado: { n:'Amaldiçoado', ic:'💀', neg:true, noheal:true, d:'não pode ser curado (cura e Regeneração não funcionam nele)' },
+  congelado: { n:'Congelado',  ic:'❄', neg:true,  slow:true, melt:'fogo', d:'as habilidades dele levam 1 turno a mais para recarregar; ataques de Fogo e Queimado derretem o gelo' },
   molhado:   { n:'Molhado',    ic:'💧', neg:true,  pow:6, blocks:'queimado', weak:'eletricidade', lbl:'Dano elétrico +', val: n => `+${n} de dano elétrico`, d:'não pega fogo (e apaga o que tiver), mas recebe mais dano de personagens de Eletricidade' },
   enlameado: { n:'Enlameado',  ic:'🟤', neg:true,  freeze:true, d:'as habilidades dele não recarregam' },
   atordoado: { n:'Atordoado',  ic:'💫', neg:true,  stun:true, d:'não pode atacar' },
@@ -92,6 +99,9 @@ const STATUS = {
   exposto:   { n:'Exposto',    ic:'🎯', neg:true,  pow:6, inc:+1, lbl:'Dano a mais', val: n => `+${n} de dano recebido`, d:'recebe mais dano' },
   furia:     { n:'Fúria',      ic:'⚔', neg:false, pow:6, out:+1, lbl:'Dano a mais', val: n => `+${n} de dano`, d:'causa mais dano' },
   escudo:    { n:'Escudo',     ic:'🛡', neg:false, pow:6, inc:-1, lbl:'Dano a menos', val: n => `−${n} de dano recebido`, d:'recebe menos dano' },
+  espinhos:  { n:'Espinhos',   ic:'🌵', neg:false, pow:3, thorns:true, lbl:'Dano de volta', val: n => `${n} de dano em quem o atacar`, d:'quem ataca este personagem recebe dano' },
+  abencoado: { n:'Abençoado',  ic:'✨', neg:false, ward:true, d:'não recebe efeitos negativos novos' },
+  vampirismo:{ n:'Vampirismo', ic:'🧛', neg:false, pow:4, leech:true, lbl:'Cura por acerto', val: n => `+${n} PV a cada ataque que acertar`, d:'recupera PV a cada ataque que acerta' },
   regen:     { n:'Regeneração', ic:'✚', neg:false, pow:8, tick:+1, lbl:'Cura', val: n => `+${n} PV`, d:'recupera PV no início de cada turno seu' },
   protegido: { n:'Protegido',  ic:'◐', neg:false, half:true, d:'recebe só metade do dano dos ataques' },
   oculto:    { n:'Oculto',     ic:'🌫', neg:false, hide:true, d:'não pode ser alvo de ataques nem de efeitos do adversário' },

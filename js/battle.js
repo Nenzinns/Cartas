@@ -545,7 +545,7 @@ function muBadge(st, view, inst) {
    Tela de 400 × 800 (cortada nas bordas se a proporção mudar): os personagens ficam no meio (x 60 a 340), então
    árvores, paredões, muralhas etc. ficam nos lados; a faixa do meio (y ≈ 400) é a linha do tempo do turno. */
 const hexOk = (v, d) => (/^#[0-9a-f]{6}$/i.test(v || '') ? v : d);
-const imgUrl = v => (/^(https:\/\/|blob:)/.test(v || '') ? `url("${String(v).replace(/["\\\s()]/g, encodeURIComponent)}")` : '');
+const imgUrl = v => (/^(https:\/\/|blob:)/.test(v || '') ? `url('${String(v).replace(/["'\\\s()]/g, encodeURIComponent)}')` : '');
 // sorteio fixo (o mesmo desenho toda vez)
 const seeded = n => () => { n = (n * 16807) % 2147483647; return (n - 1) / 2147483646; };
 const f1 = v => Math.round(v * 10) / 10;
@@ -659,10 +659,12 @@ function sceneHTML(a) {
   const art = img ? '' : `<svg class="sc-art" viewBox="0 0 400 800" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><rect width="400" height="800" fill="${c.ground}"/>${SCENE_ART[a.scene](c)}</svg>`;
   return `<div class="bt-scene sc-${a.scene} ${a.fx ? 'fx' : ''}" style="--light:${c.light}${img ? `;background-image:${img}` : ''}">${art}</div>`;
 }
-// cenário da batalha atual: o do oponente da Progressão; online e aleatório, o primeiro
-// com um terreno em jogo, o cenário é o dele
+// cenário da batalha atual: o cenário base (o primeiro da lista de Cenários) em todas as partidas;
+// com um terreno em jogo, a arte da carta cobre a tela (sem arte, fica o cenário base)
+const terArt = c => (c && c.studio && c.studio.chkArt && c.studio.artSrc ? artURL(c.studio.artSrc) : '');
 const battleArena = st => { const t = st && st.g && st.g.ter && C(st.g.ter);
-  return t && t.scene ? arenaFix(scenePreset(t.scene, { id: 'ter_' + t.scene })) : arenaOf(st && !st.pvp && st.opp && st.opp.arena); };
+  const base = arenaOf(''), img = terArt(t);
+  return img ? { ...base, id: 'ter_' + t.id, img, fx: false } : base; };
 function renderBattle() {
   const st = B.st, root = $('#bt'); if (!st || !root) return;
   // o cenário fica numa camada à parte (#btscene): só é desenhado de novo quando muda, para as animações seguirem

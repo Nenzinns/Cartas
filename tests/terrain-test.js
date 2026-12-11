@@ -20,16 +20,16 @@ const ok = (name, cond, info) => { if (!cond) fails.push(name + (info !== undefi
 
 // carta do Editor -> carta do jogo
 const def = n => normalizeDef({ id: 'u_' + n, kind: 'terreno', look: { ...defaultLook(), cardTitle: n, hp: '20' }, rarity: 1,
-  ter: { st: 'furia', n: 4, who: 'own', el: '', scene: 'vulcao' } });
+  ter: { st: 'furia', n: 4, who: 'own', el: '' } });
 const d0 = def('vulcao'), c0 = customToCard(d0);
 ok('carta: tipo', c0.kind === 'terreno', c0.kind);
 ok('carta: vida', c0.hp === 20, c0.hp);
 ok('carta: efeito', c0.aura.st === 'furia' && c0.aura.n === 4 && c0.aura.who === 'own', c0.aura);
-ok('carta: cenário', c0.scene === 'vulcao' && /Vulcão/.test(d0.look.cardClass), [c0.scene, d0.look.cardClass]);
+ok('carta: sem cenário', !('scene' in c0) && !('scene' in d0.ter) && d0.look.cardClass === 'Terreno', [d0.ter, d0.look.cardClass]);
 ok('carta: texto', /seus personagens ficam com Fúria \(\+4 de dano\)/.test(d0.look.rulesText), d0.look.rulesText);
 ok('carta: efeito que trava a partida não entra', normalizeDef({ kind: 'terreno', look: defaultLook(), ter: { st: 'atordoado' } }).ter.st === 'furia');
 
-const addTer = (id, aura, hp = 20) => { CARD[id] = { id, kind: 'terreno', name: id, hp, rarity: 1, scene: 'vulcao', aura }; };
+const addTer = (id, aura, hp = 20) => { CARD[id] = { id, kind: 'terreno', name: id, hp, rarity: 1, aura }; };
 addTer('t_furia', { st: 'furia', n: 4, who: 'own', el: '' });
 addTer('t_veneno', { st: 'veneno', n: 3, who: 'opp', el: '' });
 addTer('t_fogo', { st: 'escudo', n: 5, who: 'all', el: 'fogo' }, 12);

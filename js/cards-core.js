@@ -205,20 +205,21 @@ function parseAbility(line) {
 }
 
 /* ---------------- terrenos ----------------
-   Carta de terreno: só um em jogo na mesa inteira. Enquanto está em jogo muda o cenário da batalha (scene, ver SCENES)
+   Carta de terreno: só um em jogo na mesa inteira. Enquanto está em jogo a arte da carta vira o fundo da batalha
    e dá um efeito de status (st, força n) a quem ele diz: who = 'own' (personagens de quem jogou), 'opp' (do adversário)
    ou 'all' (todos); el = só os de um Elemento ('' = todos). Tem Vida e pode ser atacado (ver js/engine.js).
    Os efeitos que impedem de agir ou de ser alvo (Atordoado, Isolado, Oculto, Provocando) ficam de fora: travariam a partida. */
-const TER_STATUS = ['furia', 'escudo', 'regen', 'protegido', 'veneno', 'queimado', 'molhado', 'enlameado', 'fraco', 'exposto'];
+const TER_STATUS = ['furia', 'escudo', 'regen', 'protegido', 'espinhos', 'abencoado', 'vampirismo',
+  'veneno', 'queimado', 'eletrocutado', 'sangrando', 'molhado', 'congelado', 'enlameado', 'amaldicoado', 'fraco', 'exposto'];
 const TER_WHO = { own: 'seus personagens', opp: 'os personagens do adversário', all: 'todos os personagens' };
-const newTer = () => ({ st: 'furia', n: 0, who: 'own', el: '', scene: 'floresta' });
+const newTer = () => ({ st: 'furia', n: 0, who: 'own', el: '' });
 function normalizeTer(t) {
   t = { ...newTer(), ...(t || {}) };
   if (!TER_STATUS.includes(t.st)) t.st = 'furia';
   t.n = STATUS[t.st].pow ? Math.min(20, Math.max(0, Math.round(+t.n || 0))) : 0;
   if (!TER_WHO[t.who]) t.who = 'own';
   if (!ELEMENTS.includes(t.el)) t.el = '';
-  if (!SCENES[t.scene]) t.scene = 'floresta';
+  delete t.scene;
   return t;
 }
 // o efeito como o motor usa (força já resolvida) e o texto da carta
@@ -289,7 +290,7 @@ function normalizeDef(d) {
 function syncLook(d) {
   const L = d.look, cr = d.kind === 'criatura', ter = d.kind === 'terreno';
   L.char = cr || ter;   // personagem e terreno mostram a Vida
-  if (ter) { d.ter = normalizeTer(d.ter); L.cardClass = `Terreno • ${SCENES[d.ter.scene].n}`; }
+  if (ter) { d.ter = normalizeTer(d.ter); L.cardClass = 'Terreno'; }
   Object.keys(LOOK_OPT).forEach(k => { if (!LOOK_OPT[k].includes(L[k])) delete L[k]; });
   // a classe Elementais virou Canalizadores: cartas do Editor feitas antes trocam o texto sozinhas
   L.cardClass = String(L.cardClass || '').replace(/^([^•]*•\s*)elementa(?:is|l)(?=\s*(?:•|$))/i, '$1Canalizadores');
@@ -314,7 +315,7 @@ function customToCard(d) {
   // numeração: no navegador vem da posição na coleção (setInfoOf em js/custom.js); no servidor, a gravada na carta
   const studio = { ...d.look, cardClass: cr || d.kind === 'terreno' ? d.look.cardClass : 'Utilizável', setInfo: typeof setInfoOf === 'function' ? setInfoOf(d) : (d.look.setInfo || '') };
   const base = { id: d.id, name: I.name, rarity: +d.rarity || 1, pack: d.pack || 'todos', img: null, custom: !BASE_CARDS[d.id], studio, studioOv: null };
-  if (d.kind === 'terreno') return { ...base, kind: 'terreno', hp: I.hp, scene: d.ter.scene, aura: terAura(d.ter), text: terText(d.ter) };
+  if (d.kind === 'terreno') return { ...base, kind: 'terreno', hp: I.hp, aura: terAura(d.ter), text: terText(d.ter) };
   if (!cr) return { ...base, kind: 'item', effect: d.use ? '' : d.effect, n: +d.effN || 0, t: +d.effT || 0,
     use: d.use ? cardUse(normalizeUse(d.use)) : itemUse(d.effect, d.effN, d.effT), text: d.use ? useText(d.use) : itemText(d.effect, d.effN, d.effT) };
   return { ...base, kind: 'criatura', type: I.type,

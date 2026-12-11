@@ -232,7 +232,7 @@ const E = (() => {
   const ok = events => ({ ok: true, events });
   // st = turnos que faltam; sv = força (n) e chance de espalhar (c). Repetir o efeito fica com o maior de cada um.
   function addStatus(x, k, t, n, c) {
-    if (immune(x, k)) return false;
+    if (immune(x, k) || (STATUS[k].neg && stFlag(x, 'ward'))) return false;
     const S2 = STATUS[k], old = hasSt(x, k) ? { n: stPow(x, k), c: (x.sv[k] && x.sv[k].c) || 0 } : { n: 0, c: 0 };
     x.st[k] = Math.max(x.st[k] || 0, t);
     if (S2.pow) x.sv[k] = { n: Math.max(old.n, n || S2.pow), c: Math.max(old.c, c || 0) };
@@ -311,7 +311,7 @@ const E = (() => {
     let land = true, selfHurt = false;
     if (f.coin) { land = rand(g) < 0.5; ev.push({ t: 'coin', land }); }
     if (head) ev.push(head);
-    const heal = (x, n) => { const v = Math.min(x.dmg, n); if (v) { x.dmg -= v; pops[x.uid] = { txt: `+${v}`, heal: true }; } };
+    const heal = (x, n) => { const v = stFlag(x, 'noheal') ? 0 : Math.min(x.dmg, n); if (v) { x.dmg -= v; pops[x.uid] = { txt: `+${v}`, heal: true }; } };
     const swap = (x, d) => { const hx = hpLeft(x), hd = hpLeft(d); x.dmg = C(x).hp - Math.min(hd, C(x).hp); d.dmg = C(d).hp - Math.min(hx, C(d).hp);
       pops[x.uid] = { txt: `${hpLeft(x)} PV`, heal: true }; pops[d.uid] = { txt: `${hpLeft(d)} PV` }; };
     const hits = u.area === 'none' || two ? [] : hitsFor(u, aim, t, a ? inReach(g, who, s.field.indexOf(a), u) : null);
@@ -340,7 +340,8 @@ const E = (() => {
       const d = o.field[i]; if (!d) return;
       const dmg = land ? calcDmg(g, who, a, u, d) : 0;
       d.dmg += dmg; dealt += dmg;
-      if (a && dmg) thorns += pasOf(d, 'espinhos');   // passiva Espinhos: quem acertou recebe dano de volta
+      if (a && dmg) thorns += pasOf(d, 'espinhos') + stPow(d, 'espinhos');   // passiva e efeito Espinhos: quem acertou recebe dano de volta
+      if (a && dmg) Object.keys(d.st).forEach(k => { if (STATUS[k].melt && STATUS[k].melt === C(a).type) { delete d.st[k]; delete d.sv[k]; } });   // Fogo derrete o gelo
       const stuck = !!(land && f.hit && addStatus(d, ...f.hit));
       fx[d.uid] = dmg ? 'shake' : '';
       const mu = a ? matchup(C(a), C(d)).total + weakMod(C(a), d) : 0;
@@ -380,12 +381,15 @@ const E = (() => {
     // Drenar vida (da habilidade) e Presa de vampiro (do item): cura metade do dano causado
     if (a && land && act === 'drenar' && dealt) heal(a, Math.floor(dealt / 2));
     if (a && s.vamp > 0 && dealt) heal(a, Math.floor(dealt / 2));
+    if (a && dealt && hasSt(a, 'vampirismo')) heal(a, stPow(a, 'vampirismo'));   // efeito Vampirismo
+    const bleed = a ? Object.keys(a.st).reduce((v, k) => v + (STATUS[k].bleed ? stPow(a, k) : 0), 0) : 0;   // Sangrando: perde PV ao usar a habilidade
+    if (bleed) { a.dmg += bleed; selfHurt = true; }
     if (a && f.self) addStatus(a, ...f.self);
     if (f.allies) s.field.forEach(x => { if (x) { addStatus(x, ...f.allies); pops[x.uid] = { txt: STATUS[f.allies[0]].ic, heal: true }; } });
     if (a && f.heal) heal(a, f.heal);
     if (f.healAll) s.field.forEach(x => x && heal(x, f.healAll));
     if (a && f.self) pops[a.uid] = pops[a.uid] || { txt: STATUS[f.self[0]].ic, heal: true };
-    if (thorns) { pops[a.uid] = { txt: `-${thorns}` }; fx[a.uid] = 'shake'; }
+    if (thorns || bleed) { pops[a.uid] = { txt: `-${thorns + bleed}` }; fx[a.uid] = 'shake'; }
     if (a || Object.keys(pops).length) ev.push({ t: 'hits', fx, pops });
     if (terT) ev.push(...terKO(g));
     ev.push(...removeKOs(g, ow, who));
@@ -418,7 +422,7 @@ const E = (() => {
     const off = isOffense(atk);
     if (off) { s.acts = (s.acts || 0) + 1; s.acted = a.uid; }
     (a.used = a.used || []).push(ai);
-    (a.cd = a.cd || {})[ai] = lvlOf(atk);   // recarga: volta daqui a "nível" turnos do jogador
+    (a.cd = a.cd || {})[ai] = lvlOf(atk) + (stFlag(a, 'slow') ? 1 : 0);   // recarga: volta daqui a "nível" turnos do jogador (Congelado: 1 a mais)
     const ev = resolve(g, who, a, atk, t, null, { t: 'use', who, uid: a.uid, name: atk.name, card: C(a).name });
     // atacar é a última coisa do turno: a vez passa sozinha (e conta como ter jogado a tempo). Cura e defesa não passam a vez
     // (com Pote de Energia, o personagem ainda pode atacar de novo: a vez passa depois disso ou se não tiver mais o que usar)
@@ -455,12 +459,12 @@ const E = (() => {
       const hurt = [];
       for (const k in x.st) {
         const S2 = STATUS[k], n = stPow(x, k);
-        if (S2.tick < 0) { x.dmg += n; hurt.push(`${S2.ic} -${n}`); pops[x.uid] = { txt: hurt.join(' ') }; }
-        if (S2.tick > 0 && x.dmg > 0) { const v = Math.min(x.dmg, n); x.dmg -= v; if (!hurt.length) pops[x.uid] = { txt: `+${v}`, heal: true }; }
+        if (S2.tick < 0) { const v = n * (S2.wet && hasSt(x, 'molhado') ? 2 : 1); x.dmg += v; hurt.push(`${S2.ic} -${v}`); pops[x.uid] = { txt: hurt.join(' ') }; }
+        if (S2.tick > 0 && x.dmg > 0 && !stFlag(x, 'noheal')) { const v = Math.min(x.dmg, n); x.dmg -= v; if (!hurt.length) pops[x.uid] = { txt: `+${v}`, heal: true }; }
         if (!S2.neg && --x.st[k] <= 0) delete x.st[k];
       }
       const vg = pasOf(x, 'vigor');   // passiva Vigor
-      if (vg && x.dmg > 0) { const v = Math.min(x.dmg, vg); x.dmg -= v; if (!hurt.length) pops[x.uid] = { txt: `+${v}`, heal: true }; }
+      if (vg && x.dmg > 0 && !stFlag(x, 'noheal')) { const v = Math.min(x.dmg, vg); x.dmg -= v; if (!hurt.length) pops[x.uid] = { txt: `+${v}`, heal: true }; }
     });
     if (Object.keys(pops).length) ev.push({ t: 'ticks', pops });
     ev.push(...removeKOs(g, who, other(who)));

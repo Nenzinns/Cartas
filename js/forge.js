@@ -475,10 +475,11 @@ function passiveHTML(p, i, n) {
 function terrainFormHTML(d) {
   const T = d.ter || newTer(), s = STATUS[T.st], T_ = k => `data-tr="${k}"`;
   return `<div class="ff-sec"><h4>Terreno</h4>
-    <div class="ff-row">${fld('Cenário da batalha', sel(T_('scene'), T.scene, Object.entries(SCENES).map(([k, x]) => [k, x.n])), { w: 'w2' })}${fld('❤ Pontos de Vida', numIn('data-l="hp"', d.look.hp, 1, 200))}</div>
+    <div class="ff-row">${fld('❤ Pontos de Vida', numIn('data-l="hp"', d.look.hp, 1, 200))}</div>
     <div class="ff-row">${fld('Efeito', sel(T_('st'), T.st, TER_STATUS.map(k => [k, `${STATUS[k].ic} ${STATUS[k].n}`])), { w: 'w2' })}${s.pow ? fld(s.lbl, numIn(T_('n'), +T.n || s.pow, 1, 20)) : ''}</div>
     <div class="ff-row">${fld('Quem recebe', sel(T_('who'), T.who, Object.entries(TER_WHO).map(([k, n]) => [k, cap1(n)])), { w: 'w2' })}${fld('Elemento', sel(T_('el'), T.el, [['', 'Qualquer um'], ...ELEMENTS.map(k => [k, TYPES[k].n])]), { w: 'w2' })}</div>
     <p class="ff-hint">${s.ic} ${s.n}: ${s.d}. O efeito vale enquanto o terreno estiver em jogo ("seus" = de quem jogou o terreno).
+      Com o terreno em jogo, a arte da carta vira o fundo da batalha (sem arte, fica o cenário base).
       Só um terreno fica em jogo na mesa: outro só entra quando este for destruído. Ele pode ser atacado por habilidades de alvo único (de qualquer alcance) e de área "todos". Jogar um terreno não passa a vez.</p>
   </div>
   <div class="ff-sec"><h4>Teste em batalha</h4><div id="edtest">${testHTML()}</div></div>`;
