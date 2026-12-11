@@ -225,7 +225,8 @@ const HP_ACT = { banir: 9, devolver: 9, comprar: 3, energia: 3, trocar: 3, recar
 const HP_PIERCE = 3;
 const ABIL_BY_RARITY = { 1: [1, 1], 2: [1, 2], 3: [2, 3], 4: [3, 3] };   // Bronze 1 · Prata 1 ou 2 · Ouro 2 ou 3 · Colorido 3
 const HP_PAS = 1;                                                       // passiva: por ponto
-const HP_MIN = 9;                                                       // dano ou cura mínimo de uma habilidade
+const HP_MIN = 9;
+const TER_HP = r => 15 + 5 * (+r || 1);                                 // Vida do terreno: Bronze 20, Prata 25, Ouro 30, Colorido 35                                                       // dano ou cura mínimo de uma habilidade
 // base de dano no grau 1 (alvo único 15, fila/linha de frente 12, todos 9); grau 2 ×1,25 e grau 3 ×1,5
 const AREA_TXT = { single: 'alvo único', line: 'fila', front: 'linha de frente', all: 'todos' };
 const DMG_BASE = { single: 15, line: 12, front: 12, all: 9 };
@@ -291,6 +292,7 @@ function warningsOf(d, c) {
   else { const twin = CARDS.find(x => x.id !== d.id && nrm(x.name) === nm); if (twin) w.push(`Já existe uma carta chamada “${twin.name}”.`); }
   if (textOverflows()) w.push('O texto não cabe na caixa da carta: encurte as habilidades ou o texto de ambientação.');
   const minNote = (fx, n) => { if (fx.act && ACTIONS[fx.act[0]] && ACTIONS[fx.act[0]].min2) w.push(`${n}: com ${ACTIONS[fx.act[0]].n.split(' (')[0].toLowerCase()}, só pode ser usado se o adversário tiver 2 ou mais personagens em campo (antes disso, nem o dano acontece).`); };
+  if (d.kind === 'terreno') { const R = TER_HP(d.rarity); if (I.hp !== R) w.push(`Vida ${I.hp}: pela regra de balanceamento um terreno ${RARITY_NAMES[d.rarity]} tem ${R}.`); return w; }
   if (d.kind !== 'criatura') { const u = cardUse(itemUseOf(d)); if (!u.dmg && !Object.keys(u.fx).filter(k => k !== 'coin').length) w.push('O item não faz nada: dê dano, um efeito ou uma ação.');
     if (u.dmg) minNote(u.fx, 'O item'); return w; }
   if (!I.race) w.push('Escolha a Raça.');
@@ -327,8 +329,10 @@ function simTurn(g, who) {
   const s = g[who], on = () => g.phase === 'main' && g.cur === who;
   const place = () => { for (let i = s.hand.length - 1; i >= 0; i--) if (E.isChar(s.hand[i]) && E.canPlaceMore(g, who)) E.place(g, who, i, aiSlotFor(s, s.hand[i])); };
   place();
+  const ti = s.hand.findIndex(h => E.isTer(h) && aiTerrainOk(g, who, C(h)));
+  if (ti >= 0 && E.canPlay(g, who, ti)) E.playTerrain(g, who, ti);
   for (let i = s.hand.length - 1; i >= 0 && on(); i--) {
-    const h = s.hand[i]; if (!h || E.isChar(h) || !E.canPlay(g, who, i)) continue;
+    const h = s.hand[i]; if (!h || E.isChar(h) || E.isTer(h) || !E.canPlay(g, who, i)) continue;
     const p = aiItem(g, who, C(h)); if (!p) continue;
     if (E.useItem(g, who, i, ...p).ok) i = s.hand.length;
   }
@@ -339,8 +343,8 @@ function simTurn(g, who) {
 }
 function simulate() {
   const me = previewCard(), id = '__sim', item = me.kind !== 'criatura';
-  let refs = CARDS.filter(c => c.active !== false && c.id !== me.id && (c.kind === 'criatura') === !item && c.rarity === me.rarity);
-  if (!refs.length) refs = CARDS.filter(c => c.active !== false && c.id !== me.id && (c.kind === 'criatura') === !item);
+  let refs = CARDS.filter(c => c.active !== false && c.id !== me.id && c.kind === me.kind && c.rarity === me.rarity);
+  if (!refs.length) refs = CARDS.filter(c => c.active !== false && c.id !== me.id && c.kind === me.kind);
   if (!refs.length) return { err: 'Não há outras cartas para comparar.' };
   CARD[id] = { ...me, id };
   let wins = 0, played = 0, turns = 0;
@@ -351,8 +355,6 @@ function simulate() {
       const base = buildDeck(type).filter(x => x !== me.id && x !== ref.id).slice(0, 17);
       const mine = [...base, id, id, id], theirs = [...base, ref.id, ref.id, ref.id], A = k % 2 ? 'op' : 'me';
       const g = E.create({ seed: 5000 + k * 7919, me: { name: 'A', ids: A === 'me' ? mine : theirs }, op: { name: 'B', ids: A === 'me' ? theirs : mine } });
-      for (const w of ['me', 'op']) { const sd = g[w]; for (let i = sd.hand.length - 1; i >= 0; i--) if (E.isChar(sd.hand[i]) && E.canPlaceMore(g, w)) E.place(g, w, i, aiSlotFor(sd, sd.hand[i])); }
-      if (!E.start(g).ok) continue;
       let t = 0; while (g.phase === 'main' && t < 300) { simTurn(g, g.cur); t++; }
       if (g.phase !== 'over') continue;
       played++; turns += t;
@@ -375,6 +377,9 @@ function simHTML() {
 }
 function testHTML() {
   const d = ED.def;
+  if (d.kind === 'terreno') { const R = TER_HP(d.rarity), hp = cardInfo(d).hp;
+    return `<div class="ff-pow ${hp > R ? 'high' : hp < R ? 'low' : 'ok'}"><div class="ff-pow-h"><b>Vida pela regra: ${R}</b><span>Este terreno tem ${hp}</span></div></div>
+      ${hp !== R ? `<div class="ff-row"><button type="button" class="pill" data-act="edTerHp">Usar Vida ${R}</button></div>` : ''}${simHTML()}`; }
   if (d.kind !== 'criatura') return `${powerHTML(previewCard())}${simHTML()}`;
   const me = previewCard(), pool = CARDS.filter(c => c.kind === 'criatura' && c.id !== d.id).sort((a, b) => a.name.localeCompare(b.name));
   const vs = pool.find(c => c.id === ED.vs) || pool.find(c => c.id === 'golem') || pool[0];
@@ -466,6 +471,18 @@ function passiveHTML(p, i, n) {
     <div class="ff-row">${fld('Passiva', sel(P_('k'), p.k, Object.entries(PASSIVES).map(([k, f]) => [k, f.n])), { w: 'w2' })}${fld('Valor', numIn(P_('n'), p.n, 0, 30))}</div>
   </div>`;
 }
+// terreno: cenário, Vida e o efeito que ele dá enquanto está em jogo
+function terrainFormHTML(d) {
+  const T = d.ter || newTer(), s = STATUS[T.st], T_ = k => `data-tr="${k}"`;
+  return `<div class="ff-sec"><h4>Terreno</h4>
+    <div class="ff-row">${fld('Cenário da batalha', sel(T_('scene'), T.scene, Object.entries(SCENES).map(([k, x]) => [k, x.n])), { w: 'w2' })}${fld('❤ Pontos de Vida', numIn('data-l="hp"', d.look.hp, 1, 200))}</div>
+    <div class="ff-row">${fld('Efeito', sel(T_('st'), T.st, TER_STATUS.map(k => [k, `${STATUS[k].ic} ${STATUS[k].n}`])), { w: 'w2' })}${s.pow ? fld(s.lbl, numIn(T_('n'), +T.n || s.pow, 1, 20)) : ''}</div>
+    <div class="ff-row">${fld('Quem recebe', sel(T_('who'), T.who, Object.entries(TER_WHO).map(([k, n]) => [k, cap1(n)])), { w: 'w2' })}${fld('Elemento', sel(T_('el'), T.el, [['', 'Qualquer um'], ...ELEMENTS.map(k => [k, TYPES[k].n])]), { w: 'w2' })}</div>
+    <p class="ff-hint">${s.ic} ${s.n}: ${s.d}. O efeito vale enquanto o terreno estiver em jogo ("seus" = de quem jogou o terreno).
+      Só um terreno fica em jogo na mesa: outro só entra quando este for destruído. Ele pode ser atacado por habilidades de alvo único (de qualquer alcance) e de área "todos". Jogar um terreno não passa a vez.</p>
+  </div>
+  <div class="ff-sec"><h4>Teste em batalha</h4><div id="edtest">${testHTML()}</div></div>`;
+}
 function editorFormHTML() {
   const d = ED.def, L = d.look, I = cardInfo(d), isCr = d.kind === 'criatura';
   const Lk = k => `data-l="${k}"`, G = k => `data-g="${k}"`;
@@ -474,7 +491,7 @@ function editorFormHTML() {
   const chips = [['Raça', 0, Object.values(RACES), RACES[I.race]], ['Classe', 1, Object.values(CLASSES), CLASSES[I.cls]], ['Elemento', 2, ELEMENTS.map(k => TYPES[k].n), TYPES[I.type] && ELEMENTS.includes(I.type) ? TYPES[I.type].n : '']];
   return `
   ${BASE_CARDS[d.id] ? '' : `<div class="ff-sec"><h4>Tipo de carta</h4>
-    <div class="ff-seg ff-kind">${[['criatura', 'Personagem'], ['item', 'Item (utilizável)']].map(([k, n]) => `<button type="button" class="${d.kind === k ? 'on' : ''}" data-act="edKind" data-k="${k}">${n}</button>`).join('')}</div>
+    <div class="ff-seg ff-kind">${[['criatura', 'Personagem'], ['item', 'Item (utilizável)'], ['terreno', 'Terreno']].map(([k, n]) => `<button type="button" class="${d.kind === k ? 'on' : ''}" data-act="edKind" data-k="${k}">${n}</button>`).join('')}</div>
   </div>`}
 
   <div class="ff-sec"><h4>Carta</h4>
@@ -513,7 +530,7 @@ function editorFormHTML() {
   </div>
 
   <div class="ff-sec"><h4>Teste em batalha</h4><div id="edtest">${testHTML()}</div></div>`
-  : `<div class="ff-sec"><h4>Efeito do item</h4>
+  : d.kind === 'terreno' ? terrainFormHTML(d) : `<div class="ff-sec"><h4>Efeito do item</h4>
     ${abilityHTML(itemUseOf(d), 'u')}
     <p class="ff-hint" id="edfxhint">${esc(fxHint(d))}</p>
   </div>
@@ -590,7 +607,7 @@ function devLockedHTML() {
 // cartas originais: compara com a versão que está no jogo, sem depender da ordem dos campos (o servidor reordena)
 const stable = v => Array.isArray(v) ? v.map(stable) : v && typeof v === 'object' ? Object.fromEntries(Object.keys(v).sort().map(k => [k, stable(v[k])])) : v;
 const baseKey = d => { const { setInfo, ...look } = d.look;
-  return JSON.stringify(stable({ kind: d.kind, look, abil: d.abil, pass: d.pass || [], effect: d.effect, effN: +d.effN || 0, effT: +d.effT || 0, ...(d.use ? { use: d.use } : {}), rarity: +d.rarity, pack: d.pack, collection: colOf(d), num: +d.num || 0 })); };
+  return JSON.stringify(stable({ kind: d.kind, look, abil: d.abil, pass: d.pass || [], effect: d.effect, effN: +d.effN || 0, effT: +d.effT || 0, ...(d.use ? { use: d.use } : {}), ...(d.ter ? { ter: d.ter } : {}), rarity: +d.rarity, pack: d.pack, collection: colOf(d), num: +d.num || 0 })); };
 const baseChanged = d => baseKey(d) !== baseKey(baseDef(d.id));
 function pubStatus(d) {
   const o = typeof OFFICIAL !== 'undefined' && OFFICIAL.get(d.id);
@@ -789,13 +806,13 @@ function remoteOfficial() {
   return [...OFFICIAL.values()].filter(o => !BASE_CARDS[o.id] && !CUSTOM.some(d => d.id === o.id) && CARD[o.id]);
 }
 // filtros da lista: tipo, raridade, situação e ordem
-const FG_KIND = [['', 'Todos os tipos'], ['criatura', 'Personagens'], ['item', 'Itens']];
+const FG_KIND = [['', 'Todos os tipos'], ['criatura', 'Personagens'], ['item', 'Itens'], ['terreno', 'Terrenos']];
 const FG_STATUS = [['', 'Qualquer situação'], ['pend', 'Falta publicar'], ['draft', 'Rascunho'], ['changed', 'Alterada'], ['pub', 'Publicada'], ['off', 'Fora dos pacotes'], ['base', 'Original'], ['remote', 'Oficial (de outro aparelho)']];
 const FG_SORT = [['', 'Ordem: padrão'], ['name', 'Ordem: nome'], ['num', 'Ordem: número'], ['rarity', 'Ordem: raridade']];
 const fgPacks = () => [['', 'Qualquer pacote'], ...PACKS.map(p => [p.id, 'Pacote: ' + (p.name || 'Sem nome')]), ['todos', 'Marcadas "Todos os pacotes"'], ['nenhum', 'Em nenhum pacote']];
 const FG_ART = [['', 'Com ou sem imagem'], ['sem', 'Sem imagem'], ['com', 'Com imagem']];
 const inNoPack = c => !PACKS.some(p => packHas(p, c));
-const fgPass = (c, k) => c && (!ED.fk || (c.kind === 'criatura') === (ED.fk === 'criatura')) && (!ED.fr || +c.rarity === +ED.fr)
+const fgPass = (c, k) => c && (!ED.fk || c.kind === ED.fk) && (!ED.fr || +c.rarity === +ED.fr)
   && (!ED.fs || (ED.fs === 'pend' ? k === 'draft' || k === 'changed' : k === ED.fs))
   && (!ED.fp || (ED.fp === 'todos' ? c.pack === 'todos' : ED.fp === 'nenhum' ? inNoPack(c) : packHas(PACKS.find(p => p.id === ED.fp), c)))
   && (!ED.fa || hasArt(c) === (ED.fa === 'com'));
@@ -901,6 +918,9 @@ Object.assign(SCREENS, {
         // trocou o efeito: começa com a força e a chance sugeridas dele
         if (ST_F.includes(t.dataset.k)) { const s = STATUS[a[t.dataset.k]] || {}; a[t.dataset.k + 'N'] = s.pow || 0; if (t.dataset.k === 'hit') a.hitC = s.spread || 0; }
         return true; }
+      if (t.dataset.tr) { edSnap('tr:' + t.dataset.tr, typing); d.ter = d.ter || newTer(); d.ter[t.dataset.tr] = val(t);
+        if (t.dataset.tr === 'st') d.ter.n = 0;   // trocou o efeito: começa com a força sugerida dele
+        return true; }
       if (t.dataset.pv != null) { const p = (d.pass || [])[+t.dataset.pv]; if (!p) return false; edSnap('pv:' + t.dataset.pv + t.dataset.k, typing); p[t.dataset.k] = val(t);
         if (t.dataset.k === 'k') p.n = PASSIVES[p.k].def;   // trocou a passiva: começa com o valor sugerido dela
         return true; }
@@ -926,7 +946,7 @@ Object.assign(SCREENS, {
       }
       if (t.id === 'edvs') { ED.vs = t.value; refreshPreview(); return; }
       if (t.tagName === 'SELECT' || t.type === 'checkbox') { if (!apply(t, false)) return; }
-      edChanged(FULL.includes(t.dataset.g) || (t.dataset.ab != null && ST_F.includes(t.dataset.k)) || (t.dataset.pv != null && t.dataset.k === 'k'));
+      edChanged(FULL.includes(t.dataset.g) || t.dataset.tr === 'st' || (t.dataset.ab != null && ST_F.includes(t.dataset.k)) || (t.dataset.pv != null && t.dataset.k === 'k'));
     });
     // arrastar a arte na prévia para enquadrar
     const pv = $('#fpv', el); let drag = null;
@@ -1069,7 +1089,10 @@ Object.assign(ACT, {
   edDraftDiscard: () => { const id = ED.def.id, isNew = ED.isNew; clearDraft(); ED.hist = []; ED.fut = [];
     if (isNew) ED.def = blankDef(); else { const o = CUSTOM.find(x => x.id === id); ED.def = o ? normalizeDef(clone(o)) : baseDef(id); }
     rerender(); toast(isNew ? 'Rascunho descartado' : 'Mudanças descartadas'); },
-  edKind: d => { if (ED.def.kind === d.k) return; edSnap('kind', false); ED.def.kind = d.k; edChanged(true); },
+  edKind: d => { if (ED.def.kind === d.k) return; edSnap('kind', false); ED.def.kind = d.k;
+    if (d.k === 'terreno') { ED.def.ter = normalizeTer(ED.def.ter); ED.def.look.hp = String(TER_HP(ED.def.rarity)); }
+    edChanged(true); },
+  edTerHp: () => { edSnap('l:hp', false); ED.def.look.hp = String(TER_HP(ED.def.rarity)); edChanged(true); },
   edInk: d => {
     const L = ED.def.look, i = L.activeInks.indexOf(d.k);
     if (i >= 0 && L.activeInks.length === 1) { toast('A carta precisa de ao menos 1 cor'); return; }

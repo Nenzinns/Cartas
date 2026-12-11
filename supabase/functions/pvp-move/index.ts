@@ -1,6 +1,6 @@
 // @ts-nocheck
 // GERADO por supabase/build-function.js a partir de js/data.js, js/cards-core.js, js/engine.js e supabase/function-handler.js.
-// Não edite à mão: mude os arquivos do jogo e gere de novo. (tamanho das regras: 91740)
+// Não edite à mão: mude os arquivos do jogo e gere de novo. (tamanho das regras: 97027)
 import { createClient } from 'npm:@supabase/supabase-js@2.45.4';
 
 // ===== js/data.js =====
@@ -678,8 +678,32 @@ function parseAbility(line) {
   return a;
 }
 
+/* ---------------- terrenos ----------------
+   Carta de terreno: só um em jogo na mesa inteira. Enquanto está em jogo muda o cenário da batalha (scene, ver SCENES)
+   e dá um efeito de status (st, força n) a quem ele diz: who = 'own' (personagens de quem jogou), 'opp' (do adversário)
+   ou 'all' (todos); el = só os de um Elemento ('' = todos). Tem Vida e pode ser atacado (ver js/engine.js).
+   Os efeitos que impedem de agir ou de ser alvo (Atordoado, Isolado, Oculto, Provocando) ficam de fora: travariam a partida. */
+const TER_STATUS = ['furia', 'escudo', 'regen', 'protegido', 'veneno', 'queimado', 'molhado', 'enlameado', 'fraco', 'exposto'];
+const TER_WHO = { own: 'seus personagens', opp: 'os personagens do adversário', all: 'todos os personagens' };
+const newTer = () => ({ st: 'furia', n: 0, who: 'own', el: '', scene: 'floresta' });
+function normalizeTer(t) {
+  t = { ...newTer(), ...(t || {}) };
+  if (!TER_STATUS.includes(t.st)) t.st = 'furia';
+  t.n = STATUS[t.st].pow ? Math.min(20, Math.max(0, Math.round(+t.n || 0))) : 0;
+  if (!TER_WHO[t.who]) t.who = 'own';
+  if (!ELEMENTS.includes(t.el)) t.el = '';
+  if (!SCENES[t.scene]) t.scene = 'floresta';
+  return t;
+}
+// o efeito como o motor usa (força já resolvida) e o texto da carta
+const terAura = t => ({ st: t.st, n: +t.n || STATUS[t.st].pow || 0, who: t.who, el: t.el });
+function terText(t) {
+  const s = STATUS[t.st], n = +t.n || s.pow;
+  return `Enquanto estiver em jogo, ${TER_WHO[t.who]}${t.el && TYPES[t.el] ? ` de ${TYPES[t.el].n}` : ''} ficam com ${s.n}${s.pow ? ` (${s.val(n)})` : ''}.`;
+}
+
 /* ---------------- carta do editor (def) ----------------
-   def = { id, kind: 'criatura'|'item', look, abil: [...], pass: [...], effect, effN, effT, rarity, pack, collection, num }
+   def = { id, kind: 'criatura'|'item'|'terreno', look, abil: [...], pass: [...], effect, effN, effT, ter, rarity, pack, collection, num }
    O alcance é de cada habilidade (abil[i].range); o `range` da carta, das versões anteriores, passa para as habilidades.
    num = número fixo da carta na coleção (ver setInfoOf em js/custom.js)
    v5 = Vida em torno de 50, sem PA, punhos, Ações e carta ex (as versões 2 a 4 são convertidas abaixo). */
@@ -700,7 +724,8 @@ function upgradeV5(d) {
 function normalizeDef(d) {
   const upgrade = typeof d.v === 'number' && d.v >= 2 && d.v < 5;
   d.look = normalizeLook(d.look);
-  d.kind = d.kind === 'item' || d.kind === 'apoiador' ? 'item' : 'criatura';
+  d.kind = d.kind === 'item' || d.kind === 'apoiador' ? 'item' : d.kind === 'terreno' ? 'terreno' : 'criatura';
+  if (d.kind === 'terreno') { d.ter = normalizeTer(d.ter); d.abil = []; d.pass = []; } else delete d.ter;
   // Elemento/Raça/Classe que antes eram escolhidos fora do texto passam para o texto da carta
   if (d.elem || d.raceK || d.clsK) {
     const parts = String(d.look.cardClass || '').split(/\s*•\s*/); while (parts.length < 3) parts.push('');
@@ -736,12 +761,13 @@ function normalizeDef(d) {
 }
 // o que o desenho mostra e vem de outro lugar: texto das regras, raridade e se é personagem
 function syncLook(d) {
-  const L = d.look, cr = d.kind === 'criatura';
-  L.char = cr;
+  const L = d.look, cr = d.kind === 'criatura', ter = d.kind === 'terreno';
+  L.char = cr || ter;   // personagem e terreno mostram a Vida
+  if (ter) { d.ter = normalizeTer(d.ter); L.cardClass = `Terreno • ${SCENES[d.ter.scene].n}`; }
   Object.keys(LOOK_OPT).forEach(k => { if (!LOOK_OPT[k].includes(L[k])) delete L[k]; });
   // a classe Elementais virou Canalizadores: cartas do Editor feitas antes trocam o texto sozinhas
   L.cardClass = String(L.cardClass || '').replace(/^([^•]*•\s*)elementa(?:is|l)(?=\s*(?:•|$))/i, '$1Canalizadores');
-  L.rulesText = cr ? [...(d.pass || []).map(passiveLine), ...d.abil.map(abilityLine)].join('\n') : d.use ? useText(d.use) : itemText(d.effect, d.effN, d.effT);
+  L.rulesText = ter ? terText(d.ter) : cr ? [...(d.pass || []).map(passiveLine), ...d.abil.map(abilityLine)].join('\n') : d.use ? useText(d.use) : itemText(d.effect, d.effN, d.effT);
   L.rarityType = RARITY_LOOK[d.rarity] || RARITY_LOOK[1];
   return d;
 }
@@ -760,8 +786,9 @@ function cardInfo(d) {
 function customToCard(d) {
   const I = cardInfo(d), cr = d.kind === 'criatura';
   // numeração: no navegador vem da posição na coleção (setInfoOf em js/custom.js); no servidor, a gravada na carta
-  const studio = { ...d.look, cardClass: cr ? d.look.cardClass : 'Utilizável', setInfo: typeof setInfoOf === 'function' ? setInfoOf(d) : (d.look.setInfo || '') };
+  const studio = { ...d.look, cardClass: cr || d.kind === 'terreno' ? d.look.cardClass : 'Utilizável', setInfo: typeof setInfoOf === 'function' ? setInfoOf(d) : (d.look.setInfo || '') };
   const base = { id: d.id, name: I.name, rarity: +d.rarity || 1, pack: d.pack || 'todos', img: null, custom: !BASE_CARDS[d.id], studio, studioOv: null };
+  if (d.kind === 'terreno') return { ...base, kind: 'terreno', hp: I.hp, scene: d.ter.scene, aura: terAura(d.ter), text: terText(d.ter) };
   if (!cr) return { ...base, kind: 'item', effect: d.use ? '' : d.effect, n: +d.effN || 0, t: +d.effT || 0,
     use: d.use ? cardUse(normalizeUse(d.use)) : itemUse(d.effect, d.effN, d.effT), text: d.use ? useText(d.use) : itemText(d.effect, d.effN, d.effT) };
   return { ...base, kind: 'criatura', type: I.type,
@@ -870,6 +897,11 @@ const E = (() => {
   const neighbors = i => [i % 3 > 0 ? i - 1 : -1, i % 3 < 2 ? i + 1 : -1, i < 3 ? i + 3 : i - 3].filter(j => j >= 0);
   const negOf = x => Object.keys(x.st).filter(k => STATUS[k].neg);
   const isChar = x => !!C(x) && C(x).kind === 'criatura';
+  /* terreno: um só na mesa (g.ter = a carta em jogo, com own = quem jogou). Tem Vida e pode ser atacado:
+     alvo TER nas habilidades de ataque de alvo único (qualquer alcance) e atingido também pelas de área "todos". */
+  const TER = 6;
+  const isTer = x => !!C(x) && C(x).kind === 'terreno';
+  const terHit = atk => !!atk && !atk.support && (atk.area === 'single' || atk.area === 'all');
   // quantos personagens o jogador pode ter em campo agora: o número do turno da partida, até RULES.fieldMax
   // turnos progressivos: o limite é o número do turno da partida (quem começa: 1, 3, 5…; o outro: 2, 4, 6…), até RULES.fieldMax
   const fieldLimit = (g, who) => Math.min(RULES.fieldMax || 6, Math.max(1, g.turn));
@@ -889,7 +921,9 @@ const E = (() => {
     const atk = atkOf(a, ai), o = aimSide(g, who, atk);
     if (atk.area !== 'single' && atk.area !== 'line') return null;
     const list = inReach(g, who, idx, atk).filter(i => o.field[i] && (atk.support || !hidden(o.field[i])));
-    return atk.support ? list : taunted(o, list);
+    if (atk.support) return list;
+    const l = taunted(o, list);
+    return g.ter && atk.area === 'single' ? [...l, TER] : l;
   }
   // quem é atingido de fato (no lado `o`, a partir do alvo t). reach = espaços ao alcance (sem reach = todos: itens)
   function hitsFor(atk, o, t, reach) {
@@ -926,11 +960,12 @@ const E = (() => {
     if ((a.used || []).includes(ai)) return 'Já usada neste turno';
     const cd = cdOf(a, ai); if (cd > 0) return `Recarregando (${cd === 1 ? '1 turno' : cd + ' turnos'})`;
     const stun = stFlag(a, 'stun'); if (stun) return STATUS[stun].n;
-    if (atk.area !== 'none' && !atk.support && !visible(g[other(who)]).length) return 'Sem alvos';
+    const terOk = !!g.ter && terHit(atk);
+    if (atk.area !== 'none' && !atk.support && !visible(g[other(who)]).length && !terOk) return 'Sem alvos';
     if (!min2Ok(g, who, atk)) return 'O adversário precisa ter 2 ou mais personagens em campo';
     const ct = clickTargets(g, who, idx, ai);
     if (ct && !ct.length) return 'Sem alvos ao alcance';
-    if (!ct && atk.area !== 'none' && !hitsFor(atk, aimSide(g, who, atk), null, inReach(g, who, idx, atk)).length) return 'Sem alvos ao alcance';
+    if (!ct && atk.area !== 'none' && !hitsFor(atk, aimSide(g, who, atk), null, inReach(g, who, idx, atk)).length && !terOk) return 'Sem alvos ao alcance';
     return '';
   }
   const canAttack = (g, who, idx, ai) => !whyNot(g, who, idx, ai);
@@ -992,7 +1027,7 @@ const E = (() => {
   function canPlay(g, who, hi) {
     const s = g[who], h = s.hand[hi]; if (!h) return false;
     if (g.phase !== 'main' || g.cur !== who) return false;
-    return isChar(h) ? canPlaceMore(g, who) : itemOk(g, who, C(h));
+    return isChar(h) ? canPlaceMore(g, who) : isTer(h) ? !g.ter : itemOk(g, who, C(h));
   }
 
   /* ---------------- criação da partida ---------------- */
@@ -1012,7 +1047,7 @@ const E = (() => {
   // sem preparação: o campo começa vazio e o turno 1 já abre. Quem começa sai da semente (par: 'me'; ímpar: 'op'),
   // assim o servidor sabe quem joga primeiro sem refazer a partida (supabase/pvp-no-setup.sql faz a mesma conta)
   function create(opt) {
-    const g = { v: 2, seed: opt.seed != null ? opt.seed >>> 0 : newSeed(), rng: 0, uid: 1, turn: 0, cur: null, phase: 'main', winner: null };
+    const g = { v: 2, seed: opt.seed != null ? opt.seed >>> 0 : newSeed(), rng: 0, uid: 1, turn: 0, cur: null, phase: 'main', winner: null, ter: null };
     g.rng = g.seed;
     g.me = newSide(g, opt.me); g.op = newSide(g, opt.op);
     drawOpening(g, g.me); drawOpening(g, g.op);
@@ -1045,6 +1080,42 @@ const E = (() => {
     }
   }
 
+  /* efeito do terreno: enquanto ele está em jogo, quem ele diz fica com o efeito (renovado a cada começo de turno e
+     quando alguém entra em campo). tera = efeito que veio do terreno (sai junto com ele) */
+  function auraOn(g, w, x) {
+    const A = g.ter && C(g.ter).aura; if (!A || !STATUS[A.st] || !isChar(x)) return false;
+    if (A.who === 'own' && w !== g.ter.own) return false;
+    if (A.who === 'opp' && w === g.ter.own) return false;
+    return !A.el || C(x).type === A.el;
+  }
+  function applyAura(g) {
+    const A = g.ter && C(g.ter).aura; if (!A || !STATUS[A.st]) return;
+    ['me', 'op'].forEach(w => g[w].field.forEach(x => {
+      if (!x || !auraOn(g, w, x) || (hasSt(x, A.st) && x.tera !== A.st)) return;   // já tem o efeito por outro motivo
+      if (addStatus(x, A.st, 1, A.n)) x.tera = A.st;
+    }));
+  }
+  function clearAura(g) {
+    ['me', 'op'].forEach(w => g[w].field.forEach(x => { if (x && x.tera) { delete x.st[x.tera]; delete x.sv[x.tera]; delete x.tera; } }));
+  }
+  // jogar um terreno da mão (no seu turno, como um item: não passa a vez). Só com a mesa sem terreno
+  function playTerrain(g, who, hi) {
+    const s = g[who], h = s.hand[hi];
+    if (!h || !isTer(h)) return fail('Só cartas de terreno vão para o terreno da mesa');
+    if (g.phase !== 'main') return fail('A partida acabou');
+    if (g.cur !== who) return fail('Não é o seu turno');
+    if (g.ter) return fail('Já há um terreno em jogo: destrua-o antes de jogar outro');
+    s.hand.splice(hi, 1); h.dmg = 0; h.st = {}; h.sv = {}; h.own = who; g.ter = h;
+    applyAura(g);
+    return ok([{ t: 'terrain', who, uid: h.uid, name: C(h).name }]);
+  }
+  // terreno sem Vida: vai para o descarte de quem jogou e o efeito acaba
+  function terKO(g) {
+    const x = g.ter; if (!x || hpLeft(x) > 0) return [];
+    clearAura(g); g.ter = null; g[x.own].discard.push(x);
+    return [{ t: 'terko', who: x.own, uid: x.uid, name: C(x).name, ghost: JSON.parse(JSON.stringify(x)) }];
+  }
+
   // colocar personagem da mão num espaço vazio (no seu turno)
   function place(g, who, hi, slot) {
     const s = g[who], h = s.hand[hi];
@@ -1053,7 +1124,8 @@ const E = (() => {
     if (g.phase !== 'main') return fail('A partida acabou');
     if (g.cur !== who) return fail('Não é o seu turno');
     if (occupied(s).length >= fieldLimit(g, who)) { const n = fieldLimit(g, who); return fail(`Limite de ${n} ${n === 1 ? 'personagem' : 'personagens'} em campo agora (é o número do turno da partida, até ${RULES.fieldMax || 6})`); }
-    s.hand.splice(hi, 1); s.field[slot] = h; h.played = g.turn; h.used = []; h.cd = {};
+    s.hand.splice(hi, 1); s.field[slot] = h; h.played = g.turn; h.used = []; h.cd = {}; delete h.tera;
+    applyAura(g);
     return ok([{ t: 'place', who, uid: h.uid }]);
   }
   const fresh = x => Object.assign(x, { dmg: 0, st: {}, sv: {}, cd: {}, used: [] });
@@ -1126,6 +1198,13 @@ const E = (() => {
       case 'vampiro': s.vamp = Math.max(s.vamp || 0, aT); break;
       case 'buff': s.buff += an; break;
     }
+    // o terreno: alvo escolhido (alvo único) ou atingido junto pelas de área "todos" (só habilidades de personagens)
+    const terT = !u.support && !!a && !!g.ter && ((u.area === 'single' && t === TER) || u.area === 'all');
+    if (terT) {
+      const x = g.ter, dmg = land ? calcDmg(g, who, a, u, x) : 0;
+      x.dmg += dmg; dealt += dmg; fx[x.uid] = dmg ? 'shake' : '';
+      pops[x.uid] = { txt: dmg ? `-${dmg}` : land ? '0' : 'Errou' };
+    }
     if (thorns) { a.dmg += thorns; selfHurt = true; }
     // Drenar vida (da habilidade) e Presa de vampiro (do item): cura metade do dano causado
     if (a && land && act === 'drenar' && dealt) heal(a, Math.floor(dealt / 2));
@@ -1137,6 +1216,7 @@ const E = (() => {
     if (a && f.self) pops[a.uid] = pops[a.uid] || { txt: STATUS[f.self[0]].ic, heal: true };
     if (thorns) { pops[a.uid] = { txt: `-${thorns}` }; fx[a.uid] = 'shake'; }
     if (a || Object.keys(pops).length) ev.push({ t: 'hits', fx, pops });
+    if (terT) ev.push(...terKO(g));
     ev.push(...removeKOs(g, ow, who));
     if (selfHurt && g.phase !== 'over') ev.push(...removeKOs(g, who, ow));
     return ev;
@@ -1147,7 +1227,7 @@ const E = (() => {
     const s = g[who], h = s.hand[hi]; if (!h) return fail('Carta inexistente');
     const c = C(h);
     if (g.phase !== 'main' || g.cur !== who) return fail('Não é o seu turno');
-    if (isChar(h) || !itemOk(g, who, c)) return fail('Não há efeito para usar agora');
+    if (isChar(h) || isTer(h) || !itemOk(g, who, c)) return fail('Não há efeito para usar agora');
     const tt = itemTargets(g, who, c);
     if (tt && !tt.includes(slot)) return fail('Alvo inválido');
     const t2 = tt && itemTargets2(g, who, c, slot);
@@ -1214,6 +1294,7 @@ const E = (() => {
     if (Object.keys(pops).length) ev.push({ t: 'ticks', pops });
     ev.push(...removeKOs(g, who, other(who)));
     if (g.phase === 'over') return ev;
+    applyAura(g);
     drawN(s, 1);
     return ev;
   }
@@ -1256,8 +1337,8 @@ const E = (() => {
   return {
     setCards, card: C, rand, shuffle, newSeed,
     other, side, isOffense, occupied, frontRow, rowDist, allyDist, reachOf, inReach, hpLeft, stPow, modOf, weakMod, immune, pasOf, cdOf, lvlOf, hasSt, negOf, isChar, atkOf, aimSide, fieldLimit, canPlaceMore, justIn,
-    clickTargets, hitsFor, calcDmg, previewDmg, whyNot, canAttack, canAnyAttack, canDoAnything, itemTargets, itemTargets2, itemSide, itemTwo, itemOk, useOf, actOf, canPlay, hidden, actLimit,
-    create, place, useItem, attack, endTurn, timeout, concede, waitingFor,
+    TER, isTer, terHit, auraOn, clickTargets, hitsFor, calcDmg, previewDmg, whyNot, canAttack, canAnyAttack, canDoAnything, itemTargets, itemTargets2, itemSide, itemTwo, itemOk, useOf, actOf, canPlay, hidden, actLimit,
+    create, place, playTerrain, useItem, attack, endTurn, timeout, concede, waitingFor,
   };
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = E;
@@ -1271,7 +1352,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = E;
    Refaz a partida inteira com o mesmo motor do jogo (mesma semente e jogadas já registradas),
    confere se a jogada é válida e só então grava. Guarda também quem precisa agir agora e quando o turno
    começou (relógio de RULES.turnSeconds). Quando a partida acaba, marca o vencedor e dá a EXP dos dois. */
-const MOVES_OK = ['place', 'useItem', 'attack', 'endTurn', 'concede'];
+const MOVES_OK = ['place', 'playTerrain', 'useItem', 'attack', 'endTurn', 'concede'];
 const CORS = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',

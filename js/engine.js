@@ -68,6 +68,11 @@ const E = (() => {
   const neighbors = i => [i % 3 > 0 ? i - 1 : -1, i % 3 < 2 ? i + 1 : -1, i < 3 ? i + 3 : i - 3].filter(j => j >= 0);
   const negOf = x => Object.keys(x.st).filter(k => STATUS[k].neg);
   const isChar = x => !!C(x) && C(x).kind === 'criatura';
+  /* terreno: um só na mesa (g.ter = a carta em jogo, com own = quem jogou). Tem Vida e pode ser atacado:
+     alvo TER nas habilidades de ataque de alvo único (qualquer alcance) e atingido também pelas de área "todos". */
+  const TER = 6;
+  const isTer = x => !!C(x) && C(x).kind === 'terreno';
+  const terHit = atk => !!atk && !atk.support && (atk.area === 'single' || atk.area === 'all');
   // quantos personagens o jogador pode ter em campo agora: o número do turno da partida, até RULES.fieldMax
   // turnos progressivos: o limite é o número do turno da partida (quem começa: 1, 3, 5…; o outro: 2, 4, 6…), até RULES.fieldMax
   const fieldLimit = (g, who) => Math.min(RULES.fieldMax || 6, Math.max(1, g.turn));
@@ -87,7 +92,9 @@ const E = (() => {
     const atk = atkOf(a, ai), o = aimSide(g, who, atk);
     if (atk.area !== 'single' && atk.area !== 'line') return null;
     const list = inReach(g, who, idx, atk).filter(i => o.field[i] && (atk.support || !hidden(o.field[i])));
-    return atk.support ? list : taunted(o, list);
+    if (atk.support) return list;
+    const l = taunted(o, list);
+    return g.ter && atk.area === 'single' ? [...l, TER] : l;
   }
   // quem é atingido de fato (no lado `o`, a partir do alvo t). reach = espaços ao alcance (sem reach = todos: itens)
   function hitsFor(atk, o, t, reach) {
@@ -124,11 +131,12 @@ const E = (() => {
     if ((a.used || []).includes(ai)) return 'Já usada neste turno';
     const cd = cdOf(a, ai); if (cd > 0) return `Recarregando (${cd === 1 ? '1 turno' : cd + ' turnos'})`;
     const stun = stFlag(a, 'stun'); if (stun) return STATUS[stun].n;
-    if (atk.area !== 'none' && !atk.support && !visible(g[other(who)]).length) return 'Sem alvos';
+    const terOk = !!g.ter && terHit(atk);
+    if (atk.area !== 'none' && !atk.support && !visible(g[other(who)]).length && !terOk) return 'Sem alvos';
     if (!min2Ok(g, who, atk)) return 'O adversário precisa ter 2 ou mais personagens em campo';
     const ct = clickTargets(g, who, idx, ai);
     if (ct && !ct.length) return 'Sem alvos ao alcance';
-    if (!ct && atk.area !== 'none' && !hitsFor(atk, aimSide(g, who, atk), null, inReach(g, who, idx, atk)).length) return 'Sem alvos ao alcance';
+    if (!ct && atk.area !== 'none' && !hitsFor(atk, aimSide(g, who, atk), null, inReach(g, who, idx, atk)).length && !terOk) return 'Sem alvos ao alcance';
     return '';
   }
   const canAttack = (g, who, idx, ai) => !whyNot(g, who, idx, ai);
@@ -190,7 +198,7 @@ const E = (() => {
   function canPlay(g, who, hi) {
     const s = g[who], h = s.hand[hi]; if (!h) return false;
     if (g.phase !== 'main' || g.cur !== who) return false;
-    return isChar(h) ? canPlaceMore(g, who) : itemOk(g, who, C(h));
+    return isChar(h) ? canPlaceMore(g, who) : isTer(h) ? !g.ter : itemOk(g, who, C(h));
   }
 
   /* ---------------- criação da partida ---------------- */
@@ -210,7 +218,7 @@ const E = (() => {
   // sem preparação: o campo começa vazio e o turno 1 já abre. Quem começa sai da semente (par: 'me'; ímpar: 'op'),
   // assim o servidor sabe quem joga primeiro sem refazer a partida (supabase/pvp-no-setup.sql faz a mesma conta)
   function create(opt) {
-    const g = { v: 2, seed: opt.seed != null ? opt.seed >>> 0 : newSeed(), rng: 0, uid: 1, turn: 0, cur: null, phase: 'main', winner: null };
+    const g = { v: 2, seed: opt.seed != null ? opt.seed >>> 0 : newSeed(), rng: 0, uid: 1, turn: 0, cur: null, phase: 'main', winner: null, ter: null };
     g.rng = g.seed;
     g.me = newSide(g, opt.me); g.op = newSide(g, opt.op);
     drawOpening(g, g.me); drawOpening(g, g.op);
@@ -243,6 +251,42 @@ const E = (() => {
     }
   }
 
+  /* efeito do terreno: enquanto ele está em jogo, quem ele diz fica com o efeito (renovado a cada começo de turno e
+     quando alguém entra em campo). tera = efeito que veio do terreno (sai junto com ele) */
+  function auraOn(g, w, x) {
+    const A = g.ter && C(g.ter).aura; if (!A || !STATUS[A.st] || !isChar(x)) return false;
+    if (A.who === 'own' && w !== g.ter.own) return false;
+    if (A.who === 'opp' && w === g.ter.own) return false;
+    return !A.el || C(x).type === A.el;
+  }
+  function applyAura(g) {
+    const A = g.ter && C(g.ter).aura; if (!A || !STATUS[A.st]) return;
+    ['me', 'op'].forEach(w => g[w].field.forEach(x => {
+      if (!x || !auraOn(g, w, x) || (hasSt(x, A.st) && x.tera !== A.st)) return;   // já tem o efeito por outro motivo
+      if (addStatus(x, A.st, 1, A.n)) x.tera = A.st;
+    }));
+  }
+  function clearAura(g) {
+    ['me', 'op'].forEach(w => g[w].field.forEach(x => { if (x && x.tera) { delete x.st[x.tera]; delete x.sv[x.tera]; delete x.tera; } }));
+  }
+  // jogar um terreno da mão (no seu turno, como um item: não passa a vez). Só com a mesa sem terreno
+  function playTerrain(g, who, hi) {
+    const s = g[who], h = s.hand[hi];
+    if (!h || !isTer(h)) return fail('Só cartas de terreno vão para o terreno da mesa');
+    if (g.phase !== 'main') return fail('A partida acabou');
+    if (g.cur !== who) return fail('Não é o seu turno');
+    if (g.ter) return fail('Já há um terreno em jogo: destrua-o antes de jogar outro');
+    s.hand.splice(hi, 1); h.dmg = 0; h.st = {}; h.sv = {}; h.own = who; g.ter = h;
+    applyAura(g);
+    return ok([{ t: 'terrain', who, uid: h.uid, name: C(h).name }]);
+  }
+  // terreno sem Vida: vai para o descarte de quem jogou e o efeito acaba
+  function terKO(g) {
+    const x = g.ter; if (!x || hpLeft(x) > 0) return [];
+    clearAura(g); g.ter = null; g[x.own].discard.push(x);
+    return [{ t: 'terko', who: x.own, uid: x.uid, name: C(x).name, ghost: JSON.parse(JSON.stringify(x)) }];
+  }
+
   // colocar personagem da mão num espaço vazio (no seu turno)
   function place(g, who, hi, slot) {
     const s = g[who], h = s.hand[hi];
@@ -251,7 +295,8 @@ const E = (() => {
     if (g.phase !== 'main') return fail('A partida acabou');
     if (g.cur !== who) return fail('Não é o seu turno');
     if (occupied(s).length >= fieldLimit(g, who)) { const n = fieldLimit(g, who); return fail(`Limite de ${n} ${n === 1 ? 'personagem' : 'personagens'} em campo agora (é o número do turno da partida, até ${RULES.fieldMax || 6})`); }
-    s.hand.splice(hi, 1); s.field[slot] = h; h.played = g.turn; h.used = []; h.cd = {};
+    s.hand.splice(hi, 1); s.field[slot] = h; h.played = g.turn; h.used = []; h.cd = {}; delete h.tera;
+    applyAura(g);
     return ok([{ t: 'place', who, uid: h.uid }]);
   }
   const fresh = x => Object.assign(x, { dmg: 0, st: {}, sv: {}, cd: {}, used: [] });
@@ -324,6 +369,13 @@ const E = (() => {
       case 'vampiro': s.vamp = Math.max(s.vamp || 0, aT); break;
       case 'buff': s.buff += an; break;
     }
+    // o terreno: alvo escolhido (alvo único) ou atingido junto pelas de área "todos" (só habilidades de personagens)
+    const terT = !u.support && !!a && !!g.ter && ((u.area === 'single' && t === TER) || u.area === 'all');
+    if (terT) {
+      const x = g.ter, dmg = land ? calcDmg(g, who, a, u, x) : 0;
+      x.dmg += dmg; dealt += dmg; fx[x.uid] = dmg ? 'shake' : '';
+      pops[x.uid] = { txt: dmg ? `-${dmg}` : land ? '0' : 'Errou' };
+    }
     if (thorns) { a.dmg += thorns; selfHurt = true; }
     // Drenar vida (da habilidade) e Presa de vampiro (do item): cura metade do dano causado
     if (a && land && act === 'drenar' && dealt) heal(a, Math.floor(dealt / 2));
@@ -335,6 +387,7 @@ const E = (() => {
     if (a && f.self) pops[a.uid] = pops[a.uid] || { txt: STATUS[f.self[0]].ic, heal: true };
     if (thorns) { pops[a.uid] = { txt: `-${thorns}` }; fx[a.uid] = 'shake'; }
     if (a || Object.keys(pops).length) ev.push({ t: 'hits', fx, pops });
+    if (terT) ev.push(...terKO(g));
     ev.push(...removeKOs(g, ow, who));
     if (selfHurt && g.phase !== 'over') ev.push(...removeKOs(g, who, ow));
     return ev;
@@ -345,7 +398,7 @@ const E = (() => {
     const s = g[who], h = s.hand[hi]; if (!h) return fail('Carta inexistente');
     const c = C(h);
     if (g.phase !== 'main' || g.cur !== who) return fail('Não é o seu turno');
-    if (isChar(h) || !itemOk(g, who, c)) return fail('Não há efeito para usar agora');
+    if (isChar(h) || isTer(h) || !itemOk(g, who, c)) return fail('Não há efeito para usar agora');
     const tt = itemTargets(g, who, c);
     if (tt && !tt.includes(slot)) return fail('Alvo inválido');
     const t2 = tt && itemTargets2(g, who, c, slot);
@@ -412,6 +465,7 @@ const E = (() => {
     if (Object.keys(pops).length) ev.push({ t: 'ticks', pops });
     ev.push(...removeKOs(g, who, other(who)));
     if (g.phase === 'over') return ev;
+    applyAura(g);
     drawN(s, 1);
     return ev;
   }
@@ -454,8 +508,8 @@ const E = (() => {
   return {
     setCards, card: C, rand, shuffle, newSeed,
     other, side, isOffense, occupied, frontRow, rowDist, allyDist, reachOf, inReach, hpLeft, stPow, modOf, weakMod, immune, pasOf, cdOf, lvlOf, hasSt, negOf, isChar, atkOf, aimSide, fieldLimit, canPlaceMore, justIn,
-    clickTargets, hitsFor, calcDmg, previewDmg, whyNot, canAttack, canAnyAttack, canDoAnything, itemTargets, itemTargets2, itemSide, itemTwo, itemOk, useOf, actOf, canPlay, hidden, actLimit,
-    create, place, useItem, attack, endTurn, timeout, concede, waitingFor,
+    TER, isTer, terHit, auraOn, clickTargets, hitsFor, calcDmg, previewDmg, whyNot, canAttack, canAnyAttack, canDoAnything, itemTargets, itemTargets2, itemSide, itemTwo, itemOk, useOf, actOf, canPlay, hidden, actLimit,
+    create, place, playTerrain, useItem, attack, endTurn, timeout, concede, waitingFor,
   };
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = E;

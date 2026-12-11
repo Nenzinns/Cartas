@@ -72,7 +72,7 @@ function remoteMove(m) {
 // personagens nocauteados continuam desenhados até a animação do nocaute terminar
 function ghostsFor(events) {
   const st = B.st;
-  events.forEach(e => { if (e.t === 'ko') e.ghosts.forEach(([pos, inst]) => { (st.ghosts[e.side] = st.ghosts[e.side] || {})[pos] = inst; }); });
+  events.forEach(e => { if (e.t === 'terko') st.terGhost = e.ghost; if (e.t === 'ko') e.ghosts.forEach(([pos, inst]) => { (st.ghosts[e.side] = st.ghosts[e.side] || {})[pos] = inst; }); });
 }
 const oppName = () => (isPvp() ? G()[opK()].name || 'Adversário' : 'O oponente');
 // limite de personagens em campo deste jogador agora, como texto
@@ -84,6 +84,10 @@ async function play(events) {
     const mine = e.who === myK();
     switch (e.t) {
       case 'place': st.fx = { [e.uid]: 'evo' }; renderBattle(); break;
+      case 'terrain': st.fx = { [e.uid]: 'evo' }; showBanner(`${mine ? 'Você jogou' : `${oppName()} jogou`} ${e.name}`, 1300); renderBattle(); await sleep(900); st.fx = {}; break;
+      case 'terko':
+        st.fx = { [e.uid]: 'ko' }; renderBattle(); await sleep(650);
+        st.fx = {}; st.terGhost = null; showBanner(`O terreno ${e.name} foi destruído!`, 1300); renderBattle(); await sleep(1000); break;
       case 'first': st.turnT0 = Date.now(); st.bannerPersist = false; showBanner(mine ? 'Você começa: coloque 1 personagem.' : `${oppName()} começa.`, 1700); renderBattle(); await sleep(1800); break;
       case 'timeout':
         showBanner(mine ? `Seu tempo acabou! (${e.n} de ${e.max})` : `O tempo de ${oppName()} acabou (${e.n} de ${e.max})`, 1800);
@@ -118,7 +122,7 @@ async function run(res, { chain = true } = {}) {
   ghostsFor(res.events);
   await play(res.events);
   if (B.st !== st) return true;
-  st.busy = false; st.ghosts = {}; renderBattle();
+  st.busy = false; st.ghosts = {}; st.terGhost = null; renderBattle();
   const g = st.g;
   if (g.phase === 'main' && chain && res.events.some(e => e.t === 'turn')) {
     if (!isPvp() && g.cur === opK()) { await sleep(900); aiTurn(opK()); }
@@ -175,6 +179,27 @@ function aiSlotFor(s, inst) {
   if (![0, 1, 2].some(i => s.field[i])) return pref.find(i => i < 3 && !s.field[i]);
   return pref.find(i => !s.field[i]);
 }
+/* terreno: quanto o efeito do terreno c (jogado por own) ajuda `who` agora: +1 por personagem dele com efeito bom
+   ou do adversário com efeito ruim; −1 no contrário */
+function terGain(g, who, c, own) {
+  const A = c && c.aura; if (!A || !STATUS[A.st]) return 0;
+  const good = STATUS[A.st].neg ? -1 : 1;
+  let v = 0;
+  ['me', 'op'].forEach(w => g[w].field.forEach(x => {
+    if (!x || !E.isChar(x) || (A.who === 'own' && w !== own) || (A.who === 'opp' && w === own) || (A.el && C(x).type !== A.el)) return;
+    v += w === who ? good : -good;
+  }));
+  return v;
+}
+// vale jogar este terreno? (efeito bom nos seus ou ruim nos do adversário; sem ninguém em campo ainda, pelo que ele diz)
+const aiTerrainOk = (g, who, c) => { const A = c.aura, neg = STATUS[A.st].neg, v = terGain(g, who, c, who);
+  return v > 0 || (v === 0 && A.who !== 'all' && (A.who === 'own') === !neg); };
+// quanto vale acertar o terreno em jogo: destruir um terreno que atrapalha (ou abrir lugar para o seu)
+function terScore(g, who, dmg) {
+  const x = g.ter, left = E.hpLeft(x), harm = -terGain(g, who, C(x), x.own) + (x.own !== who && g[who].hand.some(E.isTer) ? 1 : 0);
+  if (harm <= 0) return -Math.min(dmg, left) * .5;
+  return Math.min(dmg, left) * .6 + (dmg >= left ? 3 + 2 * harm : 0);
+}
 // quanto vale usar esta habilidade neste alvo (só estimativa, não muda o estado)
 function scoreAttack(g, who, idx, ai, t) {
   const s = g[who], o = g[E.other(who)], a = s.field[idx], atk = E.atkOf(a, ai), reach = E.inReach(g, who, idx, atk);
@@ -202,6 +227,7 @@ function scoreAttack(g, who, idx, ai, t) {
     if (act === 'dissipar') v += Object.keys(d.st).filter(k => !STATUS[k].neg).length * 1.5 * p;
     if (act === 'trocar' && i === hits[0]) v += Math.max(0, Math.min(left, C(a).hp) - E.hpLeft(a)) / 2 * p;
   });
+  if (g.ter && ((atk.area === 'single' && t === E.TER) || atk.area === 'all')) v += terScore(g, who, E.calcDmg(g, who, a, atk, g.ter));
   if (A2 && !A2.on) v += 1;
   if (atk.fx.self && !E.hasSt(a, atk.fx.self[0])) v += 1.5;
   if (atk.fx.allies) s.field.forEach(x => { if (x && !E.hasSt(x, atk.fx.allies[0])) v += 1; });
@@ -281,16 +307,20 @@ async function aiPlay(st, g, who) {
   const stillAuto = () => B.st === st && g.phase === 'main' && g.cur === who && (!mine || st.auto);
   // 1. Personagens
   if (stillAuto() && s.hand.some(E.isChar) && E.canPlaceMore(g, who)) { placeAll(); await step(); }
-  // 2. Itens
+  // 2. Terreno (com a mesa sem terreno)
+  const ti = s.hand.findIndex(h => E.isTer(h) && aiTerrainOk(g, who, C(h)));
+  if (stillAuto() && ti >= 0 && E.canPlay(g, who, ti)) { await act('playTerrain', [ti], { chain: false }); st.busy = true; await sleep(300); }
+  if (g.phase !== 'main' || g.cur !== who) return;
+  // 3. Itens
   for (let i = s.hand.length - 1; i >= 0 && stillAuto(); i--) {
-    const h = s.hand[i]; if (!h || E.isChar(h) || !E.canPlay(g, who, i)) continue;
+    const h = s.hand[i]; if (!h || E.isChar(h) || E.isTer(h) || !E.canPlay(g, who, i)) continue;
     const pick = aiItem(g, who, C(h)); if (!pick) continue;
     await act('useItem', [i, ...pick], { chain: false }); st.busy = true; await sleep(300);
     if (g.phase !== 'main' || g.cur !== who) return;
     i = s.hand.length;
   }
   if (stillAuto() && s.hand.some(E.isChar) && E.canPlaceMore(g, who)) { placeAll(); await step(); }
-  // 3. Cura e defesa (não passam a vez); por último o ataque (só 1 personagem ataca, e atacar passa a vez)
+  // 4. Cura e defesa (não passam a vez); por último o ataque (só 1 personagem ataca, e atacar passa a vez)
   for (let guard = 0; guard < 12 && stillAuto(); guard++) {
     const m = bestMove(g, who, false) || bestMove(g, who, true); if (!m) break;
     await act('attack', [m.idx, m.ai, m.t]);   // se o ataque passou a vez, run chama o outro lado
@@ -332,6 +362,7 @@ function onBattle(el) {
   if (k === 'cancel') { clearSel(); renderBattle(); return; }
   if (k === 'hand') return onHand(+el.dataset.i);
   if (k === 'slot') return onSlot(el.dataset.side, +el.dataset.pos);
+  if (k === 'ter') return onTerrain();
   if (k === 'end') { if (myMain()) { clearSel(); doMove('endTurn', []); } return; }
   if (k === 'atk') {
     closeModal(); if (!myMain()) return;
@@ -346,6 +377,7 @@ function onBattle(el) {
     closeModal(); if (!myMain()) return;
     const hi = +el.dataset.i, h = g[myK()].hand[hi], c = C(h);
     if (c.kind === 'criatura') return setSel({ kind: 'place', hi }, 'Escolha um espaço vazio');
+    if (c.kind === 'terreno') { doMove('playTerrain', [hi], { chain: false }); return; }
     // itens são lançados por você: com alvo (dano, cura…), você sempre escolhe em quem (ou a fila); sem alvo, vale na hora
     const tt = E.itemTargets(g, myK(), c);
     if (tt) return setSel({ kind: 'item', hi }, E.itemSide(c) === 'op' ? `Escolha o alvo de ${c.name}` : `Escolha quem recebe ${c.name}`);
@@ -356,10 +388,10 @@ function onHand(i) {
   const g = G(), me = g[myK()], h = me.hand[i]; if (!h) return;
   const c = C(h);
   const ok = myMain() && E.canPlay(g, myK(), i);
-  const label = c.kind === 'criatura' ? 'Colocar em campo' : 'Usar';
+  const label = c.kind === 'criatura' ? 'Colocar em campo' : c.kind === 'terreno' ? 'Jogar terreno' : 'Usar';
   let why = '';
   if (myMain() && !ok) why = c.kind === 'criatura' ? (me.field.includes(null) ? limitMsg() : 'Todos os espaços estão ocupados.')
-    : 'Não há efeito para usar agora.';
+    : c.kind === 'terreno' ? 'Já há um terreno em jogo: ele precisa ser destruído antes.' : 'Não há efeito para usar agora.';
   modal(`<div style="width:78%;margin:0 auto">${cardHTML(c)}</div>
     ${why ? `<div class="prev-stat">${why}</div>` : ''}
     <div class="prev-act"><button class="pill" data-b="close">Fechar</button>${ok ? `<button class="btn-main" data-b="play" data-i="${i}">${label}</button>` : ''}</div>`, 'clear');
@@ -405,6 +437,20 @@ function onSlot(view, pos) {
   if (!inst) return;
   if (view === 'me' && myMain()) return attackMenu(pos);
   modal(`<div style="width:78%;margin:0 auto">${cardHTML(C(inst))}</div>${statusLine(inst)}
+    <div class="prev-act"><button class="pill" data-b="close">Fechar</button></div>`, 'clear');
+}
+// tocar no terreno: alvo do ataque escolhido ou ver a carta
+function onTerrain() {
+  const st = B.st, g = st.g, x = g.ter; if (!x) return;
+  const sel = st.sel;
+  if (sel && sel.kind === 'attack') {
+    if (!(E.clickTargets(g, myK(), sel.idx, sel.ai) || []).includes(E.TER)) { toast('Esta habilidade não acerta o terreno (só alvo único ou área "todos")'); return; }
+    clearSel(); doMove('attack', [sel.idx, sel.ai, E.TER]); return;
+  }
+  if (sel) return;
+  const c = C(x);
+  modal(`<div style="width:78%;margin:0 auto">${cardHTML(c)}</div>
+    <div class="prev-stat">PV ${Math.max(0, E.hpLeft(x))}/${c.hp} · ${x.own === myK() ? 'Seu terreno' : `Terreno de ${esc(oppName())}`} · ${esc(c.text)}</div>
     <div class="prev-act"><button class="pill" data-b="close">Fechar</button></div>`, 'clear');
 }
 function statusLine(x) {
@@ -468,6 +514,22 @@ function slotHTML(view, pos, tg) {
     ${pop ? `<div class="pop" ${pop.heal ? 'style="color:#2fd08a"' : ''}>${pop.txt}</div>` : ''}
     ${out ? '' : muBadge(st, view, inst)}
     ${wait ? '<div class="zz" title="Acabou de entrar: age no próximo turno">💤</div>' : ''}
+  </div>`;
+}
+/* terreno da mesa: carta deitada à esquerda da linha do meio, com a Vida em cima e o efeito num selo.
+   Borda azul = seu, laranja = do adversário. A seta do selo diz quem recebe o efeito (↓ você, ↑ o adversário, ↕ os dois). */
+function terrainHTML() {
+  const st = B.st, g = st.g, x = g.ter || st.terGhost;
+  if (!x) return `<div class="bt-ter empty" title="Lugar do terreno: só um em jogo na mesa"><div class="ph"><span>Terreno</span></div></div>`;
+  const c = C(x), A = c.aura || {}, S2 = STATUS[A.st], hp = Math.max(0, E.hpLeft(x)), pct = hp / c.hp * 100, pop = st.pops && st.pops[x.uid];
+  const sel = st.sel, a = sel && sel.kind === 'attack' && g[myK()].field[sel.idx];
+  const tgt = !!(a && g.ter && (E.clickTargets(g, myK(), sel.idx, sel.ai) || []).includes(E.TER));
+  const mine = x.own === myK(), me = A.who === 'all' ? '↕' : (A.who === 'own') === mine ? '↓' : '↑';
+  return `<div class="bt-ter ${mine ? 'mine' : 'theirs'} ${tgt ? 'tgt' : ''} ${st.fx[x.uid] || ''}" data-b="ter">
+    <div class="hp">${hp}<span class="bar ${pct <= 25 ? 'low' : pct <= 50 ? 'mid' : ''}"><i style="width:${pct}%"></i></span></div>
+    <div class="tc">${cardHTML(c)}</div>
+    ${S2 ? `<div class="sts"><i class="${S2.neg ? 'neg' : 'pos'}" title="${esc(c.text)}">${S2.ic}<b>${me}</b>${A.el && TYPES[A.el] ? typeIcon(A.el) : ''}</i></div>` : ''}
+    ${pop ? `<div class="pop" ${pop.heal ? 'style="color:#2fd08a"' : ''}>${pop.txt}</div>` : ''}
   </div>`;
 }
 // durante a escolha do alvo: quanto o atacante ganha ou perde contra este personagem (verde = ganha muito, cinza = perde)
@@ -598,7 +660,9 @@ function sceneHTML(a) {
   return `<div class="bt-scene sc-${a.scene} ${a.fx ? 'fx' : ''}" style="--light:${c.light}${img ? `;background-image:${img}` : ''}">${art}</div>`;
 }
 // cenário da batalha atual: o do oponente da Progressão; online e aleatório, o primeiro
-const battleArena = st => arenaOf(st && !st.pvp && st.opp && st.opp.arena);
+// com um terreno em jogo, o cenário é o dele
+const battleArena = st => { const t = st && st.g && st.g.ter && C(st.g.ter);
+  return t && t.scene ? arenaFix(scenePreset(t.scene, { id: 'ter_' + t.scene })) : arenaOf(st && !st.pvp && st.opp && st.opp.arena); };
 function renderBattle() {
   const st = B.st, root = $('#bt'); if (!st || !root) return;
   // o cenário fica numa camada à parte (#btscene): só é desenhado de novo quando muda, para as animações seguirem
@@ -609,9 +673,11 @@ function renderBattle() {
   let mid = '';
   // no seu turno, dá para encerrar a qualquer momento (atacar também encerra)
   if (g.phase === 'main' && g.cur === myK() && !st.auto) mid = `<button class="endbtn" data-b="end" ${myMain() ? '' : 'disabled'}>Encerrar turno</button>`;
+  else if (g.phase === 'main' && g.cur !== myK()) mid = `<div class="endbtn wait">${isPvp() ? `Vez de ${esc(op.name || 'Adversário')}` : 'Vez do oponente'}</div>`;
   const row = (view, ids) => `<div class="frow">${ids.map(i => slotHTML(view, i, tg[view])).join('')}</div>`;
   root.innerHTML = `
-    <div class="bt-line timed">${timeBarHTML()}</div>
+    <div class="bt-line timed ${g.phase === 'main' && g.cur !== myK() ? 'op' : ''}">${timeBarHTML()}</div>
+    ${terrainHTML()}
     <div class="bt-oppbar"><span>${esc(isPvp() ? op.name || 'Adversário' : 'Oponente')}</span></div>
     <div class="bt-ohand">${op.hand.map((_, i) => `<div class="cback" style="--r:${(i - (op.hand.length - 1) / 2) * 7}deg"></div>`).join('')}</div>
     <div class="pile o"><div class="cback"></div><span>${op.deck.length}</span></div>
@@ -628,6 +694,5 @@ function renderBattle() {
       const picked = st.sel && st.sel.hi === i && st.sel.kind !== 'attack';
       return `<div class="hc ${playable ? 'playable' : ''} ${picked ? 'picked' : ''}" data-b="hand" data-i="${i}" style="--r:${off * 3}deg;--y:${Math.abs(off) * 3}px">${cardHTML(C(h))}</div>`; }).join('')}</div>
     <div class="bt-mybar"><span>${esc(S.name)}</span></div>
-    ${g.cur && g.phase === 'main' ? `<div class="turnflag ${g.cur === myK() ? 'me' : 'op'}">${g.cur === myK() ? 'Seu turno' : (isPvp() ? esc(op.name || 'Adversário') : 'Oponente')}</div>` : ''}
     ${st.banner ? `<div class="bt-banner ${st.bannerPersist ? 'persist' : ''}">${esc(st.banner)}${st.sel ? '<button data-b="cancel">✕</button>' : ''}</div>` : ''}`;
 }

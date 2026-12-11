@@ -193,7 +193,7 @@ function cardHTML(c, extra = '') {
       <div class="catks">${c.attacks.map(a => `<div class="ca">${paHTML(a.pa, a.lvl)}<b>${esc(a.name)}</b>${areaHTML(a.area, a.lvl, a.range)}<span class="cd">${a.dmg || ''}</span></div>${a.text ? `<div class="ct">${esc(a.text)}</div>` : ''}`).join('')}</div>
 `;
   } else {
-    body = `<div class="ch"><span class="cst">ITEM</span><b class="cn">${esc(c.name)}</b><span class="ctr">UTILIZÁVEL</span></div>
+    body = c.kind === 'terreno' ? `<div class="ch"><span class="cst">TERRENO</span><b class="cn">${esc(c.name)}</b><span class="chp"><small>PV</small>${c.hp}</span></div>` : `<div class="ch"><span class="cst">ITEM</span><b class="cn">${esc(c.name)}</b><span class="ctr">UTILIZÁVEL</span></div>
       ${artHTML(c)}<div class="ctext">${esc(c.text)}</div>
 `;
   }
@@ -595,7 +595,7 @@ const norm = t => String(t).toLowerCase().normalize('NFD').replace(/[\u0300-\u03
 // a busca acha por nome, elemento, raça, classe, habilidade ou texto
 function matchCard(c, q) {
   if (!q.trim()) return true;
-  const hay = norm([c.name, c.type ? TYPES[c.type].n : 'item utilizavel', raceName(c), clsName(c), c.kind, ...(c.attacks || []).map(a => a.name), c.text || ''].join(' '));
+  const hay = norm([c.name, c.type ? TYPES[c.type].n : c.kind === 'terreno' ? 'terreno' : 'item utilizavel', raceName(c), clsName(c), c.kind, ...(c.attacks || []).map(a => a.name), c.text || ''].join(' '));
   return norm(q).trim().split(/\s+/).every(w => hay.includes(w));
 }
 function searchHTML(p) {
@@ -615,7 +615,7 @@ function colGridHTML(p) {
 function deckEditorHTML(p) {
   const ids = knownIds(deckIds()), n = ids.length, basics = deckBasics();
   const groups = [...new Set(ids)].sort((a, b) => {
-    const A = CARD[a], B = CARD[b], ka = A.kind === 'criatura' ? 0 : 1, kb = B.kind === 'criatura' ? 0 : 1;
+    const A = CARD[a], B = CARD[b], ko = k => ({ criatura: 0, terreno: 1 })[k] ?? 2, ka = ko(A.kind), kb = ko(B.kind);
     return ka - kb || (A.type || '').localeCompare(B.type || '') || A.name.localeCompare(B.name); });
   const prob = deckProblem(ids);
   const status = !basics ? `<span class="bad">Coloque pelo menos 1 personagem</span>` : n < deckMin() ? `<span class="bad">Faltam ${deckMin() - n} para o mínimo de ${deckMin()} cartas</span>`

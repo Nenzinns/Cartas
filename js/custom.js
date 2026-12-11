@@ -140,7 +140,7 @@ function defFromLook(look, id, collection) {
 }
 // carta nova a partir de uma carta de teste (o "Começar de um modelo" do Editor)
 function defFromCard(c, id) {
-  const d = { id: id || newCardId(), kind: c.kind === 'criatura' ? 'criatura' : 'item', look: lookFromCard(c, 1, 1), collection: BASE_CARDS[id] ? BASE_COL : DEF_COL,
+  const d = { id: id || newCardId(), kind: ['criatura', 'terreno'].includes(c.kind) ? c.kind : 'item', ter: c.kind === 'terreno' ? { ...(c.aura || {}), scene: c.scene } : undefined, look: lookFromCard(c, 1, 1), collection: BASE_CARDS[id] ? BASE_COL : DEF_COL,
     rarity: c.rarity || 1, pack: 'todos', effect: c.effect || 'draw', effN: c.n, effT: c.t || undefined,
     abil: (c.attacks || []).map(abilFromAtk), pass: (c.passives || []).map(p => ({ k: p.k, n: p.n, name: p.name === (PASSIVES[p.k] || {}).n ? '' : p.name })),
     review: false, updatedAt: new Date().toISOString() };
@@ -165,7 +165,7 @@ function baseDef(id, factory) {
    Depois, ainda na v5, o alcance saiu da carta (d.range) e foi para cada habilidade (abil[i].range). */
 // o que importa para comparar a carta local com a publicada (usado no Editor). A numeração do rodapé é calculada, não entra.
 const pubKey = d => { const { setInfo, ...look } = d.look || {};
-  return JSON.stringify({ kind: d.kind, look, abil: d.abil, pass: d.pass, effect: d.effect, effN: d.effN, effT: d.effT, ...(d.use ? { use: d.use } : {}), rarity: d.rarity, pack: d.pack, collection: colOf(d), num: +d.num || 0 }); };
+  return JSON.stringify({ kind: d.kind, look, abil: d.abil, pass: d.pass, effect: d.effect, effN: d.effN, effT: d.effT, ...(d.use ? { use: d.use } : {}), ...(d.ter ? { ter: d.ter } : {}), rarity: d.rarity, pack: d.pack, collection: colOf(d), num: +d.num || 0 }); };
 // compara duas marcas sem depender da ordem dos campos (o servidor reordena os campos da carta)
 const sortedKeys = v => Array.isArray(v) ? v.map(sortedKeys) : v && typeof v === 'object' ? Object.fromEntries(Object.keys(v).sort().map(k => [k, sortedKeys(v[k])])) : v;
 const samePubKey = (a, b) => a === b || (!!a && !!b && JSON.stringify(sortedKeys(JSON.parse(a))) === JSON.stringify(sortedKeys(JSON.parse(b))));

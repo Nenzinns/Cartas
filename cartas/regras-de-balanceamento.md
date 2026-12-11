@@ -121,6 +121,17 @@ Habilidades em área nunca dão mais que uma de alvo único do mesmo grau. O Edi
 | Bronze com efeito | alvo único 15 + Queimar 2 turnos | 55 − (1 + 5) − 2 × 2 = **45** |
 | Bronze curandeiro à distância | cura 9 num aliado | 55 − 6 − (4 + 9) = **36** |
 
+## Cartas de terreno
+
+O terreno não segue as contas acima: ele não tem habilidades, só um efeito que vale enquanto estiver em jogo.
+
+- **Vida pela raridade:** 15 + 5 por raridade, ou seja Bronze 20, Prata 25, Ouro 30, Colorido 35. O Editor avisa quando a Vida é outra.
+- **Um por mesa:** só um terreno fica em jogo, de qualquer jogador. Um novo só entra depois que o atual for destruído; ninguém pode descartar o terreno, nem o próprio.
+- **Jogar:** como um item, não passa a vez.
+- **Efeito:** um efeito de status (Fúria, Escudo, Regeneração, Protegido, Veneno, Queimado, Molhado, Enlameado, Fraco ou Exposto), com a força escolhida no Editor. Vale para os personagens de quem jogou, os do adversário ou todos, e pode valer só para um Elemento. Um personagem que já tem o mesmo efeito por outra carta fica com o dele.
+- **Destruir:** habilidades de ataque de alvo único (de qualquer alcance) podem mirar no terreno, e as de área "todos" também o acertam. Fila e linha de frente não acertam. O terreno destruído vai para o descarte de quem o jogou e o efeito sai na hora.
+- **Cenário:** enquanto está em jogo, a batalha usa o cenário do terreno.
+
 ## 8. Resultado
 
 > A tabela abaixo é do balanceamento aplicado em dezembro de 2026, antes destas mudanças: só a habilidade

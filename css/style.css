@@ -540,13 +540,15 @@ button:disabled{cursor:default}
 @keyframes scLava{from{opacity:.75}to{opacity:1}}
 @media (prefers-reduced-motion:reduce){.bt-scene *{animation:none!important}}
 .bt{position:absolute;inset:0;overflow:hidden;user-select:none;isolation:isolate;background:transparent;
-  --bw:min(19vw,7.9vh,78px); --hw:min(16vw,64px)}
+  --bw:min(19vw,7.9vh,78px); --hw:min(16vw,64px);
+  --mid:calc(50% - 36px)} /* linha do meio: no meio do espaço entre os dois lados (o campo vai de 56px até 128px do fim) */
 .bt-center{position:absolute;left:50%;top:50%;width:34%;aspect-ratio:1;transform:translate(-50%,-50%);border-radius:50%;border:12px solid rgba(255,255,255,.95)}
-.bt-line{position:absolute;left:0;right:0;top:calc(50% - 2px);height:4px;background:rgba(255,255,255,.95)}
+.bt-line{position:absolute;left:0;right:0;top:calc(var(--mid) - 2px);height:4px;background:rgba(255,255,255,.95)}
 /* a linha é o tempo do turno: fina, encolhe da esquerda para o botão de encerrar o turno (à direita) */
 .bt-line.timed{background:rgba(255,255,255,.28)}
 .bt-line i{position:absolute;inset:0;background:rgba(255,255,255,.95);transform-origin:right center;transition:transform .2s linear,background .3s}
 .bt-line i.mine{background:#6ff5ff;box-shadow:0 0 6px #39d9ff}
+.bt-line.op i{background:#ffa24a;box-shadow:0 0 6px #ff8a1a}
 .bt-line i.low{background:#ff5a7a;box-shadow:0 0 6px #ff5a7a}
 .bt-field{position:absolute;left:0;right:0;top:56px;bottom:128px;display:flex;flex-direction:column;justify-content:space-between;align-items:center}
 .fside{display:flex;flex-direction:column;gap:20px}
@@ -597,8 +599,33 @@ button:disabled{cursor:default}
 .pile.o{left:-14px;top:36%}
 .pile.m{right:-14px;top:55%}
 .bt-menu{position:absolute;left:10px;bottom:124px;width:46px;height:46px;border-radius:50%;background:#5b6678;color:#fff;display:grid;place-items:center;z-index:6;box-shadow:0 3px 10px rgba(0,0,0,.25)}
-.endbtn{position:absolute;right:8px;top:calc(50% - 20px);background:#f8fafc;border-radius:999px;padding:9px 16px;font-weight:700;font-size:14px;box-shadow:0 0 0 2px #b6eef0,0 4px 12px rgba(80,100,150,.3);z-index:6;color:#3a4558}
+.endbtn{position:absolute;right:8px;top:calc(var(--mid) - 20px);background:#f8fafc;border-radius:999px;padding:9px 16px;font-weight:700;font-size:14px;box-shadow:0 0 0 2px #b6eef0,0 4px 12px rgba(80,100,150,.3);z-index:6;color:#3a4558}
 .endbtn:disabled{opacity:.5}
+.endbtn.wait{box-shadow:0 0 0 2px #ffc58a,0 4px 12px rgba(80,100,150,.3);color:#a4520f;cursor:default}
+/* terreno da mesa: carta deitada à esquerda da linha do meio (borda azul = seu, laranja = do adversário) */
+.bt-ter{position:absolute;left:8px;top:calc(var(--mid) - var(--bw) / 2);width:calc(var(--bw) * 88 / 63);height:var(--bw);z-index:5;cursor:pointer;--terc:#4fb8ff}
+.bt-ter.theirs{--terc:#ff9a3c}
+.bt-ter .tc{position:absolute;left:50%;top:50%;width:var(--bw);transform:translate(-50%,-50%) rotate(-90deg)}
+.bt-ter .tc .card{box-shadow:0 0 0 3px var(--terc),0 0 12px var(--terc)}
+.bt-ter.tgt .tc .card{box-shadow:0 0 0 3px #4fe3ff,0 0 18px #4fe3ff;animation:glow 1s ease-in-out infinite alternate}
+.bt-ter .hp{position:absolute;bottom:calc(100% + 2px);left:0;display:flex;align-items:center;gap:6px;font-weight:900;font-size:16px;line-height:1;color:#fff;text-shadow:0 1px 2px #000,0 0 4px rgba(0,0,0,.8)}
+.bt-ter .bar{display:block;width:calc(var(--bw) * .55);height:6px;border-radius:3px;background:rgba(0,0,0,.5);overflow:hidden}
+.bt-ter .bar i{display:block;height:100%;background:#2fd08a}
+.bt-ter .bar.mid i{background:#ffb02e}
+.bt-ter .bar.low i{background:#ff4b4b}
+.bt-ter .sts{position:absolute;right:-8px;top:-8px;z-index:2}
+.bt-ter .sts i{display:flex;align-items:center;gap:2px;font-style:normal;font-size:12px;line-height:1;padding:2px 5px 2px 3px;border-radius:999px;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.3)}
+.bt-ter .sts i.neg{background:#ffe1e6}
+.bt-ter .sts i.pos{background:#dcf8ec}
+.bt-ter .sts b{font-size:11px;color:#3a4558}
+.bt-ter .sts .ti{width:14px;height:14px}
+.bt-ter.empty{cursor:default}
+.bt-ter.empty .ph{width:100%;height:100%;box-sizing:border-box;border:2px dashed rgba(255,255,255,.45);border-radius:8px;background:rgba(40,26,12,.18);display:grid;place-items:center}
+.bt-ter.empty .ph span{color:rgba(255,255,255,.75);font-size:11px;font-weight:800;text-shadow:0 1px 2px rgba(0,0,0,.5)}
+.bt-ter.shake{animation:shake .45s ease}
+.bt-ter.ko{animation:ko .6s forwards}
+.bt-ter.evo .card{animation:evo .7s}
+.bt-ter .pop{top:0}
 .auto{position:absolute;right:8px;top:30%;display:flex;align-items:center;gap:6px;background:rgba(255,255,255,.85);border-radius:999px;padding:4px 10px 4px 4px;font-size:13px;font-weight:700;z-index:6;cursor:pointer;box-shadow:var(--shadow-s)}
 .auto .sw{width:38px;height:22px}
 .auto .sw::after{width:16px;height:16px}
@@ -719,9 +746,9 @@ button:disabled{cursor:default}
 .atk-btn .ar.none{font-size:18px;padding:0}
 .atk-btn small em{color:#e2456f;font-style:normal;font-weight:800}
 .atk-menu .prev-stat{margin:10px 0 0}
-.pile.o{top:30%}
-.pile.m{top:62%}
-.bt .bt-banner{top:calc(50% - 62px)}
+.pile.o{top:64px}
+.pile.m{top:auto;bottom:150px}
+.bt .bt-banner{top:calc(var(--mid) - 62px)}
 .bt-ohand{left:14px;transform:none;top:4px}
 .bt-ohand .cback{width:26px;margin:0 -5px}
 .pa-meter.o{left:auto;right:8px;top:36px;transform:scale(.8);transform-origin:right top}
