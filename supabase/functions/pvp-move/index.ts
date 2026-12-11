@@ -1,6 +1,6 @@
 // @ts-nocheck
 // GERADO por supabase/build-function.js a partir de js/data.js, js/cards-core.js, js/engine.js e supabase/function-handler.js.
-// Não edite à mão: mude os arquivos do jogo e gere de novo. (tamanho das regras: 97975)
+// Não edite à mão: mude os arquivos do jogo e gere de novo. (tamanho das regras: 100377)
 import { createClient } from 'npm:@supabase/supabase-js@2.45.4';
 
 // ===== js/data.js =====
@@ -54,11 +54,34 @@ function affinity(list, a, b) {
   if (i < 0 || j < 0) return 0;
   return AFFINITY[(j - i + n) % n] || 0;
 }
-// bônus total de dano de `a` atacando `d` (e o detalhe de cada eixo)
-function matchup(a, d) {
-  const parts = AXES.map(x => ({ n: x.n, v: affinity(x.list, a[x.k], d[x.k]) }));
-  return { parts, total: parts.reduce((s, p) => s + p.v, 0) };
+// a afinidade pelo ciclo não muda mais o dano (dezembro de 2026): cada Elemento, Raça e Classe dá um atributo fixo
+// (TRAITS, abaixo). matchup continua para quem ainda pergunta, sempre 0.
+function matchup(a, d) { return { parts: [], total: 0 }; }
+
+/* Atributos: cada Elemento, Raça e Classe dá uma folga na regra de Vida (cartas/regras-de-balanceamento.md, hpRule em
+   js/forge.js): a carta pode ter mais Vida, ou mais daquilo que combina com ela, pelo mesmo custo. A carta mostra só o
+   que foi digitado no Editor; nada novo aparece no jogo. TRAITS é a tabela (a Área do desenvolvedor troca na aba
+   Atributos e publica como conteúdo 'traits'). As folgas valem na habilidade que desconta Vida (a mais cara). */
+const TRAIT_KINDS = {
+  vida:      { n:'Vida base',            num:true, def:6, txt: n => `Vida base +${n}` },
+  dano:      { n:'Dano mais barato',     num:true, def:3, txt: n => `dano custa ${n} a menos` },
+  alvoUnico: { n:'Alvo único mais barato', num:true, def:3, txt: n => `dano em alvo único custa ${n} a menos` },
+  distancia: { n:'Alcance mais barato',  num:true, def:3, txt: n => `alcance custa ${n} a menos` },
+  cura:      { n:'Cura mais barata',     num:true, def:4, txt: n => `cura custa ${n} a menos` },
+  efeito:    { n:'Efeitos mais baratos', num:true, def:1, txt: n => `${n} ${n === 1 ? 'turno' : 'turnos'} de efeito sem custo` },
+  grau:      { n:'Recarga mais barata',  txt: () => 'paga como 1 grau a mais' },
+};
+const TRAITS = {
+  type: { fogo:{k:'dano',n:3}, ar:{k:'grau'}, eletricidade:{k:'efeito',n:1}, agua:{k:'cura',n:4}, planta:{k:'vida',n:6}, terra:{k:'vida',n:5}, vazio:{k:'efeito',n:1} },
+  race: { arcanos:{k:'efeito',n:1}, abissais:{k:'efeito',n:1}, elementares:{k:'efeito',n:2}, titanicos:{k:'vida',n:8}, bestiais:{k:'dano',n:3}, fauna:{k:'cura',n:3}, terrenos:{k:'vida',n:5} },
+  cls:  { vanguarda:{k:'vida',n:8}, furtivos:{k:'alvoUnico',n:3}, atiradores:{k:'distancia',n:4}, conjuradores:{k:'efeito',n:1}, canalizadores:{k:'grau'}, suporte:{k:'cura',n:4}, artifices:{k:'efeito',n:1} },
+};
+// atributos de uma carta (Elemento, Raça e Classe), cada um com a origem: [{ ax, src, k, n }]
+function traitsOf(c) {
+  return AXES.map(x => { const v = c && c[x.k], t = v && TRAITS[x.k] && TRAITS[x.k][v];
+    return t && TRAIT_KINDS[t.k] ? { ax: x.k, src: x.name(v), k: t.k, n: TRAIT_KINDS[t.k].num ? +t.n || 0 : 0 } : null; }).filter(Boolean);
 }
+const traitText = t => TRAIT_KINDS[t.k].txt(t.n);
 // texto livre ("Arcano", "Suportes", "artifice") -> chave da lista
 function axisKey(map, txt) {
   const t = String(txt || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').trim();
@@ -458,6 +481,7 @@ const CONTENT_LISTS = { packs: PACKS, opponents: OPPONENTS, missions: MISSIONS, 
 function applyContent(key, value) {
   if (key === 'economy') { if (value && typeof value === 'object') Object.assign(ECONOMY, value); return; }
   if (key === 'map') { if (value && typeof value === 'object') Object.assign(MAP, value); return; }
+  if (key === 'traits') { if (value && typeof value === 'object') ['type', 'race', 'cls'].forEach(x => { if (value[x] && typeof value[x] === 'object') TRAITS[x] = { ...TRAITS[x], ...value[x] }; }); return; }
   const list = CONTENT_LISTS[key];
   if (list && Array.isArray(value)) list.splice(0, list.length, ...value);
 }
@@ -802,6 +826,7 @@ function customToCard(d) {
   if (d.kind === 'terreno') return { ...base, kind: 'terreno', hp: I.hp, aura: terAura(d.ter), text: terText(d.ter) };
   if (!cr) return { ...base, kind: 'item', effect: d.use ? '' : d.effect, n: +d.effN || 0, t: +d.effT || 0,
     use: d.use ? cardUse(normalizeUse(d.use)) : itemUse(d.effect, d.effN, d.effT), text: d.use ? useText(d.use) : itemText(d.effect, d.effN, d.effT) };
+  // Raça, Classe e Elemento não mudam a carta: o bônus deles é uma folga na regra de Vida (TRAITS, hpRule em js/forge.js)
   return { ...base, kind: 'criatura', type: I.type,
     hp: I.hp, weak: null, race: I.race, cls: I.cls,
     passives: I.passives.map(p => ({ k: p.k, n: +p.n || 0, name: p.name || PASSIVES[p.k].n })),
@@ -845,7 +870,7 @@ const BASE_CARDS = Object.fromEntries(CARDS.map(c => [c.id, c]));
      lista de acontecimentos (events) para a tela animar. Jogada inválida: { ok: false, why }.
    - Os sorteios usam uma semente guardada no estado: a mesma partida com as mesmas jogadas dá
      sempre o mesmo resultado (no seu aparelho, no do oponente e no servidor).
-   Depende só de js/data.js (RULES, STATUS, PASSIVES, matchup, atksOf…). Funciona no navegador e no Node.
+   Depende só de js/data.js (RULES, STATUS, PASSIVES, atksOf…). Funciona no navegador e no Node.
    Campo de cada lado: índices 0-2 = linha de frente, 3-5 = linha de trás (índice % 3 = a fila).
    Por turno o jogador coloca personagens e usa itens à vontade, mas só 1 personagem ataca (RULES.actionsPerTurn
    ataques) e, com RULES.endTurnOnAct, atacar encerra o turno. Habilidades que não atacam (cura, defesa, efeitos nos
@@ -952,7 +977,7 @@ const E = (() => {
     if (!atk.dmg) return 0;
     const pierce = !!(atk.fx && atk.fx.pierce), inc = modOf(d, 'inc');
     let v = atk.dmg + (pierce ? Math.max(0, inc) : inc);
-    if (a) v += g[who].buff + modOf(a, 'out') + weakMod(C(a), d) + leadOf(g[who], a) + matchup(C(a), C(d)).total;   // Elemento + Raça + Classe
+    if (a) v += g[who].buff + modOf(a, 'out') + weakMod(C(a), d) + leadOf(g[who], a);
     if (!pierce) v -= pasOf(d, 'couraca');   // passiva Couraça
     v = Math.max(0, v);
     return stFlag(d, 'half') && !pierce ? Math.ceil(v / 2) : v;   // Protegido: metade do dano
@@ -983,7 +1008,7 @@ const E = (() => {
   // habilidades que o personagem a pode usar neste turno (Pote de Energia dá +1 ao personagem escolhido)
   const actLimit = (s, a) => (RULES.actionsPerTurn || 1) + (a && s.extraUid === a.uid ? s.extra || 0 : 0);
   // dano de uma carta em outra, sem partida (para o Editor): habilidade + afinidade − Couraça
-  const previewDmg = (aCard, atk, dCard) => (atk.dmg ? Math.max(0, atk.dmg + matchup(aCard, dCard).total - (dCard.passives || []).reduce((v, p) => v + (p.k === 'couraca' ? +p.n || 0 : 0), 0)) : 0);
+  const previewDmg = (aCard, atk, dCard) => (atk.dmg ? Math.max(0, atk.dmg - (dCard.passives || []).reduce((v, p) => v + (p.k === 'couraca' ? +p.n || 0 : 0), 0)) : 0);
   const canAnyAttack = (g, who, idx) => !!g[who].field[idx] && atksOf(C(g[who].field[idx])).some((_, ai) => canAttack(g, who, idx, ai));
   /* itens: o efeito (c.use) tem as mesmas peças de uma habilidade: { support, area, dmg, fx }.
      Em quem dá para usar: itemTargets (null = não escolhe alvo). Ações com dois alvos (Mudar de lugar, Trocar a vida):
@@ -1184,7 +1209,7 @@ const E = (() => {
       if (a && dmg) Object.keys(d.st).forEach(k => { if (STATUS[k].melt && STATUS[k].melt === C(a).type) { delete d.st[k]; delete d.sv[k]; } });   // Fogo derrete o gelo
       const stuck = !!(land && f.hit && addStatus(d, ...f.hit));
       fx[d.uid] = dmg ? 'shake' : '';
-      const mu = a ? matchup(C(a), C(d)).total + weakMod(C(a), d) : 0;
+      const mu = a ? weakMod(C(a), d) : 0;
       pops[d.uid] = { txt: dmg ? `-${dmg}${mu >= 15 ? '!' : ''}` : (stuck ? STATUS[f.hit[0]].ic : land && f.hit ? 'Imune' : land && A2 ? A2.n : 'Errou') };
       if (!land || !A2 || A2.on !== 'op') return;
       if (act === 'banir' || act === 'devolver') gone.push([i, d, act]);

@@ -238,36 +238,45 @@ const hpAct = a => { const f = a.fx || {}, k = f.act && f.act[0], A2 = ACTIONS[k
 const hpPts = (n, area, per = 3) => (+n > 0 ? area + n / per : 0);
 // efeito de status (com ou sem número): custo da área × turnos
 const hpFx = (e, area) => (e ? (HP_FX[area] ?? 2) * Math.max(1, +e[1] || 1) : 0);
+/* Raça, Classe e Elemento (TRAITS em js/data.js) dão folga: Vida base a mais, ou desconto no custo do dano, do alvo
+   único, do alcance, da cura, dos turnos de efeito ou do grau. O desconto nunca passa do custo daquela parte. */
+const HP_GRAU_X = [1, 1, 1.25, 1.5, 1.75, 2];   // grau que o atributo "paga como 1 grau a mais" pode alcançar
 function hpRule(c) {
   const parts = [], add = (n, v) => { if (v > .05) parts.push([n, v]); };
+  const T = traitsOf(c), ts = k => T.reduce((v, t) => v + (t.k === k ? t.n : 0), 0), gr = T.filter(t => t.k === 'grau').length;
   (c.passives || []).forEach(p => add(p.name || PASSIVES[p.k].n, HP_PAS * (+p.n || 0)));
   const ab = [];
-  c.attacks.forEach(a => {
-    const f = a.fx || {}, L = Math.min(3, Math.max(1, a.lvl || a.pa || 1)), g = HP_GRAU[L], coin = f.coin ? .5 : 1;
+  // custo de uma habilidade; com bônus = true, aplica as folgas dos atributos
+  const cost = (a, bonus) => {
+    const f = a.fx || {}, L = Math.min(3, Math.max(1, a.lvl || a.pa || 1)), coin = f.coin ? .5 : 1, cut = (v, n) => Math.max(0, v - (bonus ? n : 0));
+    const free = bonus ? ts('efeito') : 0, fxC = (e, area) => (e ? (HP_FX[area] ?? 2) * Math.max(free ? 0 : 1, (+e[1] || 1) - free) : 0);
     let v;
-    if (a.support) v = hpPts(f.mend, HP_HEAL[a.area] ?? 4, 1) + hpFx(f.aid, a.area) + hpFx(f.bane, a.area) + hpAct(a);
-    else v = hpPts(a.dmg, HP_DMG[a.area] ?? 1) + hpFx(f.hit, a.area) + hpFx(f.self, 'single') + hpFx(f.allies, 'all')
-      + hpPts(f.heal, HP_HEAL.single, 1) + hpPts(f.healAll, HP_HEAL.all, 1) + (f.pierce ? HP_PIERCE : 0) + hpAct(a);
+    if (a.support) v = cut(hpPts(f.mend, HP_HEAL[a.area] ?? 4, 1), ts('cura')) + fxC(f.aid, a.area) + hpFx(f.bane, a.area) + hpAct(a);
+    else v = cut(hpPts(a.dmg, HP_DMG[a.area] ?? 1), ts('dano') + (a.area === 'single' ? ts('alvoUnico') : 0)) + fxC(f.hit, a.area) + fxC(f.self, 'single') + fxC(f.allies, 'all')
+      + cut(hpPts(f.heal, HP_HEAL.single, 1) + hpPts(f.healAll, HP_HEAL.all, 1), ts('cura')) + (f.pierce ? HP_PIERCE : 0) + hpAct(a);
     // efeitos somados: cura, efeitos de status, ação e perfurar contam; o dano não (dano + 1 efeito é o normal)
     const extras = a.support ? [f.mend, f.aid, f.bane, f.act] : [f.hit, f.self, f.allies, f.heal, f.healAll, f.act, f.pierce];
     if (extras.filter(Boolean).length >= 2) v += HP_COMBO;
     // o grau faz o mesmo custo valer ×1,25 ou ×1,5; o alcance da habilidade soma depois (não muda com o grau)
-    const r = rangeKey(a.range), dist = HP_DIST[r];
-    ab.push({ n: dist ? `${a.name} (com ${REACH_NAMES[r].toLowerCase()} −${dist})` : a.name, name: a.name, v: v / g * coin + dist });
+    return v / HP_GRAU_X[L + (bonus ? gr : 0)] * coin + cut(HP_DIST[rangeKey(a.range)], ts('distancia'));
+  };
+  c.attacks.forEach(a => {
+    const r = rangeKey(a.range), dist = HP_DIST[r], v = cost(a, true);
+    ab.push({ n: dist ? `${a.name} (com ${REACH_NAMES[r].toLowerCase()})` : a.name, name: a.name, v, saved: cost(a, false) - v });
   });
   // só a habilidade mais cara desconta Vida; as outras não custam nada
   ab.sort((x, y) => y.v - x.v);
-  if (ab[0]) add(ab[0].n, ab[0].v);
-  const base = HP_BASE(c.rarity), cost = parts.reduce((s, p) => s + p[1], 0);
-  return { base, parts, free: ab.slice(1).map(x => x.name), hp: Math.round(base - cost) };
+  if (ab[0]) parts.push([ab[0].n, Math.max(0, ab[0].v)]);   // aparece mesmo com custo 0 (todo descontado)
+  const base = HP_BASE(c.rarity) + ts('vida'), total = parts.reduce((s, p) => s + p[1], 0);
+  return { base, rar: HP_BASE(c.rarity), traits: T, saved: ab[0] ? ab[0].saved : 0, parts, free: ab.slice(1).map(x => x.name), hp: Math.round(base - total) };
 }
 function ruleHTML(c) {
-  const R = hpRule(c), d = c.hp - R.hp;
+  const R = hpRule(c), hp = c.hp, d = hp - R.hp;
   const [lbl, cls] = d > 3 ? [`Forte demais: tem ${d} de Vida a mais que a regra`, 'high'] : d < -3 ? [`Fraca: pela regra pode ter ${-d} de Vida a mais`, 'low'] : ['Dentro da regra', 'ok'];
   const ln = R.parts.map(([n, v]) => `${esc(n)} <b>−${Math.round(v * 10) / 10}</b>`).join(' · ');
-  return `<div class="ff-pow ${cls}"><div class="ff-pow-h"><b>Vida pela regra: ${R.hp}</b><span>Esta carta tem ${c.hp} · ${lbl}</span></div>
-    <div class="ff-pow-bar"><i style="width:${Math.max(0, Math.min(100, 50 * c.hp / Math.max(1, R.hp)))}%"></i><em></em></div>
-    <p class="ff-hint">${RARITY_NAMES[c.rarity]}: Vida base <b>${R.base}</b>${ln ? ' · ' + ln : ''}${R.free.length ? ' · ' + R.free.map(n => `${esc(n)} <b>sem custo</b>`).join(' · ') : ''}${R.hp < 12 ? '<br>Vida muito baixa: tire força de alguma habilidade ou suba o grau dela.' : ''}</p>
+  return `<div class="ff-pow ${cls}"><div class="ff-pow-h"><b>Vida pela regra: ${R.hp}</b><span>Esta carta tem ${hp} · ${lbl}</span></div>
+    <div class="ff-pow-bar"><i style="width:${Math.max(0, Math.min(100, 50 * hp / Math.max(1, R.hp)))}%"></i><em></em></div>
+    <p class="ff-hint">${RARITY_NAMES[c.rarity]}: Vida base <b>${R.rar}</b>${R.base > R.rar ? ` + <b>${R.base - R.rar}</b> (${R.traits.filter(t => t.k === 'vida').map(t => esc(t.src)).join(', ')})` : ''}${ln ? ' · ' + ln : ''}${R.saved > .05 ? ` (já com <b>${Math.round(R.saved * 10) / 10}</b> de desconto dos atributos)` : ''}${R.free.length ? ' · ' + R.free.map(n => `${esc(n)} <b>sem custo</b>`).join(' · ') : ''}${R.hp < 12 ? '<br>Vida muito baixa: tire força de alguma habilidade ou suba o grau dela.' : ''}</p>
     ${d ? `<div class="ff-row"><button type="button" class="pill" data-act="edRuleHp">Usar Vida ${Math.max(1, R.hp)}</button></div>` : ''}</div>`;
 }
 function powerHTML(c) {
@@ -384,14 +393,12 @@ function testHTML() {
   const me = previewCard(), pool = CARDS.filter(c => c.kind === 'criatura' && c.id !== d.id).sort((a, b) => a.name.localeCompare(b.name));
   const vs = pool.find(c => c.id === ED.vs) || pool.find(c => c.id === 'golem') || pool[0];
   if (!vs) return '';
-  const m = matchup(me, vs);
-  const sg = v => `${v > 0 ? '+' : ''}${v}`;
   const rows = atksOf(me).map(a => `<tr><td>${esc(a.name)}</td><td>${LEVELS[a.lvl] ? LEVELS[a.lvl].n : ''} · ${a.lvl > 1 ? `a cada ${a.lvl} turnos` : 'todo turno'}</td><td><b>${a.support ? (a.fx.mend ? `cura ${a.fx.mend}` : 'suporte') : E.previewDmg(me, a, vs)}</b></td></tr>`).join('');
   const back = atksOf(vs).filter(a => !a.support).reduce((v, a) => Math.max(v, E.previewDmg(vs, a, me)), 0);
   const arm = c => (c.passives || []).reduce((v, p) => v + (p.k === 'couraca' ? +p.n || 0 : 0), 0);
   return `<div class="ff-row">${fld('Contra', sel('id="edvs"', vs.id, pool.map(c => [c.id, `${c.name}${c.custom ? ' ★' : ''} — ${lineage(c)}`])), { w: 'w3' })}</div>
     <table class="ff-tbl"><tr><th>Habilidade</th><th>Recarga</th><th>Dano em ${esc(vs.name)}</th></tr>${rows || '<tr><td colspan="3">Sem habilidades.</td></tr>'}</table>
-    <p class="ff-hint">Afinidade: ${m.parts.map(p => `${p.n} <b>${sg(p.v)}</b>`).join(' · ')} = <b>${sg(m.total)}</b>${arm(vs) ? ` · Couraça de ${esc(vs.name)}: <b>−${arm(vs)}</b>` : ''}<br>
+    <p class="ff-hint">${arm(vs) ? `Couraça de ${esc(vs.name)}: <b>−${arm(vs)}</b><br>` : ''}
       O golpe mais forte de ${esc(vs.name)} em você: <b>${back}</b> de dano (você tem ${me.hp} de Vida).</p>
     ${powerHTML(me)}${simHTML()}`;
 }
@@ -500,7 +507,7 @@ function editorFormHTML() {
     <div class="ff-row">${fld('Subtítulo', txtIn(Lk('cardSubtitle'), L.cardSubtitle, 'Ex.: Senhor das fagulhas'), { chk: 'chkSubtitle', w: 'w3' })}</div>
     ${isCr ? `<div class="ff-f"><span>Raça • Classe • Elemento</span><div class="ff-tags">
       ${chips.map(([g, pos, list, cur]) => `<div class="tg"><small>${g}</small>${list.map(n => `<button type="button" class="${n === cur ? 'on' : ''}" data-act="edClass" data-pos="${pos}" data-t="${esc(n)}">${esc(n)}</button>`).join('')}</div>`).join('')}
-      <p class="ff-hint">Na ordem do ciclo: atacar quem vem 1, 2 ou 3 posições depois dá +${AFFINITY[1]}, +${AFFINITY[2]} e +${AFFINITY[3]} de dano; quem vem 1, 2 ou 3 posições antes resiste (${AFFINITY[6]}, ${AFFINITY[5]} e ${AFFINITY[4]}); o mesmo valor dá ${AFFINITY[0]}. Os três somam (de −9 a +9).</p></div></div>` : ''}
+      <p class="ff-hint">Cada escolha dá uma folga na regra de Vida (a aba Atributos da Área do desenvolvedor define qual): ${traitsOf(I).map(t => `<b>${esc(t.src)}</b> ${esc(traitText(t))}`).join(' · ') || 'nenhuma ainda'}. A carta mostra só o que você digitar; a folga aparece em "Teste em batalha".</p></div></div>` : ''}
     <div class="ff-f"><span>Cor da carta <small class="ink-sub">toque para escolher · com 2 ou mais, a carta fica em degradê na ordem dos números</small></span><div id="inkpick">${inkPickerHTML(L)}</div></div>
     <small class="ff-lbl">Formato</small>
     <div class="ff-seg">${[['', 'Padrão', 'arte na parte de cima'], ['full', 'Full art', 'arte na carta inteira']].map(([k, n, h]) => `<button type="button" class="${(L.layout || '') === k ? 'on' : ''}" data-act="edLayout" data-k="${k}">${n}<small>${h}</small></button>`).join('')}</div>

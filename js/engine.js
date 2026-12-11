@@ -5,7 +5,7 @@
      lista de acontecimentos (events) para a tela animar. Jogada inválida: { ok: false, why }.
    - Os sorteios usam uma semente guardada no estado: a mesma partida com as mesmas jogadas dá
      sempre o mesmo resultado (no seu aparelho, no do oponente e no servidor).
-   Depende só de js/data.js (RULES, STATUS, PASSIVES, matchup, atksOf…). Funciona no navegador e no Node.
+   Depende só de js/data.js (RULES, STATUS, PASSIVES, atksOf…). Funciona no navegador e no Node.
    Campo de cada lado: índices 0-2 = linha de frente, 3-5 = linha de trás (índice % 3 = a fila).
    Por turno o jogador coloca personagens e usa itens à vontade, mas só 1 personagem ataca (RULES.actionsPerTurn
    ataques) e, com RULES.endTurnOnAct, atacar encerra o turno. Habilidades que não atacam (cura, defesa, efeitos nos
@@ -112,7 +112,7 @@ const E = (() => {
     if (!atk.dmg) return 0;
     const pierce = !!(atk.fx && atk.fx.pierce), inc = modOf(d, 'inc');
     let v = atk.dmg + (pierce ? Math.max(0, inc) : inc);
-    if (a) v += g[who].buff + modOf(a, 'out') + weakMod(C(a), d) + leadOf(g[who], a) + matchup(C(a), C(d)).total;   // Elemento + Raça + Classe
+    if (a) v += g[who].buff + modOf(a, 'out') + weakMod(C(a), d) + leadOf(g[who], a);
     if (!pierce) v -= pasOf(d, 'couraca');   // passiva Couraça
     v = Math.max(0, v);
     return stFlag(d, 'half') && !pierce ? Math.ceil(v / 2) : v;   // Protegido: metade do dano
@@ -143,7 +143,7 @@ const E = (() => {
   // habilidades que o personagem a pode usar neste turno (Pote de Energia dá +1 ao personagem escolhido)
   const actLimit = (s, a) => (RULES.actionsPerTurn || 1) + (a && s.extraUid === a.uid ? s.extra || 0 : 0);
   // dano de uma carta em outra, sem partida (para o Editor): habilidade + afinidade − Couraça
-  const previewDmg = (aCard, atk, dCard) => (atk.dmg ? Math.max(0, atk.dmg + matchup(aCard, dCard).total - (dCard.passives || []).reduce((v, p) => v + (p.k === 'couraca' ? +p.n || 0 : 0), 0)) : 0);
+  const previewDmg = (aCard, atk, dCard) => (atk.dmg ? Math.max(0, atk.dmg - (dCard.passives || []).reduce((v, p) => v + (p.k === 'couraca' ? +p.n || 0 : 0), 0)) : 0);
   const canAnyAttack = (g, who, idx) => !!g[who].field[idx] && atksOf(C(g[who].field[idx])).some((_, ai) => canAttack(g, who, idx, ai));
   /* itens: o efeito (c.use) tem as mesmas peças de uma habilidade: { support, area, dmg, fx }.
      Em quem dá para usar: itemTargets (null = não escolhe alvo). Ações com dois alvos (Mudar de lugar, Trocar a vida):
@@ -344,7 +344,7 @@ const E = (() => {
       if (a && dmg) Object.keys(d.st).forEach(k => { if (STATUS[k].melt && STATUS[k].melt === C(a).type) { delete d.st[k]; delete d.sv[k]; } });   // Fogo derrete o gelo
       const stuck = !!(land && f.hit && addStatus(d, ...f.hit));
       fx[d.uid] = dmg ? 'shake' : '';
-      const mu = a ? matchup(C(a), C(d)).total + weakMod(C(a), d) : 0;
+      const mu = a ? weakMod(C(a), d) : 0;
       pops[d.uid] = { txt: dmg ? `-${dmg}${mu >= 15 ? '!' : ''}` : (stuck ? STATUS[f.hit[0]].ic : land && f.hit ? 'Imune' : land && A2 ? A2.n : 'Errou') };
       if (!land || !A2 || A2.on !== 'op') return;
       if (act === 'banir' || act === 'devolver') gone.push([i, d, act]);

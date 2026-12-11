@@ -3,11 +3,29 @@
 Regra em vigor desde dezembro de 2026. Medida em partidas simuladas (robô contra robô, baralhos
 aleatórios) e testada no jogo. Uma carta balanceada vence perto de **50%** das partidas.
 
-## 1. Afinidade (no combate)
+## 1. Atributos de Elemento, Raça e Classe
 
-Cada eixo (Raça, Classe e Elemento) é um ciclo de 7. Contra quem está 1, 2 ou 3 posições **depois**:
-**+3, +2, +1** de dano. Contra quem está 1, 2 ou 3 posições **antes**: **−3, −2, −1**. Mesmo valor: **0**.
-Os três eixos somam: **de −9 a +9**.
+A afinidade pelo ciclo (dano escondido de −9 a +9 entre Elementos, Raças e Classes) saiu em dezembro de 2026: o dano
+escrito na habilidade é o dano que ela causa. No lugar, cada Elemento, Raça e Classe dá uma **folga nesta regra**:
+Vida base a mais, ou desconto no custo de alguma parte da habilidade que desconta Vida. A carta mostra exatamente o
+que foi digitado no Editor; nada novo aparece no jogo. A característica aparece no desenho das cartas, porque fica
+mais barato fazer aquilo que combina com elas. A aba Atributos da Área do desenvolvedor troca a folga e o valor de
+cada um; mudar a tabela não mexe nas cartas publicadas, só no aviso de Vida do Editor. A tabela de partida:
+
+| Elemento | Folga | Raça | Folga | Classe | Folga |
+|---|---|---|---|---|---|
+| Fogo | dano custa 3 a menos | Arcanos | 1 turno de efeito sem custo | Vanguarda | Vida base +8 |
+| Ar | paga como 1 grau a mais | Abissais | 1 turno de efeito sem custo | Furtivos | dano em alvo único custa 3 a menos |
+| Eletricidade | 1 turno de efeito sem custo | Elementares | 2 turnos de efeito sem custo | Atiradores | alcance custa 4 a menos |
+| Água | cura custa 4 a menos | Titânicos | Vida base +8 | Conjuradores | 1 turno de efeito sem custo |
+| Planta | Vida base +6 | Bestiais | dano custa 3 a menos | Canalizadores | paga como 1 grau a mais |
+| Terra | Vida base +5 | Fauna | cura custa 3 a menos | Suporte | cura custa 4 a menos |
+| Vazio | 1 turno de efeito sem custo | Terrenos | Vida base +5 | Artífices | 1 turno de efeito sem custo |
+
+- Os descontos valem na habilidade mais cara (a que desconta Vida) e nunca passam do custo daquela parte.
+- "Turno de efeito sem custo" vale em cada efeito de status que a habilidade causa (no alvo, em si e nos aliados).
+- "Paga como 1 grau a mais": o grau 1 divide como o grau 2 (×1,25), o grau 2 como o grau 3 (×1,5) e assim por diante
+  (×1,75 e ×2); dois desses somam.
 
 ## 2. Número de habilidades por raridade
 

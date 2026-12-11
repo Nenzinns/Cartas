@@ -253,12 +253,12 @@ const ITT = (() => {
 })();
 console.log('itens:', JSON.stringify(ITT));
 if (!Object.values(ITT).every(Boolean)) process.exit(1);
-// afinidade: +3 a −3 por eixo (mesmo valor 0)
+// afinidade: não muda mais o dano (os atributos de Elemento, Raça e Classe ficam na carta: tests/traits-test.js)
 const AF = vm.runInContext(`(() => { const m = (a, d) => matchup({ type: a[0], race: a[1], cls: a[2] }, { type: d[0], race: d[1], cls: d[2] }).total;
   return [m(['fogo', 'arcanos', 'vanguarda'], ['ar', 'abissais', 'furtivos']), m(['fogo', 'arcanos', 'vanguarda'], ['fogo', 'arcanos', 'vanguarda']),
     m(['fogo', 'arcanos', 'vanguarda'], ['vazio', 'terrenos', 'artifices'])]; })()`, ctx);
-const afOk = AF[0] === 9 && AF[1] === 0 && AF[2] === -9;
-console.log(`afinidade (9, 0, -9): ${afOk} ${JSON.stringify(AF)}`);
+const afOk = AF.every(v => v === 0);
+console.log(`afinidade sempre 0: ${afOk} ${JSON.stringify(AF)}`);
 if (!afOk) process.exit(1);
 if (!Object.values(FXT).every(Boolean)) process.exit(1);
 console.log(`partidas: ${total} · terminaram: ${ended} · maior duração: ${maxTurns} turnos · falhas: ${fails}`);
