@@ -104,22 +104,65 @@ function normalizeAbil(a) {
    de dois Traços vira um só com os turnos somados; ação repetida não combina · C4 Suporte só com Traços bons para o
    aliado · C5 Ataque pode ser só de efeitos (dano 0) · C7 no máximo um controle. */
 const TR_SUP_ACT = { limparSi: 'limpar', recarregarSi: 'recarregar', energiaSi: 'energia' };   // no Suporte, valem no aliado
-function traitPieces(a, I) { return TR_AXES.map((x, i) => { const L = TRACOS[x.k][I[x.k]]; return L && a.tr[i] >= 0 ? L[a.tr[i]] || null : null; }); }
+/* Face de Suporte: num Suporte, o Traço que só serve para Ataque vira um parecido para o aliado (estado negativo no alvo ->
+   estado positivo no aliado; ação no inimigo -> ação no aliado; modificador do golpe -> cura). T.s = face escrita à mão. */
+const SUP_HIT = { exposto: 'protegido', fraco: 'furia', amaldicoado: 'abencoado', molhado: 'regen', queimado: 'furia', congelado: 'firme', atordoado: 'inabalavel',
+  enlameado: 'firme', desorientado: 'esquivo', isolado: 'abencoado', veneno: 'espinhos', eletrocutado: 'afiado', sangrando: 'vampirismo', rastreado: 'esquivo' };
+const SUP_COND = { aliados: { aid: 'escudo' }, vizinhos: { aid: 'protegido' }, perdido: { aid: 'furia' } };   // as outras condições viram cura a mais
+const SUP_ACT = { dissipar: { act: 'limpar' }, drenar: { heal: 1 }, ferir: { aid: 'absorcao' }, transferir: { act: 'absorver' }, empurrar: { aid: 'abrigado' },
+  banir: { aid: 'oculto' }, devolver: { aid: 'oculto' } };
+const supOk = p => !p.hit && !p.pierce && !p.notaunt && !p.cond && (!p.act || TR_SUP_ACT[p.act] || !ACTIONS[p.act] || !ACTIONS[p.act].on || ACTIONS[p.act].on === 'me');
+function supFace0(T) {
+  if (T.s) return T.s;
+  if (T.p.power) return { t: T.t.replace(/ \(.*\)$/, '') + ': cura +N', p: T.p, from: T.t };
+  if (T.p.self && !T.p.act && supOk(T.p)) return { t: `${STATUS[T.p.self].n} no aliado`, p: T.p, from: T.t };   // "em si" vale no aliado
+  if (supOk(T.p) && (TR_SUP_ACT[T.p.act] || T.p.heal || T.p.healAll) && !T.p.area)   // "em si" (cura, limpar, recarregar…) vale no aliado
+    return { t: faceText({ act: TR_SUP_ACT[T.p.act], heal: T.p.heal || T.p.healAll }, T), p: T.p, from: T.t };
+  if (supOk(T.p)) return T;
+  const p = { ...T.p }, add = o => Object.assign(p, o);
+  if (p.hit) { const k = p.spread ? 'ampliado' : SUP_HIT[p.hit]; delete p.hit; delete p.spread; if (k) add({ aid: k }); }   // o que espalha vira Ampliado
+  if (p.act && SUP_ACT[p.act]) { const o = SUP_ACT[p.act]; delete p.act; add(o); }
+  if (p.pierce) { delete p.pierce; add({ aid: 'afiado' }); }
+  if (p.notaunt) { delete p.notaunt; add({ aid: 'esquivo' }); }
+  if (p.cond) { const o = SUP_COND[p.cond] || { heal: 1 }; delete p.cond; add(o); }
+  return { t: '', p, from: T.t };
+}
+// estado do aliado que já existe na mesma lista: troca por um parecido (a lista não repete opções)
+const SUP_ALT = { furia: 'afiado', afiado: 'ampliado', ampliado: 'firme', esquivo: 'abrigado', abrigado: 'firme', firme: 'adaptado', adaptado: 'regen', espinhos: 'regen', oculto: 'abrigado',
+  protegido: 'escudo', escudo: 'protegido', abencoado: 'protegido', inabalavel: 'firme', vampirismo: 'regen', absorcao: 'regen', regen: 'escudo' };
+const faceKey = p => [p.aid || p.self || '', p.act || '', p.heal ? 'h' : '', p.area || ''].join('|');   // o que o aliado recebe
+const faceText = (p, T) => [p.aid && `${STATUS[p.aid].n} no aliado`, p.act && (p.act === 'absorver' ? 'Puxa para si os estados negativos do aliado' : cap1(ACTIONS[p.act].text(0, 0, { s: 'o aliado', de: 'do aliado' }).replace(/\.$/, ''))),
+  p.heal && 'Cura +N', p.area && AREAS[p.area] && `Atinge ${AREAS[p.area].n.toLowerCase()}`].filter(Boolean).join(' e ') || T.t;
+const SF = new Map();   // Traço -> face de Suporte (calculada por lista, na ordem)
+[...Object.values(TRACOS.race), ...Object.values(TRACOS.type)].forEach(L => {
+  const F = L.map(supFace0), fixed = (f, i) => f === L[i] || f.p === L[i].p || f.p.self || f.p.power, used = new Set(F.filter(fixed).map(f => faceKey(f.p)));
+  F.forEach((f, i) => {
+    if (fixed(f, i)) { SF.set(L[i], f); return; }
+    let p = f.p;
+    for (let n = 0; n < 6 && used.has(faceKey(p)) && p.aid && SUP_ALT[p.aid]; n++) p = { ...p, aid: SUP_ALT[p.aid] };
+    used.add(faceKey(p)); SF.set(L[i], { t: faceText(p, L[i]), p, from: L[i].t });
+  });
+});
+const supFace = T => SF.get(T) || supFace0(T);
+// os 3 Traços escolhidos (num Suporte, já na face de Suporte); sup = a Classe é de Suporte
+function traitPieces(a, I) {
+  const P = TR_AXES.map((x, i) => { const L = TRACOS[x.k][I[x.k]]; return L && a.tr[i] >= 0 ? L[a.tr[i]] || null : null; });
+  return P[1] && P[1].p.k === 's' ? P.map((T, i) => (T && i !== 1 ? supFace(T) : T)) : P;
+}
 function traitAbil(a, I) {
   const err = [], P = traitPieces(a, I), C2 = P[1] && P[1].p, sup = !!C2 && C2.k === 's';
   TR_AXES.forEach((x, i) => { if (!P[i]) err.push(`Escolha o Traço de ${x.n}.`); });
   const out = { ...a, kind: sup ? 'support' : 'attack', area: (C2 && C2.area) || a.area, range: (C2 && C2.range) || a.range };
   const fx = {}, lists = { hit: [], self: [], allies: [], aid: [] }, acts = [];
-  let mend = sup && C2 && C2.mend ? Math.max(0, +a.mend || 0) : 0, heal = 0, healAll = 0, wide = '';
+  let mend = sup && C2 && C2.mend ? Math.max(0, +a.mend || 0) : 0, heal = 0, healAll = 0, power = 0, wide = '';
   const addSt = (f, k, t, n, c) => { const L = lists[f], o = L.find(e => e[0] === k);
     if (o) { o[1] += t; return; }   // C3: o mesmo efeito vira um só, com os turnos somados
     const e = [k, t]; if (n || c) e.push(n || STATUS[k].pow || 0); if (c) e.push(c); L.push(e); };
   P.forEach((T, i) => {
     if (!T) return;
     const p = T.p, t = a.trT[i] || 1, n = a.trN[i] || 0, who = TR_AXES[i].n;
-    if (i !== 1 && p.area) {   // C2
-      if (sup) err.push(`${who}: "${T.t}" muda a área e não serve para Suporte.`);
-      else if (out.area !== 'single' || wide) err.push(`${who}: "${T.t}" só aumenta a área de uma habilidade de alvo único.`);
+    if (i !== 1 && p.area) {   // C2 (no Suporte também: a cura ou o estado pega mais aliados)
+      if (out.area !== 'single' || wide) err.push(`${who}: "${T.t}" só aumenta a área de uma habilidade de alvo único.`);
       else { out.area = p.area; wide = p.area; }
     }
     for (const f of ['self', 'allies', 'aid', 'hit']) {
@@ -141,12 +184,14 @@ function traitAbil(a, I) {
     if (p.cond) { if (sup) err.push(`${who}: "${T.t}" não serve para Suporte.`); else if (fx.cond) err.push(`${who}: só uma condição de dano por habilidade.`); else fx.cond = [p.cond, n || 6]; }
     if (p.heal) { if (sup) mend += n || 5; else heal += n || 5; }
     if (p.healAll) { if (sup) mend += n || 3; else healAll += n || 3; }
+    if (p.power) { if (sup) mend += n || 3; else power += n || 3; }   // Poder do elemento: +dano (do elemento da carta) ou +cura
   });
   if (!sup) {
-    const dmg = Math.max(0, +a.dmg || 0); out.dmg = dmg;
+    const dmg = Math.max(0, +a.dmg || 0); out.dmg = dmg + power;
+    if (power) out.dmgEl = I.type;   // o texto diz o elemento: "18 de dano de Fogo"
     const only = C2 && !C2.self && !C2.hit && !C2.act && !C2.pierce && !C2.cond && !C2.healAll;
     if (!dmg && only) err.push('Classe: este Traço é só dano; dê dano à habilidade.');   // C5
-    if (!dmg && !lists.hit.length && !acts.length) err.push('A habilidade não faz nada no alvo: dê dano, um estado ou uma ação.');
+    if (!dmg && !power && !lists.hit.length && !acts.length) err.push('A habilidade não faz nada no alvo: dê dano, um estado ou uma ação.');
   } else out.dmg = 0;
   const ctl = [...lists.hit.map(e => e[0]), ...acts.map(x => x[0])].filter(k => CONTROL.includes(k));
   if (ctl.length > 1) err.push(`Mais de um controle (${ctl.map(k => (STATUS[k] || ACTIONS[k]).n.split(' (')[0]).join(', ')}): no máximo um por habilidade.`);   // C7
@@ -247,7 +292,7 @@ const abilFromAtk = a => normalizeAbil({ name: a.name, kind: a.support ? 'suppor
 function abilityLine(a) {
   const ink = LEVEL_INK[a.lvl] || 'emerald', dmg = +a.dmg || 0, parts = [], sup = a.kind === 'support';
   const tag = `{${AREA_TAG[a.area] || 'alvo'} ${ink} ${RANGE_N[rangeKey(a.range)]}}`;
-  if (!sup && dmg) parts.push(`${dmg} de dano.`);
+  if (!sup && dmg) parts.push(a.dmgEl && TYPES[a.dmgEl] ? `${dmg} de dano de ${TYPES[a.dmgEl].n}.` : `${dmg} de dano.`);
   const t = fxText(a.area, abilFx(a), sup); if (t) parts.push(t);
   if (String(a.note || '').trim()) parts.push(String(a.note).trim());
   return `[${tag}${String(a.name || 'Habilidade').trim() || 'Habilidade'}] ${parts.join(' ')}`.trim();
@@ -403,7 +448,7 @@ function customToCard(d) {
       // o nível da habilidade (cor) é a sua recarga
       const sup = a.kind === 'support', area = AREAS[a.area] ? a.area : 'single';
       const dmg = sup || area === 'none' ? 0 : Math.max(0, +a.dmg || 0);
-      return { ...A(a.name || 'Habilidade', a.lvl, dmg, area, abilFx(a), sup), lvl: a.lvl, range: rangeKey(a.range), ...tr };
+      return { ...A(a.name || 'Habilidade', a.lvl, dmg, area, abilFx(a), sup), lvl: a.lvl, range: rangeKey(a.range), ...tr, ...(a.dmgEl ? { dmgEl: a.dmgEl } : {}) };
     }) };
 }
 

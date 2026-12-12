@@ -13,6 +13,11 @@ Uma carta balanceada vence perto de **50%** das partidas simuladas.
 - Cartas com 2 ou 3 habilidades usam Traços diferentes em cada uma (o mesmo Traço não aparece duas vezes na carta).
 - Um Traço dá um **estado** (Queimado, Fúria, Escudo…: fica no personagem por alguns turnos, com ícone), uma **ação**
   na hora (Empurrar, Banir, Drenar…), um **modificador** do golpe (Ignora escudos, área maior, +dano com condição) ou cura.
+- **Duas faces:** no Suporte, a Raça e o Elemento usam a **face de Suporte** de cada Traço (estado negativo no alvo vira
+  estado positivo no aliado, ação no inimigo vira ação no aliado, modificador do golpe vira cura). Assim todo Traço
+  serve nos dois modos. A lista está na Matriz de Traços ("Faces de Suporte").
+- **Poder do elemento:** cada Elemento tem um 6º Traço: +N de dano do elemento da carta no Ataque ("18 de dano de
+  Fogo") ou +N de cura no Suporte (padrão 3).
 - Os estados se somam: se a Raça deixa o alvo Exposto e o Elemento deixa Queimado, ele fica com os dois.
 - O mesmo estado vindo de dois Traços vira um estado só, com os turnos somados e pago por turno (a força não soma).
   Ações repetidas não combinam.
@@ -101,10 +106,10 @@ Os estados novos:
 | ✨ Abençoado | Não recebe estados negativos novos (os que já tinha continuam). |
 | 🧛 Vampirismo | Recupera PV a cada ataque que acerta (padrão 4). |
 
-**Estados sem número**, cobrados por turno e por alvo (em área, × alvos em média: fila 1,5 · linha de frente 2,3 ·
+**Ações e modificadores**, cobrados por alvo (em área, × alvos em média: fila 1,5 · linha de frente 2,3 ·
 todos 3,8):
 
-| Estado | Custo |
+| Ação | Custo |
 |---|---|
 | Comprar carta (por carta) | 3 |
 | Energia, Trocar, Recarregar, Limpar, Drenar, Dissipar, Mudar de lugar | 3 |
@@ -122,8 +127,9 @@ todos 3,8):
 | Absorção, Abrigado, Rastreado | estado com número | −2 × turnos (tabela acima) |
 | Inabalável | estado com número | −4 × turnos |
 | Afiado | estado com número | −3 × turnos |
-| Mudar de fileira / Empurrar, Transferir estados, Igualar vida, Revelar, Ampliar | estado sem número | 3 por alvo |
-| Ignorar Provocar | estado sem número | 2 |
+| Mudar de fileira / Empurrar, Transferir estados, Puxar estados do aliado, Igualar vida, Revelar, Ampliar | ação | 3 por alvo |
+| Poder do elemento | dano ou cura | +N de dano: 1 a cada 3 · +N de cura: 1 por ponto |
+| Ignorar Provocar | modificador | 2 |
 | Ferir vida máxima | custo por dano | 3 pontos = −1 |
 | Armadilha | custo por dano + área | como um ataque de alvo único: −1 − 1 a cada 3 |
 | Condição de dano (+N de dano só em certa condição) | custo por dano | metade: 6 de dano extra = −1 |

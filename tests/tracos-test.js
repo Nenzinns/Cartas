@@ -11,7 +11,7 @@ load('js/engine.js');
 // só a parte da regra de Vida do js/forge.js (o resto precisa da página)
 const fg = fs.readFileSync(path.join(__dirname, '..', 'js/forge.js'), 'utf8');
 vm.runInContext(fg.slice(fg.indexOf('/* Regra da Vida'), fg.indexOf('function ruleHTML(c)')), ctx, { filename: 'js/forge.js' });
-const X = vm.runInContext('({ normalizeDef, customToCard, defaultLook, hpRule, traitAbil, TRACOS, E, CARD, buildDeck, fxL })', ctx);
+const X = vm.runInContext('({ normalizeDef, customToCard, defaultLook, hpRule, traitAbil, TRACOS, E, CARD, buildDeck, fxL, supFace, supOk, abilityLine })', ctx);
 const { E, CARD } = X;
 E.setCards(id => CARD[id]);
 const fails = [];
@@ -26,7 +26,7 @@ const card = (cls, abil, rarity) => X.customToCard(def(cls, abil, rarity));
 const I = (cls) => { const [race, c, type] = cls.split(' • ').map(t => t.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '')); return { race, cls: c, type }; };
 const T = (cls, a) => X.traitAbil(X.normalizeDef({ id: 'x', kind: 'criatura', look: { ...X.defaultLook(), cardClass: cls }, abil: [a] }).abil[0], I(cls));
 
-ok('175 Traços', ['race', 'cls', 'type'].reduce((v, ax) => v + Object.values(X.TRACOS[ax]).reduce((w, l) => w + l.length, 0), 0) === 175);
+ok('175 Traços', ['race', 'cls', 'type'].reduce((v, ax) => v + Object.values(X.TRACOS[ax]).reduce((w, l) => w + l.length, 0), 0) === 182);   // 70 de Raça, 70 de Classe e 42 de Elemento (6 cada, com o Poder do elemento)
 
 // C1: um de cada; os efeitos se somam
 { const a = T('Bestiais • Furtivos • Fogo', ab([1, 2, 1]));
@@ -48,10 +48,16 @@ ok('175 Traços', ['race', 'cls', 'type'].reduce((v, ax) => v + Object.values(X.
   ok('C3: Exposto 1 + 2 + 1 = 4 turnos', a._fx.hit.length === 1 && a._fx.hit[0][1] === 4, a._fx.hit);
   ok('C3: ação repetida', T('Arcanos • Furtivos • Fogo', ab([2, 2, 1]))._err.some(e => /repete/.test(e)));
   ok('C3: Tirar efeitos positivos repetido', T('Arcanos • Furtivos • Vazio', ab([7, 8, 2]))._err.some(e => /repete/.test(e))); }
-// C4: Suporte só com Traços bons para o aliado
+// C4: no Suporte, cada Traço usa a face de Suporte (bom para o aliado)
 { const a = T('Terrenos • Suporte • Terra', ab([1, 1, 2]));
   ok('C4: Regeneração e Escudo no aliado', !a._err.length && a.kind === 'support' && a._fx.aid.map(e => e[0]).join() === 'regen,escudo' && a._fx.mend === 9, [a._err, a._fx]);
-  ok('C4: negativo não entra', T('Abissais • Suporte • Terra', ab([2, 1, 2]))._err.some(e => /negativo/.test(e)));
+  const n = T('Abissais • Suporte • Terra', ab([2, 1, 2]));   // Deixa Exposto -> Protegido no aliado
+  ok('C4: face de Suporte (Exposto vira Protegido)', !n._err.length && n._fx.aid.some(e => e[0] === 'protegido') && !n._fx.hit, [n._err, n._fx]);
+  const v = T('Abissais • Suporte • Vazio', ab([9, 1, 1], { lvl: 3 }));   // puxa os negativos + Cura + Abrigado (Bane do campo; o Oculto já é o Vazio 5)
+  ok('C4: Abissal Suporte Vazio', !v._err.length && v._fx.act[0][0] === 'absorver' && v._fx.aid[0][0] === 'abrigado' && v._fx.mend === 9, [v._err, v._fx]);
+  const w = T('Arcanos • Suporte • Fogo', ab([8, 1, 1]));   // área maior também no Suporte
+  ok('C2: área maior no Suporte', !w._err.length && w.area === 'front', [w._err, w.area]);
+  ok('C4: todo Traço serve no Suporte', ['race', 'type'].every(ax => Object.values(X.TRACOS[ax]).every(L => L.every(t => X.supOk(X.supFace(t).p))))); 
   const b = T('Elementares • Suporte • Agua', ab([4, 1, 2]));   // Purifica (em si -> no aliado) + cura + cura e purifica
   ok('C4: Limpar vira no aliado e curas somam', b._err.some(e => /repete/.test(e)) && b._fx.mend === 14, [b._err, b._fx]); }
 // C5: Ataque pode ser só de efeitos
@@ -63,6 +69,15 @@ ok('175 Traços', ['race', 'cls', 'type'].reduce((v, ax) => v + Object.values(X.
   const a = T('Terrenos • Furtivos • Terra', ab([4, 1, 3]));
   ok('C7: Atordoado + Atordoado = 2 turnos', !a._err.length && a._fx.hit[0][0] === 'atordoado' && a._fx.hit[0][1] === 2, [a._err, a._fx]);
   ok('Banir só em alvo único', T('Arcanos • Furtivos • Vazio', ab([8, 1, 1]))._err.some(e => /Banir/.test(e))); }
+
+// Poder do elemento: +dano do elemento da carta no Ataque, +cura no Suporte
+{ const c = card('Bestiais • Furtivos • Fogo', [ab([1, 2, 6])]);
+  const ln = X.abilityLine(T('Bestiais • Furtivos • Fogo', ab([1, 2, 6])));
+  ok('poder: 18 de dano de Fogo', c.attacks[0].dmg === 18 && /18 de dano de Fogo/.test(ln), [c.attacks[0].dmg, ln]);
+  ok('poder: Vida cobra o dano a mais (55 − 12)', X.hpRule(c).hp === 43, X.hpRule(c).hp);
+  const s = T('Terrenos • Suporte • Terra', ab([1, 1, 6], { trN: [0, 0, 4] }));
+  ok('poder: cura +4 no Suporte', s._fx.mend === 13 && !s._err.length, [s._fx, s._err]);
+}
 
 /* ---------------- regra de Vida (exemplos de cartas/regras-de-balanceamento.md) ---------------- */
 const R = (cls, abil, rar) => X.hpRule(card(cls, abil, rar)).hp;
@@ -114,6 +129,7 @@ const give = (x, k, t = 3, n) => { x.st[k] = t; if (n) x.sv[k] = { n, c: 0 }; };
 { const { g, b } = setup([atk({ dmg: 0, support: true, fx: { act: ['armadilha', 9] } })]); E.attack(g, 'me', 1, 0, 0);
   g.cur = 'op'; g.turn = 6; const inst = { uid: g.uid++, id: '__d', dmg: 0, st: {}, sv: {}, cd: {}, used: [], played: 0 }; g.op.hand = [inst];
   const r = E.place(g, 'op', 0, 0); ok('armadilha: quem entra recebe 9', r.ok && inst.dmg === 9 && !g.me.trap, [r.why, inst.dmg]); }
+{ const { g, a, b } = setup([atk({ dmg: 0, support: true, fx: { act: ['absorver'] } })]); b.st.veneno = 2; E.attack(g, 'me', 1, 0, 0); ok('absorver: puxa o Veneno do aliado', E.hasSt(a, 'veneno') && !E.hasSt(b, 'veneno')); }
 { const { g, a } = setup([atk({ fx: { act: ['recarregarSi'] } }), atk()]); a.cd = { 1: 2 }; E.attack(g, 'me', 1, 0, 1); ok('recarregar em si: só as outras', !a.cd[1] && a.cd[0] === 1, a.cd); }
 { const { g } = setup([atk({ fx: { act: ['energiaSi'] } }), atk()]); E.attack(g, 'me', 1, 0, 1); ok('mais uma habilidade em si: não passa a vez', g.cur === 'me' && E.canAttack(g, 'me', 1, 1)); }
 { const { g, a, b } = setup([atk({ dmg: 0, support: true, fx: { mend: 9, act: ['sacrificio', 5] } })]); b.dmg = 20; E.attack(g, 'me', 1, 0, 0); ok('sacrifício: perde 5', a.dmg === 5 && b.dmg === 11, [a.dmg, b.dmg]); }

@@ -22,7 +22,7 @@ custam pela área (ver a regra nova).
 |---|---|---|
 | 1. Postura | Raça (10 Traços) | um estado em si, nos aliados ou no alvo, uma ação ou um modificador |
 | 2. Ação | Classe (10 Traços) | o tipo (Ataque ou Suporte), a área e a parte principal |
-| 3. Efeito final | Elemento (5 Traços) | um estado no alvo, em si ou uma ação |
+| 3. Efeito final | Elemento (6 Traços) | um estado no alvo, em si ou uma ação |
 
 **Estado** é o que fica no personagem por alguns turnos, com ícone (Queimado, Fúria, Escudo…: a lista `STATUS`).
 Ação (Empurrar, Banir…) e modificador (Ignora escudos, área, condição de dano) não são estados: valem só na hora.
@@ -64,12 +64,12 @@ neste personagem · `aliados:` estado em todos os seus personagens · `ação:` 
 
 **Resumo**
 
-| Aba | ✅ | 🟡 | 🔁 | ❌ |
-|---|---|---|---|---|
-| Raças (70) | 17 | 20 | 7 | 26 |
-| Classes (70) | 36 | 11 | 7 | 16 |
-| Elementos (35) | 17 | 12 | 3 | 3 |
-| **Total (175)** | **70** | **43** | **17** | **45** |
+| Aba | ✅ | 🟡 | 🔁 | ❌ | ✨ novo |
+|---|---|---|---|---|---|
+| Raças (70) | 17 | 20 | 7 | 26 | |
+| Classes (70) | 36 | 11 | 7 | 16 | |
+| Elementos (42) | 17 | 12 | 3 | 3 | 7 (Poder do elemento) |
+| **Total (182)** | **70** | **43** | **17** | **45** | **7** |
 
 ---
 
@@ -304,6 +304,7 @@ Nenhum Traço de Fauna cura, e a folga de Fauna hoje é "cura custa 3 a menos" (
 | 3 | e destrói escudos do alvo | Tira os estados positivos do alvo. | ação: Dissipar | ✅ | 3 |  |
 | 4 | e causa N dano em N adjacentes | A habilidade atinge a linha de frente. | área → linha de frente | 🟡 | 1 (e os estados passam a contar a área) | modificador de área (regra C2) |
 | 5 | e causa N dano ao fim do turno | Este personagem fica com Fúria (+N de dano). | si: Fúria | 🔁 | 2 | era igual ao 1 (Queimado) |
+| 6 | — | +N de dano de Fogo ("18 de dano de Fogo"); no Suporte, cura +N. | poder (padrão 3) | ✨ | 1 a cada 3 de dano (cura: 1 por ponto) | Poder do elemento (novo) |
 
 ### Ar
 
@@ -314,6 +315,7 @@ Nenhum Traço de Fauna cura, e a folga de Fauna hoje é "cura custa 3 a menos" (
 | 3 | e atinge também o alvo atrás | A habilidade atinge a fila. | área → fila | 🟡 | 0 (e os estados passam a contar a área) | modificador de área (regra C2) |
 | 4 | e atrasa ação do alvo (N turnos) | Deixa o alvo Congelado. | alvo: Congelado | 🟡 | 2 |  |
 | 5 | e dissipa bônus do alvo | Tira os estados positivos do alvo. | ação: Dissipar | ✅ | 3 |  |
+| 6 | — | +N de dano de Ar ("18 de dano de Ar"); no Suporte, cura +N. | poder (padrão 3) | ✨ | 1 a cada 3 de dano (cura: 1 por ponto) | Poder do elemento (novo) |
 
 ### Eletricidade
 
@@ -324,6 +326,7 @@ Nenhum Traço de Fauna cura, e a folga de Fauna hoje é "cura custa 3 a menos" (
 | 3 | e deixa Exposto (+N dano recebido) | Deixa o alvo Exposto. | alvo: Exposto | ✅ | 2 |  |
 | 4 | e reduz Def em N (N turnos) | Deixa o alvo Eletrocutado (−N PV por turno, o dobro se Molhado). | alvo: Eletrocutado | 🔁 | 2 | era igual ao 3; Eletrocutado é o estado da Eletricidade e faltava na matriz |
 | 5 | e interrompe canalizações | Deixa o alvo Enlameado. | alvo: Enlameado | 🟡 | 2 | "canalização" não existe; Enlameado impede a recarga |
+| 6 | — | +N de dano de Eletricidade ("18 de dano de Eletricidade"); no Suporte, cura +N. | poder (padrão 3) | ✨ | 1 a cada 3 de dano (cura: 1 por ponto) | Poder do elemento (novo) |
 
 ### Água
 
@@ -334,6 +337,7 @@ Nenhum Traço de Fauna cura, e a folga de Fauna hoje é "cura custa 3 a menos" (
 | 3 | e reduz Atq em N (N turnos) | Deixa o alvo Enfraquecido. | alvo: Enfraquecido | ✅ | 2 |  |
 | 4 | e congela (sem atacar por N turnos) | Deixa o alvo Congelado. | alvo: Congelado | 🟡 | 2 | no jogo Congelado alonga a recarga; "sem atacar" seria Atordoado |
 | 5 | e cura N PV no aliado mais ferido | Cura N de todos os seus personagens. | cura todos | 🟡 | 15 (cura 3) | sem "o mais ferido" |
+| 6 | — | +N de dano de Água ("18 de dano de Água"); no Suporte, cura +N. | poder (padrão 3) | ✨ | 1 a cada 3 de dano (cura: 1 por ponto) | Poder do elemento (novo) |
 
 ### Planta
 
@@ -344,6 +348,7 @@ Nenhum Traço de Fauna cura, e a folga de Fauna hoje é "cura custa 3 a menos" (
 | 3 | e drena N PV para si | Este personagem recupera metade do dano causado. | ação: Drenar | ✅ | 3 |  |
 | 4 | e deixa Enlameado (N turnos) | Deixa o alvo Enlameado. | alvo: Enlameado | ✅ | 2 |  |
 | 5 | e devolve N dano ao atacante | Este personagem fica com Espinhos. | si: Espinhos | ✅ | 2 |  |
+| 6 | — | +N de dano de Planta ("18 de dano de Planta"); no Suporte, cura +N. | poder (padrão 3) | ✨ | 1 a cada 3 de dano (cura: 1 por ponto) | Poder do elemento (novo) |
 
 ### Terra
 
@@ -354,6 +359,7 @@ Nenhum Traço de Fauna cura, e a folga de Fauna hoje é "cura custa 3 a menos" (
 | 3 | e derruba anulando postura (N turnos) | Deixa o alvo Atordoado. | alvo: Atordoado | ✅ | 2 |  |
 | 4 | e reduz Def em N | Deixa o alvo Exposto. | alvo: Exposto | ✅ | 2 |  |
 | 5 | e ganha +N Def (1 turno) | Este personagem fica com Provocando (1 turno). | si: Provocando | 🔁 | 2 | era igual ao 2 (Escudo) |
+| 6 | — | +N de dano de Terra ("18 de dano de Terra"); no Suporte, cura +N. | poder (padrão 3) | ✨ | 1 a cada 3 de dano (cura: 1 por ponto) | Poder do elemento (novo) |
 
 ### Vazio
 
@@ -364,6 +370,7 @@ Nenhum Traço de Fauna cura, e a folga de Fauna hoje é "cura custa 3 a menos" (
 | 3 | e silencia habilidades (N turnos) | Deixa o alvo Isolado. | alvo: Isolado | ✅ | 2 |  |
 | 4 | e consome N PV máximo | O alvo perde N de Vida máxima. | ação nova | ❌ | 2 | N6 |
 | 5 | e fica Oculto (N turnos) | Este personagem fica com Oculto. | si: Oculto | ✅ | 2 |  |
+| 6 | — | +N de dano de Vazio ("18 de dano de Vazio"); no Suporte, cura +N. | poder (padrão 3) | ✨ | 1 a cada 3 de dano (cura: 1 por ponto) | Poder do elemento (novo) |
 
 ---
 
@@ -416,16 +423,18 @@ Entram 18 das 21 (N12, N16 e N21 ficaram fora, com os Traços trocados). Cada um
   só um por habilidade. Ex.: Arcanos 8 ("atinge a linha de frente") com Conjuradores 10 ("raio em 1 alvo") não combina.
   O tipo (Ataque ou Suporte) também é da Classe. O **alcance é livre**: o Editor sugere o da Classe (corpo a corpo:
   Vanguarda, Furtivos, Artífices; à distância: Atiradores, Conjuradores, Canalizadores, Suporte), mas cada habilidade
-  pode ter outro e paga o custo do alcance (0, 3 ou 6).
+  pode ter outro e paga o custo do alcance (0, 3 ou 6). O modificador de área vale também no Suporte (a cura ou o
+  estado pega mais aliados).
 - **C3. Estado repetido vira um só, com os turnos somados.** Se dois Traços dão o mesmo estado, a habilidade
   escreve um estado só, com os turnos dos dois somados (a força não soma: fica a do padrão ou a escolhida). Ex.:
   Abissais 2 (Exposto, 1 turno) com Eletricidade 3 (Exposto, 1 turno) = "Deixa o alvo Exposto (2 turnos)", custo
   −2 × 2 = −4. **Ações repetidas não combinam** (fazer a mesma coisa duas vezes não acrescenta nada): ex.: Arcanos 2
   com Furtivos 2, ambos Perfurar; Arcanos 7 com Vazio 2, ambos Tirar estados positivos.
-- **C4. Suporte só com o que é bom para o aliado.** Quando a Classe dá uma habilidade de Suporte, a Raça e o Elemento
-  só podem usar Traços positivos, que passam a valer no aliado (Escudo, Fúria, Regeneração, Abençoado, Espinhos,
-  Oculto, Protegido, Limpar, cura). Os negativos não entram (ex.: Sacerdote: Exposto + Fúria no grupo + tirar estados
-  positivos anularia a própria Fúria). O único negativo permitido é o custo de Suporte (`sup custo:`), de propósito.
+- **C4. No Suporte vale a face de Suporte.** Quando a Classe dá uma habilidade de Suporte, cada Traço da Raça e do
+  Elemento usa a sua face de Suporte (lista em "Faces de Suporte"): estado negativo no alvo vira estado positivo no
+  aliado, ação no inimigo vira ação no aliado, modificador do golpe vira cura. Os Traços que já são bons para o aliado
+  (Escudo, Fúria, Regeneração, Oculto, cura…) ficam como estão. O único negativo permitido é o custo de Suporte
+  (`sup custo:`), de propósito.
 - **C5. Ataque pode ser só de estados.** Estado no alvo (debuff) só entra numa habilidade de Ataque, mas o Ataque
   não precisa ter dano: num Traço de Classe "dano + estado", o dano pode ficar em 0, e sobra o estado. Ex.: Abissais 5
   (Amaldiçoado) + Conjuradores 2 sem dano (Enfraquecido) + Eletricidade 3 (Exposto) = "Deixa o alvo Amaldiçoado,
@@ -443,6 +452,77 @@ Entram 18 das 21 (N12, N16 e N21 ficaram fora, com os Traços trocados). Cada um
 As folgas (Vida base a mais ou desconto por Raça, Classe e Elemento) **saem** na regra nova: a identidade da carta agora
 vem dos Traços, escritos no texto. O preço de cada Traço está na coluna "Preço" das tabelas.
 
+## Faces de Suporte
+
+Num Suporte, estes Traços trocam de face (os outros já servem para o aliado e ficam iguais). Numa mesma lista as faces não se repetem: quando a face já existe, vira uma parecida (Fúria → Afiado → Ampliado, Oculto → Abrigado, Esquivo → Abrigado…). No jogo: `supFace` em
+js/cards-core.js. Estado negativo → estado positivo parecido (Exposto → Protegido, Enfraquecido → Fúria, Sangrando →
+Vampirismo, Atordoado → Inabalável, Isolado → Abençoado…); o que espalha → Ampliado; Tirar bônus → Tirar estados
+negativos; Drenar → cura; Ferir → Absorção; Banir → Oculto; Empurrar → Abrigado; Transferir → Puxar estados do aliado;
+Ignora defesa → Afiado; Ignora Provocando → Esquivo; +dano com condição → cura (por aliado em campo → Escudo, por
+aliado ao lado → Protegido, por Vida perdida → Fúria).
+
+### Raças
+
+| Raça | # | No Ataque | No Suporte |
+|---|---|---|---|
+| Arcanos | 2 | Ignora escudos | Afiado no aliado |
+| Arcanos | 5 | Marca runa (Exposto) | Protegido no aliado |
+| Arcanos | 7 | Anula bônus do alvo | Tira os estados negativos do aliado |
+| Arcanos | 9 | Explora fraquezas (+dano se o alvo tiver estado negativo) | Cura +N |
+| Abissais | 2 | Deixa Exposto | Protegido no aliado |
+| Abissais | 3 | Enfraquece o alvo | Fúria no aliado |
+| Abissais | 4 | Drena vida | Cura +N |
+| Abissais | 5 | Impede curas (Amaldiçoado) | Abençoado no aliado |
+| Abissais | 7 | Consome os bônus do alvo | Tira os estados negativos do aliado |
+| Abissais | 8 | Corrói a Vida máxima | Absorção no aliado |
+| Abissais | 9 | Transfere os próprios estados negativos | Este personagem puxa para si os estados negativos do aliado |
+| Elementares | 3 | Encharca (Molhado) | Regeneração no aliado |
+| Elementares | 5 | Passa por cima do bloqueio (ignora Provocando) | Esquivo no aliado |
+| Elementares | 8 | +dano contra Escudo ou Protegido | Cura +N |
+| Titânicos | 6 | Enfraquece o alvo | Fúria no aliado |
+| Titânicos | 7 | +dano em feridos (abaixo da metade da Vida) | Cura +N |
+| Titânicos | 9 | Atrasa o alvo (Congelado) | Firme no aliado |
+| Bestiais | 2 | Ignora a defesa | Afiado no aliado |
+| Bestiais | 5 | +dano no alvo com menos Vida | Cura +N |
+| Bestiais | 6 | Sangra o alvo | Vampirismo no aliado |
+| Bestiais | 9 | +dano por Vida perdida | Fúria no aliado |
+| Bestiais | 10 | Rastreia o alvo | Esquivo no aliado |
+| Fauna | 1 | +dano por aliado em campo | Escudo no aliado |
+| Fauna | 5 | +dano por aliado ao lado | Protegido no aliado |
+| Fauna | 7 | Desorienta o alvo | Esquivo no aliado |
+| Fauna | 9 | +dano na estreia | Cura +N |
+| Terrenos | 4 | Soterra o alvo (Atordoado) | Inabalável no aliado |
+| Terrenos | 7 | Impede o avanço (Enlameado) | Firme no aliado |
+
+### Elementos
+
+| Elemento | # | No Ataque | No Suporte |
+|---|---|---|---|
+| Fogo | 1 | Queima | Fúria no aliado |
+| Fogo | 2 | Fogo que espalha | Ampliado no aliado |
+| Fogo | 3 | Destrói escudos | Tira os estados negativos do aliado |
+| Ar | 1 | Empurra o alvo | Abrigado no aliado |
+| Ar | 4 | Atrasa o alvo (Congelado) | Firme no aliado |
+| Ar | 5 | Dissipa os bônus | Tira os estados negativos do aliado |
+| Eletricidade | 1 | Paralisa (Atordoado) | Inabalável no aliado |
+| Eletricidade | 3 | Deixa Exposto | Protegido no aliado |
+| Eletricidade | 4 | Eletrocuta | Afiado no aliado |
+| Eletricidade | 5 | Interrompe (Enlameado) | Firme no aliado |
+| Água | 1 | Encharca (Molhado) | Regeneração no aliado |
+| Água | 3 | Enfraquece o alvo | Fúria no aliado |
+| Água | 4 | Congela | Firme no aliado |
+| Planta | 1 | Envenena | Espinhos no aliado |
+| Planta | 2 | Imobiliza (Atordoado) | Inabalável no aliado |
+| Planta | 3 | Drena vida | Cura +N |
+| Planta | 4 | Enlameia | Firme no aliado |
+| Terra | 1 | Prende no chão (Enlameado) | Firme no aliado |
+| Terra | 3 | Derruba (Atordoado) | Inabalável no aliado |
+| Terra | 4 | Deixa Exposto | Protegido no aliado |
+| Vazio | 1 | Bane do campo | Oculto no aliado |
+| Vazio | 2 | Anula bônus e escudos | Tira os estados negativos do aliado |
+| Vazio | 3 | Silencia (Isolado) | Abençoado no aliado |
+| Vazio | 4 | Consome a Vida máxima | Absorção no aliado |
+
 ## Decisões
 
 1. **Trocas 🔁:** aprovadas.
@@ -451,3 +531,123 @@ vem dos Traços, escritos no texto. O preço de cada Traço está na coluna "Pre
 4. **Folgas:** saem na regra nova.
 5. **Cartas com várias habilidades:** com 2 ou 3 habilidades (Prata, Ouro e Colorido) seguem a regra C1 em **cada** habilidade,
    escolhendo Traços diferentes em cada uma.
+6. **Duas faces (dezembro de 2026):** no Suporte, cada Traço de Raça e Elemento usa a face de Suporte (regra C4).
+7. **Poder do elemento:** cada Elemento ganha um 6º Traço (+dano do elemento ou +cura).
+### Raças
+
+| Raça | # | No Ataque | No Suporte |
+|---|---|---|---|
+| Arcanos | 1 | Amplifica o efeito seguinte (Fúria em si) | Fúria no aliado |
+| Arcanos | 2 | Ignora escudos | Afiado no aliado |
+| Arcanos | 3 | Reduz a recarga | As habilidades do aliado ficam prontas para usar |
+| Arcanos | 5 | Marca runa (Exposto) | Protegido no aliado |
+| Arcanos | 6 | Reflete dano (Espinhos) | Espinhos no aliado |
+| Arcanos | 7 | Anula bônus do alvo | Tira os estados negativos do aliado |
+| Arcanos | 9 | Explora fraquezas (+dano se o alvo tiver estado negativo) | Cura +N |
+| Arcanos | 10 | Escudo místico | Escudo no aliado |
+| Abissais | 1 | Fica Oculto | Oculto no aliado |
+| Abissais | 2 | Deixa Exposto | Protegido no aliado |
+| Abissais | 3 | Enfraquece o alvo | Fúria no aliado |
+| Abissais | 4 | Drena vida | Cura +N |
+| Abissais | 5 | Impede curas (Amaldiçoado) | Abençoado no aliado |
+| Abissais | 6 | Vampirismo | Vampirismo no aliado |
+| Abissais | 7 | Consome os bônus do alvo | Tira os estados negativos do aliado |
+| Abissais | 8 | Corrói a Vida máxima | Absorção no aliado |
+| Abissais | 9 | Transfere os próprios estados negativos | Puxa para si os estados negativos do aliado |
+| Abissais | 10 | Sobrevive a golpe fatal (Inabalável) | Inabalável no aliado |
+| Elementares | 1 | Escudo | Escudo no aliado |
+| Elementares | 3 | Encharca (Molhado) | Regeneração no aliado |
+| Elementares | 4 | Purifica os próprios estados negativos | Tira os estados negativos do aliado |
+| Elementares | 5 | Passa por cima do bloqueio (ignora Provocando) | Abrigado no aliado |
+| Elementares | 6 | Converte dano em cura (Absorção) | Absorção no aliado |
+| Elementares | 7 | Imune a estados negativos (Abençoado) | Abençoado no aliado |
+| Elementares | 8 | +dano contra Escudo ou Protegido | Cura +N |
+| Elementares | 9 | Esquiva | Esquivo no aliado |
+| Titânicos | 1 | Imune a controle (Abençoado) | Abençoado no aliado |
+| Titânicos | 3 | Dano bruto (Fúria em si) | Fúria no aliado |
+| Titânicos | 4 | Absorve os golpes (Provocando) | Provocando no aliado |
+| Titânicos | 5 | Defesa (Escudo) | Escudo no aliado |
+| Titânicos | 6 | Enfraquece o alvo | Afiado no aliado |
+| Titânicos | 7 | +dano em feridos (abaixo da metade da Vida) | Cura +N |
+| Titânicos | 8 | Bloqueia o próximo golpe (Protegido) | Protegido no aliado |
+| Titânicos | 9 | Atrasa o alvo (Congelado) | Firme no aliado |
+| Titânicos | 10 | Cura ao sofrer ataque (Absorção) | Absorção no aliado |
+| Bestiais | 1 | Ganha Fúria | Fúria no aliado |
+| Bestiais | 2 | Ignora a defesa | Afiado no aliado |
+| Bestiais | 4 | Ataque duplo (mais uma habilidade) | O aliado pode usar mais uma habilidade neste turno |
+| Bestiais | 5 | +dano no alvo com menos Vida | Cura +N |
+| Bestiais | 6 | Sangra o alvo | Vampirismo no aliado |
+| Bestiais | 8 | Imune a paralisia e medo (Abençoado) | Abençoado no aliado |
+| Bestiais | 9 | +dano por Vida perdida | Ampliado no aliado |
+| Bestiais | 10 | Rastreia o alvo | Esquivo no aliado |
+| Fauna | 1 | +dano por aliado em campo | Escudo no aliado |
+| Fauna | 2 | Fica Oculto | Oculto no aliado |
+| Fauna | 3 | Age de novo (mais uma habilidade) | O aliado pode usar mais uma habilidade neste turno |
+| Fauna | 4 | Esquiva do próximo ataque | Esquivo no aliado |
+| Fauna | 5 | +dano por aliado ao lado | Protegido no aliado |
+| Fauna | 7 | Desorienta o alvo | Abrigado no aliado |
+| Fauna | 9 | +dano na estreia | Cura +N |
+| Fauna | 10 | Ignora o terreno (Adaptado) | Adaptado no aliado |
+| Terrenos | 1 | Regeneração | Regeneração no aliado |
+| Terrenos | 2 | Reduz o dano recebido (Escudo) | Escudo no aliado |
+| Terrenos | 3 | Bloqueia ataques à distância (Abrigado) | Abrigado no aliado |
+| Terrenos | 4 | Soterra o alvo (Atordoado) | Inabalável no aliado |
+| Terrenos | 5 | Imune a empurrões (Firme) | Firme no aliado |
+| Terrenos | 7 | Impede o avanço (Enlameado) | Adaptado no aliado |
+| Terrenos | 8 | Cura a si mesmo | Cura +N |
+| Terrenos | 9 | Devolve dano (Espinhos) | Espinhos no aliado |
+
+### Elementos
+
+| Elemento | # | No Ataque | No Suporte |
+|---|---|---|---|
+| Fogo | 1 | Queima | Afiado no aliado |
+| Fogo | 2 | Fogo que espalha | Ampliado no aliado |
+| Fogo | 3 | Destrói escudos | Tira os estados negativos do aliado |
+| Fogo | 5 | Fúria | Fúria no aliado |
+| Fogo | 6 | Poder do Fogo (+dano ou +cura) | Poder do Fogo: cura +N |
+| Ar | 1 | Empurra o alvo | Abrigado no aliado |
+| Ar | 2 | Esquiva | Esquivo no aliado |
+| Ar | 4 | Atrasa o alvo (Congelado) | Firme no aliado |
+| Ar | 5 | Dissipa os bônus | Tira os estados negativos do aliado |
+| Ar | 6 | Poder do Ar (+dano ou +cura) | Poder do Ar: cura +N |
+| Eletricidade | 1 | Paralisa (Atordoado) | Inabalável no aliado |
+| Eletricidade | 3 | Deixa Exposto | Protegido no aliado |
+| Eletricidade | 4 | Eletrocuta | Afiado no aliado |
+| Eletricidade | 5 | Interrompe (Enlameado) | Firme no aliado |
+| Eletricidade | 6 | Poder da Eletricidade (+dano ou +cura) | Poder da Eletricidade: cura +N |
+| Água | 1 | Encharca (Molhado) | Regeneração no aliado |
+| Água | 2 | Purifica e cura a si | Tira os estados negativos do aliado e Cura +N |
+| Água | 3 | Enfraquece o alvo | Fúria no aliado |
+| Água | 4 | Congela | Firme no aliado |
+| Água | 5 | Cura todos os seus | Cura +N |
+| Água | 6 | Poder da Água (+dano ou +cura) | Poder da Água: cura +N |
+| Planta | 1 | Envenena | Regeneração no aliado |
+| Planta | 2 | Imobiliza (Atordoado) | Inabalável no aliado |
+| Planta | 3 | Drena vida | Cura +N |
+| Planta | 4 | Enlameia | Firme no aliado |
+| Planta | 5 | Devolve dano (Espinhos) | Espinhos no aliado |
+| Planta | 6 | Poder da Planta (+dano ou +cura) | Poder da Planta: cura +N |
+| Terra | 1 | Prende no chão (Enlameado) | Firme no aliado |
+| Terra | 2 | Escudo | Escudo no aliado |
+| Terra | 3 | Derruba (Atordoado) | Inabalável no aliado |
+| Terra | 4 | Deixa Exposto | Protegido no aliado |
+| Terra | 5 | Provoca | Provocando no aliado |
+| Terra | 6 | Poder da Terra (+dano ou +cura) | Poder da Terra: cura +N |
+| Vazio | 1 | Bane do campo | Abrigado no aliado |
+| Vazio | 2 | Anula bônus e escudos | Tira os estados negativos do aliado |
+| Vazio | 3 | Silencia (Isolado) | Abençoado no aliado |
+| Vazio | 4 | Consome a Vida máxima | Absorção no aliado |
+| Vazio | 5 | Fica Oculto | Oculto no aliado |
+| Vazio | 6 | Poder do Vazio (+dano ou +cura) | Poder do Vazio: cura +N |
+
+## Decisões
+
+1. **Trocas 🔁:** aprovadas.
+2. **Mecânicas novas:** entram 18 (N1 a N11, N13 a N15 e N17 a N20). Ficaram fora N12 Ímpeto, N16 Invocar e N21 Dois estados no Suporte.
+3. **Regra C1:** cada habilidade tem 1 Traço da Raça, 1 da Classe e 1 do Elemento; os estados podem se somar.
+4. **Folgas:** saem na regra nova.
+5. **Cartas com várias habilidades:** com 2 ou 3 habilidades (Prata, Ouro e Colorido) seguem a regra C1 em **cada** habilidade,
+   escolhendo Traços diferentes em cada uma.
+6. **Duas faces (dezembro de 2026):** no Suporte, cada Traço de Raça e Elemento usa a face de Suporte (regra C4).
+7. **Poder do elemento:** cada Elemento ganha um 6º Traço (+dano do elemento ou +cura).

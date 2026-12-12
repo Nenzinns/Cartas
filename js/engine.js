@@ -183,7 +183,7 @@ const E = (() => {
     const f = u.fx, why = [];
     if (f.aid || f.bane) return true;
     if (f.mend) why.push(x.dmg > 0);
-    actsOf(u).forEach(([k]) => { if (ACTIONS[k].on === 'me') why.push(k === 'limpar' ? negOf(x).length > 0 : k === 'recarregar' ? Object.values(x.cd || {}).some(v => v > 0)
+    actsOf(u).forEach(([k]) => { if (ACTIONS[k].on === 'me') why.push(k === 'limpar' || k === 'absorver' ? negOf(x).length > 0 : k === 'recarregar' ? Object.values(x.cd || {}).some(v => v > 0)
       : k === 'energia' ? (!s.acted || s.acted === x.uid) : true); });
     return why.length ? why.some(Boolean) : true;
   }
@@ -371,6 +371,7 @@ const E = (() => {
         if (ACTIONS[k].on !== 'me') return;
         if (k === 'limpar') { negOf(x).forEach(j => delete x.st[j]); pops[x.uid] = { txt: 'Curado', heal: true }; }
         if (k === 'recarregar') { x.cd = {}; pops[x.uid] = { txt: '↻', heal: true }; }
+        if (k === 'absorver' && a && x !== a) negOf(x).forEach(j => { addStatus(a, j, x.st[j], x.sv[j] && x.sv[j].n, x.sv[j] && x.sv[j].c); delete x.st[j]; delete x.sv[j]; pops[x.uid] = { txt: 'Curado', heal: true }; });
         if (k === 'energia') { if (s.extraUid !== x.uid) s.extra = 0; s.extraUid = x.uid; s.extra++; pops[x.uid] = { txt: '+1 ação', heal: true }; }
         if (k === 'igualar' && a && x !== a) {   // Igualar a vida: os dois ficam com a média (cada um até a própria Vida máxima)
           const m = Math.floor((hpLeft(a) + hpLeft(x)) / 2);

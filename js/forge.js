@@ -317,8 +317,8 @@ function warningsOf(d, c) {
     if (a0.tr) a0.tr.forEach((t, j) => { if (t < 0) return; const key = j + ':' + t;   // a mesma carta não repete Traço
       if (used[key]) w.push(`${n}: o Traço de ${TR_AXES[j].n} "${traitPieces(a0, I)[j].t}" já está em ${used[key]}.`); else used[key] = n; });
     if (d.kind === 'criatura') {   // regra de balanceamento: dano ou cura mínimo
-      const bd = dmgBase(a.area, a.lvl);
-      if (a.kind !== 'support' && +a.dmg > 0 && bd && +a.dmg !== bd) w.push(`${n}: ${a.dmg} de dano; a base para ${AREA_TXT[a.area] || a.area} no grau ${+a.lvl || 1} é ${bd}.`);
+      const bd = dmgBase(a.area, a.lvl), wd = a0.tr ? +a0.dmg : +a.dmg;   // com Traços, compara o dano escrito (sem o Poder do elemento)
+      if (a.kind !== 'support' && wd > 0 && bd && wd !== bd) w.push(`${n}: ${wd} de dano; a base para ${AREA_TXT[a.area] || a.area} no grau ${+a.lvl || 1} é ${bd}.`);
       if (a.kind === 'support' && +a.mend > 0 && +a.mend < HP_MIN) w.push(`${n}: cura ${a.mend}; o mínimo é ${HP_MIN}.`);
     }
     if (!String(a.name || '').trim()) w.push(`A habilidade ${i + 1} está sem nome.`);
@@ -440,13 +440,14 @@ function actFields(A_, a, item) {
 }
 // habilidade feita de Traços: uma lista para a Raça, uma para a Classe e uma para o Elemento da carta (a Classe decide
 // mira e área); embaixo, turnos e valor de cada Traço que usa, o texto que vai na carta e quanto ela desconta de Vida
-const TR_NUM = p => p.cond ? ['Dano a mais', 6] : p.heal ? ['Cura', 5] : p.healAll ? ['Cura', 3] : p.act && ACTIONS[p.act] && ACTIONS[p.act].def != null ? ['Quantidade', ACTIONS[p.act].def] : null;
+const TR_NUM = p => p.power ? ['A mais', 3] : p.cond ? ['Dano a mais', 6] : p.heal ? ['Cura', 5] : p.healAll ? ['Cura', 3] : p.act && ACTIONS[p.act] && ACTIONS[p.act].def != null ? ['Quantidade', ACTIONS[p.act].def] : null;
 function traitFieldsHTML(a, i) {
   const A_ = k => `data-ab="${i}" data-k="${k}"`, I = cardInfo(ED.def), P = traitPieces(a, I), T = withTraits(a, I), sup = T.kind === 'support';
+  const sup0 = !!P[1] && P[1].p.k === 's';   // Classe de Suporte: Raça e Elemento mostram a face de Suporte
   const lists = TR_AXES.map((x, j) => { const L = TRACOS[x.k][I[x.k]];
-    return L ? fld(x.n, sel(A_('tr' + j), String(a.tr[j]), [['-1', 'Escolha…'], ...L.map((t, n) => [String(n), t.t])]), { w: 'w1' })
+    return L ? fld(x.n, sel(A_('tr' + j), String(a.tr[j]), [['-1', 'Escolha…'], ...L.map((t, n) => [String(n), (sup0 && j !== 1 ? supFace(t) : t).t])]), { w: 'w1' })
       : fld(x.n, '<p class="ff-hint">Escolha antes em Raça • Classe • Elemento.</p>', { w: 'w1' }); });
-  const nums = P.map((t, j) => { if (!t) return ''; const p = t.p, st = p.self || p.hit || p.aid || p.allies, N = TR_NUM(p);
+  const nums = P.map((t, j) => { if (!t) return ''; const p = t.p, st = p.self || p.hit || p.aid || p.allies, N = p.power ? [sup ? 'Cura a mais' : 'Dano a mais', 3] : TR_NUM(p);
     return st || N ? fld(`${TR_AXES[j].n}: ${st ? 'turnos' : N[0].toLowerCase()}`, st ? numIn(A_('trT' + j), a.trT[j], 1, 9) : numIn(A_('trN' + j), a.trN[j] || N[1], 1, 30)) : ''; }).join('');
   const main = sup ? (T._fx.mend != null || (P[1] && P[1].p.mend) ? fld('Cura', numIn(A_('mend'), a.mend, 0, 60)) : '') : fld('Dano', numIn(A_('dmg'), a.dmg, 0, 30));
   let cost = 0; try { const c = customToCard({ ...ED.def, abil: [a], pass: [] }); cost = Math.round(HP_BASE(c.rarity) - hpRule(c).hp); } catch (e) { /* carta incompleta */ }
