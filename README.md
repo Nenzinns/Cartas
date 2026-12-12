@@ -44,13 +44,13 @@ Tudo num só lugar, dentro do jogo (sem programas à parte). O formulário segue
    "Usar em todas as habilidades" preenche o alcance de todas as habilidades pela classe (`CLASS_RANGE`).
 4. **Habilidades** (personagem): montadas em campos — nome, nível (Emerald 1, Amber 2, Ruby 3 = recarga em turnos), área
    (alvo único, fila, linha de frente ou todos), alcance (corpo a corpo, meia distância ou distância), mira (**Ataque** nos inimigos ou **Suporte** nos seus personagens),
-   dano e efeito no alvo (com força, turnos e, no Queimado, chance de espalhar), ou cura e efeito positivo nos aliados, moeda e um texto extra opcional. **O texto da carta é gerado a partir disso**, então o que está
+   dano e estado no alvo (com força, turnos e, no Queimado, chance de espalhar), ou cura e estado positivo nos aliados, moeda e um texto extra opcional. **O texto da carta é gerado a partir disso**, então o que está
    escrito é sempre o que acontece no jogo. O ícone de cada habilidade mostra o nível pela cor, o alcance pela forma
    (círculo, losango, hexágono) e a área pelos pontos; a passiva é um círculo cinza sem ponto. **＋ Passiva** adiciona uma habilidade passiva (`PASSIVES` em `js/data.js`):
    Couraça, Espinhos, Vigor ou Liderança, com valor e nome opcional.
 5. **Coleção** e numeração "003/040 • PT • A2": cada carta guarda o seu número na coleção (`num`), dado ao salvar (o próximo livre) e trocado só se ela mudar de coleção; o total é contado na hora. As cartas originais começam na **Coleção Base** (na ordem de `data.js`). O código no fim é o do pacote (`packCode` em `js/data.js`; TD = todos os pacotes; códigos repetidos ganham o próximo livre).
-5. **Efeito do item** (item): efeito + quantidade + turnos (`ITEM_FX` em `js/data.js`; os turnos aparecem nos efeitos que duram, como Pote de Veneno, Capacete, Manto e Isolamento, e ficam em `effT`); o texto também é gerado. São 27 efeitos: Espada, Adaga, Machado, Arco, Bomba, Capacete, Armadura, Bota, Escudo, Manto, Poção, Elixir, Pote de Veneno, Pote de Energia, Pergaminho, Amuleto, Anel, Ampulheta, Efusão de cura, Reabastecimento, Retirada Forçada, Isolamento, Presa de vampiro, Passe de Batalha, Comprar cartas, Mais dano e Recarregar. `aim` diz em quem se usa (um personagem seu ou do adversário) e `two` o segundo alvo (Bota: para onde vai; Anel: o personagem do adversário). Manto, Escudo e Isolamento usam os efeitos só de itens Oculto, Protegido e Isolado.
-6. **Teste em batalha**: escolha uma carta e veja o dano de cada habilidade contra ela (afinidade e Couraça já contadas), o
+5. **Efeito do item** (item): efeito + quantidade + turnos (`ITEM_FX` em `js/data.js`; os turnos aparecem nos efeitos que duram, como Pote de Veneno, Capacete, Manto e Isolamento, e ficam em `effT`); o texto também é gerado. São 27 efeitos: Espada, Adaga, Machado, Arco, Bomba, Capacete, Armadura, Bota, Escudo, Manto, Poção, Elixir, Pote de Veneno, Pote de Energia, Pergaminho, Amuleto, Anel, Ampulheta, Efusão de cura, Reabastecimento, Retirada Forçada, Isolamento, Presa de vampiro, Passe de Batalha, Comprar cartas, Mais dano e Recarregar. `aim` diz em quem se usa (um personagem seu ou do adversário) e `two` o segundo alvo (Bota: para onde vai; Anel: o personagem do adversário). Manto, Escudo e Isolamento usam os estados só de itens Oculto, Protegido e Isolado.
+6. **Teste em batalha**: escolha uma carta e veja o dano de cada habilidade contra ela (Couraça já contada), o
    golpe mais forte dela em você e um medidor de **força** comparado com a média das cartas de teste da mesma raridade.
 7. **Avisos**: falta de nome, raça/classe/elemento, habilidade sem efeito, nomes repetidos, vida fora do normal…
 8. **Arte**: imagem, zoom, posição (arraste na prévia, use a rodinha ou "Preencher a área") e texto de ambientação.
@@ -104,18 +104,18 @@ turno dele, até 6 — evita derrotas muito rápidas. Na preparação, tocar num
 - Raças: Arcanos → Abissais → Elementares → Titânicos → Bestiais → Fauna → Terrenos
 - Classes: Vanguarda → Furtivos → Atiradores → Conjuradores → Canalizadores → Suporte → Artífices
 
-Cada lista é um ciclo. A afinidade depende de quantas posições o alvo está depois de quem ataca: 1 posição **+3**,
-2 **+2**, 3 **+1**, 4 **−1**, 5 **−2**, 6 **−3** (as três posições de antes resistem) e o mesmo valor **0** (`AFFINITY`).
-Os três eixos somam (de −9 a +9). Na escolha do alvo, cada inimigo mostra o bônus (ou a resistência) contra ele.
+Eles dão os **Traços** das habilidades (`TRACOS` em `js/data.js`, montados por `traitAbil` em `js/cards-core.js`): uma
+habilidade feita de Traços junta 1 da Raça, 1 da Classe e 1 do Elemento da carta (`abil[i].tr`), com as regras de
+combinação da Matriz de Traços (`cartas/matriz-habilidades.md`). A afinidade pelo ciclo não muda mais o dano.
 As regras de balanceamento das cartas estão em `cartas/regras-de-balanceamento.md`.
 **Passivas** (`PASSIVES`): Couraça (recebe N a menos), Espinhos (quem acerta recebe N), Vigor (cura N no início do
 turno) e Liderança (os outros personagens causam +N).
 Alcance (de cada habilidade) pela grade da mesa (3 colunas × 4 fileiras): corpo a corpo (1) acerta a fileira logo à frente, meia distância (2) até duas e distância (3) até três; quem está na fileira de trás conta 1 a mais (fileira da frente vazia: a de trás vira frente). Vale para todas as áreas; no suporte, a própria fileira está a 1 e a outra a 2. Ao escolher o alvo, quem está fora do alcance fica escurecido.
-Efeitos (`STATUS`): cada habilidade diz a força e os turnos, `hit: ['queimado', turnos, força, chance]`.
+Estados (`STATUS`): cada habilidade diz a força e os turnos, `hit: ['queimado', turnos, força, chance]`.
 **Envenenado** perde PV por turno. **Queimado** também e, no início do turno, tem a chance escrita na carta de passar para
 um aliado vizinho (lado, frente ou trás), que queima pelos turnos que faltam. **Molhado** não pega fogo (e apaga o que
 tiver), mas recebe mais dano de personagens de Eletricidade. **Enlameado**: as habilidades não recarregam enquanto durar.
-Áreas: alvo único, fila, linha de frente, todos. Efeitos em `STATUS`, níveis em `LEVELS`, números em `RULES`.
+Áreas: alvo único, fila, linha de frente, todos. Estados em `STATUS`, níveis em `LEVELS`, números em `RULES`.
 A vida das cartas de teste fica em torno de 50 (40 a 65). Cartas do Editor salvas antes (v4) são convertidas sozinhas:
 Vida, curas e forças ×5 (ou na proporção da força nova), e "somar o ✊" vira dano fixo.
 Todas as partidas (contra a IA e online): cada turno tem **60 segundos** (`RULES.turnSeconds`); a linha fina no meio do campo encolhe em direção ao botão "Encerrar turno" e, quando some, o turno passa. Contra a IA quem confere é o próprio aparelho (`battleClock`); online, o servidor.

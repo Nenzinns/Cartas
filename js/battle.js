@@ -205,32 +205,33 @@ function scoreAttack(g, who, idx, ai, t) {
   const s = g[who], o = g[E.other(who)], a = s.field[idx], atk = E.atkOf(a, ai), reach = E.inReach(g, who, idx, atk);
   let v = 0;
   const p = atk.fx.coin ? .5 : 1;
+  const acts = E.actsOf(atk).map(x => x[0]), has = k => acts.includes(k), newSt = (x, l) => fxL(l).filter(e => !E.hasSt(x, e[0])).length;
   if (atk.support) {
-    const A2 = E.actOf(atk), act = A2 ? atk.fx.act[0] : '';
     E.hitsFor(atk, s, t, reach).forEach(i => { const x = s.field[i]; if (!x) return;
       if (atk.fx.mend) v += Math.min(x.dmg, atk.fx.mend) * p;
-      if (atk.fx.aid && !E.hasSt(x, atk.fx.aid[0])) v += 1.5 * p;
-      if (act === 'limpar') v += E.negOf(x).length * 1.5 * p;
-      if (act === 'recarregar') v += Object.values(x.cd || {}).filter(n => n > 0).length * 1.5 * p; });
-    if (A2 && !A2.on) v += 1;
+      v += newSt(x, atk.fx.aid) * 1.5 * p;
+      if (has('limpar')) v += E.negOf(x).length * 1.5 * p;
+      if (has('recarregar')) v += Object.values(x.cd || {}).filter(n => n > 0).length * 1.5 * p; });
+    if (acts.some(k => !ACTIONS[k].on)) v += 1;
     return v;
   }
-  const hits = atk.area === 'none' ? [] : E.hitsFor(atk, o, t, reach), A2 = E.actOf(atk), act = A2 ? atk.fx.act[0] : '';
+  const hits = atk.area === 'none' ? [] : E.hitsFor(atk, o, t, reach);
   hits.forEach(i => {
     const d = o.field[i]; if (!d) return;
     const dmg = E.calcDmg(g, who, a, atk, d), left = E.hpLeft(d);
     v += Math.min(dmg, left) * p;
     if (dmg >= left) v += 5 * p;
-    if (atk.fx.hit && !E.hasSt(d, atk.fx.hit[0]) && !E.immune(d, atk.fx.hit[0])) v += 1.5;
-    if ((act === 'banir' || act === 'devolver') && dmg < left) v += Math.min(12, left / 4) * p;   // tirar do campo vale mais em quem tem muita vida
-    if (act === 'drenar') v += Math.min(Math.floor(Math.min(dmg, left) / 2), a.dmg) * p;
-    if (act === 'dissipar') v += Object.keys(d.st).filter(k => !STATUS[k].neg).length * 1.5 * p;
-    if (act === 'trocar' && i === hits[0]) v += Math.max(0, Math.min(left, C(a).hp) - E.hpLeft(a)) / 2 * p;
+    v += fxL(atk.fx.hit).filter(e => !E.hasSt(d, e[0]) && !E.immune(d, e[0])).length * 1.5;
+    if ((has('banir') || has('devolver')) && dmg < left) v += Math.min(12, left / 4) * p;   // tirar do campo vale mais em quem tem muita vida
+    if (has('drenar')) v += Math.min(Math.floor(Math.min(dmg, left) / 2), a.dmg) * p;
+    if (has('dissipar')) v += Object.keys(d.st).filter(k => !STATUS[k].neg).length * 1.5 * p;
+    if (has('trocar') && i === hits[0]) v += Math.max(0, Math.min(left, E.hpMax(a)) - E.hpLeft(a)) / 2 * p;
+    if (has('ferir') || has('empurrar')) v += 1 * p;
   });
   if (g.ter && ((atk.area === 'single' && t === E.TER) || atk.area === 'all')) v += terScore(g, who, E.calcDmg(g, who, a, atk, g.ter));
-  if (A2 && !A2.on) v += 1;
-  if (atk.fx.self && !E.hasSt(a, atk.fx.self[0])) v += 1.5;
-  if (atk.fx.allies) s.field.forEach(x => { if (x && !E.hasSt(x, atk.fx.allies[0])) v += 1; });
+  if (acts.some(k => !ACTIONS[k].on)) v += 1;
+  v += newSt(a, atk.fx.self) * 1.5;
+  if (atk.fx.allies) s.field.forEach(x => { if (x) v += newSt(x, atk.fx.allies); });
   if (atk.fx.heal) v += Math.min(a.dmg, atk.fx.heal);
   if (atk.fx.healAll) s.field.forEach(x => { if (x) v += Math.min(x.dmg, atk.fx.healAll); });
   return v;
@@ -456,7 +457,7 @@ function onTerrain() {
 function statusLine(x) {
   const sts = Object.keys(x.st).map(k => `${STATUS[k].ic} ${stText([k, x.st[k], E.stPow(x, k), x.sv[k] && x.sv[k].c])}`).join(' · ');
   const cds = atksOf(C(x)).map((a, ai) => [a, E.cdOf(x, ai)]).filter(([, n]) => n > 0).map(([a, n]) => `${esc(a.name)} volta em ${n === 1 ? '1 turno' : n + ' turnos'}`).join(' · ');
-  return `<div class="prev-stat">PV ${Math.max(0, E.hpLeft(x))}/${C(x).hp}${cds ? ' · ' + cds : ''}${sts ? ' · ' + sts : ''}</div>`;
+  return `<div class="prev-stat">PV ${Math.max(0, E.hpLeft(x))}/${E.hpMax(x)}${cds ? ' · ' + cds : ''}${sts ? ' · ' + sts : ''}</div>`;
 }
 function attackMenu(idx) {
   const g = G(), me = g[myK()], a = me.field[idx], c = C(a);
@@ -506,7 +507,7 @@ function slotHTML(view, pos, tg) {
   const wait = !!inst && g.phase === 'main' && E.justIn(g, inst);   // acabou de entrar: age no próximo turno
   const cls = `sl ${tg.includes(pos) ? 'tgt' : ''} ${can ? 'can' : ''} ${done ? 'done' : ''} ${wait ? 'wait' : ''} ${out ? 'out' : ''} ${inst && st.fx[inst.uid] ? st.fx[inst.uid] : ''}`;
   if (!inst) return `<div class="${cls}" data-b="slot" data-side="${view}" data-pos="${pos}"><div class="ph"></div></div>`;
-  const c = C(inst), hp = Math.max(0, E.hpLeft(inst)), pct = hp / c.hp * 100, pop = st.pops && st.pops[inst.uid];
+  const c = C(inst), hp = Math.max(0, E.hpLeft(inst)), pct = hp / E.hpMax(inst) * 100, pop = st.pops && st.pops[inst.uid];
   return `<div class="${cls}" data-b="slot" data-side="${view}" data-pos="${pos}">
     <div class="hp">${hp}<span class="bar ${pct <= 25 ? 'low' : pct <= 50 ? 'mid' : ''}"><i style="width:${pct}%"></i></span></div>
     ${cardHTML(c)}

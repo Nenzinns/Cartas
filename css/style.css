@@ -801,6 +801,9 @@ select.fi{padding:8px 6px}
 .ff-art input[type=range]{width:100%;accent-color:#4fd0c1}
 .ff-up{cursor:pointer;flex:none}
 .ff-up .i{width:18px;height:18px}
+.ff-tr .ff-f{flex:1 1 0;min-width:0}.ff-tr select{width:100%}
+.ff-trpv{font-size:12px;line-height:1.45;background:#f4f7fb;border-radius:10px;padding:8px 10px;margin:4px 0 8px;color:#1d2635}
+.ff-trpv span{display:block;font-size:10.5px;font-weight:800;color:#7d889a;margin-bottom:2px}
 .ff-hint{font-size:11.5px;color:#7d889a;line-height:1.45;margin:4px 0 0}
 .ff-hint .ti{font-size:13px}
 .ff-atk{border:2px solid #e4e9f1;border-radius:16px;padding:10px;margin-bottom:10px;background:#fff}

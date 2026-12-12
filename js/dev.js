@@ -1,11 +1,11 @@
 /* =========================================================
    ÁREA DO DESENVOLVEDOR (contas de desenvolvedor)
-   Abas: Cartas (o Editor, em js/forge.js) · Pacotes · Progressão (lista e mapa da campanha) · Cenários · Missões · Economia · Atributos.
+   Abas: Cartas (o Editor, em js/forge.js) · Pacotes · Progressão (lista e mapa da campanha) · Cenários · Missões · Economia.
    Cada aba edita uma cópia (rascunho na memória) e "Publicar" manda para o servidor (save_content, ver
    supabase/dev-content.sql). Os jogadores recebem a versão nova ao abrir o jogo (loadContent em js/online.js).
    ========================================================= */
 const DEV = { d: {}, dirty: {}, q: '', pick: null };
-const DEV_LIVE = { packs: PACKS, opponents: OPPONENTS, missions: MISSIONS, economy: ECONOMY, arenas: ARENAS, map: MAP, traits: TRAITS };
+const DEV_LIVE = { packs: PACKS, opponents: OPPONENTS, missions: MISSIONS, economy: ECONOMY, arenas: ARENAS, map: MAP };
 const devGet = k => { if (!DEV.d[k]) DEV.d[k] = clone(DEV_LIVE[k]); return DEV.d[k]; };
 // o que ainda não foi publicado fica guardado neste aparelho (não se perde ao fechar o app)
 const DEV_WIP = 'otcg_dev_wip';
@@ -54,7 +54,7 @@ const cardName = id => (CARD[id] ? CARD[id].name : id);
 
 /* ---------------- partes da tela ---------------- */
 function devTabsHTML(cur) {
-  const T = [['forge', 'Cartas'], ['devPacks', 'Pacotes', 'packs'], ['devProg', 'Progressão', 'opponents', 'map'], ['devArenas', 'Cenários', 'arenas'], ['devMiss', 'Missões', 'missions'], ['devEcon', 'Economia', 'economy'], ['devTraits', 'Atributos', 'traits']];
+  const T = [['forge', 'Cartas'], ['devPacks', 'Pacotes', 'packs'], ['devProg', 'Progressão', 'opponents', 'map'], ['devArenas', 'Cenários', 'arenas'], ['devMiss', 'Missões', 'missions'], ['devEcon', 'Economia', 'economy']];
   const cards = typeof forgePending === 'function' ? forgePending() : 0;   // cartas com algo para publicar
   return `<div class="dev-tabs">${T.map(([s, n, k, k2]) => `<button class="${cur === s ? 'on' : ''}" data-act="go" data-to="${s}">${n}${s === 'forge' && cards ? `<b class="dev-cnt" title="${cards} ${cards === 1 ? 'carta' : 'cartas'} para publicar">${cards}</b>` : (k && DEV.dirty[k]) || (k2 && DEV.dirty[k2]) ? '<i></i>' : ''}</button>`).join('')}</div>`;
 }
@@ -334,22 +334,6 @@ Object.assign(SCREENS, {
         ${ECON_FIELDS.map(([f, n]) => row(dFld(n, dNum('economy', null, f, e[f])))).join('')}
         <p class="dev-note">Cada 100 EXP sobe 1 nível. A energia de pacote (2) e a da Escolha Misteriosa (5) são fixas: cada uma recarrega 1 a cada 12 h.</p></div>${devEventHTML(e)}</div></div>`;
   }, bind(el) { devBind(el); }},
-
-  // atributo de cada Elemento, Raça e Classe (TRAITS em js/data.js)
-  devTraits: { tab: 'menu', render() {
-    if (devGuard()) return devGuard();
-    const T = devGet('traits'), kinds = Object.entries(TRAIT_KINDS).map(([k, x]) => [k, x.n]);
-    const line = (ax, v, name) => { const t = (T[ax] || {})[v] || {}, K = TRAIT_KINDS[t.k] || TRAIT_KINDS.dano;
-      return row(dFld(esc(name), dSel('traits', null, `${ax}.${v}.k`, t.k || 'dano', kinds), 'w2'), K.num ? dFld('Valor', dNum('traits', null, `${ax}.${v}.n`, t.n ?? K.def, 1, 30)) : '')
-        + `<p class="dev-note">${esc(K.txt(K.num ? +t.n || K.def : 0))}</p>`; };
-    return `<div class="col forge">${devHead('devTraits')}
-      <div class="col-panel"><p class="ff-intro">Cada <b>Elemento</b>, <b>Raça</b> e <b>Classe</b> dá uma <b>folga na regra de Vida</b> do Editor:
-        Vida base a mais, ou desconto no custo do dano, do alvo único, do alcance, da cura, dos turnos de efeito ou do grau. A carta mostra só o que foi digitado; nada novo aparece no jogo.
-        Mudar esta tabela não mexe nas cartas publicadas: muda o aviso de Vida no Editor.</p><div id="devpub">${devPubHTML('traits')}</div></div>
-      <div class="ff-form">${AXES.map(x => `<div class="ff-sec"><h4>${x.n}</h4>${x.list.map(v => line(x.k, v, x.name(v))).join('')}</div>`).join('')}
-</div></div>`;
-  }, bind(el) { devBind(el, t => { if (/\.k$/.test(t.dataset.df)) { const [ax, v] = t.dataset.df.split('.'), o = devGet('traits')[ax][v], K = TRAIT_KINDS[o.k];
-    if (K.num) o.n = K.def; else delete o.n; rerender(); } }); }},
 });
 
 /* ---------------- escolher cartas (pacote: quais podem sair, estampa e destaques · oponente: baralho com cópias) ---------------- */
@@ -513,10 +497,6 @@ function devClean(k, v) {
     return { v }; }
   const hex = (x, d) => (/^#[0-9a-f]{6}$/i.test(x || '') ? x : d), url = x => (/^https:\/\//.test(x || '') ? String(x).slice(0, 500) : '');
   if (k === 'map') { return { v: { color: hex(v.color, '#4f8a4c'), img: url(v.img) } }; }
-  if (k === 'traits') { const out = {};
-    AXES.forEach(x => { out[x.k] = {}; x.list.forEach(val => { const t = (v[x.k] || {})[val] || {}, K = TRAIT_KINDS[t.k];
-      if (!K) return; out[x.k][val] = K.num ? { k: t.k, n: Math.min(30, Math.max(1, int(t.n, K.def))) } : { k: t.k }; }); });
-    return { v: out }; }
   if (k === 'arenas' && !v.length) return { why: 'Precisa de pelo menos 1 cenário.' };
   for (const it of v) {
     if (k === 'arenas') {
@@ -570,7 +550,7 @@ async function devPublish(k) {
   }
 }
 
-const DEV_LIST_SCR = { traits: 'devTraits', packs: 'devPacks', opponents: 'devProg', missions: 'devMiss', economy: 'devEcon', arenas: 'devArenas', map: 'devMap', 'map+opponents': 'devMap' };
+const DEV_LIST_SCR = { packs: 'devPacks', opponents: 'devProg', missions: 'devMiss', economy: 'devEcon', arenas: 'devArenas', map: 'devMap', 'map+opponents': 'devMap' };
 const DEV_EDIT_SCR = { packs: 'devPack', opponents: 'devOpp', missions: 'devMis', arenas: 'devArena' };
 Object.assign(ACT, {
   devPublish: d => devPublish(d.k),

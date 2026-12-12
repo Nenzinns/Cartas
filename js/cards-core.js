@@ -62,7 +62,7 @@ const INK_LEVEL = Object.fromEntries(Object.entries(LEVELS).map(([k, l]) => [l.n
 const FX_KEYS = ['hit', 'hitT', 'hitN', 'hitC', 'self', 'selfT', 'selfN', 'allies', 'alliesT', 'alliesN', 'heal', 'healAll', 'coin', 'aid', 'aidT', 'aidN', 'mend',
   'bane', 'baneT', 'baneN', 'act', 'actN', 'actT', 'pierce'];
 // de cada efeito: T = turnos, N = força (0 = a padrão do efeito, STATUS.pow), C = chance de espalhar (%)
-// ataque: hit (no alvo), self e heal (em quem usa), pierce (ignora defesa) · suporte: aid (efeito positivo), bane (efeito negativo,
+// ataque: hit (no alvo), self e heal (em quem usa), pierce (ignora defesa) · suporte: aid (estado positivo), bane (estado negativo,
 // o "custo") e mend (cura) nos aliados da área · os dois: act (ação na hora, ver ACTIONS), actN (quantidade), actT (turnos)
 const noFx = () => ({ hit: '', hitT: 2, hitN: 0, hitC: 0, self: '', selfT: 1, selfN: 0, allies: '', alliesT: 1, alliesN: 0, heal: 0, healAll: 0, coin: false, aid: '', aidT: 2, aidN: 0, mend: 0,
   bane: '', baneT: 1, baneN: 0, act: '', actN: 0, actT: 1, pierce: false });
@@ -88,8 +88,80 @@ function normalizeAbil(a) {
   if (a.kind !== 'support') a.kind = 'attack';
   if (!AREAS[a.area] || a.area === 'none') a.area = 'single';
   a.range = rangeKey(a.range);
+  // habilidade feita de Traços: tr = [Raça, Classe, Elemento] (posição na lista; -1 = nenhum), trT = turnos e trN = força
+  // (ou quantidade) do que cada Traço dá. Sem tr, a habilidade é montada à mão pelos campos de sempre.
+  if (Array.isArray(a.tr)) {
+    const int = (v, lo, hi, d) => { v = Math.round(+v); return Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : d; };
+    a.tr = [0, 1, 2].map(i => int(a.tr[i], -1, 9, -1));
+    a.trT = [0, 1, 2].map(i => int((a.trT || [])[i], 1, 9, 1));
+    a.trN = [0, 1, 2].map(i => int((a.trN || [])[i], 0, 30, 0));
+  } else { delete a.tr; delete a.trT; delete a.trN; }
   return a;
 }
+/* Habilidade feita de Traços (cartas/matriz-habilidades.md) -> a mesma habilidade com o tipo, a área e os efeitos
+   montados (_fx) e os problemas encontrados (_err). I = { race, cls, type } da carta. Regras de combinação:
+   C1 um Traço de cada · C2 a área é da Classe (Raça e Elemento só aumentam alvo único, um por vez) · C3 o mesmo efeito
+   de dois Traços vira um só com os turnos somados; ação repetida não combina · C4 Suporte só com Traços bons para o
+   aliado · C5 Ataque pode ser só de efeitos (dano 0) · C7 no máximo um controle. */
+const TR_SUP_ACT = { limparSi: 'limpar', recarregarSi: 'recarregar', energiaSi: 'energia' };   // no Suporte, valem no aliado
+function traitPieces(a, I) { return TR_AXES.map((x, i) => { const L = TRACOS[x.k][I[x.k]]; return L && a.tr[i] >= 0 ? L[a.tr[i]] || null : null; }); }
+function traitAbil(a, I) {
+  const err = [], P = traitPieces(a, I), C2 = P[1] && P[1].p, sup = !!C2 && C2.k === 's';
+  TR_AXES.forEach((x, i) => { if (!P[i]) err.push(`Escolha o Traço de ${x.n}.`); });
+  const out = { ...a, kind: sup ? 'support' : 'attack', area: (C2 && C2.area) || a.area, range: (C2 && C2.range) || a.range };
+  const fx = {}, lists = { hit: [], self: [], allies: [], aid: [] }, acts = [];
+  let mend = sup && C2 && C2.mend ? Math.max(0, +a.mend || 0) : 0, heal = 0, healAll = 0, wide = '';
+  const addSt = (f, k, t, n, c) => { const L = lists[f], o = L.find(e => e[0] === k);
+    if (o) { o[1] += t; return; }   // C3: o mesmo efeito vira um só, com os turnos somados
+    const e = [k, t]; if (n || c) e.push(n || STATUS[k].pow || 0); if (c) e.push(c); L.push(e); };
+  P.forEach((T, i) => {
+    if (!T) return;
+    const p = T.p, t = a.trT[i] || 1, n = a.trN[i] || 0, who = TR_AXES[i].n;
+    if (i !== 1 && p.area) {   // C2
+      if (sup) err.push(`${who}: "${T.t}" muda a área e não serve para Suporte.`);
+      else if (out.area !== 'single' || wide) err.push(`${who}: "${T.t}" só aumenta a área de uma habilidade de alvo único.`);
+      else { out.area = p.area; wide = p.area; }
+    }
+    for (const f of ['self', 'allies', 'aid', 'hit']) {
+      const k = p[f]; if (!k) continue;
+      if (sup && f === 'hit') { err.push(`${who}: "${T.t}" é negativo e não entra em Suporte.`); continue; }   // C4
+      if (!sup && f === 'aid') continue;
+      addSt(sup && f !== 'aid' ? 'aid' : f, k, t, n, f === 'hit' ? p.spread || 0 : 0);
+    }
+    if (p.act) {
+      let k = p.act; if (sup && TR_SUP_ACT[k]) k = TR_SUP_ACT[k];
+      const A2 = ACTIONS[k];
+      if (acts.some(x => x[0] === k)) err.push(`${who}: "${T.t}" repete uma ação que a habilidade já tem.`);   // C3
+      else if (A2 && A2.on && A2.on !== (sup ? 'me' : 'op')) err.push(`${who}: "${T.t}" não serve para ${sup ? 'Suporte' : 'Ataque'}.`);   // C4
+      else if (A2 && A2.one && out.area !== 'single' && i !== 1) err.push(`${who}: "${T.t}" só vale em alvo único.`);
+      else acts.push(A2 && (A2.def != null) ? [k, n || A2.def] : [k]);
+    }
+    if (p.pierce) { if (sup) err.push(`${who}: "${T.t}" não serve para Suporte.`); else if (fx.pierce) err.push(`${who}: "${T.t}" repete Ignora defesa.`); else fx.pierce = true; }
+    if (p.notaunt) { if (sup) err.push(`${who}: "${T.t}" não serve para Suporte.`); else fx.notaunt = true; }
+    if (p.cond) { if (sup) err.push(`${who}: "${T.t}" não serve para Suporte.`); else if (fx.cond) err.push(`${who}: só uma condição de dano por habilidade.`); else fx.cond = [p.cond, n || 6]; }
+    if (p.heal) { if (sup) mend += n || 5; else heal += n || 5; }
+    if (p.healAll) { if (sup) mend += n || 3; else healAll += n || 3; }
+  });
+  if (!sup) {
+    const dmg = Math.max(0, +a.dmg || 0); out.dmg = dmg;
+    const only = C2 && !C2.self && !C2.hit && !C2.act && !C2.pierce && !C2.cond && !C2.healAll;
+    if (!dmg && only) err.push('Classe: este Traço é só dano; dê dano à habilidade.');   // C5
+    if (!dmg && !lists.hit.length && !acts.length) err.push('A habilidade não faz nada no alvo: dê dano, um estado ou uma ação.');
+  } else out.dmg = 0;
+  const ctl = [...lists.hit.map(e => e[0]), ...acts.map(x => x[0])].filter(k => CONTROL.includes(k));
+  if (ctl.length > 1) err.push(`Mais de um controle (${ctl.map(k => (STATUS[k] || ACTIONS[k]).n.split(' (')[0]).join(', ')}): no máximo um por habilidade.`);   // C7
+  if (acts.some(x => ['banir', 'devolver'].includes(x[0])) && out.area !== 'single') err.push('Banir e Devolver à mão só valem em alvo único.');
+  Object.entries(lists).forEach(([f, L]) => { if (L.length) fx[f] = L; });
+  if (acts.length) fx.act = acts;
+  if (mend) fx.mend = mend;
+  if (heal) fx.heal = heal;
+  if (healAll) fx.healAll = healAll;
+  if (a.coin) fx.coin = true;
+  out._fx = fx; out._err = err;
+  return out;
+}
+// a habilidade como o jogo usa: as feitas de Traços são montadas; as outras ficam como estão
+const withTraits = (a, I) => (Array.isArray(a.tr) ? traitAbil(a, I) : a);
 // campos do editor -> [efeito, turnos, força, chance] (o que é padrão fica de fora)
 function stFx(a, f) {
   const k = a[f], s = STATUS[k] || {}, int = (v, max) => Math.min(max, Math.max(0, Math.round(+v || 0)));
@@ -114,6 +186,7 @@ const actFits = (k, kind, area, item) => { const A2 = ACTIONS[k]; if (!A2) retur
   if (A2.on && A2.on !== (kind === 'support' ? 'me' : 'op')) return false;
   return !A2.one || area === 'single'; };
 function abilFx(a, item) {
+  if (a._fx) return a._fx;   // feita de Traços (traitAbil)
   const fx = {}, act = actFits(a.act, a.kind, a.area, item) ? actFx(a) : null;
   if (a.area === 'none') { if (act) fx.act = act; return fx; }   // sem alvo (item): só uma ação geral
   if (a.kind === 'support') {
@@ -135,11 +208,13 @@ function abilFx(a, item) {
   return fx;
 }
 // efeitos do jogo ({hit:[…]}) -> campos do editor
-const flatFx = fx => ({ ...noFx(), hit: fx.hit ? fx.hit[0] : '', hitT: fx.hit ? fx.hit[1] : 2, hitN: (fx.hit && fx.hit[2]) || 0, hitC: (fx.hit && fx.hit[3]) || 0, self: fx.self ? fx.self[0] : '', selfT: fx.self ? fx.self[1] : 1, selfN: (fx.self && fx.self[2]) || 0,
+// (de uma lista de efeitos, fica o primeiro: os campos do editor guardam um de cada)
+const flat1 = fx => Object.fromEntries(Object.entries(fx || {}).map(([k, v]) => [k, ['hit', 'self', 'allies', 'aid', 'bane', 'act'].includes(k) ? fxL(v)[0] : v]));
+const flatFx = fx0 => { const fx = flat1(fx0); return { ...noFx(), hit: fx.hit ? fx.hit[0] : '', hitT: fx.hit ? fx.hit[1] : 2, hitN: (fx.hit && fx.hit[2]) || 0, hitC: (fx.hit && fx.hit[3]) || 0, self: fx.self ? fx.self[0] : '', selfT: fx.self ? fx.self[1] : 1, selfN: (fx.self && fx.self[2]) || 0,
   allies: fx.allies ? fx.allies[0] : '', alliesT: fx.allies ? fx.allies[1] : 1, alliesN: (fx.allies && fx.allies[2]) || 0, heal: fx.heal || 0, healAll: fx.healAll || 0, coin: !!fx.coin,
   aid: fx.aid ? fx.aid[0] : '', aidT: fx.aid ? fx.aid[1] : 2, aidN: (fx.aid && fx.aid[2]) || 0, mend: fx.mend || 0,
   bane: fx.bane ? fx.bane[0] : '', baneT: fx.bane ? fx.bane[1] : 1, baneN: (fx.bane && fx.bane[2]) || 0,
-  act: fx.act ? fx.act[0] : '', actN: fx.act ? actN(fx.act) : 0, actT: fx.act ? actT(fx.act) : 1, pierce: !!fx.pierce });
+  act: fx.act ? fx.act[0] : '', actN: fx.act ? actN(fx.act) : 0, actT: fx.act ? actT(fx.act) : 1, pierce: !!fx.pierce }; };
 /* Efeito de um item nos mesmos campos de uma habilidade (sem nome, nível nem "em si mesmo": quem usa é o jogador).
    d.use = o que o Editor montou; sem d.use, o item antigo (d.effect) traduzido por itemUse. Área 'none' = sem alvo. */
 function normalizeUse(u) {
@@ -206,7 +281,7 @@ function parseAbility(line) {
 
 /* ---------------- terrenos ----------------
    Carta de terreno: só um em jogo na mesa inteira. Enquanto está em jogo a arte da carta vira o fundo da batalha
-   e dá um efeito de status (st, força n) a quem ele diz: who = 'own' (personagens de quem jogou), 'opp' (do adversário)
+   e dá um estado (st, força n) a quem ele diz: who = 'own' (personagens de quem jogou), 'opp' (do adversário)
    ou 'all' (todos); el = só os de um Elemento ('' = todos). Tem Vida e pode ser atacado (ver js/engine.js).
    Os efeitos que impedem de agir ou de ser alvo (Atordoado, Isolado, Oculto, Provocando) ficam de fora: travariam a partida. */
 const TER_STATUS = ['furia', 'escudo', 'regen', 'protegido', 'espinhos', 'abencoado', 'vampirismo',
@@ -294,7 +369,8 @@ function syncLook(d) {
   Object.keys(LOOK_OPT).forEach(k => { if (!LOOK_OPT[k].includes(L[k])) delete L[k]; });
   // a classe Elementais virou Canalizadores: cartas do Editor feitas antes trocam o texto sozinhas
   L.cardClass = String(L.cardClass || '').replace(/^([^•]*•\s*)elementa(?:is|l)(?=\s*(?:•|$))/i, '$1Canalizadores');
-  L.rulesText = ter ? terText(d.ter) : cr ? [...(d.pass || []).map(passiveLine), ...d.abil.map(abilityLine)].join('\n') : d.use ? useText(d.use) : itemText(d.effect, d.effN, d.effT);
+  const I = cr ? cardInfo(d) : null;
+  L.rulesText = ter ? terText(d.ter) : cr ? [...(d.pass || []).map(passiveLine), ...d.abil.map(a => abilityLine(withTraits(a, I)))].join('\n') : d.use ? useText(d.use) : itemText(d.effect, d.effN, d.effT);
   L.rarityType = RARITY_LOOK[d.rarity] || RARITY_LOOK[1];
   return d;
 }
@@ -318,15 +394,16 @@ function customToCard(d) {
   if (d.kind === 'terreno') return { ...base, kind: 'terreno', hp: I.hp, aura: terAura(d.ter), text: terText(d.ter) };
   if (!cr) return { ...base, kind: 'item', effect: d.use ? '' : d.effect, n: +d.effN || 0, t: +d.effT || 0,
     use: d.use ? cardUse(normalizeUse(d.use)) : itemUse(d.effect, d.effN, d.effT), text: d.use ? useText(d.use) : itemText(d.effect, d.effN, d.effT) };
-  // Raça, Classe e Elemento não mudam a carta: o bônus deles é uma folga na regra de Vida (TRAITS, hpRule em js/forge.js)
+  // habilidades feitas de Traços: Raça, Classe e Elemento da carta montam a habilidade (traitAbil)
   return { ...base, kind: 'criatura', type: I.type,
     hp: I.hp, weak: null, race: I.race, cls: I.cls,
     passives: I.passives.map(p => ({ k: p.k, n: +p.n || 0, name: p.name || PASSIVES[p.k].n })),
-    attacks: I.abilities.map(a => {
+    attacks: I.abilities.map(a0 => {
+      const a = withTraits(a0, I), tr = Array.isArray(a0.tr) ? { tr: a0.tr } : {};
       // o nível da habilidade (cor) é a sua recarga
       const sup = a.kind === 'support', area = AREAS[a.area] ? a.area : 'single';
       const dmg = sup || area === 'none' ? 0 : Math.max(0, +a.dmg || 0);
-      return { ...A(a.name || 'Habilidade', a.lvl, dmg, area, abilFx(a), sup), lvl: a.lvl, range: rangeKey(a.range) };
+      return { ...A(a.name || 'Habilidade', a.lvl, dmg, area, abilFx(a), sup), lvl: a.lvl, range: rangeKey(a.range), ...tr };
     }) };
 }
 

@@ -1,6 +1,6 @@
 // @ts-nocheck
 // GERADO por supabase/build-function.js a partir de js/data.js, js/cards-core.js, js/engine.js e supabase/function-handler.js.
-// Não edite à mão: mude os arquivos do jogo e gere de novo. (tamanho das regras: 100377)
+// Não edite à mão: mude os arquivos do jogo e gere de novo. (tamanho das regras: 128048)
 import { createClient } from 'npm:@supabase/supabase-js@2.45.4';
 
 // ===== js/data.js =====
@@ -54,34 +54,12 @@ function affinity(list, a, b) {
   if (i < 0 || j < 0) return 0;
   return AFFINITY[(j - i + n) % n] || 0;
 }
-// a afinidade pelo ciclo não muda mais o dano (dezembro de 2026): cada Elemento, Raça e Classe dá um atributo fixo
-// (TRAITS, abaixo). matchup continua para quem ainda pergunta, sempre 0.
+// a afinidade pelo ciclo não muda mais o dano (dezembro de 2026). matchup continua para quem ainda pergunta, sempre 0.
 function matchup(a, d) { return { parts: [], total: 0 }; }
-
-/* Atributos: cada Elemento, Raça e Classe dá uma folga na regra de Vida (cartas/regras-de-balanceamento.md, hpRule em
-   js/forge.js): a carta pode ter mais Vida, ou mais daquilo que combina com ela, pelo mesmo custo. A carta mostra só o
-   que foi digitado no Editor; nada novo aparece no jogo. TRAITS é a tabela (a Área do desenvolvedor troca na aba
-   Atributos e publica como conteúdo 'traits'). As folgas valem na habilidade que desconta Vida (a mais cara). */
-const TRAIT_KINDS = {
-  vida:      { n:'Vida base',            num:true, def:6, txt: n => `Vida base +${n}` },
-  dano:      { n:'Dano mais barato',     num:true, def:3, txt: n => `dano custa ${n} a menos` },
-  alvoUnico: { n:'Alvo único mais barato', num:true, def:3, txt: n => `dano em alvo único custa ${n} a menos` },
-  distancia: { n:'Alcance mais barato',  num:true, def:3, txt: n => `alcance custa ${n} a menos` },
-  cura:      { n:'Cura mais barata',     num:true, def:4, txt: n => `cura custa ${n} a menos` },
-  efeito:    { n:'Efeitos mais baratos', num:true, def:1, txt: n => `${n} ${n === 1 ? 'turno' : 'turnos'} de efeito sem custo` },
-  grau:      { n:'Recarga mais barata',  txt: () => 'paga como 1 grau a mais' },
-};
-const TRAITS = {
-  type: { fogo:{k:'dano',n:3}, ar:{k:'grau'}, eletricidade:{k:'efeito',n:1}, agua:{k:'cura',n:4}, planta:{k:'vida',n:6}, terra:{k:'vida',n:5}, vazio:{k:'efeito',n:1} },
-  race: { arcanos:{k:'efeito',n:1}, abissais:{k:'efeito',n:1}, elementares:{k:'efeito',n:2}, titanicos:{k:'vida',n:8}, bestiais:{k:'dano',n:3}, fauna:{k:'cura',n:3}, terrenos:{k:'vida',n:5} },
-  cls:  { vanguarda:{k:'vida',n:8}, furtivos:{k:'alvoUnico',n:3}, atiradores:{k:'distancia',n:4}, conjuradores:{k:'efeito',n:1}, canalizadores:{k:'grau'}, suporte:{k:'cura',n:4}, artifices:{k:'efeito',n:1} },
-};
-// atributos de uma carta (Elemento, Raça e Classe), cada um com a origem: [{ ax, src, k, n }]
-function traitsOf(c) {
-  return AXES.map(x => { const v = c && c[x.k], t = v && TRAITS[x.k] && TRAITS[x.k][v];
-    return t && TRAIT_KINDS[t.k] ? { ax: x.k, src: x.name(v), k: t.k, n: TRAIT_KINDS[t.k].num ? +t.n || 0 : 0 } : null; }).filter(Boolean);
-}
-const traitText = t => TRAIT_KINDS[t.k].txt(t.n);
+// efeitos e ações de uma habilidade: um só ([chave, …]) ou uma lista deles (habilidades feitas de Traços)
+const fxL = v => (!v ? [] : Array.isArray(v[0]) ? v : [v]);
+// "A", "A e B", "A, B e C"
+const joinE = l => (l.length < 2 ? l[0] || '' : l.slice(0, -1).join(', ') + ' e ' + l[l.length - 1]);
 // texto livre ("Arcano", "Suportes", "artifice") -> chave da lista
 function axisKey(map, txt) {
   const t = String(txt || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').trim();
@@ -90,6 +68,99 @@ function axisKey(map, txt) {
   const stem = w => w.replace(/ais$/, 'al').replace(/(es|s)$/, '').replace(/e$/, ''); // Canalizadores = Canalizador
   return Object.keys(map).find(k => stem(k) === stem(t)) || '';
 }
+
+/* ---------------- Traços (cartas/matriz-habilidades.md) ----------------
+   Toda habilidade feita de Traços junta 3: 1 da Raça, 1 da Classe e 1 do Elemento da carta (def.abil[i].tr = [r, c, e],
+   a posição de cada um na lista abaixo). O Traço da Classe dá o tipo (a: Ataque, s: Suporte), a área e o efeito principal.
+   Peças: self/hit/allies/aid = efeito em si, no alvo, em todos os seus, no aliado · act = ação · pierce · cond = condição
+   de dano · area = muda a área (Raça ou Elemento: só sobre alvo único) · range = alcance obrigatório · notaunt · heal /
+   healAll = cura em si / em todos · mend = cura do Suporte · spread = chance de o Queimado espalhar. Ver traitAbil em js/cards-core.js. */
+const tr = (t, p) => ({ t, p });
+const TRACOS = {
+  race: {
+    arcanos: [tr('Amplifica o efeito seguinte (Fúria em si)', { self:'furia' }), tr('Ignora escudos', { pierce:1 }), tr('Reduz a recarga', { act:'recarregarSi' }),
+      tr('Troca de posição com um aliado', { act:'fileira' }), tr('Marca runa (Exposto)', { hit:'exposto' }), tr('Reflete dano (Espinhos)', { self:'espinhos' }),
+      tr('Anula bônus do alvo', { act:'dissipar' }), tr('Atinge toda a fileira', { area:'front' }), tr('Explora fraquezas (+dano se o alvo tiver estado negativo)', { cond:'debuff' }),
+      tr('Escudo místico', { self:'escudo' })],
+    abissais: [tr('Fica Oculto', { self:'oculto' }), tr('Deixa Exposto', { hit:'exposto' }), tr('Enfraquece o alvo', { hit:'fraco' }), tr('Drena vida', { act:'drenar' }),
+      tr('Impede curas (Amaldiçoado)', { hit:'amaldicoado' }), tr('Vampirismo', { self:'vampirismo' }), tr('Consome os bônus do alvo', { act:'dissipar' }),
+      tr('Corrói a Vida máxima', { act:'ferir' }), tr('Transfere os próprios estados negativos', { act:'transferir' }), tr('Sobrevive a golpe fatal (Inabalável)', { self:'inabalavel' })],
+    elementares: [tr('Escudo', { self:'escudo' }), tr('Pulsa nos vizinhos (linha de frente)', { area:'front' }), tr('Encharca (Molhado)', { hit:'molhado' }),
+      tr('Purifica os próprios estados negativos', { act:'limparSi' }), tr('Passa por cima do bloqueio (ignora Provocando)', { notaunt:1 }),
+      tr('Converte dano em cura (Absorção)', { self:'absorcao' }), tr('Imune a estados negativos (Abençoado)', { self:'abencoado' }),
+      tr('+dano contra Escudo ou Protegido', { cond:'escudo' }), tr('Esquiva', { self:'esquivo' }), tr('Fúria nos aliados', { allies:'furia' })],
+    titanicos: [tr('Imune a controle (Abençoado)', { self:'abencoado' }), tr('Esmaga a linha de frente', { area:'front' }), tr('Dano bruto (Fúria em si)', { self:'furia' }),
+      tr('Absorve os golpes (Provocando)', { self:'provocando' }), tr('Defesa (Escudo)', { self:'escudo' }), tr('Enfraquece o alvo', { hit:'fraco' }),
+      tr('+dano em feridos (abaixo da metade da Vida)', { cond:'ferido' }), tr('Bloqueia o próximo golpe (Protegido)', { self:'protegido' }),
+      tr('Atrasa o alvo (Congelado)', { hit:'congelado' }), tr('Cura ao sofrer ataque (Absorção)', { self:'absorcao' })],
+    bestiais: [tr('Ganha Fúria', { self:'furia' }), tr('Ignora a defesa', { pierce:1 }), tr('Revela ocultos', { act:'revelar' }), tr('Ataque duplo (mais uma habilidade)', { act:'energiaSi' }),
+      tr('+dano no alvo com menos Vida', { cond:'maisFerido' }), tr('Sangra o alvo', { hit:'sangrando' }), tr('Salta para a outra fileira', { act:'fileira' }),
+      tr('Imune a paralisia e medo (Abençoado)', { self:'abencoado' }), tr('+dano por Vida perdida', { cond:'perdido' }), tr('Rastreia o alvo', { hit:'rastreado' })],
+    fauna: [tr('+dano por aliado em campo', { cond:'aliados' }), tr('Fica Oculto', { self:'oculto' }), tr('Age de novo (mais uma habilidade)', { act:'energiaSi' }),
+      tr('Esquiva do próximo ataque', { self:'esquivo' }), tr('+dano por aliado ao lado', { cond:'vizinhos' }), tr('Recua para a outra fileira', { act:'fileira' }),
+      tr('Desorienta o alvo', { hit:'desorientado' }), tr('Esquiva para os aliados', { allies:'esquivo' }), tr('+dano na estreia', { cond:'estreia' }),
+      tr('Ignora o terreno (Adaptado)', { self:'adaptado' })],
+    terrenos: [tr('Regeneração', { self:'regen' }), tr('Reduz o dano recebido (Escudo)', { self:'escudo' }), tr('Bloqueia ataques à distância (Abrigado)', { self:'abrigado' }),
+      tr('Soterra o alvo (Atordoado)', { hit:'atordoado' }), tr('Imune a empurrões (Firme)', { self:'firme' }), tr('Escudo nos aliados', { allies:'escudo' }),
+      tr('Impede o avanço (Enlameado)', { hit:'enlameado' }), tr('Cura a si mesmo', { heal:1 }), tr('Devolve dano (Espinhos)', { self:'espinhos' }),
+      tr('Aliados firmes no lugar', { allies:'firme' })],
+  },
+  cls: {
+    vanguarda: [tr('Golpe com escudo', { k:'a', area:'single', self:'escudo' }), tr('Avanço', { k:'a', area:'single' }), tr('Provoca', { k:'a', area:'single', self:'provocando' }),
+      tr('Golpe que enfraquece', { k:'a', area:'single', hit:'fraco' }), tr('Escudo na linha de frente', { k:'s', area:'front', aid:'escudo' }),
+      tr('Empurra o alvo', { k:'a', area:'single', act:'empurrar' }), tr('Intercepta (Protegido no aliado)', { k:'s', area:'single', aid:'protegido' }),
+      tr('Quebra a defesa (Exposto)', { k:'a', area:'single', hit:'exposto' }), tr('Golpe com Regeneração', { k:'a', area:'single', self:'regen' }),
+      tr('Varre a linha de frente', { k:'a', area:'front' })],
+    furtivos: [tr('Emboscada', { k:'a', area:'single' }), tr('Ignora escudos', { k:'a', area:'single', pierce:1 }), tr('Golpe e fica Oculto', { k:'a', area:'single', self:'oculto' }),
+      tr('Atinge o alvo mais distante', { k:'a', area:'single', range:'ranged' }), tr('+dano em alvo sozinho', { k:'a', area:'single', cond:'sozinho' }),
+      tr('Golpe que enfraquece', { k:'a', area:'single', hit:'fraco' }), tr('+dano em alvo ferido', { k:'a', area:'single', cond:'ferido' }),
+      tr('Tira os bônus', { k:'a', area:'single', act:'dissipar' }), tr('Ataca entre fileiras (fila)', { k:'a', area:'line' }),
+      tr('Golpe que deixa Exposto', { k:'a', area:'single', hit:'exposto' })],
+    atiradores: [tr('Disparo', { k:'a', area:'single' }), tr('Rajada na linha de frente', { k:'a', area:'front' }), tr('Disparo e fica Oculto', { k:'a', area:'single', self:'oculto' }),
+      tr('Perfura a coluna (fila)', { k:'a', area:'line' }), tr('Dispara e troca de fileira', { k:'a', area:'single', act:'fileira' }),
+      tr('Disparo perfurante', { k:'a', area:'single', pierce:1 }), tr('Disparo que prende (Enlameado)', { k:'a', area:'single', hit:'enlameado' }),
+      tr('Disparo e Esquiva', { k:'a', area:'single', self:'esquivo' }), tr('+dano na fileira de trás', { k:'a', area:'single', cond:'tras' }),
+      tr('Disparo que atrasa (Congelado)', { k:'a', area:'single', hit:'congelado' })],
+    conjuradores: [tr('Detona tudo', { k:'a', area:'all' }), tr('Maldição (Enfraquecido)', { k:'a', area:'single', hit:'fraco' }), tr('Move o alvo de fileira', { k:'a', area:'single', act:'empurrar' }),
+      tr('Ilusão (Desorientado)', { k:'a', area:'single', hit:'desorientado' }), tr('Empurra a linha de frente', { k:'a', area:'front', act:'empurrar' }),
+      tr('Atinge a linha de frente', { k:'a', area:'front' }), tr('Sela habilidades (Isolado)', { k:'a', area:'single', hit:'isolado' }),
+      tr('Zona de fogo (todos Queimado)', { k:'a', area:'all', hit:'queimado' }), tr('Dissipa os bônus', { k:'a', area:'single', act:'dissipar' }),
+      tr('Raio concentrado', { k:'a', area:'single' })],
+    canalizadores: [tr('Transfere a própria vida (cura e Sacrifício)', { k:'s', area:'single', mend:1, act:'sacrificio' }), tr('Fúria no aliado', { k:'s', area:'single', aid:'furia' }),
+      tr('Drena o alvo', { k:'a', area:'single', act:'drenar' }), tr('Feixe direto', { k:'a', area:'single' }), tr('Escudo no aliado', { k:'s', area:'single', aid:'escudo' }),
+      tr('Absorção no aliado', { k:'s', area:'single', aid:'absorcao' }), tr('Iguala a vida com o aliado', { k:'s', area:'single', act:'igualar' }),
+      tr('Transfere os estados negativos ao alvo', { k:'a', area:'single', act:'transferir' }), tr('Amplia o aliado', { k:'s', area:'single', aid:'ampliado' }),
+      tr('Drena e cura todos', { k:'a', area:'single', healAll:1 })],
+    suporte: [tr('Cura', { k:'s', area:'single', mend:1 }), tr('Escudo', { k:'s', area:'single', aid:'escudo' }), tr('Fúria no grupo', { k:'s', area:'all', aid:'furia' }),
+      tr('Purifica e cura', { k:'s', area:'single', mend:1, act:'limpar' }), tr('Ação extra', { k:'s', area:'single', act:'energia' }),
+      tr('Cura a linha de frente', { k:'s', area:'front', mend:1 }), tr('Imunidade (Abençoado)', { k:'s', area:'single', aid:'abencoado' }),
+      tr('Escudo no grupo', { k:'s', area:'all', aid:'escudo' }), tr('Impede de cair (Inabalável)', { k:'s', area:'single', aid:'inabalavel' }),
+      tr('Regeneração', { k:'s', area:'single', aid:'regen' })],
+    artifices: [tr('Barreira (Protegido)', { k:'s', area:'single', aid:'protegido' }), tr('Armadilha', { k:'s', area:'single', act:'armadilha' }), tr('Reforço (Escudo)', { k:'s', area:'single', aid:'escudo' }),
+      tr('Fúria no aliado', { k:'s', area:'single', aid:'furia' }), tr('Disparo mecânico perfurante', { k:'a', area:'single', pierce:1 }),
+      tr('Restaura (cura)', { k:'s', area:'single', mend:1 }), tr('Escudo em todos', { k:'s', area:'all', aid:'escudo' }),
+      tr('Detona carga (tira os bônus)', { k:'a', area:'front', act:'dissipar' }), tr('Bloqueio em área (Escudo na linha de frente)', { k:'s', area:'front', aid:'escudo' }),
+      tr('Armas afiadas (Afiado)', { k:'s', area:'single', aid:'afiado' })],
+  },
+  type: {
+    fogo: [tr('Queima', { hit:'queimado' }), tr('Fogo que espalha', { hit:'queimado', spread:30 }), tr('Destrói escudos', { act:'dissipar' }),
+      tr('Explosão na linha de frente', { area:'front' }), tr('Fúria', { self:'furia' })],
+    ar: [tr('Empurra o alvo', { act:'empurrar' }), tr('Esquiva', { self:'esquivo' }), tr('Atinge também quem está atrás (fila)', { area:'line' }),
+      tr('Atrasa o alvo (Congelado)', { hit:'congelado' }), tr('Dissipa os bônus', { act:'dissipar' })],
+    eletricidade: [tr('Paralisa (Atordoado)', { hit:'atordoado' }), tr('Salta entre alvos (fila)', { area:'line' }), tr('Deixa Exposto', { hit:'exposto' }),
+      tr('Eletrocuta', { hit:'eletrocutado' }), tr('Interrompe (Enlameado)', { hit:'enlameado' })],
+    agua: [tr('Encharca (Molhado)', { hit:'molhado' }), tr('Purifica e cura a si', { heal:1, act:'limparSi' }), tr('Enfraquece o alvo', { hit:'fraco' }),
+      tr('Congela', { hit:'congelado' }), tr('Cura todos os seus', { healAll:1 })],
+    planta: [tr('Envenena', { hit:'veneno' }), tr('Imobiliza (Atordoado)', { hit:'atordoado' }), tr('Drena vida', { act:'drenar' }),
+      tr('Enlameia', { hit:'enlameado' }), tr('Devolve dano (Espinhos)', { self:'espinhos' })],
+    terra: [tr('Prende no chão (Enlameado)', { hit:'enlameado' }), tr('Escudo', { self:'escudo' }), tr('Derruba (Atordoado)', { hit:'atordoado' }),
+      tr('Deixa Exposto', { hit:'exposto' }), tr('Provoca', { self:'provocando' })],
+    vazio: [tr('Bane do campo', { act:'banir' }), tr('Anula bônus e escudos', { act:'dissipar' }), tr('Silencia (Isolado)', { hit:'isolado' }),
+      tr('Consome a Vida máxima', { act:'ferir' }), tr('Fica Oculto', { self:'oculto' })],
+  },
+};
+// os 3 eixos dos Traços (a ordem de def.abil[i].tr) e de onde vem cada um na carta
+const TR_AXES = [{ k:'race', n:'Raça' }, { k:'cls', n:'Classe' }, { k:'type', n:'Elemento' }];
 
 /* Contas de desenvolvedor (Editor de Cartas): definidas no servidor, na tabela `devs` (ver supabase/cards.sql). */
 
@@ -107,12 +178,12 @@ const RULES = {
 /* Efeitos de status. Negativos acabam no fim do turno de quem sofre;
    positivos acabam no início do próximo turno de quem recebeu (protegem durante o turno do oponente).
    Numa habilidade o efeito é [chave, turnos, força, chance]. `pow` é a força quando a carta não diz outra
-   (sem `pow` = efeito sem número) e `lbl` o nome dela no Editor; `val` é como ela aparece no texto da carta.
+   (sem `pow` = estado sem número) e `lbl` o nome dela no Editor; `val` é como ela aparece no texto da carta.
    tick = PV por turno · out/inc = dano causado/recebido · freeze = as habilidades não recarregam
    spread = chance (%) sugerida de passar para um aliado vizinho · blocks = efeito que não pega (e que é apagado)
    weak = elemento que causa mais dano em quem está com o efeito · wet = o dano por turno dobra em quem está Molhado
    bleed = perde PV ao usar uma habilidade · noheal = não pode ser curado · slow = recarga 1 turno mais longa
-   melt = elemento cujo ataque tira o efeito · thorns = quem acerta recebe dano · ward = não pega efeitos negativos novos
+   melt = elemento cujo ataque tira o efeito · thorns = quem acerta recebe dano · ward = não pega estados negativos novos
    leech = recupera PV a cada ataque que acerta */
 const STATUS = {
   veneno:    { n:'Envenenado', ic:'☠', neg:true,  pow:4, tick:-1, lbl:'Dano por turno', val: n => `−${n} PV`, d:'perde PV no início de cada turno seu' },
@@ -129,14 +200,27 @@ const STATUS = {
   furia:     { n:'Fúria',      ic:'⚔', neg:false, pow:6, out:+1, lbl:'Dano a mais', val: n => `+${n} de dano`, d:'causa mais dano' },
   escudo:    { n:'Escudo',     ic:'🛡', neg:false, pow:6, inc:-1, lbl:'Dano a menos', val: n => `−${n} de dano recebido`, d:'recebe menos dano' },
   espinhos:  { n:'Espinhos',   ic:'🌵', neg:false, pow:3, thorns:true, lbl:'Dano de volta', val: n => `${n} de dano em quem o atacar`, d:'quem ataca este personagem recebe dano' },
-  abencoado: { n:'Abençoado',  ic:'✨', neg:false, ward:true, d:'não recebe efeitos negativos novos' },
+  abencoado: { n:'Abençoado',  ic:'✨', neg:false, ward:true, d:'não recebe estados negativos novos' },
   vampirismo:{ n:'Vampirismo', ic:'🧛', neg:false, pow:4, leech:true, lbl:'Cura por acerto', val: n => `+${n} PV a cada ataque que acertar`, d:'recupera PV a cada ataque que acerta' },
   regen:     { n:'Regeneração', ic:'✚', neg:false, pow:8, tick:+1, lbl:'Cura', val: n => `+${n} PV`, d:'recupera PV no início de cada turno seu' },
   protegido: { n:'Protegido',  ic:'◐', neg:false, half:true, d:'recebe só metade do dano dos ataques' },
   oculto:    { n:'Oculto',     ic:'🌫', neg:false, hide:true, d:'não pode ser alvo de ataques nem de efeitos do adversário' },
   isolado:   { n:'Isolado',    ic:'⛓', neg:true,  stun:true, nopas:true, d:'não usa habilidades e as passivas dele não valem' },
   provocando:{ n:'Provocando', ic:'📣', neg:false, taunt:true, d:'os ataques e itens de alvo único ou de fila do adversário só podem mirar nele (quando ele está ao alcance)' },
+  // efeitos dos Traços (cartas/matriz-habilidades.md). hp = quanto o efeito pesa na regra de Vida (1 = o normal)
+  esquivo:   { n:'Esquivo',    ic:'💨', neg:false, dodge:true, hp:2, d:'o próximo ataque que receber erra (e o estado acaba)' },
+  desorientado:{ n:'Desorientado', ic:'😵', neg:true, daze:true, hp:.5, d:'ao atacar, joga uma moeda: se sair coroa, erra' },
+  firme:     { n:'Firme',      ic:'⚓', neg:false, firm:true, hp:.5, d:'não pode ser empurrado nem trocar de fileira' },
+  inabalavel:{ n:'Inabalável', ic:'🗿', neg:false, endure:true, hp:2, d:'não cai abaixo de 1 PV' },
+  absorcao:  { n:'Absorção',   ic:'🌀', neg:false, pow:4, absorb:true, lbl:'Cura ao ser atingido', val: n => `+${n} PV cada vez que for atingido`, d:'recupera PV cada vez que é atingido por um ataque' },
+  rastreado: { n:'Rastreado',  ic:'👁', neg:true,  blocks:'oculto', d:'não pode ficar Oculto (e perde o Oculto que tinha)' },
+  adaptado:  { n:'Adaptado',   ic:'🦎', neg:false, noaura:true, hp:.5, d:'o estado do terreno não vale para ele' },
+  abrigado:  { n:'Abrigado',   ic:'⛰', neg:false, shelter:true, d:'não pode ser alvo de habilidades à distância' },
+  afiado:    { n:'Afiado',     ic:'🗡', neg:false, sharp:true, hp:1.5, d:'os ataques dele ignoram defesa e bloqueio' },
+  ampliado:  { n:'Ampliado',   ic:'↔', neg:false, widen:true, hp:1.5, d:'a próxima habilidade de alvo único dele atinge a fila (e o estado acaba)' },
 };
+// efeitos de controle (tiram a vez ou travam o adversário): no máximo um por habilidade feita de Traços (regra C7)
+const CONTROL = ['atordoado', 'isolado', 'congelado', 'enlameado', 'desorientado', 'banir', 'devolver', 'empurrar'];
 
 /* Áreas das habilidades: single = alvo único, line = fila (o alvo e quem está atrás/à frente dele),
    front = todos da linha de frente, all = todos. Ataque mira o oponente; Suporte mira os seus personagens.
@@ -165,12 +249,12 @@ const cap1 = t => t.charAt(0).toUpperCase() + t.slice(1);
 const ACTIONS = {
   banir:       { n:'Banir (vai para o descarte)', on:'op', min2:true, text: (n, t, a) => `Manda ${a.s} para o descarte (se o adversário tiver 2 ou mais personagens em campo).` },
   devolver:    { n:'Devolver à mão', on:'op', min2:true, text: (n, t, a) => `Devolve ${a.s} para a mão do adversário (se ele tiver 2 ou mais personagens em campo).` },
-  dissipar:    { n:'Tirar efeitos positivos', on:'op', text: (n, t, a) => `Tira os efeitos positivos ${a.de}.` },
+  dissipar:    { n:'Tirar estados positivos', on:'op', text: (n, t, a) => `Tira os estados positivos ${a.de}.` },
   drenar:      { n:'Drenar vida', on:'op', char:true, text: () => 'Este personagem recupera metade do dano causado.' },
   trocar:      { n:'Trocar a vida', on:'op', one:true, two:'op', text: (n, t, a) => a.item
     ? 'Troca a vida de um personagem seu com a de um personagem do adversário (cada um até a própria vida máxima).'
     : `Troca a vida deste personagem com a ${a.de} (cada um até a própria vida máxima).` },
-  limpar:      { n:'Tirar efeitos negativos', on:'me', text: (n, t, a) => `Tira os efeitos negativos ${a.de}.` },
+  limpar:      { n:'Tirar estados negativos', on:'me', text: (n, t, a) => `Tira os estados negativos ${a.de}.` },
   recarregar:  { n:'Recarregar habilidades', on:'me', text: (n, t, a) => `As habilidades ${a.de} ficam prontas para usar.` },
   energia:     { n:'Mais uma habilidade', on:'me', one:true, text: (n, t, a) => `${cap1(a.s)} pode usar mais uma habilidade neste turno.` },
   mover:       { n:'Mudar de lugar', on:'me', one:true, two:'me', item:true, text: () => 'Um personagem seu muda de lugar no campo ou troca de lugar com outro personagem seu.' },
@@ -179,9 +263,34 @@ const ACTIONS = {
   passe:       { n:'Buscar personagem Ouro ou Colorido', text: () => 'Coloca 1 personagem Ouro ou Colorido aleatório do seu baralho na sua mão.' },
   reabastecer: { n:'Reabastecer', def:3, text: n => `Embaralha até ${n} das últimas cartas do seu descarte (menos outros Reabastecimentos) de volta no baralho e compra 1 carta.` },
   efusao:      { n:'Itens de cura voltam', text: () => 'Os itens de cura da sua pilha de descarte voltam para o baralho.' },
-  limparTudo:  { n:'Encerrar todos os efeitos', text: () => 'Encerra todos os efeitos (positivos e negativos) dos personagens em campo.' },
+  limparTudo:  { n:'Encerrar todos os estados', text: () => 'Encerra todos os estados (positivos e negativos) dos personagens em campo.' },
   vampiro:     { n:'Vampirismo', turns:2, text: (n, t) => `Por ${turns(t)}, seus personagens curam metade do dano que causam com habilidades.` },
   buff:        { n:'Mais dano neste turno', def:6, text: n => `Durante este turno, os ataques dos seus personagens causam +${n} de dano.` },
+  // ações dos Traços (cartas/matriz-habilidades.md). self = acontece em quem usa a habilidade
+  fileira:     { n:'Trocar de fileira (este personagem)', char:true, text: () => 'Este personagem troca de fileira (se houver alguém no lugar, os dois trocam).' },
+  empurrar:    { n:'Empurrar para a outra fileira', on:'op', text: (n, t, a) => `Empurra ${a.s} para a outra fileira (se houver lugar).` },
+  ferir:       { n:'Ferir a Vida máxima', on:'op', def:6, text: (n, t, a) => `${cap1(a.s)} ${a.s === 'o alvo' ? 'perde' : 'perdem'} ${n} de Vida máxima.` },
+  transferir:  { n:'Transferir estados negativos', on:'op', one:true, char:true, text: (n, t, a) => `Passa os estados negativos deste personagem para ${a.s}.` },
+  igualar:     { n:'Igualar a vida', on:'me', one:true, char:true, text: (n, t, a) => `Este personagem e ${a.s} ficam com a média das duas Vidas (cada um até a própria Vida máxima).` },
+  revelar:     { n:'Revelar ocultos', text: () => 'Tira o Oculto de todos os personagens do adversário.' },
+  armadilha:   { n:'Armadilha', def:9, text: n => `O próximo personagem que o adversário colocar em campo recebe ${n} de dano.` },
+  recarregarSi:{ n:'Recarregar (este personagem)', char:true, text: () => 'As outras habilidades deste personagem ficam prontas para usar.' },
+  limparSi:    { n:'Tirar estados negativos (este personagem)', char:true, text: () => 'Tira os estados negativos deste personagem.' },
+  energiaSi:   { n:'Mais uma habilidade (este personagem)', char:true, text: () => 'Este personagem pode usar mais uma habilidade neste turno.' },
+  sacrificio:  { n:'Sacrifício', char:true, def:5, text: n => `Este personagem perde ${n} PV.` },
+};
+/* Condição de dano (Traços): +N de dano só quando a condição vale. fx.cond = [condição, N]. */
+const COND = {
+  ferido:     { n:'Alvo abaixo da metade da Vida', txt: n => `+${n} de dano se o alvo estiver abaixo da metade da Vida.` },
+  maisFerido: { n:'Alvo com menos Vida', txt: n => `+${n} de dano se o alvo for o personagem do adversário com menos Vida.` },
+  debuff:     { n:'Alvo com estado negativo', txt: n => `+${n} de dano se o alvo tiver algum estado negativo.` },
+  escudo:     { n:'Alvo com Escudo ou Protegido', txt: n => `+${n} de dano se o alvo tiver Escudo ou Protegido.` },
+  sozinho:    { n:'Alvo sem ninguém ao lado', txt: n => `+${n} de dano se o alvo não tiver ninguém ao lado.` },
+  tras:       { n:'Alvo na fileira de trás', txt: n => `+${n} de dano se o alvo estiver na fileira de trás.` },
+  vizinhos:   { n:'Por personagem seu ao lado', txt: n => `+${n} de dano por personagem seu ao lado deste.` },
+  aliados:    { n:'Por personagem seu em campo', txt: n => `+${n} de dano por outro personagem seu em campo.` },
+  perdido:    { n:'A cada 10 PV perdidos', txt: n => `+${n} de dano a cada 10 PV que este personagem perdeu.` },
+  estreia:    { n:'Primeira habilidade em campo', txt: n => `+${n} de dano na primeira habilidade que este personagem usar em campo.` },
 };
 // quantidade e turnos de uma ação (os da carta ou os sugeridos)
 const actN = a => (a ? +a[1] || (ACTIONS[a[0]] || {}).def || 0 : 0);
@@ -202,29 +311,31 @@ function whoText(area, support, item) {
 /* Texto dos efeitos. A área não é escrita: a grade antes do nome já mostra os alvos (e a cor, o nível).
    item = texto de item (não há "este personagem": quem usa é o jogador) */
 function fxText(area, fx, support, item) {
-  const t = [], w = whoText(area, support, item);
+  const t = [], w = whoText(area, support, item), sts = v => joinE(fxL(v).map(stText)), acts = () => fxL(fx.act).forEach(a => t.push(actText(a, w)));
   if (support) {
     const one = area === 'single', to = item ? w.a : one ? 'ao aliado' : 'aos aliados', of = w.de;
     if (fx.coin) t.push('Jogue uma moeda: se sair coroa, não faz efeito.');
-    if (fx.mend && fx.aid) t.push(`Cura ${fx.mend} e dá ${stText(fx.aid)} ${to}.`);
+    if (fx.mend && fx.aid) t.push(`Cura ${fx.mend} e dá ${sts(fx.aid)} ${to}.`);
     else if (fx.mend) t.push(`Cura ${fx.mend} ${of}.`);
-    else if (fx.aid) t.push(`Dá ${stText(fx.aid)} ${to}.`);
-    if (fx.bane) t.push(`Em troca, ${fx.aid || fx.mend ? (one ? 'ele fica' : 'eles ficam') : `${w.s} ${one ? 'fica' : 'ficam'}`} ${stText(fx.bane)}.`);
-    if (fx.act) t.push(actText(fx.act, w));
+    else if (fx.aid) t.push(`Dá ${sts(fx.aid)} ${to}.`);
+    if (fx.bane) t.push(`Em troca, ${fx.aid || fx.mend ? (one ? 'ele fica' : 'eles ficam') : `${w.s} ${one ? 'fica' : 'ficam'}`} ${sts(fx.bane)}.`);
+    acts();
     return t.join(' ');
   }
   if (fx.coin) t.push(area === 'none' ? 'Jogue uma moeda: se sair coroa, não faz efeito.' : 'Jogue uma moeda: se sair coroa, não causa dano.');
+  if (fx.cond && COND[fx.cond[0]]) t.push(COND[fx.cond[0]].txt(fx.cond[1]));
   if (fx.pierce) t.push('Ignora defesa e bloqueio.');
-  if (fx.hit) t.push(`Deixa ${w.s} ${stText(fx.hit)}.`);
-  if (fx.act) t.push(actText(fx.act, w));
-  if (fx.self) t.push(`Este personagem fica com ${stText(fx.self)}.`);
-  if (fx.allies) t.push(`Seus personagens ficam com ${stText(fx.allies)}.`);
+  if (fx.notaunt) t.push('Pode mirar em qualquer um, mesmo em quem não está Provocando.');
+  if (fx.hit) t.push(`Deixa ${w.s} ${sts(fx.hit)}.`);
+  acts();
+  if (fx.self) t.push(`Este personagem fica com ${sts(fx.self)}.`);
+  if (fx.allies) t.push(`Seus personagens ficam com ${sts(fx.allies)}.`);
   if (fx.heal) t.push(`Cura ${fx.heal} deste personagem.`);
   if (fx.healAll) t.push(`Cura ${fx.healAll} de todos os seus personagens.`);
   return t.join(' ');
 }
 /* A(nome, nível, dano, área, efeitos) = ataque · Sp(nome, nível, área, efeitos) = suporte nos seus personagens
-   (efeitos de suporte: mend = cura, aid = [efeito positivo, turnos]). O nível (1 a 3) é a recarga, ver LEVELS. */
+   (efeitos de suporte: mend = cura, aid = [estado positivo, turnos]). O nível (1 a 3) é a recarga, ver LEVELS. */
 const A  = (name, pa, dmg, area, fx, support) => ({ name, pa, dmg: support ? 0 : dmg, area, fx: fx || {}, support: !!support, text: fxText(area, fx || {}, support) });
 const Sp = (name, pa, area, fx) => A(name, pa, 0, area, fx, true);
 /* Dois tipos de carta: Personagens (cr) e Itens, as cartas utilizáveis (it). Ainda não existem evoluções.
@@ -265,13 +376,13 @@ const ITEM_FX = {
   escudo:     { n:'Escudo',                     aim:'me', turns:1, text: (n, t) => `Um personagem seu recebe só metade do dano dos ataques ${untilNext(t)}.` },
   manto:      { n:'Manto',                      aim:'me', turns:1, text: (n, t) => `Um personagem seu não pode ser alvo de ataques nem de efeitos do adversário ${untilNext(t)}.` },
   heal:       { n:'Poção (curar)',      def:21, aim:'me', text: n => `Cure ${n} de dano de um dos seus personagens.` },
-  cleanse:    { n:'Elixir (remover efeitos negativos)', aim:'me', text: () => 'Remova todos os efeitos negativos de um dos seus personagens.' },
+  cleanse:    { n:'Elixir (remover estados negativos)', aim:'me', text: () => 'Remova todos os estados negativos de um dos seus personagens.' },
   veneno:     { n:'Pote de Veneno',     def:7,  aim:'op', turns:2, text: (n, t) => `Envenena um personagem do adversário: −${n} PV no início de cada turno dele, por ${turns(t)}.` },
   energia:    { n:'Pote de Energia',            aim:'me', text: () => 'Um personagem seu pode usar mais uma habilidade neste turno.' },
   seek:       { n:'Pergaminho (buscar personagem)',     text: () => 'Coloque 1 personagem aleatório do seu baralho na sua mão.' },
   amuleto:    { n:'Amuleto',                    aim:'op', text: () => 'Envie um personagem do adversário do campo para o descarte (ele precisa ter pelo menos 2 em campo).' },
   anel:       { n:'Anel',                       aim:'me', two:'op', text: () => 'Troque a vida de um personagem seu com a de um personagem do adversário (cada um até a própria vida máxima).' },
-  ampulheta:  { n:'Ampulheta',                          text: () => 'Encerre todos os efeitos (positivos e negativos) dos personagens em campo.' },
+  ampulheta:  { n:'Ampulheta',                          text: () => 'Encerre todos os estados (positivos e negativos) dos personagens em campo.' },
   efusao:     { n:'Efusão de cura',                     text: () => 'Os itens de cura da sua pilha de descarte voltam para o baralho.' },
   reabastecer:{ n:'Reabastecimento',    def:3,           text: n => `Embaralhe até ${n} das últimas cartas do seu descarte (menos outros Reabastecimentos) de volta no baralho e compre 1 carta.` },
   retirada:   { n:'Retirada Forçada',           aim:'op', text: () => 'Devolva um personagem do adversário do campo para a mão dele (ele precisa ter pelo menos 2 em campo).' },
@@ -481,7 +592,7 @@ const CONTENT_LISTS = { packs: PACKS, opponents: OPPONENTS, missions: MISSIONS, 
 function applyContent(key, value) {
   if (key === 'economy') { if (value && typeof value === 'object') Object.assign(ECONOMY, value); return; }
   if (key === 'map') { if (value && typeof value === 'object') Object.assign(MAP, value); return; }
-  if (key === 'traits') { if (value && typeof value === 'object') ['type', 'race', 'cls'].forEach(x => { if (value[x] && typeof value[x] === 'object') TRAITS[x] = { ...TRAITS[x], ...value[x] }; }); return; }
+  if (key === 'traits') return;   // as folgas de Raça, Classe e Elemento saíram (dezembro de 2026): conteúdo antigo é ignorado
   const list = CONTENT_LISTS[key];
   if (list && Array.isArray(value)) list.splice(0, list.length, ...value);
 }
@@ -570,7 +681,7 @@ const INK_LEVEL = Object.fromEntries(Object.entries(LEVELS).map(([k, l]) => [l.n
 const FX_KEYS = ['hit', 'hitT', 'hitN', 'hitC', 'self', 'selfT', 'selfN', 'allies', 'alliesT', 'alliesN', 'heal', 'healAll', 'coin', 'aid', 'aidT', 'aidN', 'mend',
   'bane', 'baneT', 'baneN', 'act', 'actN', 'actT', 'pierce'];
 // de cada efeito: T = turnos, N = força (0 = a padrão do efeito, STATUS.pow), C = chance de espalhar (%)
-// ataque: hit (no alvo), self e heal (em quem usa), pierce (ignora defesa) · suporte: aid (efeito positivo), bane (efeito negativo,
+// ataque: hit (no alvo), self e heal (em quem usa), pierce (ignora defesa) · suporte: aid (estado positivo), bane (estado negativo,
 // o "custo") e mend (cura) nos aliados da área · os dois: act (ação na hora, ver ACTIONS), actN (quantidade), actT (turnos)
 const noFx = () => ({ hit: '', hitT: 2, hitN: 0, hitC: 0, self: '', selfT: 1, selfN: 0, allies: '', alliesT: 1, alliesN: 0, heal: 0, healAll: 0, coin: false, aid: '', aidT: 2, aidN: 0, mend: 0,
   bane: '', baneT: 1, baneN: 0, act: '', actN: 0, actT: 1, pierce: false });
@@ -596,8 +707,80 @@ function normalizeAbil(a) {
   if (a.kind !== 'support') a.kind = 'attack';
   if (!AREAS[a.area] || a.area === 'none') a.area = 'single';
   a.range = rangeKey(a.range);
+  // habilidade feita de Traços: tr = [Raça, Classe, Elemento] (posição na lista; -1 = nenhum), trT = turnos e trN = força
+  // (ou quantidade) do que cada Traço dá. Sem tr, a habilidade é montada à mão pelos campos de sempre.
+  if (Array.isArray(a.tr)) {
+    const int = (v, lo, hi, d) => { v = Math.round(+v); return Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : d; };
+    a.tr = [0, 1, 2].map(i => int(a.tr[i], -1, 9, -1));
+    a.trT = [0, 1, 2].map(i => int((a.trT || [])[i], 1, 9, 1));
+    a.trN = [0, 1, 2].map(i => int((a.trN || [])[i], 0, 30, 0));
+  } else { delete a.tr; delete a.trT; delete a.trN; }
   return a;
 }
+/* Habilidade feita de Traços (cartas/matriz-habilidades.md) -> a mesma habilidade com o tipo, a área e os efeitos
+   montados (_fx) e os problemas encontrados (_err). I = { race, cls, type } da carta. Regras de combinação:
+   C1 um Traço de cada · C2 a área é da Classe (Raça e Elemento só aumentam alvo único, um por vez) · C3 o mesmo efeito
+   de dois Traços vira um só com os turnos somados; ação repetida não combina · C4 Suporte só com Traços bons para o
+   aliado · C5 Ataque pode ser só de efeitos (dano 0) · C7 no máximo um controle. */
+const TR_SUP_ACT = { limparSi: 'limpar', recarregarSi: 'recarregar', energiaSi: 'energia' };   // no Suporte, valem no aliado
+function traitPieces(a, I) { return TR_AXES.map((x, i) => { const L = TRACOS[x.k][I[x.k]]; return L && a.tr[i] >= 0 ? L[a.tr[i]] || null : null; }); }
+function traitAbil(a, I) {
+  const err = [], P = traitPieces(a, I), C2 = P[1] && P[1].p, sup = !!C2 && C2.k === 's';
+  TR_AXES.forEach((x, i) => { if (!P[i]) err.push(`Escolha o Traço de ${x.n}.`); });
+  const out = { ...a, kind: sup ? 'support' : 'attack', area: (C2 && C2.area) || a.area, range: (C2 && C2.range) || a.range };
+  const fx = {}, lists = { hit: [], self: [], allies: [], aid: [] }, acts = [];
+  let mend = sup && C2 && C2.mend ? Math.max(0, +a.mend || 0) : 0, heal = 0, healAll = 0, wide = '';
+  const addSt = (f, k, t, n, c) => { const L = lists[f], o = L.find(e => e[0] === k);
+    if (o) { o[1] += t; return; }   // C3: o mesmo efeito vira um só, com os turnos somados
+    const e = [k, t]; if (n || c) e.push(n || STATUS[k].pow || 0); if (c) e.push(c); L.push(e); };
+  P.forEach((T, i) => {
+    if (!T) return;
+    const p = T.p, t = a.trT[i] || 1, n = a.trN[i] || 0, who = TR_AXES[i].n;
+    if (i !== 1 && p.area) {   // C2
+      if (sup) err.push(`${who}: "${T.t}" muda a área e não serve para Suporte.`);
+      else if (out.area !== 'single' || wide) err.push(`${who}: "${T.t}" só aumenta a área de uma habilidade de alvo único.`);
+      else { out.area = p.area; wide = p.area; }
+    }
+    for (const f of ['self', 'allies', 'aid', 'hit']) {
+      const k = p[f]; if (!k) continue;
+      if (sup && f === 'hit') { err.push(`${who}: "${T.t}" é negativo e não entra em Suporte.`); continue; }   // C4
+      if (!sup && f === 'aid') continue;
+      addSt(sup && f !== 'aid' ? 'aid' : f, k, t, n, f === 'hit' ? p.spread || 0 : 0);
+    }
+    if (p.act) {
+      let k = p.act; if (sup && TR_SUP_ACT[k]) k = TR_SUP_ACT[k];
+      const A2 = ACTIONS[k];
+      if (acts.some(x => x[0] === k)) err.push(`${who}: "${T.t}" repete uma ação que a habilidade já tem.`);   // C3
+      else if (A2 && A2.on && A2.on !== (sup ? 'me' : 'op')) err.push(`${who}: "${T.t}" não serve para ${sup ? 'Suporte' : 'Ataque'}.`);   // C4
+      else if (A2 && A2.one && out.area !== 'single' && i !== 1) err.push(`${who}: "${T.t}" só vale em alvo único.`);
+      else acts.push(A2 && (A2.def != null) ? [k, n || A2.def] : [k]);
+    }
+    if (p.pierce) { if (sup) err.push(`${who}: "${T.t}" não serve para Suporte.`); else if (fx.pierce) err.push(`${who}: "${T.t}" repete Ignora defesa.`); else fx.pierce = true; }
+    if (p.notaunt) { if (sup) err.push(`${who}: "${T.t}" não serve para Suporte.`); else fx.notaunt = true; }
+    if (p.cond) { if (sup) err.push(`${who}: "${T.t}" não serve para Suporte.`); else if (fx.cond) err.push(`${who}: só uma condição de dano por habilidade.`); else fx.cond = [p.cond, n || 6]; }
+    if (p.heal) { if (sup) mend += n || 5; else heal += n || 5; }
+    if (p.healAll) { if (sup) mend += n || 3; else healAll += n || 3; }
+  });
+  if (!sup) {
+    const dmg = Math.max(0, +a.dmg || 0); out.dmg = dmg;
+    const only = C2 && !C2.self && !C2.hit && !C2.act && !C2.pierce && !C2.cond && !C2.healAll;
+    if (!dmg && only) err.push('Classe: este Traço é só dano; dê dano à habilidade.');   // C5
+    if (!dmg && !lists.hit.length && !acts.length) err.push('A habilidade não faz nada no alvo: dê dano, um estado ou uma ação.');
+  } else out.dmg = 0;
+  const ctl = [...lists.hit.map(e => e[0]), ...acts.map(x => x[0])].filter(k => CONTROL.includes(k));
+  if (ctl.length > 1) err.push(`Mais de um controle (${ctl.map(k => (STATUS[k] || ACTIONS[k]).n.split(' (')[0]).join(', ')}): no máximo um por habilidade.`);   // C7
+  if (acts.some(x => ['banir', 'devolver'].includes(x[0])) && out.area !== 'single') err.push('Banir e Devolver à mão só valem em alvo único.');
+  Object.entries(lists).forEach(([f, L]) => { if (L.length) fx[f] = L; });
+  if (acts.length) fx.act = acts;
+  if (mend) fx.mend = mend;
+  if (heal) fx.heal = heal;
+  if (healAll) fx.healAll = healAll;
+  if (a.coin) fx.coin = true;
+  out._fx = fx; out._err = err;
+  return out;
+}
+// a habilidade como o jogo usa: as feitas de Traços são montadas; as outras ficam como estão
+const withTraits = (a, I) => (Array.isArray(a.tr) ? traitAbil(a, I) : a);
 // campos do editor -> [efeito, turnos, força, chance] (o que é padrão fica de fora)
 function stFx(a, f) {
   const k = a[f], s = STATUS[k] || {}, int = (v, max) => Math.min(max, Math.max(0, Math.round(+v || 0)));
@@ -622,6 +805,7 @@ const actFits = (k, kind, area, item) => { const A2 = ACTIONS[k]; if (!A2) retur
   if (A2.on && A2.on !== (kind === 'support' ? 'me' : 'op')) return false;
   return !A2.one || area === 'single'; };
 function abilFx(a, item) {
+  if (a._fx) return a._fx;   // feita de Traços (traitAbil)
   const fx = {}, act = actFits(a.act, a.kind, a.area, item) ? actFx(a) : null;
   if (a.area === 'none') { if (act) fx.act = act; return fx; }   // sem alvo (item): só uma ação geral
   if (a.kind === 'support') {
@@ -643,11 +827,13 @@ function abilFx(a, item) {
   return fx;
 }
 // efeitos do jogo ({hit:[…]}) -> campos do editor
-const flatFx = fx => ({ ...noFx(), hit: fx.hit ? fx.hit[0] : '', hitT: fx.hit ? fx.hit[1] : 2, hitN: (fx.hit && fx.hit[2]) || 0, hitC: (fx.hit && fx.hit[3]) || 0, self: fx.self ? fx.self[0] : '', selfT: fx.self ? fx.self[1] : 1, selfN: (fx.self && fx.self[2]) || 0,
+// (de uma lista de efeitos, fica o primeiro: os campos do editor guardam um de cada)
+const flat1 = fx => Object.fromEntries(Object.entries(fx || {}).map(([k, v]) => [k, ['hit', 'self', 'allies', 'aid', 'bane', 'act'].includes(k) ? fxL(v)[0] : v]));
+const flatFx = fx0 => { const fx = flat1(fx0); return { ...noFx(), hit: fx.hit ? fx.hit[0] : '', hitT: fx.hit ? fx.hit[1] : 2, hitN: (fx.hit && fx.hit[2]) || 0, hitC: (fx.hit && fx.hit[3]) || 0, self: fx.self ? fx.self[0] : '', selfT: fx.self ? fx.self[1] : 1, selfN: (fx.self && fx.self[2]) || 0,
   allies: fx.allies ? fx.allies[0] : '', alliesT: fx.allies ? fx.allies[1] : 1, alliesN: (fx.allies && fx.allies[2]) || 0, heal: fx.heal || 0, healAll: fx.healAll || 0, coin: !!fx.coin,
   aid: fx.aid ? fx.aid[0] : '', aidT: fx.aid ? fx.aid[1] : 2, aidN: (fx.aid && fx.aid[2]) || 0, mend: fx.mend || 0,
   bane: fx.bane ? fx.bane[0] : '', baneT: fx.bane ? fx.bane[1] : 1, baneN: (fx.bane && fx.bane[2]) || 0,
-  act: fx.act ? fx.act[0] : '', actN: fx.act ? actN(fx.act) : 0, actT: fx.act ? actT(fx.act) : 1, pierce: !!fx.pierce });
+  act: fx.act ? fx.act[0] : '', actN: fx.act ? actN(fx.act) : 0, actT: fx.act ? actT(fx.act) : 1, pierce: !!fx.pierce }; };
 /* Efeito de um item nos mesmos campos de uma habilidade (sem nome, nível nem "em si mesmo": quem usa é o jogador).
    d.use = o que o Editor montou; sem d.use, o item antigo (d.effect) traduzido por itemUse. Área 'none' = sem alvo. */
 function normalizeUse(u) {
@@ -714,7 +900,7 @@ function parseAbility(line) {
 
 /* ---------------- terrenos ----------------
    Carta de terreno: só um em jogo na mesa inteira. Enquanto está em jogo a arte da carta vira o fundo da batalha
-   e dá um efeito de status (st, força n) a quem ele diz: who = 'own' (personagens de quem jogou), 'opp' (do adversário)
+   e dá um estado (st, força n) a quem ele diz: who = 'own' (personagens de quem jogou), 'opp' (do adversário)
    ou 'all' (todos); el = só os de um Elemento ('' = todos). Tem Vida e pode ser atacado (ver js/engine.js).
    Os efeitos que impedem de agir ou de ser alvo (Atordoado, Isolado, Oculto, Provocando) ficam de fora: travariam a partida. */
 const TER_STATUS = ['furia', 'escudo', 'regen', 'protegido', 'espinhos', 'abencoado', 'vampirismo',
@@ -802,7 +988,8 @@ function syncLook(d) {
   Object.keys(LOOK_OPT).forEach(k => { if (!LOOK_OPT[k].includes(L[k])) delete L[k]; });
   // a classe Elementais virou Canalizadores: cartas do Editor feitas antes trocam o texto sozinhas
   L.cardClass = String(L.cardClass || '').replace(/^([^•]*•\s*)elementa(?:is|l)(?=\s*(?:•|$))/i, '$1Canalizadores');
-  L.rulesText = ter ? terText(d.ter) : cr ? [...(d.pass || []).map(passiveLine), ...d.abil.map(abilityLine)].join('\n') : d.use ? useText(d.use) : itemText(d.effect, d.effN, d.effT);
+  const I = cr ? cardInfo(d) : null;
+  L.rulesText = ter ? terText(d.ter) : cr ? [...(d.pass || []).map(passiveLine), ...d.abil.map(a => abilityLine(withTraits(a, I)))].join('\n') : d.use ? useText(d.use) : itemText(d.effect, d.effN, d.effT);
   L.rarityType = RARITY_LOOK[d.rarity] || RARITY_LOOK[1];
   return d;
 }
@@ -826,15 +1013,16 @@ function customToCard(d) {
   if (d.kind === 'terreno') return { ...base, kind: 'terreno', hp: I.hp, aura: terAura(d.ter), text: terText(d.ter) };
   if (!cr) return { ...base, kind: 'item', effect: d.use ? '' : d.effect, n: +d.effN || 0, t: +d.effT || 0,
     use: d.use ? cardUse(normalizeUse(d.use)) : itemUse(d.effect, d.effN, d.effT), text: d.use ? useText(d.use) : itemText(d.effect, d.effN, d.effT) };
-  // Raça, Classe e Elemento não mudam a carta: o bônus deles é uma folga na regra de Vida (TRAITS, hpRule em js/forge.js)
+  // habilidades feitas de Traços: Raça, Classe e Elemento da carta montam a habilidade (traitAbil)
   return { ...base, kind: 'criatura', type: I.type,
     hp: I.hp, weak: null, race: I.race, cls: I.cls,
     passives: I.passives.map(p => ({ k: p.k, n: +p.n || 0, name: p.name || PASSIVES[p.k].n })),
-    attacks: I.abilities.map(a => {
+    attacks: I.abilities.map(a0 => {
+      const a = withTraits(a0, I), tr = Array.isArray(a0.tr) ? { tr: a0.tr } : {};
       // o nível da habilidade (cor) é a sua recarga
       const sup = a.kind === 'support', area = AREAS[a.area] ? a.area : 'single';
       const dmg = sup || area === 'none' ? 0 : Math.max(0, +a.dmg || 0);
-      return { ...A(a.name || 'Habilidade', a.lvl, dmg, area, abilFx(a), sup), lvl: a.lvl, range: rangeKey(a.range) };
+      return { ...A(a.name || 'Habilidade', a.lvl, dmg, area, abilFx(a), sup), lvl: a.lvl, range: rangeKey(a.range), ...tr };
     }) };
 }
 
@@ -909,9 +1097,11 @@ const E = (() => {
   const reachOf = atk => REACH[atk && atk.range] || 3;
   const rowDist = (s, idx, o, t) => (frontRow(s).includes(idx) ? 1 : 2) + (frontRow(o).includes(t) ? 0 : 1);
   const allyDist = (idx, t) => ((idx < 3) === (t < 3) ? 1 : 2);
-  const hpLeft = x => C(x).hp - x.dmg;
+  // Vida máxima (Ferir a Vida máxima tira cut dela) e Vida que falta
+  const hpMax = x => C(x).hp - (x.cut || 0);
+  const hpLeft = x => hpMax(x) - x.dmg;
   const hasSt = (x, k) => !!(x.st[k] > 0);
-  // força do efeito k em x (0 = não tem) e a soma com sinal de um campo ('out' ou 'inc') de todos os efeitos
+  // força do efeito k em x (0 = não tem) e a soma com sinal de um campo ('out' ou 'inc') de todos os estados
   const stPow = (x, k) => (hasSt(x, k) ? (x.sv && x.sv[k] && x.sv[k].n) || STATUS[k].pow || 0 : 0);
   const modOf = (x, f) => Object.keys(x.st).reduce((v, k) => v + (STATUS[k][f] || 0) * stPow(x, k), 0);
   // dano a mais por causa do elemento de quem ataca (Molhado: Eletricidade)
@@ -956,14 +1146,16 @@ const E = (() => {
     const a = g[who].field[idx]; if (!a) return [];
     const atk = atkOf(a, ai), o = aimSide(g, who, atk);
     if (atk.area !== 'single' && atk.area !== 'line') return null;
-    const list = inReach(g, who, idx, atk).filter(i => o.field[i] && (atk.support || !hidden(o.field[i])));
+    const list = inReach(g, who, idx, atk).filter(i => o.field[i] && (atk.support || (!hidden(o.field[i]) && !sheltered(atk, o.field[i]))));
     if (atk.support) return list;
-    const l = taunted(o, list);
+    const l = atk.fx && atk.fx.notaunt ? list : taunted(o, list);   // Ignora Provocando (Traço)
     return g.ter && atk.area === 'single' ? [...l, TER] : l;
   }
+  // Abrigado: habilidades à distância não miram nem atingem este personagem
+  const sheltered = (atk, x) => !!(x && !atk.support && atk.range === 'ranged' && stFlag(x, 'shelter'));
   // quem é atingido de fato (no lado `o`, a partir do alvo t). reach = espaços ao alcance (sem reach = todos: itens)
   function hitsFor(atk, o, t, reach) {
-    const ok = i => o.field[i] && (atk.support || !hidden(o.field[i])) && (!reach || reach.includes(i));
+    const ok = i => o.field[i] && (atk.support || (!hidden(o.field[i]) && !sheltered(atk, o.field[i]))) && (!reach || reach.includes(i));
     if (atk.area === 'single') return t == null ? [] : [t];
     if (atk.area === 'line') return t == null ? [] : [t % 3, (t % 3) + 3].filter(ok);
     if (atk.area === 'front') return frontRow(o).filter(ok);
@@ -973,18 +1165,39 @@ const E = (() => {
   // Liderança dos outros personagens do lado de quem ataca
   const leadOf = (s, a) => occupied(s).reduce((v, i) => v + (s.field[i] !== a ? pasOf(s.field[i], 'lider') : 0), 0);
   // a = quem ataca (null = item: sem bônus de quem ataca nem afinidade). fx.pierce = ignora defesa e bloqueio
+  // ao lado (na mesma fileira)
+  const sideBy = i => [i % 3 > 0 ? i - 1 : -1, i % 3 < 2 ? i + 1 : -1].filter(j => j >= 0);
+  // Condição de dano (Traço): +N quando a condição vale (COND em js/data.js)
+  function condBonus(g, who, a, atk, d) {
+    const c = atk.fx && atk.fx.cond; if (!a || !c || !COND[c[0]]) return 0;
+    const s = g[who], o = g[other(who)], n = +c[1] || 0, di = o.field.indexOf(d), ai = s.field.indexOf(a);
+    switch (c[0]) {
+      case 'ferido': return hpLeft(d) * 2 < hpMax(d) ? n : 0;
+      case 'maisFerido': return occupied(o).every(i => hpLeft(o.field[i]) >= hpLeft(d)) ? n : 0;
+      case 'debuff': return negOf(d).some(k => hasSt(d, k)) ? n : 0;
+      case 'escudo': return hasSt(d, 'escudo') || hasSt(d, 'protegido') ? n : 0;
+      case 'sozinho': return di >= 0 && !sideBy(di).some(j => o.field[j]) ? n : 0;
+      case 'tras': return di >= 3 ? n : 0;
+      case 'vizinhos': return ai >= 0 ? sideBy(ai).filter(j => s.field[j]).length * n : 0;
+      case 'aliados': return Math.max(0, occupied(s).length - 1) * n;
+      case 'perdido': return Math.floor(a.dmg / 10) * n;
+      case 'estreia': return a.fd ? 0 : n;
+    }
+    return 0;
+  }
   function calcDmg(g, who, a, atk, d) {
     if (!atk.dmg) return 0;
-    const pierce = !!(atk.fx && atk.fx.pierce), inc = modOf(d, 'inc');
+    const pierce = !!(atk.fx && atk.fx.pierce) || !!(a && stFlag(a, 'sharp')), inc = modOf(d, 'inc');   // Afiado: ignora defesa
     let v = atk.dmg + (pierce ? Math.max(0, inc) : inc);
-    if (a) v += g[who].buff + modOf(a, 'out') + weakMod(C(a), d) + leadOf(g[who], a);
+    if (a) v += g[who].buff + modOf(a, 'out') + weakMod(C(a), d) + leadOf(g[who], a) + condBonus(g, who, a, atk, d);
     if (!pierce) v -= pasOf(d, 'couraca');   // passiva Couraça
     v = Math.max(0, v);
     return stFlag(d, 'half') && !pierce ? Math.ceil(v / 2) : v;   // Protegido: metade do dano
   }
   // ação na hora do efeito (ver ACTIONS) e se ela pode ser usada agora
-  const actOf = u => (u && u.fx && u.fx.act && ACTIONS[u.fx.act[0]] ? ACTIONS[u.fx.act[0]] : null);
-  const min2Ok = (g, who, u) => { const A2 = actOf(u); return !(A2 && A2.min2) || occupied(g[other(who)]).length >= 2; };
+  const actsOf = u => fxL(u && u.fx && u.fx.act).filter(a => ACTIONS[a[0]]);   // todas as ações (Traços podem dar mais de uma)
+  const actOf = u => { const l = actsOf(u); return l.length ? ACTIONS[l[0][0]] : null; };
+  const min2Ok = (g, who, u) => !actsOf(u).some(a => ACTIONS[a[0]].min2) || occupied(g[other(who)]).length >= 2;
   // por que essa habilidade não pode ser usada agora ('' = pode)
   function whyNot(g, who, idx, ai) {
     const s = g[who], a = s.field[idx]; if (!a) return 'Sem personagem';
@@ -1020,11 +1233,11 @@ const E = (() => {
   const isRefill = x => { const c = C(x), u = c && c.kind === 'item' && useOf(c); return !!(u && u.fx.act && u.fx.act[0] === 'reabastecer'); };
   // vale usar o suporte neste aliado? (cura só em quem perdeu vida, tirar efeitos só em quem tem…; com várias peças, basta uma)
   function helps(s, x, u) {
-    const f = u.fx, A2 = actOf(u), why = [];
+    const f = u.fx, why = [];
     if (f.aid || f.bane) return true;
     if (f.mend) why.push(x.dmg > 0);
-    if (A2 && A2.on === 'me') why.push(f.act[0] === 'limpar' ? negOf(x).length > 0 : f.act[0] === 'recarregar' ? Object.values(x.cd || {}).some(v => v > 0)
-      : f.act[0] === 'energia' ? (!s.acted || s.acted === x.uid) : true);
+    actsOf(u).forEach(([k]) => { if (ACTIONS[k].on === 'me') why.push(k === 'limpar' ? negOf(x).length > 0 : k === 'recarregar' ? Object.values(x.cd || {}).some(v => v > 0)
+      : k === 'energia' ? (!s.acted || s.acted === x.uid) : true); });
     return why.length ? why.some(Boolean) : true;
   }
   function itemTargets(g, who, c) {
@@ -1067,10 +1280,11 @@ const E = (() => {
   }
 
   /* ---------------- criação da partida ---------------- */
+  // cut = Vida máxima perdida (Ferir a Vida máxima) · fd = já usou alguma habilidade em campo (condição "estreia")
   const mkInst = (g, id) => ({ uid: g.uid++, id, dmg: 0, st: {}, sv: {}, cd: {}, used: [], played: 0 });
   function newSide(g, p) {
     return { name: p.name || '', type: p.type || '', deck: shuffle(g, (p.ids || []).filter(id => cardOf(id)).map(id => mkInst(g, id))),
-      hand: [], field: Array(6).fill(null), discard: [], turns: 0, acts: 0, acted: null, buff: 0, extra: 0, extraUid: null, vamp: 0 };
+      hand: [], field: Array(6).fill(null), discard: [], turns: 0, acts: 0, acted: null, buff: 0, extra: 0, extraUid: null, vamp: 0, trap: 0 };
   }
   const drawN = (s, n) => { let k = 0; for (; k < n && s.deck.length; k++) s.hand.push(s.deck.shift()); return k; };
   // mão inicial: garante pelo menos 1 personagem
@@ -1120,6 +1334,7 @@ const E = (() => {
      quando alguém entra em campo). tera = efeito que veio do terreno (sai junto com ele) */
   function auraOn(g, w, x) {
     const A = g.ter && C(g.ter).aura; if (!A || !STATUS[A.st] || !isChar(x)) return false;
+    if (stFlag(x, 'noaura')) return false;   // Adaptado
     if (A.who === 'own' && w !== g.ter.own) return false;
     if (A.who === 'opp' && w === g.ter.own) return false;
     return !A.el || C(x).type === A.el;
@@ -1127,6 +1342,7 @@ const E = (() => {
   function applyAura(g) {
     const A = g.ter && C(g.ter).aura; if (!A || !STATUS[A.st]) return;
     ['me', 'op'].forEach(w => g[w].field.forEach(x => {
+      if (x && x.tera && stFlag(x, 'noaura')) { delete x.st[x.tera]; delete x.sv[x.tera]; delete x.tera; }   // ficou Adaptado
       if (!x || !auraOn(g, w, x) || (hasSt(x, A.st) && x.tera !== A.st)) return;   // já tem o efeito por outro motivo
       if (addStatus(x, A.st, 1, A.n)) x.tera = A.st;
     }));
@@ -1162,23 +1378,35 @@ const E = (() => {
     if (occupied(s).length >= fieldLimit(g, who)) { const n = fieldLimit(g, who); return fail(`Limite de ${n} ${n === 1 ? 'personagem' : 'personagens'} em campo agora (é o número do turno da partida, até ${RULES.fieldMax || 6})`); }
     s.hand.splice(hi, 1); s.field[slot] = h; h.played = g.turn; h.used = []; h.cd = {}; delete h.tera;
     applyAura(g);
-    return ok([{ t: 'place', who, uid: h.uid }]);
+    const ev = [{ t: 'place', who, uid: h.uid }], foe = g[other(who)];
+    if (foe.trap) {   // Armadilha do adversário: quem entra recebe o dano
+      const v = foe.trap; foe.trap = 0; h.dmg += v;
+      ev.push({ t: 'hits', fx: { [h.uid]: 'shake' }, pops: { [h.uid]: { txt: `🪤 -${v}` } } }, ...removeKOs(g, who, other(who)));
+    }
+    return ok(ev);
   }
-  const fresh = x => Object.assign(x, { dmg: 0, st: {}, sv: {}, cd: {}, used: [] });
+  const fresh = x => Object.assign(x, { dmg: 0, st: {}, sv: {}, cd: {}, used: [], cut: 0, fd: 0 });
   /* aplica uma habilidade ou um item — as mesmas regras para os dois.
      a = personagem que usa (null = item) · u = { support, area, dmg, fx } · t = alvo · t2 = 2º alvo (itens com dois alvos)
      head = acontecimento que vem depois da moeda (o "usou" da habilidade). Devolve { ev, off } (off = foi ataque). */
-  function resolve(g, who, a, u, t, t2, head) {
-    const s = g[who], ow = other(who), o = g[ow], f = u.fx || {}, aim = u.support ? s : o;
-    const A2 = actOf(u), act = A2 ? f.act[0] : '', an = A2 ? actN(f.act) : 0, aT = A2 ? actT(f.act) : 1;
+  function resolve(g, who, a, u0, t, t2, head) {
+    const s = g[who], ow = other(who), o = g[ow];
+    // Ampliado: a próxima habilidade de alvo único de quem usa atinge a fila (e o efeito acaba)
+    const wk = a && !u0.support && u0.area === 'single' ? stFlag(a, 'widen') : '';
+    const u = wk ? { ...u0, area: 'line' } : u0;
+    if (wk) delete a.st[wk];
+    const f = u.fx || {}, aim = u.support ? s : o;
+    const AL = actsOf(u), A2 = actOf(u), act = A2 ? AL[0][0] : '';
     const two = !a && A2 && A2.two && u.area === 'single';
     const ev = [], fx = {}, pops = {};
     let land = true, selfHurt = false;
     if (f.coin) { land = rand(g) < 0.5; ev.push({ t: 'coin', land }); }
+    if (a && land && isOffense(u) && stFlag(a, 'daze')) { land = rand(g) < 0.5; ev.push({ t: 'coin', land }); }   // Desorientado: moeda ao atacar
     if (head) ev.push(head);
     const heal = (x, n) => { const v = stFlag(x, 'noheal') ? 0 : Math.min(x.dmg, n); if (v) { x.dmg -= v; pops[x.uid] = { txt: `+${v}`, heal: true }; } };
-    const swap = (x, d) => { const hx = hpLeft(x), hd = hpLeft(d); x.dmg = C(x).hp - Math.min(hd, C(x).hp); d.dmg = C(d).hp - Math.min(hx, C(d).hp);
+    const swap = (x, d) => { const hx = hpLeft(x), hd = hpLeft(d); x.dmg = hpMax(x) - Math.min(hd, hpMax(x)); d.dmg = hpMax(d) - Math.min(hx, hpMax(d));
       pops[x.uid] = { txt: `${hpLeft(x)} PV`, heal: true }; pops[d.uid] = { txt: `${hpLeft(d)} PV` }; };
+    const ics = l => fxL(l).map(e => STATUS[e[0]].ic).join('');
     const hits = u.area === 'none' || two ? [] : hitsFor(u, aim, t, a ? inReach(g, who, s.field.indexOf(a), u) : null);
     // itens com dois alvos: Mudar de lugar (no seu campo) e Trocar a vida (um seu com um do adversário)
     if (two && land) {
@@ -1189,52 +1417,87 @@ const E = (() => {
     if (u.support) hits.forEach(i => {
       const x = s.field[i]; if (!x) return;
       if (!land) { pops[x.uid] = { txt: 'Errou' }; return; }
-      if (f.aid) { addStatus(x, ...f.aid); pops[x.uid] = { txt: STATUS[f.aid[0]].ic, heal: true }; }
-      if (f.bane) addStatus(x, ...f.bane);
+      fxL(f.aid).forEach(e => { addStatus(x, ...e); pops[x.uid] = { txt: ics(f.aid), heal: true }; });
+      fxL(f.bane).forEach(e => addStatus(x, ...e));
       if (f.mend) heal(x, f.mend);
-      if (A2 && A2.on === 'me') {
-        if (act === 'limpar') { negOf(x).forEach(k => delete x.st[k]); pops[x.uid] = { txt: 'Curado', heal: true }; }
-        if (act === 'recarregar') { x.cd = {}; pops[x.uid] = { txt: '↻', heal: true }; }
-        if (act === 'energia') { if (s.extraUid !== x.uid) s.extra = 0; s.extraUid = x.uid; s.extra++; pops[x.uid] = { txt: '+1 ação', heal: true }; }
-      }
+      AL.forEach(([k]) => {
+        if (ACTIONS[k].on !== 'me') return;
+        if (k === 'limpar') { negOf(x).forEach(j => delete x.st[j]); pops[x.uid] = { txt: 'Curado', heal: true }; }
+        if (k === 'recarregar') { x.cd = {}; pops[x.uid] = { txt: '↻', heal: true }; }
+        if (k === 'energia') { if (s.extraUid !== x.uid) s.extra = 0; s.extraUid = x.uid; s.extra++; pops[x.uid] = { txt: '+1 ação', heal: true }; }
+        if (k === 'igualar' && a && x !== a) {   // Igualar a vida: os dois ficam com a média (cada um até a própria Vida máxima)
+          const m = Math.floor((hpLeft(a) + hpLeft(x)) / 2);
+          [a, x].forEach(y => { y.dmg = hpMax(y) - Math.min(m, hpMax(y)); pops[y.uid] = { txt: `${hpLeft(y)} PV`, heal: true }; });
+        }
+      });
     });
-    // ataque: dano, efeito no alvo e ações nos inimigos atingidos
+    // ataque: dano, efeitos no alvo e ações nos inimigos atingidos
     let thorns = 0, dealt = 0;
-    const gone = [];
+    const gone = [], pushed = [];
     if (!u.support) hits.forEach(i => {
       const d = o.field[i]; if (!d) return;
+      const dk = land ? stFlag(d, 'dodge') : '';
+      if (dk) { delete d.st[dk]; fx[d.uid] = ''; pops[d.uid] = { txt: 'Esquivou' }; return; }   // Esquivo: o golpe erra e o efeito acaba
       const dmg = land ? calcDmg(g, who, a, u, d) : 0;
       d.dmg += dmg; dealt += dmg;
+      if (dmg && hasSt(d, 'absorcao') && !stFlag(d, 'noheal')) d.dmg -= Math.min(d.dmg, stPow(d, 'absorcao'));   // Absorção: recupera PV ao ser atingido
       if (a && dmg) thorns += pasOf(d, 'espinhos') + stPow(d, 'espinhos');   // passiva e efeito Espinhos: quem acertou recebe dano de volta
       if (a && dmg) Object.keys(d.st).forEach(k => { if (STATUS[k].melt && STATUS[k].melt === C(a).type) { delete d.st[k]; delete d.sv[k]; } });   // Fogo derrete o gelo
-      const stuck = !!(land && f.hit && addStatus(d, ...f.hit));
+      const stuck = land ? fxL(f.hit).filter(e => addStatus(d, ...e)) : [];
       fx[d.uid] = dmg ? 'shake' : '';
       const mu = a ? weakMod(C(a), d) : 0;
-      pops[d.uid] = { txt: dmg ? `-${dmg}${mu >= 15 ? '!' : ''}` : (stuck ? STATUS[f.hit[0]].ic : land && f.hit ? 'Imune' : land && A2 ? A2.n : 'Errou') };
-      if (!land || !A2 || A2.on !== 'op') return;
-      if (act === 'banir' || act === 'devolver') gone.push([i, d, act]);
-      if (act === 'dissipar') Object.keys(d.st).forEach(k => { if (!STATUS[k].neg) { delete d.st[k]; delete d.sv[k]; } });
-      if (act === 'trocar' && a && i === hits[0]) { swap(a, d); selfHurt = true; }
+      pops[d.uid] = { txt: dmg ? `-${dmg}${mu >= 15 ? '!' : ''}` : (stuck.length ? ics(stuck) : land && f.hit ? 'Imune' : land && A2 ? A2.n : 'Errou') };
+      if (!land) return;
+      AL.forEach(([k, n]) => {
+        const B = ACTIONS[k]; if (B.on !== 'op') return;
+        if (k === 'banir' || k === 'devolver') gone.push([i, d, k]);
+        if (k === 'dissipar') Object.keys(d.st).forEach(j => { if (!STATUS[j].neg) { delete d.st[j]; delete d.sv[j]; } });
+        if (k === 'trocar' && a && i === hits[0]) { swap(a, d); selfHurt = true; }
+        if (k === 'empurrar') pushed.push([i, d]);
+        if (k === 'ferir') {   // perde Vida máxima; a Vida atual só cai se passar do novo máximo
+          const cur = hpLeft(d); d.cut = Math.min(C(d).hp - 1, (d.cut || 0) + (+n || B.def || 0)); d.dmg = Math.max(0, hpMax(d) - Math.min(cur, hpMax(d)));
+        }
+        if (k === 'transferir' && a && i === hits[0]) negOf(a).forEach(j => { if (hasSt(a, j)) addStatus(d, j, a.st[j], a.sv[j] && a.sv[j].n, a.sv[j] && a.sv[j].c); delete a.st[j]; delete a.sv[j]; });
+      });
     });
     // banir e devolver: depois do dano (só se o personagem ainda está no campo)
     gone.forEach(([i, d, k]) => { if (o.field[i] !== d || hpLeft(d) <= 0) return; o.field[i] = null;
       if (k === 'banir') { o.discard.push(d); pops[d.uid] = { txt: 'Descarte' }; } else { o.hand.push(fresh(d)); pops[d.uid] = { txt: 'Mão' }; } });
-    // ações gerais (uma vez)
-    if (land && A2 && !A2.on) switch (act) {
-      case 'comprar': drawN(s, an); break;
-      case 'buscar': case 'passe': {
-        const pool = s.deck.filter(x => isChar(x) && (act === 'buscar' || +C(x).rarity >= 3));
-        if (pool.length) { const pick = pool[Math.floor(rand(g) * pool.length)]; s.deck.splice(s.deck.indexOf(pick), 1); s.hand.push(pick); shuffle(g, s.deck); }
-        break;
+    // empurrar: vai para a outra fileira, na mesma coluna, se o lugar estiver livre (Firme não sai do lugar)
+    pushed.forEach(([i, d]) => { const j = i < 3 ? i + 3 : i - 3;
+      if (o.field[i] !== d || hpLeft(d) <= 0 || stFlag(d, 'firm') || o.field[j]) return;
+      o.field[j] = d; o.field[i] = null; pops[d.uid] = pops[d.uid] || { txt: '⇅' }; });
+    // ações gerais (uma vez cada)
+    if (land) AL.forEach(x => {
+      const k = x[0], an = actN(x), aT = actT(x); if (ACTIONS[k].on) return;
+      switch (k) {
+        case 'comprar': drawN(s, an); break;
+        case 'buscar': case 'passe': {
+          const pool = s.deck.filter(y => isChar(y) && (k === 'buscar' || +C(y).rarity >= 3));
+          if (pool.length) { const pick = pool[Math.floor(rand(g) * pool.length)]; s.deck.splice(s.deck.indexOf(pick), 1); s.hand.push(pick); shuffle(g, s.deck); }
+          break;
+        }
+        case 'reabastecer': {   // as últimas cartas do descarte, menos outros Reabastecimentos (dois deles se devolveriam sem fim)
+          const back = []; for (let i = s.discard.length - 1; i >= 0 && back.length < an; i--) if (!isRefill(s.discard[i])) back.push(s.discard.splice(i, 1)[0]);
+          s.deck.push(...back.reverse()); shuffle(g, s.deck); drawN(s, 1); break; }
+        case 'efusao': { const back = s.discard.filter(isHealItem); s.discard = s.discard.filter(y => !back.includes(y)); s.deck.push(...back); shuffle(g, s.deck); break; }
+        case 'limparTudo': ['me', 'op'].forEach(w => g[w].field.forEach(y => { if (y && Object.keys(y.st).length) { y.st = {}; y.sv = {}; pops[y.uid] = { txt: '⏳' }; } })); break;
+        case 'vampiro': s.vamp = Math.max(s.vamp || 0, aT); break;
+        case 'buff': s.buff += an; break;
+        case 'revelar': o.field.forEach(y => { if (y && hasSt(y, 'oculto')) { delete y.st.oculto; pops[y.uid] = { txt: '👁' }; } }); break;
+        case 'armadilha': s.trap = Math.max(s.trap || 0, an); break;
       }
-      case 'reabastecer': {   // as últimas cartas do descarte, menos outros Reabastecimentos (dois deles se devolveriam sem fim)
-        const back = []; for (let i = s.discard.length - 1; i >= 0 && back.length < an; i--) if (!isRefill(s.discard[i])) back.push(s.discard.splice(i, 1)[0]);
-        s.deck.push(...back.reverse()); shuffle(g, s.deck); drawN(s, 1); break; }
-      case 'efusao': { const back = s.discard.filter(isHealItem); s.discard = s.discard.filter(x => !back.includes(x)); s.deck.push(...back); shuffle(g, s.deck); break; }
-      case 'limparTudo': ['me', 'op'].forEach(w => g[w].field.forEach(x => { if (x && Object.keys(x.st).length) { x.st = {}; x.sv = {}; pops[x.uid] = { txt: '⏳' }; } })); break;
-      case 'vampiro': s.vamp = Math.max(s.vamp || 0, aT); break;
-      case 'buff': s.buff += an; break;
-    }
+      if (!a) return;
+      const ai = s.field.indexOf(a);
+      switch (k) {   // ações em quem usa a habilidade
+        case 'fileira': if (ai >= 0 && !stFlag(a, 'firm')) { const j = ai < 3 ? ai + 3 : ai - 3, y = s.field[j];
+          if (!y || !stFlag(y, 'firm')) { s.field[j] = a; s.field[ai] = y; pops[a.uid] = { txt: '⇅', heal: true }; } } break;
+        case 'recarregarSi': a.cd = {}; pops[a.uid] = { txt: '↻', heal: true }; break;
+        case 'limparSi': negOf(a).forEach(j => delete a.st[j]); pops[a.uid] = { txt: 'Curado', heal: true }; break;
+        case 'energiaSi': if (s.extraUid !== a.uid) s.extra = 0; s.extraUid = a.uid; s.extra++; break;
+        case 'sacrificio': a.dmg += an; selfHurt = true; break;
+      }
+    });
     // o terreno: alvo escolhido (alvo único) ou atingido junto pelas de área "todos" (só habilidades de personagens)
     const terT = !u.support && !!a && !!g.ter && ((u.area === 'single' && t === TER) || u.area === 'all');
     if (terT) {
@@ -1244,16 +1507,16 @@ const E = (() => {
     }
     if (thorns) { a.dmg += thorns; selfHurt = true; }
     // Drenar vida (da habilidade) e Presa de vampiro (do item): cura metade do dano causado
-    if (a && land && act === 'drenar' && dealt) heal(a, Math.floor(dealt / 2));
+    if (a && land && AL.some(x => x[0] === 'drenar') && dealt) heal(a, Math.floor(dealt / 2));
     if (a && s.vamp > 0 && dealt) heal(a, Math.floor(dealt / 2));
     if (a && dealt && hasSt(a, 'vampirismo')) heal(a, stPow(a, 'vampirismo'));   // efeito Vampirismo
     const bleed = a ? Object.keys(a.st).reduce((v, k) => v + (STATUS[k].bleed ? stPow(a, k) : 0), 0) : 0;   // Sangrando: perde PV ao usar a habilidade
     if (bleed) { a.dmg += bleed; selfHurt = true; }
-    if (a && f.self) addStatus(a, ...f.self);
-    if (f.allies) s.field.forEach(x => { if (x) { addStatus(x, ...f.allies); pops[x.uid] = { txt: STATUS[f.allies[0]].ic, heal: true }; } });
+    if (a) fxL(f.self).forEach(e => addStatus(a, ...e));
+    if (f.allies) s.field.forEach(x => { if (x) { fxL(f.allies).forEach(e => addStatus(x, ...e)); pops[x.uid] = { txt: ics(f.allies), heal: true }; } });
     if (a && f.heal) heal(a, f.heal);
     if (f.healAll) s.field.forEach(x => x && heal(x, f.healAll));
-    if (a && f.self) pops[a.uid] = pops[a.uid] || { txt: STATUS[f.self[0]].ic, heal: true };
+    if (a && f.self) pops[a.uid] = pops[a.uid] || { txt: ics(f.self), heal: true };
     if (thorns || bleed) { pops[a.uid] = { txt: `-${thorns + bleed}` }; fx[a.uid] = 'shake'; }
     if (a || Object.keys(pops).length) ev.push({ t: 'hits', fx, pops });
     if (terT) ev.push(...terKO(g));
@@ -1287,8 +1550,10 @@ const E = (() => {
     const off = isOffense(atk);
     if (off) { s.acts = (s.acts || 0) + 1; s.acted = a.uid; }
     (a.used = a.used || []).push(ai);
-    (a.cd = a.cd || {})[ai] = lvlOf(atk) + (stFlag(a, 'slow') ? 1 : 0);   // recarga: volta daqui a "nível" turnos do jogador (Congelado: 1 a mais)
+    const cd = lvlOf(atk) + (stFlag(a, 'slow') ? 1 : 0);   // recarga: volta daqui a "nível" turnos do jogador (Congelado: 1 a mais)
     const ev = resolve(g, who, a, atk, t, null, { t: 'use', who, uid: a.uid, name: atk.name, card: C(a).name });
+    (a.cd = a.cd || {})[ai] = cd;   // depois do efeito: Recarregar não apronta a própria habilidade
+    a.fd = 1;
     // atacar é a última coisa do turno: a vez passa sozinha (e conta como ter jogado a tempo). Cura e defesa não passam a vez
     // (com Pote de Energia, o personagem ainda pode atacar de novo: a vez passa depois disso ou se não tiver mais o que usar)
     if (RULES.endTurnOnAct && off && g.phase === 'main' && (s.acts >= actLimit(s, a) || !s.field.includes(a) || !canAnyAttack(g, who, s.field.indexOf(a)))) { if (g.strikes) g.strikes[who] = 0; ev.push(...passTurn(g, who)); }
@@ -1296,7 +1561,9 @@ const E = (() => {
   }
   // tira do campo quem chegou a 0 PV; perde quem ficar sem cartas na mesa
   function removeKOs(g, w, killer) {
-    const s = g[w], dead = occupied(s).filter(i => hpLeft(s.field[i]) <= 0);
+    const s = g[w];
+    occupied(s).forEach(i => { const x = s.field[i]; if (hpLeft(x) <= 0 && stFlag(x, 'endure')) x.dmg = hpMax(x) - 1; });   // Inabalável: fica com 1 PV
+    const dead = occupied(s).filter(i => hpLeft(s.field[i]) <= 0);
     if (!dead.length) return [];
     // ghosts: cópia de quem caiu, para a tela mostrar o nocaute antes de tirar do campo
     const ev = [{ t: 'ko', side: w, uids: dead.map(i => s.field[i].uid), names: dead.map(i => C(s.field[i]).name),
@@ -1305,7 +1572,7 @@ const E = (() => {
     if (!occupied(s).length) { g.phase = 'over'; g.winner = killer; ev.push({ t: 'empty', side: w }, { t: 'over', winner: killer }); }
     return ev;
   }
-  // começo do turno: o fogo se espalha, veneno/queimadura/regeneração/Vigor, efeitos positivos acabam,
+  // começo do turno: o fogo se espalha, veneno/queimadura/regeneração/Vigor, estados positivos acabam,
   // as habilidades recarregam (menos as de quem está Enlameado) e compra 1 carta
   function beginTurn(g, who) {
     const s = g[who];
@@ -1338,7 +1605,7 @@ const E = (() => {
     drawN(s, 1);
     return ev;
   }
-  // encerrar o turno: efeitos negativos de quem jogou diminuem; vez do outro
+  // encerrar o turno: estados negativos de quem jogou diminuem; vez do outro
   // o campo não pode ficar vazio: quem ainda não tem personagem em campo precisa colocar um antes de passar a vez
   const mustPlace = (g, who) => !occupied(g[who]).length && g[who].hand.some(isChar);
   function endTurn(g, who) {
@@ -1347,7 +1614,7 @@ const E = (() => {
     if (g.strikes) g.strikes[who] = 0;   // encerrou o turno a tempo: zera os tempos esgotados seguidos
     return ok(passTurn(g, who));
   }
-  // passa a vez: efeitos negativos de quem jogou diminuem; começa o turno do outro
+  // passa a vez: estados negativos de quem jogou diminuem; começa o turno do outro
   function passTurn(g, who) {
     g[who].field.forEach(x => { if (x) for (const k in x.st) if (STATUS[k].neg && --x.st[k] <= 0) delete x.st[k]; });
     return beginTurn(g, other(who));
@@ -1376,7 +1643,7 @@ const E = (() => {
 
   return {
     setCards, card: C, rand, shuffle, newSeed,
-    other, side, isOffense, occupied, frontRow, rowDist, allyDist, reachOf, inReach, hpLeft, stPow, modOf, weakMod, immune, pasOf, cdOf, lvlOf, hasSt, negOf, isChar, atkOf, aimSide, fieldLimit, canPlaceMore, justIn,
+    other, side, isOffense, occupied, frontRow, rowDist, allyDist, reachOf, inReach, hpLeft, hpMax, actsOf, condBonus, stPow, modOf, weakMod, immune, pasOf, cdOf, lvlOf, hasSt, negOf, isChar, atkOf, aimSide, fieldLimit, canPlaceMore, justIn,
     TER, isTer, terHit, auraOn, clickTargets, hitsFor, calcDmg, previewDmg, whyNot, canAttack, canAnyAttack, canDoAnything, itemTargets, itemTargets2, itemSide, itemTwo, itemOk, useOf, actOf, canPlay, hidden, actLimit,
     create, place, playTerrain, useItem, attack, endTurn, timeout, concede, waitingFor,
   };
