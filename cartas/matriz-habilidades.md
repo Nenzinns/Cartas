@@ -1,6 +1,10 @@
 # Matriz de Traços: Raça + Classe + Elemento
 
-Em vigor desde dezembro de 2026. Base: `matriz_habilidades_tcg-v2.xlsx`. No jogo, os Traços estão em `TRACOS`
+> **Fora de uso desde dezembro de 2026.** As habilidades agora são criadas à mão no Editor. Este documento ficou como
+> caderno de ideias: os preços e as regras abaixo são os da época e não valem mais como regra. O que vale está em
+> `cartas/regras-de-balanceamento.md`.
+
+Base: `matriz_habilidades_tcg-v2.xlsx`. No jogo, os Traços estão em `TRACOS`
 (js/data.js) e são montados por `traitAbil` (js/cards-core.js), que confere as regras de combinação. Ordem de trabalho:
 
 1. **Matriz de Traços** (este documento): cada Traço traduzido para as peças que o jogo entende, com o preço.
@@ -446,6 +450,10 @@ Entram 18 das 21 (N12, N16 e N21 ficaram fora, com os Traços trocados). Cada um
   Atordoado, Isolado, Congelado, Enlameado, Desorientado, Banir, Devolver à mão e Empurrar. Ex.: Terrenos 4
   (Atordoado) com Vazio 3 (Isolado) não combina. Pela C3, o mesmo controle vindo de dois Traços vira um só, com os
   turnos somados (ex.: Terrenos 4 com Terra 3 = Atordoado 2 turnos).
+- **C8. Partes que se anulam não combinam.** Queimado com Congelado ou Molhado (um apaga o outro), Oculto com Provocando
+  (quem está Oculto não pode ser alvo) e o mesmo estado em si e em todos os seus. Ignora defesa, condição de dano e Drenar
+  pedem dano. Ações de alvo único (Banir, Transferir, Igualar, Mais uma habilidade…) não entram em área, nem quando a área
+  vem de outro Traço.
 
 ## Folgas
 
@@ -454,85 +462,15 @@ vem dos Traços, escritos no texto. O preço de cada Traço está na coluna "Pre
 
 ## Faces de Suporte
 
-Num Suporte, estes Traços trocam de face (os outros já servem para o aliado e ficam iguais). Numa mesma lista as faces não se repetem: quando a face já existe, vira uma parecida (Fúria → Afiado → Ampliado, Oculto → Abrigado, Esquivo → Abrigado…). No jogo: `supFace` em
-js/cards-core.js. Estado negativo → estado positivo parecido (Exposto → Protegido, Enfraquecido → Fúria, Sangrando →
-Vampirismo, Atordoado → Inabalável, Isolado → Abençoado…); o que espalha → Ampliado; Tirar bônus → Tirar estados
-negativos; Drenar → cura; Ferir → Absorção; Banir → Oculto; Empurrar → Abrigado; Transferir → Puxar estados do aliado;
-Ignora defesa → Afiado; Ignora Provocando → Esquivo; +dano com condição → cura (por aliado em campo → Escudo, por
-aliado ao lado → Protegido, por Vida perdida → Fúria).
+Num Suporte, estes Traços trocam de face (os outros já servem para o aliado e ficam iguais). Numa mesma lista as faces não
+se repetem: quando a face já existe, vira uma parecida (Fúria → Afiado → Ampliado, Oculto → Abrigado, Esquivo → Abrigado…).
+No jogo: `supFace` em js/cards-core.js. Estado negativo → estado positivo parecido (Exposto → Protegido, Enfraquecido →
+Fúria, Sangrando → Vampirismo, Atordoado → Inabalável, Isolado → Abençoado…); o que espalha → Ampliado; Tirar bônus → Tirar
+estados negativos; Drenar → Vampirismo; Ferir → Absorção; Banir → Oculto; Empurrar → Abrigado; Transferir → Puxar estados
+do aliado; Ignora defesa → Afiado; Ignora Provocando → Esquivo; +dano com condição → cura (por aliado em campo → Escudo, por
+aliado ao lado → Protegido, por Vida perdida → Fúria). Os Traços "nos aliados" e "Cura todos os seus" valem para **todos** os
+seus personagens também no Suporte, e custam como tal.
 
-### Raças
-
-| Raça | # | No Ataque | No Suporte |
-|---|---|---|---|
-| Arcanos | 2 | Ignora escudos | Afiado no aliado |
-| Arcanos | 5 | Marca runa (Exposto) | Protegido no aliado |
-| Arcanos | 7 | Anula bônus do alvo | Tira os estados negativos do aliado |
-| Arcanos | 9 | Explora fraquezas (+dano se o alvo tiver estado negativo) | Cura +N |
-| Abissais | 2 | Deixa Exposto | Protegido no aliado |
-| Abissais | 3 | Enfraquece o alvo | Fúria no aliado |
-| Abissais | 4 | Drena vida | Cura +N |
-| Abissais | 5 | Impede curas (Amaldiçoado) | Abençoado no aliado |
-| Abissais | 7 | Consome os bônus do alvo | Tira os estados negativos do aliado |
-| Abissais | 8 | Corrói a Vida máxima | Absorção no aliado |
-| Abissais | 9 | Transfere os próprios estados negativos | Este personagem puxa para si os estados negativos do aliado |
-| Elementares | 3 | Encharca (Molhado) | Regeneração no aliado |
-| Elementares | 5 | Passa por cima do bloqueio (ignora Provocando) | Esquivo no aliado |
-| Elementares | 8 | +dano contra Escudo ou Protegido | Cura +N |
-| Titânicos | 6 | Enfraquece o alvo | Fúria no aliado |
-| Titânicos | 7 | +dano em feridos (abaixo da metade da Vida) | Cura +N |
-| Titânicos | 9 | Atrasa o alvo (Congelado) | Firme no aliado |
-| Bestiais | 2 | Ignora a defesa | Afiado no aliado |
-| Bestiais | 5 | +dano no alvo com menos Vida | Cura +N |
-| Bestiais | 6 | Sangra o alvo | Vampirismo no aliado |
-| Bestiais | 9 | +dano por Vida perdida | Fúria no aliado |
-| Bestiais | 10 | Rastreia o alvo | Esquivo no aliado |
-| Fauna | 1 | +dano por aliado em campo | Escudo no aliado |
-| Fauna | 5 | +dano por aliado ao lado | Protegido no aliado |
-| Fauna | 7 | Desorienta o alvo | Esquivo no aliado |
-| Fauna | 9 | +dano na estreia | Cura +N |
-| Terrenos | 4 | Soterra o alvo (Atordoado) | Inabalável no aliado |
-| Terrenos | 7 | Impede o avanço (Enlameado) | Firme no aliado |
-
-### Elementos
-
-| Elemento | # | No Ataque | No Suporte |
-|---|---|---|---|
-| Fogo | 1 | Queima | Fúria no aliado |
-| Fogo | 2 | Fogo que espalha | Ampliado no aliado |
-| Fogo | 3 | Destrói escudos | Tira os estados negativos do aliado |
-| Ar | 1 | Empurra o alvo | Abrigado no aliado |
-| Ar | 4 | Atrasa o alvo (Congelado) | Firme no aliado |
-| Ar | 5 | Dissipa os bônus | Tira os estados negativos do aliado |
-| Eletricidade | 1 | Paralisa (Atordoado) | Inabalável no aliado |
-| Eletricidade | 3 | Deixa Exposto | Protegido no aliado |
-| Eletricidade | 4 | Eletrocuta | Afiado no aliado |
-| Eletricidade | 5 | Interrompe (Enlameado) | Firme no aliado |
-| Água | 1 | Encharca (Molhado) | Regeneração no aliado |
-| Água | 3 | Enfraquece o alvo | Fúria no aliado |
-| Água | 4 | Congela | Firme no aliado |
-| Planta | 1 | Envenena | Espinhos no aliado |
-| Planta | 2 | Imobiliza (Atordoado) | Inabalável no aliado |
-| Planta | 3 | Drena vida | Cura +N |
-| Planta | 4 | Enlameia | Firme no aliado |
-| Terra | 1 | Prende no chão (Enlameado) | Firme no aliado |
-| Terra | 3 | Derruba (Atordoado) | Inabalável no aliado |
-| Terra | 4 | Deixa Exposto | Protegido no aliado |
-| Vazio | 1 | Bane do campo | Oculto no aliado |
-| Vazio | 2 | Anula bônus e escudos | Tira os estados negativos do aliado |
-| Vazio | 3 | Silencia (Isolado) | Abençoado no aliado |
-| Vazio | 4 | Consome a Vida máxima | Absorção no aliado |
-
-## Decisões
-
-1. **Trocas 🔁:** aprovadas.
-2. **Mecânicas novas:** entram 18 (N1 a N11, N13 a N15 e N17 a N20). Ficaram fora N12 Ímpeto, N16 Invocar e N21 Dois estados no Suporte.
-3. **Regra C1:** cada habilidade tem 1 Traço da Raça, 1 da Classe e 1 do Elemento; os estados podem se somar.
-4. **Folgas:** saem na regra nova.
-5. **Cartas com várias habilidades:** com 2 ou 3 habilidades (Prata, Ouro e Colorido) seguem a regra C1 em **cada** habilidade,
-   escolhendo Traços diferentes em cada uma.
-6. **Duas faces (dezembro de 2026):** no Suporte, cada Traço de Raça e Elemento usa a face de Suporte (regra C4).
-7. **Poder do elemento:** cada Elemento ganha um 6º Traço (+dano do elemento ou +cura).
 ### Raças
 
 | Raça | # | No Ataque | No Suporte |
@@ -548,7 +486,7 @@ aliado ao lado → Protegido, por Vida perdida → Fúria).
 | Abissais | 1 | Fica Oculto | Oculto no aliado |
 | Abissais | 2 | Deixa Exposto | Protegido no aliado |
 | Abissais | 3 | Enfraquece o alvo | Fúria no aliado |
-| Abissais | 4 | Drena vida | Cura +N |
+| Abissais | 4 | Drena vida | Regeneração no aliado |
 | Abissais | 5 | Impede curas (Amaldiçoado) | Abençoado no aliado |
 | Abissais | 6 | Vampirismo | Vampirismo no aliado |
 | Abissais | 7 | Consome os bônus do alvo | Tira os estados negativos do aliado |
@@ -620,11 +558,10 @@ aliado ao lado → Protegido, por Vida perdida → Fúria).
 | Água | 2 | Purifica e cura a si | Tira os estados negativos do aliado e Cura +N |
 | Água | 3 | Enfraquece o alvo | Fúria no aliado |
 | Água | 4 | Congela | Firme no aliado |
-| Água | 5 | Cura todos os seus | Cura +N |
 | Água | 6 | Poder da Água (+dano ou +cura) | Poder da Água: cura +N |
 | Planta | 1 | Envenena | Regeneração no aliado |
 | Planta | 2 | Imobiliza (Atordoado) | Inabalável no aliado |
-| Planta | 3 | Drena vida | Cura +N |
+| Planta | 3 | Drena vida | Vampirismo no aliado |
 | Planta | 4 | Enlameia | Firme no aliado |
 | Planta | 5 | Devolve dano (Espinhos) | Espinhos no aliado |
 | Planta | 6 | Poder da Planta (+dano ou +cura) | Poder da Planta: cura +N |
@@ -651,3 +588,9 @@ aliado ao lado → Protegido, por Vida perdida → Fúria).
    escolhendo Traços diferentes em cada uma.
 6. **Duas faces (dezembro de 2026):** no Suporte, cada Traço de Raça e Elemento usa a face de Suporte (regra C4).
 7. **Poder do elemento:** cada Elemento ganha um 6º Traço (+dano do elemento ou +cura).
+8. **Partes que se anulam (regra C8):** Queimado com Congelado, Queimado com Molhado, Oculto com Provocando e o mesmo estado
+   "em si" e "em todos os seus" não combinam; o Editor avisa.
+9. **1 turno de um ataque é um turno inteiro de uso:** Fúria, Exposto, Molhado, Vampirismo, Afiado e Ampliado dados por um
+   ataque contam a partir do próximo turno de quem atacou (antes, com 1 turno, acabavam sem servir).
+10. **Base única de efeitos:** Traços, habilidades Livres e itens usam as mesmas peças (`FX_LIST` em js/data.js, `joinFx` em
+    js/cards-core.js).

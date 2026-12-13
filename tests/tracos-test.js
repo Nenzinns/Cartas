@@ -1,4 +1,5 @@
-/* Teste dos Traços (TRACOS em js/data.js, traitAbil em js/cards-core.js), das regras de combinação C1 a C7, da regra de
+/* Os Traços saíram do Editor: aqui fica o teste de que uma carta feita com eles continua abrindo e jogando igual
+   (TRACOS em js/data.js, traitAbil e dropTraits em js/cards-core.js), das regras de combinação C1 a C7, da regra de
    Vida (hpRule em js/forge.js) e das mecânicas novas do motor (js/engine.js). Rode com:  node tests/tracos-test.js */
 const fs = require('fs'), path = require('path'), vm = require('vm');
 const ctx = { console, Math, JSON };
@@ -11,7 +12,7 @@ load('js/engine.js');
 // só a parte da regra de Vida do js/forge.js (o resto precisa da página)
 const fg = fs.readFileSync(path.join(__dirname, '..', 'js/forge.js'), 'utf8');
 vm.runInContext(fg.slice(fg.indexOf('/* Regra da Vida'), fg.indexOf('function ruleHTML(c)')), ctx, { filename: 'js/forge.js' });
-const X = vm.runInContext('({ normalizeDef, customToCard, defaultLook, hpRule, traitAbil, TRACOS, E, CARD, buildDeck, fxL, supFace, supOk, abilityLine })', ctx);
+const X = vm.runInContext('({ normalizeAbil, normalizeDef, customToCard, defaultLook, hpRule, traitAbil, TRACOS, E, CARD, buildDeck, fxL, supFace, supOk, abilityLine })', ctx);
 const { E, CARD } = X;
 E.setCards(id => CARD[id]);
 const fails = [];
@@ -24,7 +25,8 @@ const def = (cls, abil, rarity = 1) => X.normalizeDef({ id: 'u_' + Math.random()
   look: { ...X.defaultLook(), cardTitle: 't', hp: '40', cardClass: cls }, abil });
 const card = (cls, abil, rarity) => X.customToCard(def(cls, abil, rarity));
 const I = (cls) => { const [race, c, type] = cls.split(' • ').map(t => t.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '')); return { race, cls: c, type }; };
-const T = (cls, a) => X.traitAbil(X.normalizeDef({ id: 'x', kind: 'criatura', look: { ...X.defaultLook(), cardClass: cls }, abil: [a] }).abil[0], I(cls));
+const T = (cls, a) => X.traitAbil(X.normalizeAbil({ ...a }), I(cls));
+{ const d = def('Bestiais • Furtivos • Fogo', [ab([1, 2, 1])]).abil[0]; ok('carta com Traços vira lista de efeitos', !d.tr && d.fxs.map(e => e.k).join() === 'hit:veneno,self:furia,pierce', d); }
 
 ok('175 Traços', ['race', 'cls', 'type'].reduce((v, ax) => v + Object.values(X.TRACOS[ax]).reduce((w, l) => w + l.length, 0), 0) === 182);   // 70 de Raça, 70 de Classe e 42 de Elemento (6 cada, com o Poder do elemento)
 
@@ -33,9 +35,9 @@ ok('175 Traços', ['race', 'cls', 'type'].reduce((v, ax) => v + Object.values(X.
   ok('C1: três Traços sem erro', !a._err.length, a._err);
   ok('C1: Fúria em si, Perfurar e Queimado', a._fx.self[0][0] === 'furia' && a._fx.pierce && a._fx.hit[0][0] === 'queimado', a._fx);
   const c = card('Bestiais • Furtivos • Fogo', [ab([1, 2, 1])]);
-  ok('C1: texto da carta', /Ignora defesa/.test(c.attacks[0].text) && /Queimado/.test(c.attacks[0].text) && /Fúria/.test(c.attacks[0].text), c.attacks[0].text); }
+  ok('C1: texto da carta', /Ignora defesa/.test(c.attacks[0].text) && /de vida por/.test(c.attacks[0].text) && /dano causado/.test(c.attacks[0].text), c.attacks[0].text); }
 { const a = T('Abissais • Furtivos • Fogo', ab([2, 10, 1]));   // Exposto (Raça) + Exposto (Classe) + Queimado
-  ok('C1: dois efeitos no alvo', a._fx.hit.length === 2 && /Exposto .* e Queimado/.test(card('Abissais • Furtivos • Fogo', [ab([2, 10, 1])]).attacks[0].text), a._fx.hit); }
+  ok('C1: dois efeitos no alvo', a._fx.hit.length === 2 && /dano recebido .* e −5 de vida/.test(card('Abissais • Furtivos • Fogo', [ab([2, 10, 1])]).attacks[0].text), a._fx.hit); }
 { const a = T('Arcanos • Furtivos • Fogo', ab([1, 1, 1]));
   ok('C1: falta Traço', T('Arcanos • Furtivos • Fogo', ab([1, 0, 1]))._err.some(e => /Classe/.test(e)) && !a._err.length); }
 // C2: a área é da Classe; Raça/Elemento só aumentam alvo único
@@ -68,7 +70,7 @@ ok('175 Traços', ['race', 'cls', 'type'].reduce((v, ax) => v + Object.values(X.
 { ok('C7: Atordoado + Isolado', T('Terrenos • Conjuradores • Vazio', ab([4, 7, 1]))._err.some(e => /controle/.test(e)));
   const a = T('Terrenos • Furtivos • Terra', ab([4, 1, 3]));
   ok('C7: Atordoado + Atordoado = 2 turnos', !a._err.length && a._fx.hit[0][0] === 'atordoado' && a._fx.hit[0][1] === 2, [a._err, a._fx]);
-  ok('Banir só em alvo único', T('Arcanos • Furtivos • Vazio', ab([8, 1, 1]))._err.some(e => /Banir/.test(e))); }
+  ok('Banir só em alvo único', T('Arcanos • Furtivos • Vazio', ab([8, 1, 1]))._err.some(e => /alvo único/.test(e))); }
 
 // Poder do elemento: +dano do elemento da carta no Ataque, +cura no Suporte
 { const c = card('Bestiais • Furtivos • Fogo', [ab([1, 2, 6])]);
@@ -84,12 +86,16 @@ const R = (cls, abil, rar) => X.hpRule(card(cls, abil, rar)).hp;
 ok('vida: Bronze corpo a corpo 42', R('Bestiais • Furtivos • Fogo', [ab([1, 2, 1])]) === 42, R('Bestiais • Furtivos • Fogo', [ab([1, 2, 1])]));
 ok('vida: Bronze à distância 38', R('Arcanos • Atiradores • Ar', [ab([5, 1, 5], { range: 'ranged' })]) === 38, R('Arcanos • Atiradores • Ar', [ab([5, 1, 5], { range: 'ranged' })]));
 ok('vida: Prata Suporte 40', R('Terrenos • Suporte • Terra', [ab([1, 1, 2], { lvl: 2, range: 'ranged' })], 2) === 40, R('Terrenos • Suporte • Terra', [ab([1, 1, 2], { lvl: 2, range: 'ranged' })], 2));
-ok('vida: Prata linha de frente 48', R('Titânicos • Vanguarda • Terra', [ab([6, 10, 3], { lvl: 2, dmg: 12 })], 2) === 48, R('Titânicos • Vanguarda • Terra', [ab([6, 10, 3], { lvl: 2, dmg: 12 })], 2));
+ok('vida: Prata linha de frente 45', R('Titânicos • Vanguarda • Terra', [ab([6, 10, 3], { lvl: 2, dmg: 12 })], 2) === 45, R('Titânicos • Vanguarda • Terra', [ab([6, 10, 3], { lvl: 2, dmg: 12 })], 2));
 ok('vida: Ouro Banir 48', R('Arcanos • Conjuradores • Vazio', [ab([1, 10, 1], { lvl: 3, range: 'ranged' })], 3) === 48, R('Arcanos • Conjuradores • Vazio', [ab([1, 10, 1], { lvl: 3, range: 'ranged' })], 3));
 ok('vida: sem −12 de efeitos somados', R('Bestiais • Furtivos • Fogo', [ab([1, 2, 1])]) > 40);
 ok('vida: Esquivo pesa 2', R('Elementares • Furtivos • Fogo', [ab([9, 1, 1])]) === 55 - (6 + 4 + 2), R('Elementares • Furtivos • Fogo', [ab([9, 1, 1])]));
 // habilidade montada à mão continua com a mesma conta
 ok('vida: habilidade sem Traços', R('Fauna • Artífices • Fogo', [{ name: 'G', lvl: 1, kind: 'attack', area: 'single', range: 'melee', dmg: 15 }]) === 49);
+
+{ const V = (hit, n, t = 1) => X.hpRule(card('Fauna • Artífices • Fogo', [{ name: 'G', lvl: 1, kind: 'attack', area: 'single', range: 'melee', dmg: 15, fxs: [{ k: hit, t, n }] }])).hp;
+  ok('vida: força 12 custa o dobro de 6', V('hit:exposto', 6) === 47 && V('hit:exposto', 12) === 45 && V('hit:exposto', 0) === 47 && V('hit:exposto', 3) === 48, [V('hit:exposto', 6), V('hit:exposto', 12), V('hit:exposto', 3)]);
+  ok('vida: Atordoado e Isolado custam 4 por turno', V('hit:atordoado', 0) === 45 && V('hit:atordoado', 0, 2) === 41 && V('hit:isolado', 0) === 45); }
 
 /* ---------------- mecânicas novas no motor ---------------- */
 const atk = (o = {}) => ({ name: 'Golpe', lvl: 1, pa: 1, dmg: 10, area: 'single', fx: {}, support: false, range: 'melee', ...o });

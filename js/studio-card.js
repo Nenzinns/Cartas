@@ -56,7 +56,7 @@ const rarityTrio = r => `<span class="rar trio" title="${RARITY_NAMES[r]}">${scR
 // desenho da carta do jogo, com o que não fica no desenho (raridade)
 const cardStudioHTML = c => studioCardHTML(c.studio, { ...(c.studioOv || {}), rarity: c.rarity });
 /* ícone da habilidade: a cor é o grau, a forma é o alcance e os pontos pretos são a área
-   forma: 1 círculo = corpo a corpo · 2 losango = meia distância · 3 hexágono = distância
+   forma: 1 hexágono = corpo a corpo · 2 losango = meia distância · 3 círculo = distância
    área: alvo único = ponto no centro · linha de frente = 3 na horizontal · fila = 3 na vertical · todos = 4 pontos
    passiva = círculo cinza sem ponto */
 const TARGET_DOTS = { alvo: ['c'], fileira: ['l', 'c', 'r'], coluna: ['t', 'c', 'b'], todos: ['t', 'l', 'r', 'b'], nada: [] };
@@ -66,9 +66,9 @@ const RANGE_TITLE = { 1: 'Corpo a corpo', 2: 'Meia distância', 3: 'Distância' 
 function scTargetSVG(kind, color, n) {
   const st = `fill="${color}" stroke="#f5ecd8" stroke-width="1.6" stroke-linejoin="round"`;
   const shape = n == 2 ? `<rect x="5" y="5" width="20" height="20" rx="2.5" transform="rotate(45 15 15)" ${st}/>`
-    : n == 3 ? `<polygon points="15,1.5 26.7,8.25 26.7,21.75 15,28.5 3.3,21.75 3.3,8.25" ${st}/>`
+    : n == 1 ? `<polygon points="15,1.5 26.7,8.25 26.7,21.75 15,28.5 3.3,21.75 3.3,8.25" ${st}/>`
     : `<circle cx="15" cy="15" r="13" ${st}/>`;
-  const s = n == 2 || n == 3 ? .85 : 1;   // no losango e no hexágono os pontos ficam um pouco mais juntos
+  const s = n == 1 || n == 2 ? .85 : 1;   // no losango e no hexágono os pontos ficam um pouco mais juntos
   const dots = (TARGET_DOTS[kind] || []).map(k => `<circle cx="${15 + (DOT_AT[k][0] - 15) * s}" cy="${15 + (DOT_AT[k][1] - 15) * s}" r="${3 * s}" fill="#0b0d14"/>`).join('');
   return `<svg viewBox="0 0 30 30" width="100%" height="100%" overflow="visible">${shape}${dots}</svg>`;
 }

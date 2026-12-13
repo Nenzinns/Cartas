@@ -26,20 +26,20 @@ function setup(aId = '__a') {
 }
 const give = (x, k, t = 3, n) => { x.st[k] = t; if (n || E.stPow({ st: { [k]: 1 }, sv: {} }, k)) x.sv[k] = { n: n || 0, c: 0 }; if (!n) delete x.sv[k]; };
 
-// Eletrocutado: perde PV no turno dele; o dobro se Molhado
+// Eletrocutado: perde PV no turno dele, com ou sem Molhado
 { const { g, d } = setup(); give(d, 'eletrocutado'); E.endTurn(g, 'me'); ok('eletrocutado: -4', d.dmg === 4, d.dmg); }
-{ const { g, d } = setup(); give(d, 'eletrocutado'); give(d, 'molhado'); E.endTurn(g, 'me'); ok('eletrocutado molhado: -8', d.dmg === 8, d.dmg); }
+{ const { g, d } = setup(); give(d, 'eletrocutado'); give(d, 'molhado'); E.endTurn(g, 'me'); ok('eletrocutado molhado: -4', d.dmg === 4, d.dmg); }
 // Sangrando: perde PV ao usar habilidade (ataque ou suporte)
 { const { g, a } = setup(); give(a, 'sangrando'); E.attack(g, 'me', 1, 0, 1); ok('sangrando: ataque', a.dmg === 4, a.dmg); }
 { const { g, a, b } = setup(); give(a, 'sangrando'); b.dmg = 20; E.attack(g, 'me', 1, 1, 0); ok('sangrando: suporte', a.dmg === 4 && b.dmg === 10, [a.dmg, b.dmg]); }
 // Amaldiçoado: não é curado (cura, Regeneração)
 { const { g, b } = setup(); give(b, 'amaldicoado'); b.dmg = 20; E.attack(g, 'me', 1, 1, 0); ok('amaldiçoado: sem cura', b.dmg === 20, b.dmg); }
 { const { g, d } = setup(); give(d, 'amaldicoado'); give(d, 'regen'); d.dmg = 20; E.endTurn(g, 'me'); ok('amaldiçoado: sem regeneração', d.dmg === 20, d.dmg); }
-// Congelado: recarga +1; Fogo e Queimado derretem
+// Congelado: recarga +1; Fogo e Queimado não tiram o estado
 { const { g, a } = setup(); give(a, 'congelado'); E.attack(g, 'me', 1, 0, 1); ok('congelado: recarga 2', a.cd[0] === 2, a.cd); }
-{ const { g, d } = setup('__f'); give(d, 'congelado'); E.attack(g, 'me', 1, 0, 1); ok('congelado: fogo derrete', !E.hasSt(d, 'congelado'), d.st); }
+{ const { g, d } = setup('__f'); give(d, 'congelado'); E.attack(g, 'me', 1, 0, 1); ok('congelado: fogo não derrete', E.hasSt(d, 'congelado'), d.st); }
 { const { g, d } = setup(); give(d, 'congelado'); g.me.field[1].id = '__a'; CARD.__a.attacks[2] = atk({ name: 'Brasa', fx: { hit: ['queimado', 2, 5, 0] } });
-  E.attack(g, 'me', 1, 2, 1); ok('congelado: queimado derrete', !E.hasSt(d, 'congelado') && E.hasSt(d, 'queimado'), d.st); CARD.__a.attacks.length = 2; }
+  E.attack(g, 'me', 1, 2, 1); ok('congelado: queimado não derrete', E.hasSt(d, 'congelado') && E.hasSt(d, 'queimado'), d.st); CARD.__a.attacks.length = 2; }
 // Espinhos: quem acerta recebe dano
 { const { g, a, d } = setup(); give(d, 'espinhos'); E.attack(g, 'me', 1, 0, 1); ok('espinhos: -3 no atacante', a.dmg === 3, a.dmg); }
 // Abençoado: não pega efeito negativo novo, mas pega positivo
@@ -49,7 +49,7 @@ const give = (x, k, t = 3, n) => { x.st[k] = t; if (n || E.stPow({ st: { [k]: 1 
 { const { g, a } = setup(); give(a, 'vampirismo'); a.dmg = 10; E.attack(g, 'me', 1, 0, 1); ok('vampirismo: +4', a.dmg === 6, a.dmg); }
 // todos os efeitos novos têm nome, ícone e descrição; os com número têm rótulo e texto
 ['eletrocutado', 'sangrando', 'amaldicoado', 'congelado', 'espinhos', 'abencoado', 'vampirismo'].forEach(k => {
-  const s = vm.runInContext(`STATUS.${k}`, ctx); ok('dados: ' + k, s && s.n && s.ic && s.d && (!s.pow || (s.lbl && s.val(3))));
+  const s = vm.runInContext(`STATUS.${k}`, ctx); ok('dados: ' + k, s && s.n && s.ic && s.d && (!s.pow || (s.lbl && s.say(3))));
 });
 
 if (fails.length) { console.log('FALHOU:\n' + fails.join('\n')); process.exit(1); }

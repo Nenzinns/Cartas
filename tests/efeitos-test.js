@@ -1,0 +1,155 @@
+/* Teste da base única de efeitos (FX_LIST em js/data.js, joinFx em js/cards-core.js): cada efeito funciona num item e numa
+   habilidade, as cartas antigas continuam iguais e as partes que se anulam são avisadas. Rode com:  node tests/efeitos-test.js */
+const fs = require('fs'), path = require('path'), vm = require('vm');
+const ctx = { console, Math, JSON };
+vm.createContext(ctx);
+const load = f => vm.runInContext(fs.readFileSync(path.join(__dirname, '..', f), 'utf8'), ctx, { filename: f });
+load('js/data.js'); load('tests/test-cards.js'); load('js/cards-core.js');
+vm.runInContext('var CARD = Object.fromEntries(CARDS.map(c => [c.id, c]));', ctx);
+load('js/engine.js');
+const X = vm.runInContext('({ E, CARD, STATUS, STATUS_OLD, STATUS_KEYS, stText, terText, ACTIONS, TRACOS, ITEM_FX, FX_LIST, fxInfo, newFx, fxFits, joinRows, fxsOf, toFxs, abilFx, fxL, normalizeDef, normalizeAbil, customToCard, cardUse, normalizeUse, itemUse, itemUseOf, defaultLook, traitAbil, supFace, noFx, buildDeck, abilityLine })', ctx);
+const { E, CARD, STATUS, ACTIONS, fxL } = X;
+E.setCards(id => CARD[id]);
+const fails = [], J = v => JSON.stringify(v);
+const ok = (name, cond, info) => { if (!cond) fails.push(name + (info !== undefined ? ' ' + J(info) : '')); };
+
+/* ---------------- uma mesa onde todo efeito tem o que fazer ---------------- */
+const mk = (id, attacks, o = {}) => { CARD[id] = { id, kind: 'criatura', name: id, type: 'neutro', race: '', cls: '', hp: 60, passives: [], rarity: 3, attacks, ...o }; };
+const atk = (o = {}) => ({ name: 'Golpe', lvl: 1, pa: 1, dmg: 10, area: 'single', fx: {}, support: false, range: 'ranged', ...o });
+mk('__d', [atk()]);
+const inst = (g, id) => ({ uid: g.uid++, id, dmg: 0, st: {}, sv: {}, cd: {}, used: [], played: 0 });
+function table() {
+  const g = E.create({ seed: 11, me: { ids: X.buildDeck('fogo') }, op: { ids: X.buildDeck('agua') } });
+  const put = (w, id, slot) => (g[w].field[slot] = inst(g, id));
+  g.me.field = Array(6).fill(null); g.op.field = Array(6).fill(null);
+  const a = put('me', '__d', 0), b = put('me', '__d', 1), d = put('op', '__d', 1), e = put('op', '__d', 0);
+  g.cur = 'me'; g.phase = 'main'; g.turn = 5; g.me.acts = 0; g.me.acted = null;
+  return { g, a, b, d, e, put };
+}
+const give = (x, k, t = 3, n) => { x.st[k] = t; if (n) x.sv[k] = { n, c: 0 }; };
+// machucados, com estados bons e ruins, recargas e um Oculto no adversário
+function rich() {
+  const T = table(), { g, a, b, d } = T;
+  a.dmg = 30; b.dmg = 10; d.dmg = 35; give(a, 'veneno'); give(d, 'furia'); give(T.e, 'furia'); give(d, 'escudo', 3, 2); a.cd = { 0: 2 };
+  give(T.put('op', '__d', 5), 'oculto');
+  g.me.discard = [inst(g, '__d'), inst(g, '__cura')]; g.me.deck = [inst(g, '__d'), inst(g, '__d'), inst(g, '__d')];
+  return T;
+}
+const item = (u, id = '__i') => { const d = X.normalizeDef({ id, kind: 'item', rarity: 1, look: { ...X.defaultLook(), cardTitle: 'Item' }, use: u }); return (CARD[id] = X.customToCard(d)); };
+item({ kind: 'support', area: 'single', mend: 10, fxs: [] }, '__cura');
+const use = (T, c, t, t2) => { const { g } = T; g.me.hand = [inst(g, c.id)]; const tt = E.itemTargets(g, 'me', c);
+  const s1 = t ?? (tt ? tt[0] : null), l2 = tt && E.itemTargets2(g, 'me', c, s1); return E.useItem(g, 'me', 0, s1, t2 ?? (l2 ? l2[0] : undefined)); };
+
+/* ---------------- cada efeito, num item ---------------- */
+let nItem = 0;
+for (const k of X.FX_LIST) for (const kind of ['attack', 'support']) for (const area of ['single', 'line', 'front', 'all', 'none']) {
+  if (!X.fxFits(k, kind, area, true) || (area === 'none' && kind === 'support')) continue;
+  nItem++;
+  const dmg = /^(cond|pierce|notaunt|act:drenar)/.test(k) ? 7 : 0;
+  const c = item({ kind, area, dmg, fxs: [X.newFx(k)] }), n = `item ${k} ${kind} ${area}`;
+  ok(n + ': texto', c.text && !/undefined|NaN|[Ee]ste personagem|Sem efeito/.test(c.text), c.text);
+  ok(n + ': sem problema', !X.joinRows(X.normalizeUse({ kind, area, dmg, fxs: [X.newFx(k)] }), true).err.length);
+  const T = rich(), before = J([T.g.me.field, T.g.op.field, T.g.me.buff, T.g.me.vamp, T.g.me.trap, T.g.me.extra, T.g.me.deck.length, T.g.me.discard.length]);
+  let r; try { r = use(T, c); } catch (e) { ok(n + ': erro', false, e.message); continue; }
+  ok(n + ': dá para usar', r.ok, r.why);
+  T.g.me.discard.pop();   // o próprio item
+  ok(n + ': muda a partida', before !== J([T.g.me.field, T.g.op.field, T.g.me.buff, T.g.me.vamp, T.g.me.trap, T.g.me.extra, T.g.me.deck.length, T.g.me.discard.length]));
+}
+// todo efeito de habilidade existe em item, menos os que falam de quem usa (no item, a versão do personagem escolhido)
+{ const inItem = k => ['attack', 'support'].some(kd => ['single', 'none'].some(ar => X.fxFits(k, kd, ar, true)));
+  const out = X.FX_LIST.filter(k => !inItem(k) && !k.startsWith('self:'));
+  ok('só ficam fora de item os efeitos "deste personagem"', out.join() === 'act:fileira,act:recarregarSi,act:limparSi,act:energiaSi,cond:vizinhos,cond:perdido,cond:estreia,heal', out); }
+
+/* ---------------- cada efeito, numa habilidade Livre ---------------- */
+let nAb = 0;
+for (const k of X.FX_LIST) for (const kind of ['attack', 'support']) for (const area of ['single', 'all']) {
+  if (!X.fxFits(k, kind, area, false)) continue;
+  nAb++;
+  const a0 = X.normalizeAbil({ ...X.noFx(), name: 'H', lvl: 1, kind, area, range: 'ranged', dmg: kind === 'attack' ? 5 : 0, fxs: [X.newFx(k)] });
+  const ln = X.abilityLine(a0); ok(`habilidade ${k}: texto`, !/undefined|NaN/.test(ln), ln);
+  const c = X.customToCard(X.normalizeDef({ id: '__h', kind: 'criatura', look: { ...X.defaultLook(), hp: '60' }, abil: [a0] })); CARD.__h = { ...c, attacks: [c.attacks[0], atk()] };
+  const T = rich(); T.a.id = '__h'; T.a.cd = { 1: 2 };
+  const r = E.attack(T.g, 'me', 0, 0, kind === 'support' ? 1 : 1); ok(`habilidade ${k} ${kind} ${area}: usa`, r.ok, r.why);
+}
+
+/* ---------------- várias partes num item ---------------- */
+{ const c = item({ kind: 'attack', area: 'single', dmg: 7, fxs: [X.newFx('hit:fraco'), X.newFx('act:ferir')] });
+  ok('texto: o alvo é dito uma vez', c.text === 'Causa 7 de dano a um personagem do adversário. Alvo: −6 de dano causado por 2 turnos. O alvo perde 6 de Vida máxima.', c.text);
+  const s = item({ kind: 'support', area: 'single', mend: 20, fxs: [X.newFx('act:limpar'), X.newFx('act:sacrificio')] });
+  ok('texto: suporte', s.text === 'Cura 20 de um personagem seu. Tira os estados negativos do aliado. Em troca, ele perde 5 PV.', s.text); }
+{ const c = item({ kind: 'attack', area: 'single', dmg: 7, fxs: [X.newFx('hit:queimado'), X.newFx('hit:exposto'), X.newFx('act:dissipar'), X.newFx('cond:debuff'), X.newFx('allies:furia')] });
+  const T = table(); give(T.d, 'regen'); give(T.d, 'molhado', 1); delete T.d.st.molhado; give(T.d, 'fraco'); use(T, c, 1);
+  ok('item com 5 efeitos', T.d.dmg === 13 && E.hasSt(T.d, 'veneno') && E.hasSt(T.d, 'exposto') && !E.hasSt(T.d, 'regen') && E.hasSt(T.a, 'furia') && E.hasSt(T.b, 'furia'), [T.d, c.text]); }
+{ const c = item({ kind: 'attack', area: 'none', fxs: [X.newFx('act:comprar'), X.newFx('healAll')] }), T = table(); T.a.dmg = 9; const n = T.g.me.deck.length;
+  use(T, c); ok('item sem alvo: compra e cura todos', T.a.dmg === 6 && T.g.me.deck.length === n - 2, c.text); }
+{ const c = item({ kind: 'support', area: 'single', mend: 10, fxs: [X.newFx('act:comprar')] }), T = table(); ok('cura + comprar: vale mesmo sem feridos', E.itemTargets(T.g, 'me', c).length === 2); }
+// ações a dois
+{ const c = item({ kind: 'attack', area: 'single', dmg: 5, fxs: [X.newFx('act:transferir')] }), T = table(); give(T.b, 'veneno');
+  ok('transferir: só quem tem estado negativo', J(E.itemTargets(T.g, 'me', c)) === '[1]' && E.itemTwo(c) === 'op'); use(T, c, 1, 0);
+  ok('transferir: passa e causa dano', E.hasSt(T.e, 'veneno') && !E.hasSt(T.b, 'veneno') && T.e.dmg === 5 && !T.d.dmg); }
+{ const c = item({ kind: 'support', area: 'single', fxs: [X.newFx('act:igualar')] }), T = table(); T.a.dmg = 40; use(T, c, 0, 1); ok('igualar: 40 e 40', E.hpLeft(T.a) === 40 && E.hpLeft(T.b) === 40); }
+{ const c = item({ kind: 'support', area: 'single', fxs: [X.newFx('act:absorver')] }), T = table(); give(T.a, 'fraco'); use(T, c, 0, 1); ok('absorver: passa ao outro', !E.hasSt(T.a, 'fraco') && E.hasSt(T.b, 'fraco')); }
+{ const c = item({ kind: 'support', area: 'single', mend: 20, fxs: [X.newFx('act:sacrificio')] }), T = table(); T.a.dmg = 30; use(T, c, 0); ok('sacrifício: o escolhido perde PV', T.a.dmg === 15, T.a.dmg); }
+{ const c = item({ kind: 'attack', area: 'single', dmg: 10, fxs: [X.newFx('act:drenar')] }), T = table(); T.a.dmg = 5; T.b.dmg = 20; use(T, c, 1); ok('drenar: o mais ferido', T.b.dmg === 15 && T.a.dmg === 5); }
+{ const c = item({ kind: 'attack', area: 'single', dmg: 5, fxs: [X.newFx('act:trocar')] }), T = table(); T.a.dmg = 50; T.d.dmg = 0; use(T, c, 0, 1); ok('trocar a vida com dano junto', E.hpLeft(T.a) === 55 && E.hpLeft(T.d) === 10, [E.hpLeft(T.a), E.hpLeft(T.d)]); }
+{ const c = item({ kind: 'support', area: 'single', fxs: [X.newFx('act:mover')] }), T = table(); give(T.a, 'firme'); ok('mover: Firme não sai do lugar', J(E.itemTargets(T.g, 'me', c)) === '[1]' && !E.itemTargets2(T.g, 'me', c, 1).includes(0)); }
+{ const c = item({ kind: 'attack', area: 'single', dmg: 5, fxs: [X.newFx('notaunt')] }), T = table(); give(T.d, 'provocando'); ok('item ignora Provocando', E.itemTargets(T.g, 'me', c).length === 2); }
+
+/* ---------------- moeda, Ampliado e Banir ---------------- */
+{ const c = item({ kind: 'support', area: 'single', coin: true, mend: 5, fxs: [X.newFx('allies:furia'), X.newFx('healAll')] }); let t = 0, h = 0;
+  for (let i = 0; i < 20; i++) { const T = table(); T.g.rng = i * 7919; T.a.dmg = 20; T.b.dmg = 20; const r = use(T, c, 0), land = r.events.find(e => e.t === 'coin').land; if (land) h++; else { t++; ok('coroa: Suporte não faz efeito', T.a.dmg === 20 && T.b.dmg === 20 && !E.hasSt(T.b, 'furia')); } }
+  ok('moeda cai dos dois lados', t > 2 && h > 2); }
+{ mk('__amp', [atk()]); const T = table(); T.a.id = '__amp'; give(T.a, 'ampliado'); CARD.__t = { id: '__t', kind: 'terreno', name: 'T', hp: 30, aura: { st: 'furia', n: 1, who: 'opp', el: '' } };
+  T.g.ter = { ...inst(T.g, '__t'), own: 'me' }; E.attack(T.g, 'me', 0, 0, E.TER); ok('Ampliado: golpe no terreno acerta o terreno', T.g.ter.dmg === 10 && !T.e.dmg && E.hasSt(T.a, 'ampliado')); }
+{ mk('__ban', [atk({ dmg: 0, fx: { act: [['banir']] } })]); const T = table(); T.a.id = '__ban'; T.g.op.field[0] = null; const z = T.put('op', '__d', 4); give(T.a, 'ampliado'); E.attack(T.g, 'me', 0, 0, 1);
+  ok('Ampliado: Banir só tira o alvo', !T.g.op.field[1] && T.g.op.field[4] === z); }
+
+/* ---------------- 1 turno vale 1 turno ---------------- */
+for (const [k, f, exp] of [['Fúria em si', { self: ['furia', 1] }, 16], ['Fúria nos aliados', { allies: ['furia', 1] }, 16], ['Exposto no alvo', { hit: ['exposto', 1] }, 16]]) {
+  mk('__l', [atk({ fx: f })]); const T = table(); T.a.id = '__l'; const hit = () => { const b = T.d.dmg; T.a.cd = {}; E.attack(T.g, 'me', 0, 0, 1); return T.d.dmg - b; };
+  const h1 = hit(); T.g.op.hand = []; E.endTurn(T.g, 'op'); const h2 = hit(); ok(`${k} (1 turno) vale no ataque seguinte`, h1 === 10 && h2 === exp, [h1, h2]); }
+{ const T = table(); item({ kind: 'support', area: 'single', fxs: [{ k: 'aid:furia', t: 1 }] }); use(T, CARD.__i, 0); ok('Fúria de item (1 turno) continua só neste turno', T.a.st.furia === 1); }
+{ const T = table(); CARD.__t.aura = { st: 'furia', n: 1, who: 'own', el: '' }; T.g.me.hand = [inst(T.g, '__t')]; E.playTerrain(T.g, 'me', 0); use(T, item({ kind: 'support', area: 'single', fxs: [{ k: 'aid:furia', t: 3 }] }), 0);
+  T.g.ter.dmg = 29; mk('__x', [atk()]); T.b.id = '__x'; E.attack(T.g, 'me', 1, 0, E.TER); ok('estado dado por carta não sai com o terreno', !T.g.ter && E.hasSt(T.a, 'furia') && !E.hasSt(T.b, 'furia')); }
+
+/* ---------------- cartas antigas iguais ---------------- */
+// estados com nome antigo contam como o que ficou (mesma força); repetidos somam os turnos e ficam com a maior força
+const same = l => l.reduce((r, [k, t, n, c]) => { const o = X.STATUS_OLD[k]; if (o) { k = o[0]; n = n || o[1]; } const p = STATUS[k] && STATUS[k].pow; n = p ? n || p : n;
+  const x = p && r.find(e => e[0] === k); if (x) { x[1] += t; x[2] = Math.max(x[2], n); x[3] = Math.max(x[3] || 0, c || 0); } else r.push([k, t, n, c]); return r; }, []);
+const norm = fx => { const o = {}; Object.keys(fx).sort().forEach(k => { o[k] = ['hit', 'self', 'allies', 'aid', 'bane', 'act'].includes(k) ? (k === 'act' ? fxL(fx[k]) : same(fxL(fx[k]))).map(e => { const s = STATUS[e[0]]; return s && s.pow ? [e[0], e[1], e[2] || s.pow, e[3] || 0] : [e[0], ...e.slice(1).filter(Boolean)]; }) : fx[k]; }); return J(o); };
+Object.keys(X.ITEM_FX).forEach(e => { const u = X.itemUse(e, X.ITEM_FX[e].def || 0, 0), v = X.cardUse(X.itemUseOf({ effect: e, effN: X.ITEM_FX[e].def || 0 }));
+  ok(`item antigo ${e} igual na base nova`, u.support === v.support && u.area === v.area && u.dmg === v.dmg && norm(u.fx) === norm(v.fx), [u, v]); });
+{ const a = X.normalizeAbil({ ...X.noFx(), name: 'V', kind: 'attack', lvl: 1, area: 'single', dmg: 9, hit: 'queimado', hitT: 3, hitC: 30, act: 'drenar', self: 'furia', pierce: true, heal: 4 }), fx = X.abilFx(a), keep = J(a);
+  ok('carta publicada não muda sozinha', J(X.normalizeAbil(JSON.parse(keep))) === keep);
+  ok('campos antigos -> lista: igual', norm(X.abilFx(X.toFxs(a))) === norm(fx), [fx, a.fxs]); }
+
+/* ---------------- o efeito é o que ele faz, sem nome ---------------- */
+{ const d = X.normalizeDef({ id: 'o', v: 5, kind: 'criatura', look: X.defaultLook(), abil: ['queimado', 'eletrocutado', 'molhado'].map(hit => ({ ...X.noFx(), name: hit, kind: 'attack', lvl: 1, area: 'single', dmg: 9, hit, hitT: 2, hitN: 0 })) });
+  ok('nomes antigos viram o efeito igual, com a mesma força', J(d.abil.map(a => [a.hit, a.hitN])) === '[["veneno",5],["veneno",4],["exposto",6]]', d.abil.map(a => [a.hit, a.hitN]));
+  ok('texto diz a ação', X.customToCard(d).attacks[0].text === 'Alvo: −5 de vida por 2 turnos.', X.customToCard(d).attacks[0].text);
+  const t = X.normalizeDef({ id: 't', v: 5, kind: 'terreno', look: X.defaultLook(), ter: { st: 'molhado', n: 0, who: 'opp' } }).ter; ok('terreno antigo', t.st === 'exposto' && t.n === 6, t);
+  ok('Editor sem nomes antigos', !X.FX_LIST.some(k => X.STATUS_OLD[k.split(':')[1]]) && X.STATUS_KEYS.every(k => STATUS[k].say(3) && !/undefined/.test(X.stText([k, 1])))); }
+{ const names = X.STATUS_KEYS.map(k => X.stText([k, 1])); ok('cada efeito faz uma coisa diferente', new Set(names).size === names.length); }
+
+{ const c = pass => X.customToCard(X.normalizeDef({ id: 'p', v: 5, kind: 'criatura', look: X.defaultLook(), abil: [], pass })), ln = pass => X.normalizeDef({ id: 'p', v: 5, kind: 'criatura', look: X.defaultLook(), abil: [], pass }).look.rulesText;
+  ok('passiva sem nome: diz só a ação', ln([{ k: 'couraca', n: 2 }]) === '[{passiva}Passiva] −2 de dano recebido.', ln([{ k: 'couraca', n: 2 }]));
+  ok('passiva com nome livre', ln([{ k: 'vigor', n: 3, name: 'Seiva' }]) === '[{passiva}Seiva] +3 de vida por turno.' && c([{ k: 'vigor', n: 3, name: 'Seiva' }]).passives[0].name === 'Seiva'); }
+
+/* ---------------- Traços: todas as combinações ---------------- */
+let combos = 0; const bad = {};
+for (const race in X.TRACOS.race) for (const cls in X.TRACOS.cls) for (const type in X.TRACOS.type)
+  X.TRACOS.race[race].forEach((_, r) => X.TRACOS.cls[cls].forEach((_2, c) => X.TRACOS.type[type].forEach((_3, e) => {
+    const a = X.traitAbil({ ...X.noFx(), name: 'x', lvl: 3, area: 'single', range: 'ranged', dmg: 15, mend: 9, tr: [r, c, e], trT: [1, 1, 1], trN: [0, 0, 0] }, { race, cls, type }); if (a._err.length) return; combos++;
+    const f = a._fx, K = n => fxL(f[n]).map(x => x[0]), h = K('hit'), mine = [...K('self'), ...K('aid'), ...K('allies')], no = (k, v) => { if (v) (bad[k] = bad[k] || []).push(`${race} ${r + 1} + ${cls} ${c + 1} + ${type} ${e + 1}`); };
+    no('ação de alvo único em área', a.area !== 'single' && K('act').some(x => ACTIONS[x].one || ACTIONS[x].min2)); no('estados que se anulam', h.some(x => h.includes(STATUS[x].blocks)) || (mine.includes('oculto') && mine.includes('provocando')));
+    no('estado repetido', new Set(mine).size < mine.length); no('Livre diferente', norm(X.abilFx({ kind: a.kind, area: a.area, dmg: a.dmg, mend: f.mend || 0, fxs: X.fxsOf(f) })) !== norm(f));
+  })));
+Object.entries(bad).forEach(([k, l]) => ok(`Traços: ${k} sem aviso`, false, [l.length, ...l.slice(0, 3)]));
+{ const a = X.traitAbil({ ...X.noFx(), name: 'x', lvl: 1, area: 'single', range: 'ranged', dmg: 9, tr: [0, 7, 1], trT: [1, 1, 1], trN: [0, 0, 0] }, { race: 'arcanos', cls: 'conjuradores', type: 'fogo' });
+  ok('Queimado repetido: soma turnos e fica com a chance de espalhar', J(a._fx.hit) === '[["queimado",2,5,30]]', a._fx.hit); }
+{ const a = X.traitAbil({ ...X.noFx(), name: 'x', lvl: 1, area: 'single', range: 'melee', dmg: 0, tr: [1, 3, 0], trT: [1, 1, 1], trN: [0, 0, 0] }, { race: 'arcanos', cls: 'vanguarda', type: 'fogo' }); ok('Ignora defesa sem dano: avisa', a._err.some(e => /com dano/.test(e)), a._err); }
+// no Suporte, as faces de uma mesma lista não se repetem
+for (const ax of ['race', 'type']) for (const g in X.TRACOS[ax]) { const s = new Set(X.TRACOS[ax][g].map(t => { const p = X.supFace(t).p; return J([p.aid || p.self, p.allies, p.act, !!(p.heal || p.power), p.healAll, p.area]); })); ok(`faces de Suporte diferentes: ${g}`, s.size === X.TRACOS[ax][g].length); }
+
+if (fails.length) { console.log(`FALHAS (${fails.length}):\n` + fails.slice(0, 40).join('\n')); process.exitCode = 1; }
+else console.log(`efeitos: tudo certo (${X.FX_LIST.length} efeitos, ${nItem} usos em item, ${nAb} em habilidade, ${combos} combinações de Traços)`);

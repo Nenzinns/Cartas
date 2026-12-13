@@ -44,13 +44,14 @@ Tudo num só lugar, dentro do jogo (sem programas à parte). O formulário segue
    "Usar em todas as habilidades" preenche o alcance de todas as habilidades pela classe (`CLASS_RANGE`).
 4. **Habilidades** (personagem): montadas em campos — nome, nível (Emerald 1, Amber 2, Ruby 3 = recarga em turnos), área
    (alvo único, fila, linha de frente ou todos), alcance (corpo a corpo, meia distância ou distância), mira (**Ataque** nos inimigos ou **Suporte** nos seus personagens),
-   dano e estado no alvo (com força, turnos e, no Queimado, chance de espalhar), ou cura e estado positivo nos aliados, moeda e um texto extra opcional. **O texto da carta é gerado a partir disso**, então o que está
+   dano e estado no alvo (com força, turnos e, em "perde vida por turno", chance de passar a um vizinho), ou cura e estado positivo nos aliados, moeda e um texto extra opcional. **O texto da carta é gerado a partir disso**, então o que está
    escrito é sempre o que acontece no jogo. O ícone de cada habilidade mostra o nível pela cor, o alcance pela forma
-   (círculo, losango, hexágono) e a área pelos pontos; a passiva é um círculo cinza sem ponto. **＋ Passiva** adiciona uma habilidade passiva (`PASSIVES` em `js/data.js`):
-   Couraça, Espinhos, Vigor ou Liderança, com valor e nome opcional.
+   (hexágono = corpo a corpo, losango = meia distância, círculo = distância) e a área pelos pontos; a passiva é um círculo cinza sem ponto. **＋ Passiva** adiciona uma habilidade passiva (`PASSIVES` em `js/data.js`):
+   receber menos dano, devolver dano, ganhar vida por turno ou os outros causarem mais dano, com valor e nome opcional
+   (sem nome, a carta mostra "Passiva").
 5. **Coleção** e numeração "003/040 • PT • A2": cada carta guarda o seu número na coleção (`num`), dado ao salvar (o próximo livre) e trocado só se ela mudar de coleção; o total é contado na hora. As cartas originais começam na **Coleção Base** (na ordem de `data.js`). O código no fim é o do pacote (`packCode` em `js/data.js`; TD = todos os pacotes; códigos repetidos ganham o próximo livre).
-5. **Efeito do item** (item): efeito + quantidade + turnos (`ITEM_FX` em `js/data.js`; os turnos aparecem nos efeitos que duram, como Pote de Veneno, Capacete, Manto e Isolamento, e ficam em `effT`); o texto também é gerado. São 27 efeitos: Espada, Adaga, Machado, Arco, Bomba, Capacete, Armadura, Bota, Escudo, Manto, Poção, Elixir, Pote de Veneno, Pote de Energia, Pergaminho, Amuleto, Anel, Ampulheta, Efusão de cura, Reabastecimento, Retirada Forçada, Isolamento, Presa de vampiro, Passe de Batalha, Comprar cartas, Mais dano e Recarregar. `aim` diz em quem se usa (um personagem seu ou do adversário) e `two` o segundo alvo (Bota: para onde vai; Anel: o personagem do adversário). Manto, Escudo e Isolamento usam os estados só de itens Oculto, Protegido e Isolado.
-6. **Teste em batalha**: escolha uma carta e veja o dano de cada habilidade contra ela (Couraça já contada), o
+5. **Efeito do item** (item): área, mira, dano ou cura e uma **lista de efeitos** (até 6). É a mesma base das habilidades: `FX_LIST` em `js/data.js` (estados, ações, dano com condição, Ignora defesa, cura em todos…), montada por `joinFx` em `js/cards-core.js` e usada pelas habilidades e pelos itens. Um efeito é `{ k, t, n, c }` (o que é, turnos, força, chance de espalhar) em `def.use.fxs` ou `def.abil[i].fxs`. Para criar um efeito novo, basta pôr o estado em `STATUS`, a ação em `ACTIONS` ou a condição em `COND` e a regra em `js/engine.js`: ele aparece nos dois lugares. Só ficam fora dos itens os efeitos que falam de "este personagem"; Transferir, Igualar e Puxar estados pedem um segundo alvo, e Drenar cura o seu personagem mais ferido. Os itens antigos (`ITEM_FX`, com `effect` e `effN`) continuam valendo e passam para a lista quando são editados ou em **Converter itens antigos**.
+6. **Teste em batalha**: escolha uma carta e veja o dano de cada habilidade contra ela (a passiva que reduz dano já contada), o
    golpe mais forte dela em você e um medidor de **força** comparado com a média das cartas de teste da mesma raridade.
 7. **Avisos**: falta de nome, raça/classe/elemento, habilidade sem efeito, nomes repetidos, vida fora do normal…
 8. **Arte**: imagem, zoom, posição (arraste na prévia, use a rodinha ou "Preencher a área") e texto de ambientação.
@@ -104,17 +105,17 @@ turno dele, até 6 — evita derrotas muito rápidas. Na preparação, tocar num
 - Raças: Arcanos → Abissais → Elementares → Titânicos → Bestiais → Fauna → Terrenos
 - Classes: Vanguarda → Furtivos → Atiradores → Conjuradores → Canalizadores → Suporte → Artífices
 
-Eles dão os **Traços** das habilidades (`TRACOS` em `js/data.js`, montados por `traitAbil` em `js/cards-core.js`): uma
-habilidade feita de Traços junta 1 da Raça, 1 da Classe e 1 do Elemento da carta (`abil[i].tr`), com as regras de
-combinação da Matriz de Traços (`cartas/matriz-habilidades.md`). A afinidade pelo ciclo não muda mais o dano.
+As habilidades são criadas à mão no Editor, com a base única de efeitos (`FX_LIST` em `js/data.js`), a mesma dos itens.
+Raça, Classe e Elemento não montam mais a habilidade; cartas antigas feitas com Traços (`abil[i].tr`) são convertidas ao
+abrir (`dropTraits` em `js/cards-core.js`). A afinidade pelo ciclo não muda mais o dano.
 As regras de balanceamento das cartas estão em `cartas/regras-de-balanceamento.md`.
-**Passivas** (`PASSIVES`): Couraça (recebe N a menos), Espinhos (quem acerta recebe N), Vigor (cura N no início do
-turno) e Liderança (os outros personagens causam +N).
+**Passivas** (`PASSIVES`): também definidas pela ação: −N de dano recebido (`couraca`), N de dano a quem atacar
+(`espinhos`), +N de vida por turno (`vigor`) e os outros personagens causam +N (`lider`).
 Alcance (de cada habilidade) pela grade da mesa (3 colunas × 4 fileiras): corpo a corpo (1) acerta a fileira logo à frente, meia distância (2) até duas e distância (3) até três; quem está na fileira de trás conta 1 a mais (fileira da frente vazia: a de trás vira frente). Vale para todas as áreas; no suporte, a própria fileira está a 1 e a outra a 2. Ao escolher o alvo, quem está fora do alcance fica escurecido.
-Estados (`STATUS`): cada habilidade diz a força e os turnos, `hit: ['queimado', turnos, força, chance]`.
-**Envenenado** perde PV por turno. **Queimado** também e, no início do turno, tem a chance escrita na carta de passar para
-um aliado vizinho (lado, frente ou trás), que queima pelos turnos que faltam. **Molhado** não pega fogo (e apaga o que
-tiver), mas recebe mais dano de personagens de Eletricidade. **Enlameado**: as habilidades não recarregam enquanto durar.
+Efeitos que duram (`STATUS`): definidos pela ação, sem nome ("−3 de vida por 2 turnos"). `n` é a ação nas listas e `say` a
+frase da carta; a chave (`veneno`, `furia`…) só existe no código: `hit: ['veneno', turnos, força, chance]`. Os nomes antigos
+que faziam o mesmo (`STATUS_OLD`: Queimado, Eletrocutado e Molhado) são convertidos ao abrir a carta, com a mesma força. Os
+efeitos não reagem entre si nem com o Elemento. A lista completa está em `cartas/regras-de-balanceamento.md`.
 Áreas: alvo único, fila, linha de frente, todos. Estados em `STATUS`, níveis em `LEVELS`, números em `RULES`.
 A vida das cartas de teste fica em torno de 50 (40 a 65). Cartas do Editor salvas antes (v4) são convertidas sozinhas:
 Vida, curas e forças ×5 (ou na proporção da força nova), e "somar o ✊" vira dano fixo.
@@ -158,7 +159,7 @@ refeita pelas jogadas do servidor). Lados no motor: quem cria = `me`, quem entra
    **Sempre que mudar regras, cartas de teste ou o motor, gere e publique de novo.**
    Se a função responder "permission denied for table matches", rode `supabase/pvp-grants.sql` (dá à chave de
    serviço acesso às tabelas das partidas; bancos novos já recebem isso pelo `pvp.sql` e `economy.sql`).
-Testes: `node tests/engine-test.js` (motor), `node supabase/build-function.js && node tests/function-test.mjs`
+Testes: `node tests/engine-test.js` (motor), `node tests/tracos-test.js` (conversão das cartas antigas com Traços e regra de Vida), `node tests/efeitos-test.js` (cada efeito num item e numa habilidade, e todas as combinações de Traços), `node supabase/build-function.js && node tests/function-test.mjs`
 (a função do servidor com um banco simulado, incluindo jogadas trapaceadas) e `tests/fake-pvp-server.js`
 (simula o servidor e o tempo real para testar com duas abas).
 SQL do servidor num Postgres de verdade, sem o Supabase: `npm install --no-save @electric-sql/pglite@0.2.17` e

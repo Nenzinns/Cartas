@@ -801,8 +801,10 @@ select.fi{padding:8px 6px}
 .ff-art input[type=range]{width:100%;accent-color:#4fd0c1}
 .ff-up{cursor:pointer;flex:none}
 .ff-up .i{width:18px;height:18px}
-.ff-tr .ff-f{flex:1 1 0;min-width:0}.ff-tr select{width:100%}
 .ff-trpv{font-size:12px;line-height:1.45;background:#f4f7fb;border-radius:10px;padding:8px 10px;margin:4px 0 8px;color:#1d2635}
+.ff-fx{border-top:1px solid var(--line);padding-top:8px}
+.ff-fx .ff-x{flex:none;margin-bottom:4px}
+.ff-fx select{width:100%}
 .ff-trpv span{display:block;font-size:10.5px;font-weight:800;color:#7d889a;margin-bottom:2px}
 .ff-hint{font-size:11.5px;color:#7d889a;line-height:1.45;margin:4px 0 0}
 .ff-hint .ti{font-size:13px}
@@ -877,10 +879,6 @@ select.fi{padding:8px 6px}
 
 /* afinidades: Elemento, Raça e Classe */
 .cf .cevo{font-size:3.2cqw;color:#8d96a6;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
-.sl .mu{position:absolute;right:-6px;top:4px;z-index:3;font-weight:900;font-size:12px;line-height:1;padding:3px 6px;border-radius:999px;color:#fff;box-shadow:0 1px 3px rgba(0,0,0,.35);pointer-events:none}
-.sl .mu.up{background:#1fb96b}
-.sl .mu.mid{background:#5b8def}
-.sl .mu.low{background:#7d889a}
 .atk-fists{display:flex;justify-content:center;gap:10px}
 .atk-def{display:flex;align-items:center;gap:6px;border-radius:999px;padding:8px 18px;font-size:18px;background:rgba(248,250,252,.85)}
 .atk-def{color:#5b6576;box-shadow:0 6px 14px rgba(0,0,0,.15)}

@@ -140,12 +140,13 @@ const FXT = (() => {
   out.fogoAcaba = [0, 1, 5].every(i => !E.hasSt(x.op.field[i], 'queimado'));
   x = setup(['t_fogo0'], [0, 1]); hit(x, 0, 0); const rng = x.rng; E.endTurn(x, 'me');
   out.fogoPadrao = dmg(x, 0) === STATUS.queimado.pow && dmg(x, 1) === 0 && x.rng === rng;   // sem chance: não espalha nem gasta sorteio
+  // os estados não reagem entre si nem com o Elemento de quem ataca
   x = setup(['t_agua', 't_fogo', 't_raio', 't_alvo'], [0, 1]); hit(x, 1, 0); hit(x, 0, 0);
-  out.aguaApaga = E.hasSt(x.op.field[0], 'molhado') && !E.hasSt(x.op.field[0], 'queimado');
+  out.aguaNaoApaga = E.hasSt(x.op.field[0], 'molhado') && E.hasSt(x.op.field[0], 'queimado');
   hit(x, 2, 0); const eletrico = dmg(x, 0); hit(x, 3, 0);
-  out.aguaRaio = eletrico === 8 && dmg(x, 0) === 9;                               // 3 + 5 de Eletricidade; os outros, normal
+  out.aguaTodos = eletrico === 8 && dmg(x, 0) === 14;                             // Molhado (+5) vale para qualquer ataque: 3 + 5 e 1 + 5
   x = setup(['t_agua', 't_fogo'], [0]); hit(x, 0, 0); hit(x, 1, 0);
-  out.aguaImune = !E.hasSt(x.op.field[0], 'queimado');
+  out.aguaQueima = E.hasSt(x.op.field[0], 'queimado');
   // Enlameado (2 turnos): as habilidades não recarregam nos 2 turnos seguintes de quem sofre
   x = setup(['t_lama'], [0]); x.op.field[0].cd = { 0: 2 }; hit(x, 0, 0); E.endTurn(x, 'me'); const cd1 = E.cdOf(x.op.field[0], 0);
   E.endTurn(x, 'op'); E.endTurn(x, 'me'); const cd2 = E.cdOf(x.op.field[0], 0); E.endTurn(x, 'op'); E.endTurn(x, 'me');
@@ -224,7 +225,7 @@ const ITT = (() => {
   out.reabasteceSemLaco = x.me.discard.includes(saco2) && x.me.discard.length === 2 && x.me.hand.length === 1 && x.me.hand[0].id === 'i_1';
   x = setup(['i_1'], [0], 'reabastecer', 3); x.me.discard = [inst(x.me.hand[0].id)]; out.reabasteceSoSacos = !E.canPlay(x, 'me', 0);
   x = setup(['i_1'], [0, 1], 'retirada', 0); x.op.field[0].dmg = 9; use(x, 0); out.retirada = !x.op.field[0] && x.op.hand.some(c => c.dmg === 0 && c.id === 'i_1');
-  x = setup(['i_1'], [0], 'isolamento', 0); use(x, 0); E.endTurn(x, 'me'); out.isolamento = E.whyNot(x, 'op', 0, 0) === 'Isolado';
+  x = setup(['i_1'], [0], 'isolamento', 0); use(x, 0); E.endTurn(x, 'me'); out.isolamento = E.whyNot(x, 'op', 0, 0) === 'Não usa habilidades nem passivas';
   x = setup(['i_10'], [0], 'vampiro', 0); x.me.field[0].dmg = 20; use(x); hitWith(x, 0, 0); out.vampiro = x.me.field[0].dmg === 15;
   x = setup(['i_1'], [0], 'passe', 0); x.me.deck = [inst('i_1'), inst('i_ouro')]; use(x); out.passe = x.me.hand.some(c => c.id === 'i_ouro');
   // turnos editáveis: veneno de 3 turnos tira 3 vezes

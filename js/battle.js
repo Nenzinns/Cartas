@@ -213,6 +213,8 @@ function scoreAttack(g, who, idx, ai, t) {
       if (has('limpar')) v += E.negOf(x).length * 1.5 * p;
       if (has('recarregar')) v += Object.values(x.cd || {}).filter(n => n > 0).length * 1.5 * p; });
     if (acts.some(k => !ACTIONS[k].on)) v += 1;
+    if (atk.fx.allies) s.field.forEach(x => { if (x) v += newSt(x, atk.fx.allies) * p; });
+    if (atk.fx.healAll) s.field.forEach(x => { if (x) v += Math.min(x.dmg, atk.fx.healAll) * p; });
     return v;
   }
   const hits = atk.area === 'none' ? [] : E.hitsFor(atk, o, t, reach);
@@ -238,35 +240,44 @@ function scoreAttack(g, who, idx, ai, t) {
 }
 // IA: em quem usar o item ([alvo, segundo alvo]) ou null para guardar a carta. O item tem as peças de uma habilidade (c.use).
 function aiItem(g, who, c) {
-  const s = g[who], o = g[E.other(who)], tt = E.itemTargets(g, who, c), u = E.useOf(c), f = u.fx, A2 = E.actOf(u), act = A2 ? f.act[0] : '';
+  const s = g[who], o = g[E.other(who)], tt = E.itemTargets(g, who, c), u = E.useOf(c), f = u.fx, acts = E.actsOf(u).map(x => x[0]), has = (...k) => k.some(x => acts.includes(x));
   const left = x => E.hpLeft(x), lost = x => x.dmg;
   const by = (arr, fn, side) => arr.slice().sort((a, b) => fn(side.field[b]) - fn(side.field[a]))[0];
   const m = bestMove(g, who);
   const two = E.itemTwo(c);
-  if (two === 'me') return null;   // mudar de lugar: a IA não usa
+  if (two === 'me') return null;   // mudar de lugar e ações entre dois personagens seus: a IA não usa
+  if (two === 'op' && !tt.length) return null;
+  if (two === 'op' && E.twoOf(u) === 'transferir') {   // estados negativos: do seu que tem mais para o inimigo mais inteiro
+    const a = by(tt, x => E.negOf(x).length, s); return [a, by(E.itemTargets2(g, who, c, a), left, o)];
+  }
   if (two === 'op') {               // trocar a vida: o seu mais ferido com o inimigo mais inteiro
     const a = by(tt, x => -left(x), s), d = by(E.itemTargets2(g, who, c, a), left, o);
     return Math.min(left(o.field[d]), C(s.field[a]).hp) - left(s.field[a]) >= 10 ? [a, d] : null;
   }
-  if (u.area === 'none') switch (act) {
-    case 'buff': case 'vampiro': return m ? [null, null] : null;
-    case 'limparTudo': {
+  if (u.area === 'none') {
+    const inc = e => STATUS[e[0]].out > 0 || STATUS[e[0]].leech || STATUS[e[0]].sharp;
+    if (f.healAll && !acts.length && !f.allies) return s.field.reduce((v, x) => v + (x ? Math.min(x.dmg, f.healAll) : 0), 0) >= f.healAll ? [null, null] : null;
+    if (f.allies && !acts.length && fxL(f.allies).every(inc)) return m ? [null, null] : null;   // mais ataque: só se alguém vai atacar
+    if (has('buff', 'vampiro')) return m ? [null, null] : null;
+    if (has('limparTudo')) {
       const cnt = (sd, neg) => E.occupied(sd).reduce((v, i) => v + Object.keys(sd.field[i].st).filter(k => !!STATUS[k].neg === neg).length, 0);
       return cnt(s, true) + cnt(o, false) > cnt(s, false) + cnt(o, true) ? [null, null] : null;
     }
-    case 'buscar': case 'passe': return E.canPlaceMore(g, who) ? [null, null] : null;
-    default: return [null, null];
+    if (has('buscar', 'passe')) return E.canPlaceMore(g, who) ? [null, null] : null;
+    return [null, null];
   }
   if (!tt) return [null, null];     // linha de frente ou todos: sem escolher alvo
   if (u.support) {
-    if (f.mend && !f.aid && !A2) { const i = by(tt, lost, s); return s.field[i].dmg >= Math.max(2, Math.min(4, f.mend - 1)) ? [i, null] : null; }
-    if (act === 'limpar' || act === 'recarregar') return [tt[0], null];
-    const boost = act === 'energia' || (f.aid && STATUS[f.aid[0]].out > 0);   // mais ataque: no personagem que vai atacar
+    if (has('sacrificio')) tt.splice(0, tt.length, ...tt.filter(i => left(s.field[i]) > 10));   // não derruba o próprio personagem
+    if (!tt.length) return null;
+    if (f.mend && !f.aid && !acts.length) { const i = by(tt, lost, s); return s.field[i].dmg >= Math.max(2, Math.min(4, f.mend - 1)) ? [i, null] : null; }
+    if (has('limpar', 'recarregar')) return [tt[0], null];
+    const boost = has('energia') || fxL(f.aid).some(e => STATUS[e[0]].late);   // mais ataque: no personagem que vai atacar
     if (boost) return m && tt.includes(m.idx) ? [m.idx, null] : null;
     const i = by(tt, x => -left(x), s); return left(s.field[i]) < C(s.field[i]).hp * .7 ? [i, null] : null;   // defesa: no mais ferido
   }
   // no inimigo: tirar do campo ou isolar o mais forte; dano e veneno no mais fraco
-  const strong = act === 'banir' || act === 'devolver' || (f.hit && STATUS[f.hit[0]].stun);
+  const strong = has('banir', 'devolver') || fxL(f.hit).some(e => STATUS[e[0]].stun);
   return [by(tt, strong ? left : x => -left(x), o), null];
 }
 // off = true só ataques, false só cura/defesa (que não passam a vez), undefined = qualquer
@@ -381,10 +392,14 @@ function onBattle(el) {
     if (c.kind === 'terreno') { doMove('playTerrain', [hi], { chain: false }); return; }
     // itens são lançados por você: com alvo (dano, cura…), você sempre escolhe em quem (ou a fila); sem alvo, vale na hora
     const tt = E.itemTargets(g, myK(), c);
-    if (tt) return setSel({ kind: 'item', hi }, E.itemSide(c) === 'op' ? `Escolha o alvo de ${c.name}` : `Escolha quem recebe ${c.name}`);
+    if (tt) return setSel({ kind: 'item', hi }, E.itemSide(c) === 'op' ? `Escolha o alvo de ${c.name}` : (TWO_ASK[E.twoOf(E.useOf(c))] || [`Escolha quem recebe ${c.name}`])[0]);
     doMove('useItem', [hi, null], { chain: false }); return;
   }
 }
+// itens com dois alvos: o que pedir em cada toque
+const TWO_ASK = { mover: ['Escolha quem muda de lugar', 'Escolha para onde ele vai'], trocar: ['Escolha o seu personagem que troca a vida', 'Escolha o personagem do adversário'],
+  transferir: ['Escolha o seu personagem com estados negativos', 'Escolha quem do adversário recebe os estados'], absorver: ['Escolha quem passa os estados negativos', 'Escolha quem recebe os estados'],
+  igualar: ['Escolha o primeiro personagem', 'Escolha o segundo personagem'] };
 function onHand(i) {
   const g = G(), me = g[myK()], h = me.hand[i]; if (!h) return;
   const c = C(h);
@@ -429,7 +444,7 @@ function onSlot(view, pos) {
     if (sel.kind === 'place') { doMove('place', [sel.hi, pos], { chain: false }); return; }
     if (sel.kind === 'item') {
       const c = C(g[myK()].hand[sel.hi]), two = E.itemTwo(c);
-      if (two && sel.first == null) return setSel({ ...sel, first: pos }, two === 'me' ? 'Escolha para onde ele vai' : 'Escolha o personagem do adversário');
+      if (two && sel.first == null) return setSel({ ...sel, first: pos }, (TWO_ASK[E.twoOf(E.useOf(c))] || [])[1] || 'Escolha o personagem do adversário');
       doMove('useItem', sel.first != null ? [sel.hi, sel.first, pos] : [sel.hi, pos], { chain: false }); return;
     }
     if (sel.kind === 'attack') { doMove('attack', [sel.idx, sel.ai, pos]); return; }
@@ -513,7 +528,6 @@ function slotHTML(view, pos, tg) {
     ${cardHTML(c)}
     <div class="sts">${Object.keys(inst.st).map(k2 => `<i class="${STATUS[k2].neg ? 'neg' : 'pos'}" title="${stText([k2, inst.st[k2], E.stPow(inst, k2), inst.sv[k2] && inst.sv[k2].c])}">${STATUS[k2].ic}<b>${inst.st[k2]}</b></i>`).join('')}</div>
     ${pop ? `<div class="pop" ${pop.heal ? 'style="color:#2fd08a"' : ''}>${pop.txt}</div>` : ''}
-    ${out ? '' : muBadge(st, view, inst)}
     ${wait ? '<div class="zz" title="Acabou de entrar: age no próximo turno">💤</div>' : ''}
   </div>`;
 }
@@ -532,13 +546,6 @@ function terrainHTML() {
     ${S2 ? `<div class="sts"><i class="${S2.neg ? 'neg' : 'pos'}" title="${esc(c.text)}">${S2.ic}<b>${me}</b>${A.el && TYPES[A.el] ? typeIcon(A.el) : ''}</i></div>` : ''}
     ${pop ? `<div class="pop" ${pop.heal ? 'style="color:#2fd08a"' : ''}>${pop.txt}</div>` : ''}
   </div>`;
-}
-// durante a escolha do alvo: dano a mais que este personagem leva por estar Molhado (contra Eletricidade)
-function muBadge(st, view, inst) {
-  const sel = st.sel; if (!sel || sel.kind !== 'attack' || view !== 'op') return '';
-  const a = st.g[myK()].field[sel.idx]; if (!a) return '';
-  const wet = E.weakMod(C(a), inst);
-  return wet ? `<div class="mu up" title="Molhado +${wet}">+${wet}</div>` : '';
 }
 /* cenário: o desenho do tipo (SCENES em js/data.js) cobrindo a tela inteira da batalha, com as cores do cenário.
    Tela de 400 × 800 (cortada nas bordas se a proporção mudar): os personagens ficam no meio (x 60 a 340), então

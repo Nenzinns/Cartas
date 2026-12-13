@@ -1,30 +1,26 @@
 # Regras de balanceamento das cartas
 
-Regra em vigor desde dezembro de 2026 (versão com Traços). Os Traços e o preço padrão de cada um estão em
-`cartas/matriz-habilidades.md` (Matriz de Traços); no jogo, em `TRACOS` (js/data.js), montados por `traitAbil`
-(js/cards-core.js). O Editor calcula a Vida pela regra (`hpRule` em js/forge.js) e avisa quando a carta foge dela.
-Uma carta balanceada vence perto de **50%** das partidas simuladas.
+Regra em vigor desde dezembro de 2026. As habilidades são **criadas à mão** no Editor; a fórmula de Traços saiu, e a
+antiga Matriz (`cartas/matriz-habilidades.md`) ficou só como caderno de ideias. O Editor calcula a Vida pela regra
+(`hpRule` em js/forge.js) e avisa quando a carta foge dela: é uma sugestão, não uma trava. Uma carta balanceada vence
+perto de **50%** das partidas simuladas.
 
-## 0. Traços
+## 0. Como montar uma habilidade
 
-- Toda habilidade junta **3 Traços**: 1 da Raça, 1 da Classe e 1 do Elemento da carta.
-- O Traço da Classe decide o tipo (Ataque ou Suporte), a área e a parte principal.
-- O alcance é livre: o Editor sugere o da Classe, mas cada habilidade pode ter outro e paga o custo de distância.
-- Cartas com 2 ou 3 habilidades usam Traços diferentes em cada uma (o mesmo Traço não aparece duas vezes na carta).
-- Um Traço dá um **estado** (Queimado, Fúria, Escudo…: fica no personagem por alguns turnos, com ícone), uma **ação**
-  na hora (Empurrar, Banir, Drenar…), um **modificador** do golpe (Ignora escudos, área maior, +dano com condição) ou cura.
-- **Duas faces:** no Suporte, a Raça e o Elemento usam a **face de Suporte** de cada Traço (estado negativo no alvo vira
-  estado positivo no aliado, ação no inimigo vira ação no aliado, modificador do golpe vira cura). Assim todo Traço
-  serve nos dois modos. A lista está na Matriz de Traços ("Faces de Suporte").
-- **Poder do elemento:** cada Elemento tem um 6º Traço: +N de dano do elemento da carta no Ataque ("18 de dano de
-  Fogo") ou +N de cura no Suporte (padrão 3).
-- Os estados se somam: se a Raça deixa o alvo Exposto e o Elemento deixa Queimado, ele fica com os dois.
-- O mesmo estado vindo de dois Traços vira um estado só, com os turnos somados e pago por turno (a força não soma).
-  Ações repetidas não combinam.
-- No máximo um controle por habilidade (Atordoado, Isolado, Congelado, Enlameado, Desorientado, Banir,
-  Devolver à mão, Empurrar).
-- As regras de combinação estão na Matriz de Traços (C1 a C7).
-- O custo de uma habilidade é a soma do que os 3 Traços fazem, pelas tabelas abaixo.
+- Comece por uma frase sobre o personagem ("um golem que fica mais perigoso quanto mais apanha") e escolha um ou dois
+  efeitos que contem isso.
+- Os efeitos vêm da base única (`FX_LIST` em js/data.js), a mesma dos itens: **estado**, **ação** na hora,
+  **modificador** do golpe, dano com condição ou cura.
+- O mesmo estado repetido vira um só, com os turnos somados. O Editor avisa quando os efeitos se anulam, se repetem ou
+  não servem para nada.
+- **O efeito é o que ele faz, não um nome.** A carta diz "Alvo: −3 de vida por 2 turnos". Se isso é veneno, fogo ou
+  choque, quem conta é o nome da habilidade e a arte. Dois efeitos que fazem a mesma coisa são o mesmo efeito.
+- **Repetir o efeito** em quem já tem não soma: fica a maior força e o maior número de turnos.
+- **Turnos:** "1 turno" vale um turno inteiro de uso. Causar mais dano, receber mais dano, ganhar vida ao acertar, ignorar
+  defesa e atingir a fila, quando dados por um **ataque**, contam a partir do próximo turno de quem atacou, porque atacar
+  encerra o turno. Em Suporte e em itens, usados antes de atacar, contam já neste turno.
+- **Sem reações:** os efeitos não reagem entre si nem com o Elemento.
+- O custo de uma habilidade é a soma dos efeitos dela, pelas tabelas abaixo.
 
 ## 1. Número de habilidades por raridade
 
@@ -83,9 +79,7 @@ fileira a 2 (corpo a corpo só alcança aliados na mesma fileira).
 **Custo da cura:** num aliado **−4** (no próprio personagem conta como alvo único) · fila **−5** · linha de frente
 **−6** · todos **−12**.
 
-**Estados com número** (Fúria, Escudo, Regeneração, Espinhos, Vampirismo, Queimar, Veneno, Eletrocutar, Sangrar,
-Exposto, Enfraquecer, Molhado, Atordoar, Isolar, Enlamear, Congelar), e também Protegido, Oculto, Provocando,
-Abençoado e Amaldiçoado:
+**Efeitos que duram** (a lista está logo abaixo):
 
 | Área | Custo |
 |---|---|
@@ -94,17 +88,42 @@ Abençoado e Amaldiçoado:
 | Linha de frente | −4 × turnos |
 | Todos | −6 × turnos |
 
-Os estados novos:
+**Força:** o custo acima é o da força padrão e acompanha a força escolhida: +6 de dano recebido custa 2, +12 custa 4 e +3
+custa 1. **Peso:** alguns efeitos custam mais ou menos que −2 por turno; a coluna "Custo" já mostra (num alvo, por turno,
+na força padrão). Em área, aumenta na mesma proporção da tabela acima.
 
-| Estado | O que faz |
-|---|---|
-| ⚡ Eletrocutado | Perde PV no começo de cada turno dele (padrão 4); se estiver Molhado, perde o dobro. |
-| 🩸 Sangrando | Perde PV cada vez que usa uma habilidade, de ataque ou de suporte (padrão 4). |
-| 💀 Amaldiçoado | Não pode ser curado: cura, Regeneração, Vigor e roubo de vida não funcionam nele. |
-| ❄ Congelado | As habilidades levam 1 turno a mais para recarregar. Ataque de Fogo ou Queimado derretem o gelo. |
-| 🌵 Espinhos | Quem acerta este personagem recebe dano (padrão 3). |
-| ✨ Abençoado | Não recebe estados negativos novos (os que já tinha continuam). |
-| 🧛 Vampirismo | Recupera PV a cada ataque que acerta (padrão 4). |
+| | Tipo | O que faz | Na carta | Força padrão | Custo |
+|---|---|---|---|---|---|
+| 💔 | Negativo | Perde vida por turno | −4 de vida | 4 | −2 |
+| 🩸 | Negativo | Perde vida ao agir | −4 de vida a cada habilidade usada | 4 | −2 |
+| ⬇ | Negativo | Causa menos dano | −6 de dano causado | 6 | −2 |
+| 🎯 | Negativo | Recebe mais dano | +6 de dano recebido | 6 | −2 |
+| 🚫 | Negativo | Não pode ser curado | sem receber cura | — | −2 |
+| ⏳ | Negativo | Recarrega mais devagar | recarga mais lenta | — | −2 |
+| ⏸ | Negativo | Não recarrega | recarga parada | — | −2 |
+| 💫 | Negativo | Não usa habilidades | sem habilidades | — | −4 |
+| ⛓ | Negativo | Não usa habilidades nem passivas | sem habilidades nem passivas | — | −4 |
+| 😵 | Negativo | Pode errar o ataque | 50% de chance de errar ataques | — | −1 |
+| 👁 | Negativo | Não pode se esconder | sem poder se esconder | — | −2 |
+| ⚔ | Positivo | Causa mais dano | +6 de dano causado | 6 | −2 |
+| 🛡 | Positivo | Recebe menos dano | −6 de dano recebido | 6 | −2 |
+| ◐ | Positivo | Recebe metade do dano | metade do dano recebido | — | −2 |
+| ✚ | Positivo | Ganha vida por turno | +8 de vida | 8 | −2 |
+| 💞 | Positivo | Ganha vida ao acertar | +4 de vida a cada ataque que acertar | 4 | −2 |
+| 🌀 | Positivo | Ganha vida ao ser atingido | +4 de vida a cada ataque recebido | 4 | −2 |
+| ↩ | Positivo | Devolve dano | 3 de dano a quem atacar | 3 | −2 |
+| ✨ | Positivo | Imune a estados negativos | sem receber estados negativos | — | −2 |
+| 🌫 | Positivo | Não pode ser alvo | sem poder ser alvo | — | −2 |
+| ☂ | Positivo | Não pode ser alvo à distância | sem poder ser alvo à distância | — | −2 |
+| 📣 | Positivo | Atrai os ataques | alvo obrigatório dos ataques | — | −2 |
+| 💨 | Positivo | Evita o próximo ataque | próximo ataque recebido erra | — | −4 |
+| ♾ | Positivo | Não cai abaixo de 1 de vida | vida não cai abaixo de 1 | — | −4 |
+| ⚓ | Positivo | Não muda de lugar | sem mudar de lugar | — | −1 |
+| 🌍 | Positivo | Ignora o terreno | sem efeito do terreno | — | −1 |
+| 🗡 | Positivo | Ignora defesa | ataques ignoram defesa | — | −3 |
+| ↔ | Positivo | Próximo ataque atinge a fila | próximo ataque atinge a fila | — | −3 |
+
+"Perde vida por turno" aceita uma chance de passar a um vizinho, que hoje não custa nada.
 
 **Ações e modificadores**, cobrados por alvo (em área, × alvos em média: fila 1,5 · linha de frente 2,3 ·
 todos 3,8):
@@ -117,30 +136,29 @@ todos 3,8):
 | Banir (só em alvo único) | 9 |
 | Devolver à mão (só em alvo único) | 9 |
 
-**Mecânicas novas** (dos Traços), no mesmo modelo:
+**Outras mecânicas**, no mesmo modelo:
 
 | Mecânica | Entra como | Custo |
 |---|---|---|
-| Esquivo | estado com número | −4 × turnos num personagem (em área, na mesma proporção: fila 6, linha de frente 8, todos 12) |
-| Desorientado | estado com chance | −1 × turnos (metade do −2) |
-| Firme, Adaptado | estado com número | −1 × turnos |
-| Absorção, Abrigado, Rastreado | estado com número | −2 × turnos (tabela acima) |
-| Inabalável | estado com número | −4 × turnos |
-| Afiado | estado com número | −3 × turnos |
 | Mudar de fileira / Empurrar, Transferir estados, Puxar estados do aliado, Igualar vida, Revelar, Ampliar | ação | 3 por alvo |
-| Poder do elemento | dano ou cura | +N de dano: 1 a cada 3 · +N de cura: 1 por ponto |
 | Ignorar Provocar | modificador | 2 |
 | Ferir vida máxima | custo por dano | 3 pontos = −1 |
 | Armadilha | custo por dano + área | como um ataque de alvo único: −1 − 1 a cada 3 |
 | Condição de dano (+N de dano só em certa condição) | custo por dano | metade: 6 de dano extra = −1 |
 | Sacrifício (este personagem perde N PV) | — | 0 (a perda de PV já é o custo) |
-| Modificador de área (Traço que muda a área) | custo da área | a habilidade paga a área nova no dano e nos estados |
 
 **Moeda (chance):** custa metade.
 
-**Passivas** (Couraça, Espinhos, Vigor, Liderança): −1 por ponto. Elas não são Traços.
+**Passivas:** −1 por ponto. Valem o tempo todo e também são descritas pela ação; o nome é livre.
 
-**Habilidades com várias partes somadas:** não pagam custo extra (o −12 da regra anterior saiu). Com 3 Traços, quase toda
+| O que faz | Na carta | Valor sugerido |
+|---|---|---|
+| Recebe menos dano | −3 de dano recebido | 3 |
+| Devolve dano | 4 de dano a quem atacar | 4 |
+| Ganha vida por turno | +4 de vida por turno | 4 |
+| Os outros causam mais dano | Seus outros personagens: +3 de dano causado | 3 |
+
+**Habilidades com várias partes somadas:** não pagam custo extra (o −12 da regra anterior saiu). Quase toda
 habilidade junta 2 ou mais partes, então o −12 baixaria a Vida de todas as cartas sem diferenciar nenhuma.
 
 ## 4. Grau (o tempo de recarga)
@@ -157,7 +175,7 @@ grau 3 = ×1,5. Na conta, o custo é dividido por 1,25 ou 1,5 (o alcance soma de
 
 ## 5. Limites
 
-- Os itens ficam fora desta regra: continuam com os valores atuais.
+- Os itens ficam fora desta regra (sem custo de Vida), mas usam a mesma base de efeitos das habilidades.
 - Uma habilidade de ataque com dano dá no mínimo **9** de dano; uma de cura, no mínimo **9** de cura. Ataque só de
   estados (sem dano) é permitido (Matriz, regra C5).
 - Base de dano (grau 2 = ×1,25 e grau 3 = ×1,5, arredondado). Área nunca dá mais que alvo único do mesmo grau.
@@ -176,19 +194,19 @@ O terreno não segue as contas acima: ele não tem habilidades, só um estado qu
 - **Vida pela raridade:** 15 + 5 por raridade, ou seja Bronze 20, Prata 25, Ouro 30, Colorido 35. O Editor avisa quando a Vida é outra.
 - **Um por mesa:** só um terreno fica em jogo, de qualquer jogador. Um novo só entra depois que o atual for destruído; ninguém pode descartar o terreno, nem o próprio.
 - **Jogar:** como um item, não passa a vez.
-- **Estado** (Fúria, Escudo, Regeneração, Protegido, Espinhos, Abençoado, Vampirismo, Veneno, Queimado, Eletrocutado, Sangrando, Molhado, Congelado, Enlameado, Amaldiçoado, Fraco ou Exposto), com a força escolhida no Editor. Vale para os personagens de quem jogou, os do adversário ou todos, e pode valer só para um Elemento. Um personagem que já tem o mesmo estado por outra carta fica com o dele.
+- **Efeito:** um dos que duram, menos os que travariam a partida (não usar habilidades, não poder ser alvo, atrair os ataques), com a força escolhida no Editor. Vale para os personagens de quem jogou, os do adversário ou todos, e pode valer só para um Elemento. Um personagem que já tem o mesmo estado por outra carta fica com o dele.
 - **Destruir:** habilidades de ataque de alvo único (de qualquer alcance) podem mirar no terreno, e as de área "todos" também o acertam. Fila e linha de frente não acertam. O terreno destruído vai para o descarte de quem o jogou e o estado sai na hora.
 - **Cenário:** enquanto está em jogo, a arte da carta de terreno vira o fundo da batalha; sem terreno (ou sem arte), vale o cenário base (o primeiro da aba Cenários).
 
 ## 7. Exemplos
 
-| Carta | Traços | Conta | Vida |
+| Carta | Habilidade | Conta | Vida |
 |---|---|---|---|
-| Bronze, corpo a corpo | Bestiais 1 (Fúria em si: 2) + Furtivos 2 (15 de dano: 1 + 5, Perfurar: 3) + Fogo 1 (Queimado: 2) | 55 − 13 | **42** |
-| Bronze, à distância | Arcanos 5 (Exposto: 2) + Atiradores 1 (15 de dano: 6) + Ar 5 (Dissipar: 3) | 55 − 11 − 6 | **38** |
-| Prata, Suporte à distância, grau 2 | Terrenos 1 (Regeneração no aliado: 2) + Suporte 1 (cura 9: 4 + 9) + Terra 2 (Escudo no aliado: 2) | 60 − 17 ÷ 1,25 − 6 | **40** |
-| Prata, linha de frente, grau 2 | Titânicos 6 (Enfraquecido: 4) + Vanguarda 10 (12 de dano: 3 + 4) + Terra 3 (Atordoado: 4) | 60 − 15 ÷ 1,25 | **48** |
-| Ouro, à distância, grau 3 | Arcanos 1 (Fúria em si: 2) + Conjuradores 10 (15 de dano: 6) + Vazio 1 (Banir: 9) | 65 − 17 ÷ 1,5 − 6 | **48** |
+| Bronze, corpo a corpo | 15 de dano (1 + 5), ignora defesa (3), −4 de vida (2), +6 de dano causado em si (2) | 55 − 13 | **42** |
+| Bronze, à distância | 15 de dano (6), +6 de dano recebido (2), tira estados positivos (3) | 55 − 11 − 6 | **38** |
+| Prata, Suporte à distância, grau 2 | cura 9 (4 + 9), +8 de vida por turno (2), −6 de dano recebido (2) | 60 − 17 ÷ 1,25 − 6 | **40** |
+| Prata, linha de frente, grau 2 | 12 de dano (3 + 4), −6 de dano causado (4), sem habilidades (8) | 60 − 19 ÷ 1,25 | **45** |
+| Ouro, à distância, grau 3 | 15 de dano (6), Banir (9), +6 de dano causado em si (2) | 65 − 17 ÷ 1,5 − 6 | **48** |
 
-Depois da implementação, as cartas remontadas com Traços passam pelo simulador (robô contra robô) e os custos são
+As cartas novas passam pelo simulador (robô contra robô) e os custos são
 ajustados até as cartas vencerem perto de **50%** das partidas.
