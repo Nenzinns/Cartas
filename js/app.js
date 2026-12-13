@@ -268,11 +268,13 @@ function closeModal() { const o = $('#overlay'); o.classList.remove('show'); o.i
 let toastT;
 function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), 2200); }
 
+// a legenda dos estados que a carta cita
+const termsHTML = c => { const l = cardTerms(c); return l.length ? `<ul class="terms">${l.map(t => `<li><b>${t.ic} ${esc(t.n)}</b> ${esc(t.d)}</li>`).join('')}</ul>` : ''; };
 function zoomCard(id, info = '') {
   const c = CARD[id];
   const star = owned(id) ? `<button class="zfav ${isFav(id) ? 'on' : ''}" data-act="fav" data-id="${id}">${icon('star')}<span>Favorita</span></button>` : '';
   const edit = isDev() && current === 'collection' ? `<button class="zfav" data-act="cardEdit" data-id="${id}">${icon('edit')}<span>Editar carta</span></button>` : '';
-  modal(`<div class="zoom" data-act="closeModal">${cardHTML(c, 'foil')}<div class="zoom-info">${info || 'Você tem ' + owned(id)}</div>${star}${edit}</div>`, 'clear');
+  modal(`<div class="zoom" data-act="closeModal">${cardHTML(c, 'foil')}${termsHTML(c)}<div class="zoom-info">${info || 'Você tem ' + owned(id)}</div>${star}${edit}</div>`, 'clear');
 }
 
 /* ---------------- pacotes ---------------- */
@@ -917,7 +919,7 @@ function showRules() {
     <p>• O <b>símbolo da habilidade</b> mostra o grau pela cor, a área pelos pontos e o alcance pela forma: ${['melee', 'mid', 'ranged'].map(r => `<span style="display:inline-block;width:18px;height:18px;vertical-align:-4px">${scTargetSVG('alvo', INK_PALETTES.emerald.primary, RANGE_N[r])}</span> ${REACH_NAMES[r].toLowerCase()}`).join(', ')}. A estrela no rodapé é a raridade: bronze, prata, ouro ou colorida.</p>
     <p>• <b>Alcance:</b> corpo a corpo acerta a fileira logo à frente, meia distância até duas e distância até três. Quem está na sua linha de trás conta 1 a mais, e uma linha de frente vazia faz a de trás virar a frente. Ao escolher o alvo, quem está fora do alcance fica escurecido.</p>
     <p>• Área da habilidade (mapa ao lado do nome): <b>alvo único</b>, <b>fila</b> (o alvo e quem está na mesma fila, frente e trás), <b>linha de frente</b> inteira ou <b>todos</b>. Habilidades de <b>Ataque</b> miram o oponente; as de <b>Suporte</b> (cura e estados positivos) miram os seus personagens, com a mesma área.</p>
-    <p>• Efeitos que duram: ${STATUS_KEYS.map(k => STATUS[k]).map(x => `${x.ic} <b>${x.n}</b>: ${x.d}`).join('; ')}. A força e os turnos estão escritos em cada carta.</p>
+    <p>• Efeitos que duram: ${STATUS_KEYS.map(k => STATUS[k]).map(x => `${x.ic} <b>${x.n}</b>: ${x.d}`).join('; ')}. Duram ${STD_T} turnos, a não ser que a carta diga outro número. Os números acima são os padrões: quando a carta traz outro, vale o dela (“Fúria +8”).</p>
     <p>• Personagem com 0 PV é nocauteado e sai da mesa.</p>
     <p>• <b>Perde quem ficar sem cartas na mesa.</b></p>
     </div><div class="mod-foot"><button class="btn-next" data-act="closeModal" style="min-width:160px">Entendi</button></div></div>`);

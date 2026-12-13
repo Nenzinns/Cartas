@@ -269,17 +269,7 @@ function fxFits(k, kind, area, item) {
 const joinRows = (a, item) => joinFx(a.fxs.map(e => ({ p: fxPiece(e), t: e.t, n: e.n, w: e.w, by: `"${fxInfo(e.k).n}"` })),
   { sup: a.kind === 'support', area: a.area, item, dmg: a.dmg, mend: a.mend, coin: a.coin });
 // efeitos do jogo ({ hit: […], act: […] }) -> lista de efeitos do Editor, sem perder nada
-function fxsOf(fx) {
-  const l = [];
-  ['hit', 'aid', 'self', 'allies', 'bane'].forEach(f => fxL(fx[f]).forEach(e => l.push({ k: `${f}:${e[0]}`, t: e[1], n: e[2] || 0, c: e[3] || 0, w: e[4] })));
-  fxL(fx.act).forEach(x => l.push({ k: 'act:' + x[0], t: actT(x), n: actN(x), c: 0, w: x[3] }));
-  if (fx.pierce) l.push({ k: 'pierce' });
-  if (fx.notaunt) l.push({ k: 'notaunt' });
-  if (fx.cond) l.push({ k: 'cond:' + fx.cond[0], n: fx.cond[1], w: fx.cond[2] });
-  if (fx.heal) l.push({ k: 'heal', n: fx.heal });
-  if (fx.healAll) l.push({ k: 'healAll', n: fx.healAll, w: fx.healAllW });
-  return fixFxs(l);
-}
+const fxsOf = fx => fixFxs(rowsFx(fx));
 // passa uma habilidade Livre ou o efeito de um item para a lista (a mesma coisa no jogo)
 function toFxs(a, item) {
   if (Array.isArray(a.fxs)) return a;
@@ -361,42 +351,24 @@ function cardUse(u) {
   const sup = u.kind === 'support';
   return { support: sup, area: u.area, dmg: sup || u.area === 'none' ? 0 : Math.max(0, +u.dmg || 0), fx: abilFx(u, true) };
 }
-/* TEXTO LIVRE: a.txt é escrito à mão no Editor. Os números vêm do que a habilidade faz de verdade, por marcas no meio da frase:
-   {dano}, {cura}, {moeda} e {efeito N} (N = posição na lista de efeitos). "Causa {dano} de dano e deixa o alvo envenenado
-   ({efeito 1})." vira "Causa 15 de dano e deixa o alvo envenenado (−3 de vida por 2 turnos).". Sem a.txt, o texto é automático. */
-const TOKEN = /\{\s*(dano|cura|moeda|efeito)\s*(\d*)\s*\}/gi;
-const rowsOf = (a, item) => (Array.isArray(a.fxs) ? a.fxs : fxsOf(abilFx(a, item)));
-// dentro de parênteses não há outros: "−3 de vida por 2 turnos (só Bestiais)" -> "…, só Bestiais"
-const flatPar = t => t.replace(/ \(([^()]*)\)/g, ', $1');
-const coinText = a => `jogue uma moeda: se sair coroa, ${a.kind === 'support' || a.area === 'none' ? 'não faz efeito' : 'não causa dano'}`;
+/* TEXTO LIVRE: a.txt é escrito à mão no Editor e guardado com marcas ({dano}, {cura}, {moeda} e {efeito N}), que fillTxt
+   (js/data.js) escreve por extenso: "Causa {dano} de dano e {efeito 1}." vira "Causa 15 de dano e aplica Silenciado.". Sem
+   a.txt, o texto é automático (autoTxt). */
+const rowsOf = (a, item) => (Array.isArray(a.fxs) ? a.fxs : rowsFx(abilFx(a, item)));
 const hasTxt = a => !!String(a.txt || '').trim();
-// um efeito da lista, sem dizer em quem (para o meio de uma frase)
-function rowText(e, a, item) {
+const rowText = (e, a, item) => fxSay(e, item);
+// um efeito explicado, para o Editor: "Silenciado: não usa habilidades, por 2 turnos"
+function fxExplain(e, a, item) {
   const [f, x] = e.k.split(':'), i = fxInfo(e.k), n = e.n || (i.num ? i.num[1] : 0);
-  const t = FX_PLACES[f] ? stText([x, e.t, e.n, e.c, e.w]) : f === 'act' ? actText([x, n, e.t, e.w], { ...whoText(a.area, a.kind === 'support', item), item })
-    : f === 'cond' ? COND[x].txt(n, item, e.w) : f === 'heal' ? `cura ${n} deste personagem` : f === 'healAll' ? `cura ${n} de todos os seus personagens${onlyText(e.w)}`
-    : f === 'pierce' ? 'ignora defesa e bloqueio' : 'pode mirar em qualquer um, mesmo se alguém atrair os ataques';
-  return t.charAt(0).toLowerCase() + t.slice(1).replace(/\.$/, '');
+  return FX_PLACES[f] ? stText([x, e.t, e.n, e.c, e.w]) : f === 'act' ? actText([x, n, e.t, e.w], { ...whoText(a.area, a.kind === 'support', item), item }) : f === 'cond' ? COND[x].txt(n, item, e.w) : i.n + onlyText(e.w);
 }
-function tokText(a, item, kind, n) {
-  kind = kind.toLowerCase();
-  if (kind === 'dano') return String(a.kind === 'support' ? 0 : +a.dmg || 0);
-  if (kind === 'cura') return String(+a.mend || 0);
-  if (kind === 'moeda') return coinText(a);
-  const e = rowsOf(a, item)[(+n || 1) - 1]; if (!e) return '';
-  // se a frase já diz o grupo ("seus Bestiais ganham…"), não repete "(só Bestiais)"
-  const G = groupOf(e.w), said = G && nrm(String(a.txt).replace(TOKEN, '')).includes(nrm(G.n)); return rowText(said && !fxInfo(e.k).group ? { ...e, w: '' } : e, a, item);
-}
+const fillFor = (a, item) => ({ dmg: a.kind === 'support' ? 0 : a.dmg, mend: a.mend, rows: rowsOf(a, item), item });
 function freeText(a, item) {
   const s = String(a.txt).replace(/\s+/g, ' ').replace(/\[/g, '(').replace(/\]/g, ')').trim();
-  return s.replace(TOKEN, (m, k, n, at) => { const t0 = tokText(a, item, k, n), L = s.slice(0, at), t = L.split('(').length > L.split(')').length ? flatPar(t0) : t0; return /(^|[.!?]\s*)$/.test(L) ? cap1(t) : t; }).replace(/[{}]/g, '').replace(/\s+/g, ' ').trim();
+  return fillTxt(s, fillFor(a, item)).replace(/[{}]/g, '').replace(/\s+/g, ' ').trim();
 }
 // o texto automático, escrito com as marcas: ponto de partida para escrever à mão
-function txtTemplate(a, item) {
-  const sup = a.kind === 'support', main = sup ? +a.mend : a.area !== 'none' && +a.dmg, w = whoText(a.area, sup, item && !main), L = item && whoText(a.area, sup, true), P = { hit: noArt(w.s), aid: noArt(w.s), self: 'Este personagem', allies: 'Seus personagens', bane: 'Em troca, ' + w.s };
-  return [a.coin ? '({moeda}).' : '', !sup && a.area !== 'none' && +a.dmg ? `Causa {dano} de dano${L ? ' ' + L.a : ''}.` : '', sup && +a.mend ? `Cura {cura}${L ? ' ' + L.de : ''}.` : '',
-    ...rowsOf(a, item).map((e, i) => { const p = P[e.k.split(':')[0]]; return `${p ? p + ' ' : ''}({efeito ${i + 1}}).`; })].filter(Boolean).join(' ');
-}
+const txtTemplate = (a, item) => autoTxt({ sup: a.kind === 'support', area: a.area, dmg: a.dmg, mend: a.mend, coin: a.coin, rows: rowsOf(a, item), item });
 // o que a habilidade faz e o texto livre não conta (a marca, ou o mesmo texto escrito à mão, serve)
 function txtMissing(a, item) {
   if (!hasTxt(a)) return [];
@@ -404,8 +376,7 @@ function txtMissing(a, item) {
   const cited = new Set([...String(a.txt).matchAll(TOKEN)].map(m => m[1].toLowerCase() + (m[1].toLowerCase() === 'efeito' ? +m[2] || 1 : '')));
   if (!sup && a.area !== 'none' && +a.dmg && !cited.has('dano') && !num(+a.dmg)) out.push(`${+a.dmg} de dano`);
   if (sup && +a.mend && !cited.has('cura') && !num(+a.mend)) out.push(`cura ${+a.mend}`);
-  rowsOf(a, item).forEach((e, i) => { const t = rowText(e, a, item); const bare = e.w && !fxInfo(e.k).group ? rowText({ ...e, w: '' }, a, item) : t, G = groupOf(e.w);
-    if (!cited.has('efeito' + (i + 1)) && !(low.includes(bare.toLowerCase()) && (!G || nrm(low).includes(nrm(G.n))))) out.push(t); });
+  rowsOf(a, item).forEach((e, i) => { if (!cited.has('efeito' + (i + 1)) && !low.includes(fxSay(e, item).toLowerCase())) out.push(fxSay(e, item)); });
   if (a.coin && !/moeda|coroa|\bcara\b/.test(low)) out.push('a moeda');
   return out;
 }
@@ -414,26 +385,22 @@ const remapTxt = (a, map) => { if (a.txt) a.txt = a.txt.replace(TOKEN, (m, k, n)
 // texto de um item montado no Editor
 function useText(u) {
   if (hasTxt(u)) return [freeText(u, true), String(u.note || '').trim()].filter(Boolean).join(' ');
-  const c = cardUse(u), parts = [];
-  if (!c.support && c.dmg) parts.push(`Causa ${c.dmg} de dano ${whoText(c.area, false, true).a}.`);
-  const t = fxText(c.area, c.fx, c.support, parts.length ? 'named' : true); if (t) parts.push(t);
+  const c = cardUse(u), parts = [], t = fxText(c.area, c.fx, c.support, true, c.dmg); if (t) parts.push(t);
   if (String(u.note || '').trim()) parts.push(String(u.note).trim());
   return parts.join(' ') || 'Sem efeito.';
 }
 // habilidade de uma carta do jogo -> campos do editor
 const abilFromAtk = a => normalizeAbil({ name: a.name, kind: a.support ? 'support' : 'attack', lvl: a.lvl, area: a.area, range: a.range, dmg: a.dmg, mend: a.fx.mend || 0, coin: !!a.fx.coin, fxs: fxsOf(a.fx), note: '' });
-// linha do texto da carta: "[{alvo emerald 1}Nome] 2 de dano. Alvo: −5 de vida por 2 turnos."
+// linha do texto da carta: "[{alvo emerald 1}Nome] Causa 15 de dano e aplica Silenciado."
 // no código do ícone: área (pontos), nível (cor) e alcance (forma: 1 hexágono, 2 losango, 3 círculo)
 function abilityLine(a) {
   const ink = LEVEL_INK[a.lvl] || 'emerald', dmg = +a.dmg || 0, parts = [], sup = a.kind === 'support';
   const tag = `{${AREA_TAG[a.area] || 'alvo'} ${ink} ${RANGE_N[rangeKey(a.range)]}}`;
-  if (hasTxt(a)) parts.push(freeText(a));
-  else if (!sup && dmg) parts.push(a.dmgEl && TYPES[a.dmgEl] ? `${dmg} de dano de ${TYPES[a.dmgEl].n}.` : `${dmg} de dano.`);
-  const t = hasTxt(a) ? '' : fxText(a.area, abilFx(a), sup); if (t) parts.push(t);
+  const t = hasTxt(a) ? freeText(a) : fxText(a.area, abilFx(a), sup, false, dmg, a.dmgEl && TYPES[a.dmgEl] ? TYPES[a.dmgEl].n : ''); if (t) parts.push(t);
   if (String(a.note || '').trim()) parts.push(String(a.note).trim());
   return `[${tag}${String(a.name || 'Habilidade').trim() || 'Habilidade'}] ${parts.join(' ')}`.trim();
 }
-// linha de uma passiva: "[{passiva}Pele de pedra] −3 de dano recebido." (sem nome: "Passiva")
+// linha de uma passiva: "[{passiva}Pele de pedra] Recebe −3 de dano." (sem nome: "Passiva")
 const passiveLine = p => `[{passiva}${p.name || 'Passiva'}] ${passiveText(p)}`;
 // só para cartas antigas, que tinham as habilidades escritas à mão: "[{alvo emerald}Nome] 6 de dano…"
 function parseAbility(line) {
@@ -483,7 +450,7 @@ function normalizeTer(t) {
 const terAura = t => ({ st: t.st, n: +t.n || STATUS[t.st].pow || 0, who: t.who, el: t.el });
 function terText(t) {
   const s = STATUS[t.st], n = +t.n || s.pow;
-  return `Enquanto estiver em jogo, ${TER_WHO[t.who]}${t.el && TYPES[t.el] ? ` de ${TYPES[t.el].n}` : ''}: ${s.say(n)}${s.tick ? ' por turno' : ''}.`;
+  return `Enquanto estiver em jogo, ${TER_WHO[t.who]}${t.el && TYPES[t.el] ? ` de ${TYPES[t.el].n}` : ''} recebem ${s.n}${s.pow && n !== s.pow ? ` ${s.sg}${n}` : ''}.`;
 }
 
 /* ---------------- carta do editor (def) ----------------
@@ -612,4 +579,11 @@ CARDS.forEach((c, i, all) => {
 });
 // as cartas originais como vieram de data.js (uma versão publicada pelo Editor troca a de CARDS, não esta)
 const BASE_CARDS = Object.fromEntries(CARDS.map(c => [c.id, c]));
-
+/* Legenda de uma carta: o que fazem os estados que ela cita, com a força que ela usa (ao ampliar a carta e no menu de
+   habilidades da batalha). [{ ic, n, d }] */
+function cardTerms(c) {
+  const out = new Map(), add = (k, n) => { const s = STATUS[k]; if (s) out.set(s.n + (n || s.pow || ''), { ic: s.ic, n: s.n, d: s.say(n || s.pow) }); };
+  [...(c.attacks || []), ...(c.use ? [c.use] : [])].forEach(a => Object.keys(FX_PLACES).forEach(f => fxL((a.fx || {})[f]).forEach(e => add(e[0], e[2]))));
+  if (c.aura) add(c.aura.st, c.aura.n);
+  return [...out.values()];
+}

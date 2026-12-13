@@ -44,16 +44,17 @@ Tudo num só lugar, dentro do jogo (sem programas à parte). O formulário segue
    "Usar em todas as habilidades" preenche o alcance de todas as habilidades pela classe (`CLASS_RANGE`).
 4. **Habilidades** (personagem): nome, nível (Emerald 1, Amber 2, Ruby 3 = recarga em turnos), alcance (corpo a corpo, meia distância
    ou distância), área (alvo único, fila, linha de frente ou todos) e o **texto**, que é a habilidade inteira: escreva a frase como
-   quiser, com os efeitos **entre parênteses** — "Causa 15 de dano e deixa o alvo envenenado (−3 de vida por 2 turnos).". Mudar um número no texto muda o jogo.
+   quiser, com os efeitos **dentro dela** — "Causa 15 de dano e aplica Silenciado.". Mudar o texto muda o jogo.
+   Estado: verbo (aplica = alvo, concede = aliado, ganha = este personagem, todos ganham) + nome + força + turnos + grupo: "aplica Envenenado −6 por 3 turnos (só Bestiais)". Sem força e sem turnos valem os padrões (`STATUS.pow` e 2 turnos, `STD_T`).
    O menu **☰ Efeitos**, logo abaixo, é a tabela de todos os efeitos: tocar num deles põe a frase onde está o cursor. Entre os dois, o Editor mostra o que entendeu
    (quem recebe e, se quiser, só para qual Raça, Classe ou Elemento) e avisa do que não é um efeito. Se a habilidade mira inimigos ou aliados sai do próprio texto.
    Vale também para os itens. Quem lê e escreve a frase é `js/skill-text.js`; na carta o texto fica guardado com marcas
-   (`txt`: "Causa {dano} de dano… ({efeito 1})."). O ícone de cada habilidade mostra o nível pela cor, o alcance pela forma
+   (`txt`: "Causa {dano} de dano e {efeito 1}."). O ícone de cada habilidade mostra o nível pela cor, o alcance pela forma
    (hexágono = corpo a corpo, losango = meia distância, círculo = distância) e a área pelos pontos; a passiva é um círculo cinza sem ponto. **＋ Passiva** adiciona uma habilidade passiva (`PASSIVES` em `js/data.js`):
    receber menos dano, devolver dano, ganhar vida por turno ou os outros causarem mais dano, com valor e nome opcional
    (sem nome, a carta mostra "Passiva").
 5. **Coleção** e numeração "003/040 • PT • A2": cada carta guarda o seu número na coleção (`num`), dado ao salvar (o próximo livre) e trocado só se ela mudar de coleção; o total é contado na hora. As cartas originais começam na **Coleção Base** (na ordem de `data.js`). O código no fim é o do pacote (`packCode` em `js/data.js`; TD = todos os pacotes; códigos repetidos ganham o próximo livre).
-5. **Efeito do item** (item): área e texto, com os efeitos entre parênteses, como nas habilidades. É a mesma base das habilidades: `FX_LIST` em `js/data.js` (estados, ações, dano com condição, Ignora defesa, cura em todos…), montada por `joinFx` em `js/cards-core.js` e usada pelas habilidades e pelos itens. Um efeito é `{ k, t, n, c, w }` (o que é, turnos, força, chance de espalhar, só para qual Raça, Classe ou Elemento: `race:bestiais`, `cls:furtivos`, `type:fogo`) em `def.use.fxs` ou `def.abil[i].fxs`. Para criar um efeito novo, basta pôr o estado em `STATUS`, a ação em `ACTIONS` ou a condição em `COND` e a regra em `js/engine.js`: ele aparece nos dois lugares. Só ficam fora dos itens os efeitos que falam de "este personagem"; Transferir, Igualar e Puxar estados pedem um segundo alvo, e Drenar cura o seu personagem mais ferido. Os itens antigos (`ITEM_FX`, com `effect` e `effN`) continuam valendo e passam para a lista quando são editados ou em **Converter itens antigos**.
+5. **Efeito do item** (item): área e texto, com os efeitos dentro da frase, como nas habilidades. É a mesma base das habilidades: `FX_LIST` em `js/data.js` (estados, ações, dano com condição, Ignora defesa, cura em todos…), montada por `joinFx` em `js/cards-core.js` e usada pelas habilidades e pelos itens. Um efeito é `{ k, t, n, c, w }` (o que é, turnos, força, chance de espalhar, só para qual Raça, Classe ou Elemento: `race:bestiais`, `cls:furtivos`, `type:fogo`) em `def.use.fxs` ou `def.abil[i].fxs`. Para criar um efeito novo, basta pôr o estado em `STATUS`, a ação em `ACTIONS` ou a condição em `COND` e a regra em `js/engine.js`: ele aparece nos dois lugares. Só ficam fora dos itens os efeitos que falam de "este personagem"; Transferir, Igualar e Puxar estados pedem um segundo alvo, e Drenar cura o seu personagem mais ferido. Os itens antigos (`ITEM_FX`, com `effect` e `effN`) continuam valendo e passam para a lista quando são editados ou em **Converter itens antigos**.
    Logo depois vem o **Flavor** (texto de ambientação, um por carta).
 6. **Teste em batalha**: escolha uma carta e veja o dano de cada habilidade contra ela (a passiva que reduz dano já contada), o
    golpe mais forte dela em você e um medidor de **força** comparado com a média das cartas de teste da mesma raridade.
@@ -113,11 +114,11 @@ As habilidades são criadas à mão no Editor, com a base única de efeitos (`FX
 Raça, Classe e Elemento não montam mais a habilidade; cartas antigas feitas com Traços (`abil[i].tr`) são convertidas ao
 abrir (`dropTraits` em `js/cards-core.js`). A afinidade pelo ciclo não muda mais o dano.
 As regras de balanceamento das cartas estão em `cartas/regras-de-balanceamento.md`.
-**Passivas** (`PASSIVES`): também definidas pela ação: −N de dano recebido (`couraca`), N de dano a quem atacar
-(`espinhos`), +N de vida por turno (`vigor`) e os outros personagens causam +N (`lider`).
+**Passivas** (`PASSIVES`): Armadura: recebe −N de dano (`couraca`); Espinhos: devolve N de dano
+(`espinhos`); Vigor: recupera N de Vida por turno (`vigor`); Liderança: os outros personagens causam +N (`lider`).
 Alcance (de cada habilidade) pela grade da mesa (3 colunas × 4 fileiras): corpo a corpo (1) acerta a fileira logo à frente, meia distância (2) até duas e distância (3) até três; quem está na fileira de trás conta 1 a mais (fileira da frente vazia: a de trás vira frente). Vale para todas as áreas; no suporte, a própria fileira está a 1 e a outra a 2. Ao escolher o alvo, quem está fora do alcance fica escurecido.
-Efeitos que duram (`STATUS`): definidos pela ação, sem nome ("−3 de vida por 2 turnos"). `n` é a ação nas listas e `say` a
-frase da carta; a chave (`veneno`, `furia`…) só existe no código: `hit: ['veneno', turnos, força, chance]`. Os nomes antigos
+Efeitos que duram (`STATUS`): a carta cita pelo nome ("aplica Silenciado"). `n` é o nome e `say` o que ele faz
+(menu de efeitos, regras e legenda ao ampliar a carta, `cardTerms`); a chave (`veneno`, `furia`…) só existe no código: `hit: ['veneno', turnos, força, chance]`. Os nomes antigos
 que faziam o mesmo (`STATUS_OLD`: Queimado, Eletrocutado e Molhado) são convertidos ao abrir a carta, com a mesma força. Os
 efeitos não reagem entre si nem com o Elemento. A lista completa está em `cartas/regras-de-balanceamento.md`.
 Áreas: alvo único, fila, linha de frente, todos. Estados em `STATUS`, níveis em `LEVELS`, números em `RULES`.

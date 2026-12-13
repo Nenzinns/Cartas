@@ -225,7 +225,7 @@ const ITT = (() => {
   out.reabasteceSemLaco = x.me.discard.includes(saco2) && x.me.discard.length === 2 && x.me.hand.length === 1 && x.me.hand[0].id === 'i_1';
   x = setup(['i_1'], [0], 'reabastecer', 3); x.me.discard = [inst(x.me.hand[0].id)]; out.reabasteceSoSacos = !E.canPlay(x, 'me', 0);
   x = setup(['i_1'], [0, 1], 'retirada', 0); x.op.field[0].dmg = 9; use(x, 0); out.retirada = !x.op.field[0] && x.op.hand.some(c => c.dmg === 0 && c.id === 'i_1');
-  x = setup(['i_1'], [0], 'isolamento', 0); use(x, 0); E.endTurn(x, 'me'); out.isolamento = E.whyNot(x, 'op', 0, 0) === 'Não usa habilidades nem passivas';
+  x = setup(['i_1'], [0], 'isolamento', 0); use(x, 0); E.endTurn(x, 'me'); out.isolamento = E.whyNot(x, 'op', 0, 0) === 'Isolado';
   x = setup(['i_10'], [0], 'vampiro', 0); x.me.field[0].dmg = 20; use(x); hitWith(x, 0, 0); out.vampiro = x.me.field[0].dmg === 15;
   x = setup(['i_1'], [0], 'passe', 0); x.me.deck = [inst('i_1'), inst('i_ouro')]; use(x); out.passe = x.me.hand.some(c => c.id === 'i_ouro');
   // turnos editáveis: veneno de 3 turnos tira 3 vezes

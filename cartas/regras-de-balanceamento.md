@@ -13,12 +13,14 @@ perto de **50%** das partidas simuladas.
   **modificador** do golpe, dano com condição ou cura.
 - O mesmo estado repetido vira um só, com os turnos somados. O Editor avisa quando os efeitos se anulam, se repetem ou
   não servem para nada.
-- **O efeito é o que ele faz, não um nome.** A carta diz "Alvo: −3 de vida por 2 turnos". Se isso é veneno, fogo ou
-  choque, quem conta é o nome da habilidade e a arte. Dois efeitos que fazem a mesma coisa são o mesmo efeito.
-- **O texto é seu.** No Editor, escreva a frase como quiser ("Causa 15 de dano e deixa o alvo envenenado (−3 de vida por 2
-  turnos)."). O que está entre parênteses é o efeito de verdade: pegue no menu ☰ Efeitos ou escreva, e mude os números ali mesmo.
-- **Raça, Classe e Elemento.** Um efeito pode valer **só para** um grupo ("Seus Bestiais ganham +6 de dano causado"), e o golpe
-  pode causar **dano a mais se o alvo for** de um grupo. A passiva "Os outros causam mais dano" também aceita. Custa metade.
+- **Texto curto e sempre igual.** "Causa 15 de dano e aplica Silenciado." O estado aparece pelo nome, com um verbo que diz
+  quem recebe: **aplica** (alvo), **concede** (aliado), **ganha** (este personagem), **todos ganham** (todos os seus) e
+  **em troca, aplica** (custo no aliado). Negativo é como o alvo fica (Silenciado); positivo é o que se ganha (Fúria).
+- **Só o que foge do padrão é escrito.** Sem número, vale a força padrão da tabela e 2 turnos. Diferente disso:
+  "aplica Envenenado −6 por 3 turnos", "ganha Fúria por 1 turno (só Bestiais)".
+- **O texto é a habilidade.** No Editor, pegue o efeito no menu ☰ Efeitos ou escreva a frase; o resto do texto é livre.
+- **Raça, Classe e Elemento.** Um efeito pode valer **só para** um grupo ("todos ganham Fúria (só Bestiais)"), e o golpe
+  pode causar **dano a mais se o alvo for** de um grupo. A passiva Liderança também aceita. Custa metade.
 - **Repetir o efeito** em quem já tem não soma: fica a maior força e o maior número de turnos.
 - **Turnos:** "1 turno" vale um turno inteiro de uso. Causar mais dano, receber mais dano, ganhar vida ao acertar, ignorar
   defesa e atingir a fila, quando dados por um **ataque**, contam a partir do próximo turno de quem atacou, porque atacar
@@ -92,42 +94,42 @@ fileira a 2 (corpo a corpo só alcança aliados na mesma fileira).
 | Linha de frente | −4 × turnos |
 | Todos | −6 × turnos |
 
-**Força:** o custo acima é o da força padrão e acompanha a força escolhida: +6 de dano recebido custa 2, +12 custa 4 e +3
+**Força:** o custo acima é o da força padrão e acompanha a força escolhida: Exposto +6 custa 2, +12 custa 4 e +3
 custa 1. **Peso:** alguns efeitos custam mais ou menos que −2 por turno; a coluna "Custo" já mostra (num alvo, por turno,
 na força padrão). Em área, aumenta na mesma proporção da tabela acima.
 
-| | Tipo | O que faz | Na carta | Força padrão | Custo |
+| | Tipo | Nome na carta | O que faz | Força padrão | Custo |
 |---|---|---|---|---|---|
-| 💔 | Negativo | Perde vida por turno | −4 de vida | 4 | −2 |
-| 🩸 | Negativo | Perde vida ao agir | −4 de vida a cada habilidade usada | 4 | −2 |
-| ⬇ | Negativo | Causa menos dano | −6 de dano causado | 6 | −2 |
-| 🎯 | Negativo | Recebe mais dano | +6 de dano recebido | 6 | −2 |
-| 🚫 | Negativo | Não pode ser curado | sem receber cura | — | −2 |
-| ⏳ | Negativo | Recarrega mais devagar | recarga mais lenta | — | −2 |
-| ⏸ | Negativo | Não recarrega | recarga parada | — | −2 |
-| 💫 | Negativo | Não usa habilidades | sem habilidades | — | −4 |
-| ⛓ | Negativo | Não usa habilidades nem passivas | sem habilidades nem passivas | — | −4 |
-| 😵 | Negativo | Pode errar o ataque | 50% de chance de errar ataques | — | −1 |
-| 👁 | Negativo | Não pode se esconder | sem poder se esconder | — | −2 |
-| ⚔ | Positivo | Causa mais dano | +6 de dano causado | 6 | −2 |
-| 🛡 | Positivo | Recebe menos dano | −6 de dano recebido | 6 | −2 |
-| ◐ | Positivo | Recebe metade do dano | metade do dano recebido | — | −2 |
-| ✚ | Positivo | Ganha vida por turno | +8 de vida | 8 | −2 |
-| 💞 | Positivo | Ganha vida ao acertar | +4 de vida a cada ataque que acertar | 4 | −2 |
-| 🌀 | Positivo | Ganha vida ao ser atingido | +4 de vida a cada ataque recebido | 4 | −2 |
-| ↩ | Positivo | Devolve dano | 3 de dano a quem atacar | 3 | −2 |
-| ✨ | Positivo | Imune a estados negativos | sem receber estados negativos | — | −2 |
-| 🌫 | Positivo | Não pode ser alvo | sem poder ser alvo | — | −2 |
-| ☂ | Positivo | Não pode ser alvo à distância | sem poder ser alvo à distância | — | −2 |
-| 📣 | Positivo | Atrai os ataques | alvo obrigatório dos ataques | — | −2 |
-| 💨 | Positivo | Evita o próximo ataque | próximo ataque recebido erra | — | −4 |
-| ♾ | Positivo | Não cai abaixo de 1 de vida | vida não cai abaixo de 1 | — | −4 |
-| ⚓ | Positivo | Não muda de lugar | sem mudar de lugar | — | −1 |
-| 🌍 | Positivo | Ignora o terreno | sem efeito do terreno | — | −1 |
-| 🗡 | Positivo | Ignora defesa | ataques ignoram defesa | — | −3 |
-| ↔ | Positivo | Próximo ataque atinge a fila | próximo ataque atinge a fila | — | −3 |
+| 💔 | Negativo | **Envenenado** | perde 4 de Vida no começo de cada turno | 4 | −2 |
+| 🩸 | Negativo | **Sangrando** | perde 4 de Vida cada vez que usa uma habilidade | 4 | −2 |
+| ⬇ | Negativo | **Enfraquecido** | causa −6 de dano | 6 | −2 |
+| 🎯 | Negativo | **Exposto** | recebe +6 de dano | 6 | −2 |
+| 🚫 | Negativo | **Amaldiçoado** | não pode ser curado | — | −2 |
+| ⏳ | Negativo | **Lento** | as habilidades levam 1 turno a mais para recarregar | — | −2 |
+| ⏸ | Negativo | **Travado** | as habilidades não recarregam | — | −2 |
+| 💫 | Negativo | **Silenciado** | não usa habilidades | — | −4 |
+| ⛓ | Negativo | **Isolado** | não usa habilidades e perde as passivas | — | −4 |
+| 😵 | Negativo | **Desorientado** | ao atacar, joga uma moeda: se der coroa, erra | — | −1 |
+| 👁 | Negativo | **Rastreado** | perde Invisibilidade e não pode recebê-la | — | −2 |
+| ⚔ | Positivo | **Fúria** | causa +6 de dano | 6 | −2 |
+| 🛡 | Positivo | **Escudo** | recebe −6 de dano | 6 | −2 |
+| ◐ | Positivo | **Barreira** | recebe metade do dano | — | −2 |
+| ✚ | Positivo | **Regeneração** | recupera 8 de Vida no começo de cada turno | 8 | −2 |
+| 💞 | Positivo | **Vampirismo** | recupera 4 de Vida a cada ataque que acerta | 4 | −2 |
+| 🌀 | Positivo | **Absorção** | recupera 4 de Vida cada vez que é atacado | 4 | −2 |
+| ↩ | Positivo | **Espinhos** | quem o ataca recebe 3 de dano | 3 | −2 |
+| ✨ | Positivo | **Bênção** | não recebe estados negativos | — | −2 |
+| 🌫 | Positivo | **Invisibilidade** | não pode ser alvo do adversário | — | −2 |
+| ☂ | Positivo | **Abrigo** | não pode ser alvo de habilidades à distância | — | −2 |
+| 📣 | Positivo | **Provocação** | os ataques de alvo único e de fila só podem mirar nele | — | −2 |
+| 💨 | Positivo | **Esquiva** | o próximo ataque que receber erra | — | −4 |
+| ♾ | Positivo | **Imortalidade** | a Vida não cai abaixo de 1 | — | −4 |
+| ⚓ | Positivo | **Firmeza** | não pode ser movido | — | −1 |
+| 🌍 | Positivo | **Adaptação** | ignora o efeito do terreno | — | −1 |
+| 🗡 | Positivo | **Perfuração** | os ataques ignoram defesa | — | −3 |
+| ↔ | Positivo | **Ampliação** | o próximo ataque de alvo único atinge a fila | — | −3 |
 
-"Perde vida por turno" aceita uma chance de passar a um vizinho, que hoje não custa nada.
+Envenenado aceita uma chance de passar a um vizinho, que hoje não custa nada.
 
 **Ações e modificadores**, cobrados por alvo (em área, × alvos em média: fila 1,5 · linha de frente 2,3 ·
 todos 3,8):
@@ -153,14 +155,14 @@ todos 3,8):
 
 **Moeda (chance):** custa metade.
 
-**Passivas:** −1 por ponto. Valem o tempo todo e também são descritas pela ação; o nome é livre.
+**Passivas:** −1 por ponto. Valem o tempo todo e a carta diz o que fazem; o nome é livre.
 
-| O que faz | Na carta | Valor sugerido |
+| Passiva | Na carta | Valor sugerido |
 |---|---|---|
-| Recebe menos dano | −3 de dano recebido | 3 |
-| Devolve dano | 4 de dano a quem atacar | 4 |
-| Ganha vida por turno | +4 de vida por turno | 4 |
-| Os outros causam mais dano | Seus outros personagens: +3 de dano causado | 3 |
+| Armadura | Recebe −3 de dano | 3 |
+| Espinhos | Quem o ataca recebe 4 de dano | 4 |
+| Vigor | Recupera 4 de Vida por turno | 4 |
+| Liderança | Seus outros personagens causam +3 de dano | 3 |
 
 **Habilidades com várias partes somadas:** não pagam custo extra (o −12 da regra anterior saiu). Quase toda
 habilidade junta 2 ou mais partes, então o −12 baixaria a Vida de todas as cartas sem diferenciar nenhuma.
@@ -174,8 +176,8 @@ grau 3 = ×1,5. Na conta, o custo é dividido por 1,25 ou 1,5 (o alcance soma de
 
 | Estado ou ação | Grau mínimo |
 |---|---|
-| Banir, Devolver à mão, Isolar | 3 |
-| Atordoar, Energia, Recarregar, Inabalável | 2 |
+| Banir, Devolver à mão, Isolado | 3 |
+| Silenciado, ação extra, Recarregar, Imortalidade | 2 |
 
 ## 5. Limites
 
@@ -206,11 +208,11 @@ O terreno não segue as contas acima: ele não tem habilidades, só um estado qu
 
 | Carta | Habilidade | Conta | Vida |
 |---|---|---|---|
-| Bronze, corpo a corpo | 15 de dano (1 + 5), ignora defesa (3), −4 de vida (2), +6 de dano causado em si (2) | 55 − 13 | **42** |
-| Bronze, à distância | 15 de dano (6), +6 de dano recebido (2), tira estados positivos (3) | 55 − 11 − 6 | **38** |
-| Prata, Suporte à distância, grau 2 | cura 9 (4 + 9), +8 de vida por turno (2), −6 de dano recebido (2) | 60 − 17 ÷ 1,25 − 6 | **40** |
-| Prata, linha de frente, grau 2 | 12 de dano (3 + 4), −6 de dano causado (4), sem habilidades (8) | 60 − 19 ÷ 1,25 | **45** |
-| Ouro, à distância, grau 3 | 15 de dano (6), Banir (9), +6 de dano causado em si (2) | 65 − 17 ÷ 1,5 − 6 | **48** |
+| Bronze, corpo a corpo | 15 de dano (1 + 5), ignora defesa (3), aplica Envenenado (2), ganha Fúria (2) | 55 − 13 | **42** |
+| Bronze, à distância | 15 de dano (6), aplica Exposto (2), remove estados positivos (3) | 55 − 11 − 6 | **38** |
+| Prata, Suporte à distância, grau 2 | cura 9 (4 + 9), concede Regeneração (2) e Escudo (2) | 60 − 17 ÷ 1,25 − 6 | **40** |
+| Prata, linha de frente, grau 2 | 12 de dano (3 + 4), aplica Enfraquecido (4) e Silenciado (8) | 60 − 19 ÷ 1,25 | **45** |
+| Ouro, à distância, grau 3 | 15 de dano (6), Banir (9), ganha Fúria (2) | 65 − 17 ÷ 1,5 − 6 | **48** |
 
 As cartas novas passam pelo simulador (robô contra robô) e os custos são
 ajustados até as cartas vencerem perto de **50%** das partidas.

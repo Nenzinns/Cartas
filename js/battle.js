@@ -452,7 +452,7 @@ function onSlot(view, pos) {
   }
   if (!inst) return;
   if (view === 'me' && myMain()) return attackMenu(pos);
-  modal(`<div style="width:78%;margin:0 auto">${cardHTML(C(inst))}</div>${statusLine(inst)}
+  modal(`<div style="width:78%;margin:0 auto">${cardHTML(C(inst))}</div>${termsHTML(C(inst))}${statusLine(inst)}
     <div class="prev-act"><button class="pill" data-b="close">Fechar</button></div>`, 'clear');
 }
 // tocar no terreno: alvo do ataque escolhido ou ver a carta
@@ -483,7 +483,7 @@ function attackMenu(idx) {
     const dmg = x.support ? (x.fx.mend ? '+' + x.fx.mend : '') : x.dmg ? Math.max(0, x.dmg + bonus) : '';
     return `<button class="atk-btn" data-b="atk" data-idx="${idx}" data-ai="${ai}" ${why ? 'disabled' : ''}>${paHTML(E.lvlOf(x), E.lvlOf(x))}<b>${esc(x.name)}</b>${areaHTML(x.area, x.lvl, x.range)}<span class="d">${dmg}</span><small>${x.support ? 'Suporte · ' : ''}${AREAS[x.area].n} · ${REACH_NAMES[x.range] || 'Distância'}${x.text ? ' · ' + esc(x.text) : ''}${why ? ` <em>(${why})</em>` : ''}</small></button>`;
   }).join('');
-  modal(`<div class="atk-menu">${cardHTML(c)}<div class="atk-list">${atks}</div></div>`, 'clear');
+  modal(`<div class="atk-menu">${cardHTML(c)}<div class="atk-list">${atks}</div>${termsHTML(c)}</div>`, 'clear');
 }
 function battleMenu() {
   modal(`<div class="mod"><h3>Menu da batalha</h3>

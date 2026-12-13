@@ -1346,3 +1346,6 @@ select.fi{padding:8px 6px}
 .ff-fxt button{font-size:12px;font-weight:800;text-align:left;color:#1d2635}
 .ff-fxt tr[data-act]{cursor:pointer}.ff-fxt tr[data-act]:hover td{background:#eef7fb}
 .ff-fxt tr.off{opacity:.4}
+/* legenda dos estados que a carta cita (ao ampliar a carta e na batalha) */
+.terms{list-style:none;margin:12px auto 0;padding:8px 12px;max-width:360px;border-radius:12px;background:rgba(12,18,30,.72);color:#e8edf5;font-size:12.5px;line-height:1.45;text-align:left}
+.terms b{color:#fff}

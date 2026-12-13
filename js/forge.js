@@ -431,22 +431,21 @@ function fitArt({ w, h, W, H }) {
 
 /* ---------------- formulário ---------------- */
 /* ---------- editor de uma habilidade (ou do efeito de um item) ----------
-   Nome, nível, alcance e área em botões; o resto é o texto: os efeitos ficam entre parênteses na frase (js/skill-text.js). Embaixo,
+   Nome, nível, alcance e área em botões; o resto é o texto: os efeitos fazem parte da frase (js/skill-text.js). Embaixo,
    o que o jogo entendeu e o menu ☰ com a tabela de efeitos. i = posição da habilidade, ou 'u' no item. */
 // "Só para": uma Raça, Classe ou Elemento
 const groupSel = (attr, w, must) => `<select class="fi" ${attr}>${must ? '' : opt('', 'Qualquer grupo', w || '')}${['race', 'cls', 'type'].map(x => AXES.find(a => a.k === x)).map(A2 => `<optgroup label="${A2.n}">${A2.list.map(k => opt(`${A2.k}:${k}`, A2.name(k), w || '')).join('')}</optgroup>`).join('')}</select>`;
 const WHO_FX = { hit: 'Alvo', aid: 'Aliado', bane: 'Custo no aliado', self: 'Este personagem', allies: 'Todos os seus' };
-const edMem = i => ((ED.mem = ED.mem || {})[i] = ED.mem[i] || {});   // quem recebia cada estado (ver readSkill)
 // o que o jogo vai fazer, lido do texto; aqui se troca quem recebe e para qual grupo vale
 function readHTML(a, i, item) {
-  const R = readSkill(a, skillText(a, item), item, { ...edMem(i) }), L = [], F = (j, k) => `data-ab="${i}" data-fx="${j}" data-k="${k}"`;
+  const R = readSkill(a, skillText(a, item), item), L = [], F = (j, k) => `data-ab="${i}" data-fx="${j}" data-k="${k}"`;
   if (a.coin) L.push('<li><b>Moeda</b> se sair coroa, não funciona</li>');
   if (a.kind !== 'support' && a.area !== 'none' && +a.dmg) L.push(`<li><b>Alvo</b> ${+a.dmg} de dano</li>`);
   if (a.kind === 'support' && +a.mend) L.push(`<li><b>Aliado</b> cura ${+a.mend}</li>`);
   rowsOf(a, item).forEach((e, j) => { const x = fxInfo(e.k), [f, st] = e.k.split(':');
     const alt = FX_PLACES[f] ? ['self', 'aid', 'allies'].filter(p => STATUS[st].neg === false && fxFits(`${p}:${st}`, a.kind, a.area, item)) : [];
     L.push(`<li>${alt.length > 1 ? `<select class="fi" ${F(j, 'p')} aria-label="Quem recebe">${alt.map(p => opt(p, WHO_FX[p], f)).join('')}</select>` : WHO_FX[f] ? `<b>${WHO_FX[f]}</b>` : ''}
-      <span>${esc(fxPhrase({ ...e, w: x.group ? e.w : '' }, a, item))}</span>${x.only ? groupSel(F(j, 'w') + ` aria-label="${x.group ? 'Grupo' : 'Só para'}"`, e.w, x.group) : ''}</li>`); });
+      <span>${esc(cap1(fxExplain({ ...e, w: x.group ? e.w : '' }, a, item)))}</span>${x.only ? groupSel(F(j, 'w') + ` aria-label="${x.group ? 'Grupo' : 'Só para'}"`, e.w, x.group) : ''}</li>`); });
   return `${L.length ? `<ul class="ff-read">${L.join('')}</ul>` : '<p class="ff-hint">Ainda não faz nada no jogo: escreva o dano ("Causa 15 de dano") ou toque num efeito do menu.</p>'}
     ${R.bad.map(b => `<p class="ff-bad">⚠ “${esc(b.t)}”: ${esc(b.why)}.</p>`).join('')}`;
 }
@@ -463,29 +462,42 @@ function fxKind(k, a, item) {
 function menuHTML(a, i, item) {
   const keys = ['DANO', 'CURA', 'MOEDA', ...FX_LIST]; let off = false;
   const body = FX_GROUPS.map(([g, t]) => { const l = keys.filter(k => (typeof t === 'string' ? k.startsWith(t + ':') : t(k))).filter(k => FX_GEN.includes(k) || ['attack', 'support'].some(m => Object.keys(AREAS).some(ar => fxFits(k, m, ar, item))));
-    const rows = l.map(k => { const ok = fxKind(k, a, item), x = FX_GEN.includes(k) ? { n: k === 'DANO' ? 'Dano' : k === 'CURA' ? 'Cura' : 'Moeda' } : fxInfo(k); off = off || !ok;
-      const ph = k === 'MOEDA' ? `(${coinText(a)})` : basePhrase(k, a) || `(${fxPhrase(newFx(k), { ...a, kind: ok || a.kind }, item)})`;
-      return `<tr ${ok ? `data-act="edPut" data-i="${i}" data-fk="${k}"` : 'class="off"'}><td><button type="button" ${ok ? '' : 'disabled'}>${esc(x.n)}</button></td><td>${esc(ph)}</td></tr>`; });
+    const rows = l.map(k => { const ok = fxKind(k, a, item), st = STATUS[FX_PLACES[k.split(':')[0]] ? k.split(':')[1] : '']; off = off || !ok;
+      const ph = k === 'MOEDA' ? cap1(COIN_TXT) : basePhrase(k, a) || cap1(fxSay(newFx(k), item));
+      const what = FX_GEN.includes(k) ? '' : cap1(FX_PLACES[k.split(':')[0]] ? STATUS[k.split(':')[1]].d : fxExplain(newFx(k), { ...a, kind: ok || a.kind }, item));
+      return `<tr ${ok ? `data-act="edPut" data-i="${i}" data-fk="${k}"` : 'class="off"'}><td><button type="button" ${ok ? '' : 'disabled'}>${st ? st.ic + ' ' : ''}${esc(ph)}</button></td><td>${esc(what)}</td></tr>`; });
     return l.length ? `<details data-grp="${esc(g)}" ${(ED.grp || ['Dano e cura', 'No alvo']).includes(g) ? 'open' : ''}><summary>${g} <small>${l.length}</small></summary><table class="ff-fxt">${rows.join('')}</table></details>` : ''; }).join('');
-  return `<p class="ff-hint">Toque num efeito para pôr no texto, onde está o cursor. Depois, mude os números direto no texto.${off ? ' Apagados: não cabem nesta área ou não combinam com o que a habilidade já faz.' : ''}</p>${body}`;
+  return `<p class="ff-hint">Toque num efeito para pôr no texto, onde está o cursor. A força e os turnos só aparecem quando são diferentes do padrão (${STD_T} turnos): escreva “aplica Envenenado −6 por 3 turnos”.${off ? ' Apagados: não cabem nesta área ou não combinam com o que a habilidade já faz.' : ''}</p>${body}`;
 }
 const FX_GEN = ['DANO', 'CURA', 'MOEDA'];
 function txtHTML(a, i, item) {
-  return `<small class="ff-lbl">${item ? 'Texto do item' : 'Texto da habilidade'} (os efeitos ficam entre parênteses)</small>
-    <textarea class="fi ff-ta" rows="4" data-ab="${i}" data-k="txt" placeholder="Ex.: Causa 15 de dano e deixa o alvo envenenado (−3 de vida por 2 turnos).">${esc(skillText(a, item))}</textarea>
+  return `<small class="ff-lbl">${item ? 'Texto do item' : 'Texto da habilidade'} (os efeitos fazem parte da frase)</small>
+    <textarea class="fi ff-ta" rows="4" data-ab="${i}" data-k="txt" placeholder="Ex.: Causa 15 de dano e aplica Silenciado.">${esc(skillText(a, item))}</textarea>
     <div data-read="${i}">${readHTML(a, i, item)}</div>
     <details class="ff-menu" data-menu="${i}" ${ED.menu === String(i) ? 'open' : ''}><summary>☰ Efeitos</summary><div data-menub="${i}">${menuHTML(a, i, item)}</div></details>`;
 }
-/* põe um efeito da tabela no texto, onde estava o cursor (ED.caret) ou no fim, e deixa o primeiro número dele selecionado */
+/* põe um efeito da tabela no texto: no fim ele entra na frase ("Causa 15 de dano, aplica Lento e compra 2 cartas."); com o
+   cursor no meio, entra ali. O primeiro número dele fica selecionado. O dano e a cura vão sempre no começo. */
 function putFx(i, a, k, item, live) {
   const kind = fxKind(k, a, item); if (!kind) return;
-  toFxs(a, item); const s = live == null ? skillText(a, item) : live, c = ED.caret && ED.caret.i === String(i) ? Math.min(ED.caret.p, s.length) : s.length; let L = s.slice(0, c), R = s.slice(c);
-  if (wrapped(L)) { const e = R.indexOf(')'); L += e < 0 ? R + ')' : R.slice(0, e + 1); R = e < 0 ? '' : R.slice(e + 1); }   // cursor dentro de um efeito: entra depois dele
-  if (a.area !== 'none') a.kind = kind;
-  const gap = L && !/\s$/.test(L) ? ' ' : '', t = k === 'MOEDA' ? '(moeda)' : basePhrase(k, a) ? basePhrase(k, a) + (/^\s*[.,;]/.test(R) ? '' : '.') : `(\u0001${k}\u0001)`;
-  setSkill(a, L + gap + t + (R && !/^[\s.,;:!?)]/.test(R) ? ' ' : '') + R, item, edMem(i));
-  const now = skillText(a, item), from = Math.min(L.length + gap.length, now.length), end = basePhrase(k, a) ? now.length : now.indexOf(')', from) + 1 || now.length, n = now.slice(from, end).match(/\d+/);
-  ED.caret = n ? { i: String(i), p: from + n.index, e: from + n.index + n[0].length, go: true } : { i: String(i), p: end, go: true };
+  toFxs(a, item); if (live != null && live !== skillText(a, item)) setSkill(a, live, item);
+  const spans = [], s = skillText(a, item, spans), t = skillTokens(a, item); let caret = ED.caret && ED.caret.i === String(i) ? ED.caret.p : s.length;
+  spans.forEach(([x, y]) => { if (caret > x && caret < y) caret = y; });   // nunca no meio de outro efeito
+  a.note = ''; if (a.area !== 'none') a.kind = kind;
+  if (k === 'MOEDA') { a.coin = true; a.txt = `{moeda}. ${t}`.trim(); }
+  else if (FX_GEN.includes(k)) { const n = +basePhrase(k, a).match(/\d+/)[0], m = k === 'DANO' ? 'Causa {dano} de dano' : 'Cura {cura}'; a[k === 'DANO' ? 'dmg' : 'mend'] = n;
+    const f = t.match(/^\{efeito (\d+)\}/i); a.txt = !t ? m + '.' : m + (f && !a.fxs[f[1] - 1].k.startsWith('bane:') ? (/^\{[^}]*\}(, | e )/.test(t) ? ', ' : ' e ') : '. ') + t; }
+  else {
+    const was = a.fxs.slice(), m = `{efeito ${a.fxs.push(newFx(k))}}`, bane = x => x && x.k.startsWith('bane:');
+    if (!t) a.txt = txtTemplate({ ...a, txt: '' }, item);
+    else if (caret >= s.replace(/[.\s]+$/, '').length) {   // no fim: continua a última frase, se ela já diz algo do jogo
+      const b = t.replace(/[.\s]+$/, ''), l = b.match(/\{\s*(dano|cura|efeito)\s*(\d*)\s*\}[^.!?{}]*$/i);
+      a.txt = l && !bane({ k }) && !(l[1] === 'efeito' && bane(was[(+l[2] || 1) - 1])) ? `${b.replace(/ e (\{efeito \d+\})$/, ', $1')} e ${m}.` : `${b}${/[!?]$/.test(b) ? '' : '.'} ${m}.`;
+    } else { let d = 0; spans.forEach(([x, y, , len]) => { if (caret >= y) d += y - x - len; });
+      const L = t.slice(0, caret - d), R = t.slice(caret - d); a.txt = L + (/\S$/.test(L) && /^(, | e )\{/.test(R) ? ', ' : L && !/\s$/.test(L) ? ' ' : '') + m + (R && !/^[\s.,;:!?)]/.test(R) ? ' ' : '') + R; }
+  }
+  const now = [], out = skillText(a, item, now), q = FX_GEN.includes(k) ? (k === 'MOEDA' ? null : [0, out.length]) : now.find(x => x[2] === a.fxs.length), n = q && out.slice(q[0], q[1]).match(/\d+/);
+  const p = n ? q[0] + n.index : q ? q[1] : out.length; ED.caret = { i: String(i), p, ...(n ? { e: p + n[0].length } : {}), go: true };
 }
 // só o que depende do texto muda na tela: refazer o formulário tiraria o cursor do lugar
 function skillRefresh(i, el = document) {
@@ -638,7 +650,7 @@ function openEditor(id) {
     if (draft) { ED.def = normalizeDef(draft); ED.fromDraft = true; }
     else ED.def = blankDef();
   }
-  ED.mem = {}; ED.caret = null; ED.menu = null;
+  ED.caret = null; ED.menu = null;
   ED.isNew = !d; ED.hist = []; ED.fut = []; ED.lastKey = '';
   ED.col0 = colOf(ED.def); ED.num0 = +ED.def.num || 0;   // para voltar ao número dela se a coleção voltar a ser a mesma
   go('forgeEdit');
@@ -986,10 +998,10 @@ Object.assign(SCREENS, {
         if (fxr != null) {   // o que o jogo entendeu do texto (readHTML)
           edSnap(`fx:${t.dataset.ab}:${fxr}:${t.dataset.k}`, typing); const a = toFxs(abilAt(t.dataset.ab), t.dataset.ab === 'u');
           const e = a.fxs[+fxr]; if (!e) return false;
-          if (t.dataset.k === 'p') { const st = e.k.split(':')[1]; e.k = `${t.value}:${st}`; if (t.value === 'self') delete e.w; edMem(t.dataset.ab)[st] = t.value; } else e.w = t.value;   // quem recebe · só para qual grupo
+          if (t.dataset.k === 'p') { const st = e.k.split(':')[1]; e.k = `${t.value}:${st}`; if (t.value === 'self') delete e.w; } else e.w = t.value;   // quem recebe · só para qual grupo
           return true; }
         edSnap('ab:' + t.dataset.ab + t.dataset.k, typing); const a = abilAt(t.dataset.ab), item = t.dataset.ab === 'u';
-        if (t.dataset.k === 'txt') { if (t.value !== skillText(a, item)) setSkill(toFxs(a, item), t.value, item, edMem(t.dataset.ab)); }   // os efeitos saem do texto
+        if (t.dataset.k === 'txt') { if (t.value !== skillText(a, item)) setSkill(toFxs(a, item), t.value, item); }   // os efeitos saem do texto
         else a[t.dataset.k] = val(t);
         return true; }
       if (t.dataset.tr) { edSnap('tr:' + t.dataset.tr, typing); d.ter = d.ter || newTer(); d.ter[t.dataset.tr] = val(t);
@@ -1217,24 +1229,23 @@ Object.assign(ACT, {
   edAb: d => { if (d.i !== 'u' && !ED.def.abil[+d.i]) return; edSnap('abb', false); const a = abilAt(d.i), item = d.i === 'u';
     if (d.k === 'area') toFxs(a, item);
     const s = d.k === 'area' && hasTxt(a) ? skillText(a, item) : '';
-    if (s && a.area === 'none') { a.fxs = []; ED.mem = {}; }   // antes não havia alvo: quem recebe sai da frase de novo
     a[d.k] = d.k === 'lvl' ? +d.v : d.v;
-    if (s) setSkill(a, s, item, edMem(d.i));   // o texto fica; o que não couber na área nova aparece como aviso
+    if (s) setSkill(a, s, item);   // o texto fica; o que não couber na área nova aparece como aviso
     else if (a.fxs) { const n = a.fxs.length; let j = 0; remapTxt(a, a.fxs.map(e => (fxFits(e.k, a.kind, a.area, item) ? j++ : -1))); a.fxs = a.fxs.filter(e => fxFits(e.k, a.kind, a.area, item)); if (a.fxs.length < n) toast('Saíram os efeitos que não cabem nesta mira ou área (Ctrl+Z desfaz)'); }
     edChanged(true); },
   edAbAdd: () => { edSnap('abadd', false); ED.def.abil.push({ ...newAbility(CLASS_RANGE[cardInfo(ED.def).cls] || 'melee'), dmg: dmgBase('single', 1), fxs: [] }); edChanged(true); },
-  edAbDup: d => { const a = ED.def.abil[+d.i]; if (!a) return; edSnap('abdup', false); ED.mem = {}; ED.caret = null;
+  edAbDup: d => { const a = ED.def.abil[+d.i]; if (!a) return; edSnap('abdup', false); ED.caret = null;
     const c = clone(a), names = ED.def.abil.map(x => nrm(x.name)); let k = 2; while (names.includes(nrm(`${a.name} ${k}`))) k++;
     c.name = `${a.name} ${k}`; ED.def.abil.splice(+d.i + 1, 0, c); edChanged(true); },
   edPasMove: d => { const i = +d.i, j = i + +d.d, L = ED.def.pass || []; if (j < 0 || j >= L.length) return; edSnap('pasmv', false); [L[i], L[j]] = [L[j], L[i]]; edChanged(true); },
   // a tabela de efeitos (menu ☰): põe o efeito no texto
   edPut: d => { if (d.i !== 'u' && !ED.def.abil[+d.i]) return; edSnap('put', false); const t = $(`#ffform textarea[data-ab="${d.i}"][data-k="txt"]`); putFx(d.i, abilAt(d.i), d.fk, d.i === 'u', t && t.value); edChanged(true); },
-  edAbDel: d => { edSnap('abdel', false); ED.mem = {}; ED.caret = null; ED.def.abil.splice(+d.i, 1); edChanged(true); },
+  edAbDel: d => { edSnap('abdel', false); ED.caret = null; ED.def.abil.splice(+d.i, 1); edChanged(true); },
   edPasAdd: () => { edSnap('pasadd', false); (ED.def.pass = ED.def.pass || []).push(newPassive()); edChanged(true); },
   edPasDel: d => { edSnap('pasdel', false); ED.def.pass.splice(+d.i, 1); edChanged(true); },
   edAbMove: d => {
     const i = +d.i, j = i + +d.d, L = ED.def.abil; if (j < 0 || j >= L.length) return;
-    edSnap('abmv', false); ED.mem = {}; ED.caret = null; [L[i], L[j]] = [L[j], L[i]]; edChanged(true);
+    edSnap('abmv', false); ED.caret = null; [L[i], L[j]] = [L[j], L[i]]; edChanged(true);
   },
   // full art não depende da borda; se a imagem não cobrir a carta inteira, o zoom é ajustado
   edLayout: d => {

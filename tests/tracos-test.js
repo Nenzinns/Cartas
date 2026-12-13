@@ -35,9 +35,9 @@ ok('175 Traços', ['race', 'cls', 'type'].reduce((v, ax) => v + Object.values(X.
   ok('C1: três Traços sem erro', !a._err.length, a._err);
   ok('C1: Fúria em si, Perfurar e Queimado', a._fx.self[0][0] === 'furia' && a._fx.pierce && a._fx.hit[0][0] === 'queimado', a._fx);
   const c = card('Bestiais • Furtivos • Fogo', [ab([1, 2, 1])]);
-  ok('C1: texto da carta', /Ignora defesa/.test(c.attacks[0].text) && /de vida por/.test(c.attacks[0].text) && /dano causado/.test(c.attacks[0].text), c.attacks[0].text); }
+  ok('C1: texto da carta', /ignora defesa/i.test(c.attacks[0].text) && /aplica Envenenado/.test(c.attacks[0].text) && /ganha Fúria/.test(c.attacks[0].text), c.attacks[0].text); }
 { const a = T('Abissais • Furtivos • Fogo', ab([2, 10, 1]));   // Exposto (Raça) + Exposto (Classe) + Queimado
-  ok('C1: dois efeitos no alvo', a._fx.hit.length === 2 && /dano recebido .* e −5 de vida/.test(card('Abissais • Furtivos • Fogo', [ab([2, 10, 1])]).attacks[0].text), a._fx.hit); }
+  ok('C1: dois efeitos no alvo', a._fx.hit.length === 2 && /aplica Exposto.* Envenenado −5/.test(card('Abissais • Furtivos • Fogo', [ab([2, 10, 1])]).attacks[0].text), a._fx.hit); }
 { const a = T('Arcanos • Furtivos • Fogo', ab([1, 1, 1]));
   ok('C1: falta Traço', T('Arcanos • Furtivos • Fogo', ab([1, 0, 1]))._err.some(e => /Classe/.test(e)) && !a._err.length); }
 // C2: a área é da Classe; Raça/Elemento só aumentam alvo único
