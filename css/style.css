@@ -1349,3 +1349,16 @@ select.fi{padding:8px 6px}
 /* legenda dos estados que a carta cita (ao ampliar a carta e na batalha) */
 .terms{list-style:none;margin:12px auto 0;padding:8px 12px;max-width:360px;border-radius:12px;background:rgba(12,18,30,.72);color:#e8edf5;font-size:12.5px;line-height:1.45;text-align:left}
 .terms b{color:#fff}
+/* login rápido: perfis lembrados neste aparelho */
+.qk-list{display:flex;flex-direction:column;gap:8px;margin:12px 0}
+.qk{display:flex;align-items:center;background:#f1f4f9;border-radius:16px}
+.qk-go{flex:1;min-width:0;display:flex;align-items:center;gap:12px;padding:10px 4px 10px 12px;text-align:left}
+.qk-go:disabled{opacity:.5}
+.qk .av-img{position:static;inset:auto;width:48px;height:48px;border-radius:50%;overflow:hidden;flex:none}
+.qk .av-img img{width:100%;height:100%;object-fit:cover}
+.qk-n{display:flex;flex-direction:column;min-width:0}
+.qk-n b{font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.qk-n small{font-size:12px;color:#7d889a;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.qk-x{width:44px;height:44px;flex:none;display:grid;place-items:center;color:#7d889a}
+.qk-x svg{width:16px;height:16px}
+.qk-back{display:block;margin:12px auto 0;font-size:13px;font-weight:800;color:#7d889a;text-decoration:underline}

@@ -161,8 +161,8 @@ const AVATAR_LOOKS = [ // [fundo, roupa, pele, cabelo]
   ['#ffe6d5', '#d9534f', '#f3c9a8', '#ecf0f1'], ['#e6e9ee', '#434d54', '#ffdbac', '#c0392b'],
 ];
 const avatarSVG = ([bg, shirt, skin, hair]) => `<svg viewBox="0 0 64 64" width="100%" height="100%"><rect width="64" height="64" fill="${bg}"/><path d="M14 64c0-14 8-22 18-22s18 8 18 22z" fill="${shirt}"/><circle cx="32" cy="28" r="13" fill="${skin}"/><path d="M18 26c0-10 7-16 15-16 9 0 14 7 13 16-3-4-8-6-14-6-6 0-11 2-14 6z" fill="${hair}"/></svg>`;
-const avatarHTML = () => typeof S.avatar === 'string' && S.avatar.startsWith('data:image/')
-  ? `<img src="${S.avatar}" alt="Foto de perfil" draggable="false">` : avatarSVG(AVATAR_LOOKS[+S.avatar || 0] || AVATAR_LOOKS[0]);
+const avatarHTML = (a = S.avatar) => typeof a === 'string' && a.startsWith('data:image/')
+  ? `<img src="${esc(a)}" alt="Foto de perfil" draggable="false">` : avatarSVG(AVATAR_LOOKS[+a || 0] || AVATAR_LOOKS[0]);
 
 /* ---------------- render de cartas ---------------- */
 function typeIcon(t, cls = '') {

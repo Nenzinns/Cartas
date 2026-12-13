@@ -131,6 +131,7 @@ O progresso fica salvo no `localStorage` do navegador (Menu → Redefinir dados 
 ## Online (Supabase)
 
 `js/online.js` liga o jogo ao projeto Supabase. Para jogar é preciso entrar com uma conta (e-mail e senha): a tela de entrar aparece logo depois do título.
+**Login rápido:** ao sair, o jogador escolhe "Lembrar e sair"; o perfil fica na tela de entrar e um toque já entra, sem senha. O aparelho guarda a sessão (`otcg_perfis`), nunca a senha; "Sair sem lembrar" ou o ✕ apagam.
 Para configurar o banco, rode no **SQL Editor** do Supabase, nesta ordem:
 
 1. `supabase/schema.sql` — tabela `saves` (baralhos, foto, nome… de cada jogador).

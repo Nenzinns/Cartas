@@ -278,18 +278,45 @@ async function onlineReady() {
    de 18 anos. No Menu → Conta → Família ela cria logins (sem e-mail) para os filhos (supabase/family.sql e a
    função account). A conta principal pode emancipar um login da família: ele ganha e-mail e senha e vira uma conta
    independente. O próprio login da família não se emancipa. */
+/* Login rápido: os perfis lembrados neste aparelho aparecem na tela de entrar e um toque já entra. Ao sair da conta o jogador
+   escolhe se o perfil fica lembrado. Guarda só a sessão do Supabase (refresh token), nunca a senha; cada token vale uma vez,
+   então o guardado é sempre o último. Sem token (sessão vencida ou senha trocada), o perfil pede a senha. */
+const QUICK_KEY = 'otcg_perfis', QUICK_MAX = 8;
+const quickList = () => { try { const l = JSON.parse(localStorage.getItem(QUICK_KEY) || '[]'); return Array.isArray(l) ? l.filter(p => p && p.id) : []; } catch (e) { return []; } };
+function quickSave(l) {
+  try { localStorage.setItem(QUICK_KEY, JSON.stringify(l.slice(0, QUICK_MAX))); return true; } catch (e) { return false; }
+}
+const quickSet = (id, o) => quickSave(quickList().map(p => (p.id === id ? { ...p, ...o } : p)));
+const quickDrop = id => quickSave(quickList().filter(p => p.id !== id));
+// encerra no servidor a sessão de um perfil esquecido (sem passar pelo login atual do jogo)
+async function quickRevoke(rt) {
+  if (!rt) return;
+  const h = { apikey: SB_KEY, 'Content-Type': 'application/json' };
+  try {
+    const r = await (await fetch(SB_URL + '/auth/v1/token?grant_type=refresh_token', { method: 'POST', headers: h, body: JSON.stringify({ refresh_token: rt }) })).json();
+    if (r.access_token) await fetch(SB_URL + '/auth/v1/logout?scope=local', { method: 'POST', headers: { ...h, Authorization: 'Bearer ' + r.access_token } });
+  } catch (e) { /* sem internet: a sessão só deixa de existir neste aparelho */ }
+}
 const KID_DOMAIN = '@familia.opentcg.invalid';
-const loginFormHTML = (msg = '') => `
-    <input class="inp" id="accmail" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="E-mail ou login">
+const loginFormHTML = (msg = '', user = '') => `
+    <input class="inp" id="accmail" type="text" value="${esc(user)}" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="E-mail ou login">
     <input class="inp" id="accpass" type="password" autocomplete="current-password" placeholder="Senha" style="margin-top:8px">
     <p class="acc-msg" id="accmsg" ${msg ? '' : 'hidden'}>${esc(msg)}</p>
     <div class="login-btns"><button class="btn-next" data-act="accSignIn">Entrar</button><button class="pill" data-act="accSignUpForm">Criar conta</button></div>
     ${isApp() ? '' : `<button class="app-get" data-act="install">${icon('download')} Instalar aplicativo</button>`}`;
+const quickHTML = (l, msg = '') => `
+    <div class="qk-list">${l.map(p => `<div class="qk"><button class="qk-go" data-act="quickIn" data-id="${esc(p.id)}"><span class="av-img">${avatarHTML(p.avatar)}</span><span class="qk-n"><b>${esc(p.name || p.login)}</b><small>${esc(p.login || '')}${p.rt ? '' : ' · pede a senha'}</small></span></button>
+      <button class="qk-x" data-act="quickDel" data-id="${esc(p.id)}" aria-label="Esquecer ${esc(p.name || p.login)}">${icon('close')}</button></div>`).join('')}</div>
+    <p class="acc-msg" id="accmsg" ${msg ? '' : 'hidden'}>${esc(msg)}</p>
+    <div class="login-btns"><button class="pill" data-act="quickOther">Entrar com outra conta</button><button class="pill" data-act="accSignUpForm">Criar conta</button></div>
+    ${isApp() ? '' : `<button class="app-get" data-act="install">${icon('download')} Instalar aplicativo</button>`}`;
 SCREENS.login = { nonav: true, render(p = {}) {
+  const l = quickList(), quick = SB && l.length && !p.form;
   return `<div class="login-scr">
     ${logoHTML()}
     <div class="login-box">
-      ${SB ? `<h3>Entrar</h3><p class="acc-note">Entre com o seu e-mail ou login. Seu progresso fica salvo e volta em qualquer aparelho.</p>${loginFormHTML(p.msg || '')}`
+      ${quick ? `<h3>Escolha um perfil</h3><p class="acc-note">Toque no seu perfil para entrar.</p>${quickHTML(l, p.msg || '')}`
+        : SB ? `<h3>Entrar</h3><p class="acc-note">Entre com o seu e-mail ou login. Seu progresso fica salvo e volta em qualquer aparelho.</p>${loginFormHTML(p.msg || '', p.user || '')}${l.length ? '<button class="qk-back" data-act="quickBack">Voltar aos perfis</button>' : ''}`
         : `<h3>Sem conexão</h3><p class="acc-note">Não foi possível falar com o servidor. Verifique a internet e tente de novo.</p>
            <div class="login-btns"><button class="btn-next" onclick="location.reload()">Tentar de novo</button></div>`}
     </div>
@@ -517,12 +544,54 @@ Object.assign(ACT, {
   accSync: async () => {
     try { ONLINE.last = ''; await pushSave(); accountModal(ONLINE.state === 'ok' ? 'Progresso salvo na nuvem.' : ''); } catch (e) { accountModal(errText(e)); }
   },
-  accSignOut: async () => {
-    try { if (ONLINE.pending) await pushSave(); } catch (e) {}
-    try { await SB.auth.signOut(); } catch (e) {}
-    ONLINE.user = null; ONLINE.acc = null; freshLocal(); ONLINE.state = 'off'; ONLINE.econ = false; ONLINE.dev = false; ONLINE.cloudAt = undefined; ONLINE.last = '';
-    closeModal(); go('login'); toast('Você saiu da conta.');
+  // sair: lembrar o perfil neste aparelho (login rápido) ou esquecer
+  accSignOut: () => {
+    const A = ONLINE.acc, kids = A && !A.kid && A.kids && A.kids.length;
+    modal(`<div class="mod acc">${MOD_X}<h3>Sair da conta</h3>
+      <p class="acc-note">Quer lembrar este perfil? Na próxima vez é só tocar nele para entrar, sem senha.</p>
+      <p class="acc-note small">${kids ? 'Seus filhos usam este aparelho? Então saia sem lembrar: com o perfil lembrado, qualquer um entra na sua conta.' : 'Use só em aparelho seu: com o perfil lembrado, quem tocar nele entra na conta.'}</p>${msgP()}
+      <div class="login-btns"><button class="btn-next" data-act="accOut" data-keep="1">Lembrar e sair</button><button class="pill" data-act="accOut">Sair sem lembrar</button><button class="pill" data-act="closeModal">Cancelar</button></div></div>`);
   },
+  accOut: async (d, el) => busy(el, async () => {
+    try { if (ONLINE.pending) await pushSave(); } catch (e) {}
+    const id = ONLINE.user && ONLINE.user.id; let kept = false;
+    if (d.keep && id) {
+      let ses = null; try { ses = (await withTimeout(SB.auth.getSession())).data.session; } catch (e) {}
+      if (ses && ses.user.id === id) kept = quickSave([{ id, name: S.name || accName(), login: accName(), avatar: S.avatar == null ? 0 : S.avatar, rt: ses.refresh_token }, ...quickList().filter(p => p.id !== id)]);
+      if (!kept) { accSay('Não foi possível lembrar o perfil agora. Confira a internet ou saia sem lembrar.'); return; }
+      // tira a sessão só daqui: signOut a encerraria no servidor, e o perfil lembrado deixaria de entrar
+      localStorage.removeItem(SB.auth.storageKey); try { SB.realtime.setAuth(SB_KEY); } catch (e) {}
+    } else {
+      if (id) quickDrop(id);
+      try { await SB.auth.signOut({ scope: 'local' }); } catch (e) {}   // só neste aparelho: nos outros a conta continua aberta
+    }
+    ONLINE.user = null; ONLINE.acc = null; freshLocal(); ONLINE.state = 'off'; ONLINE.econ = false; ONLINE.dev = false; ONLINE.cloudAt = undefined; ONLINE.last = '';
+    closeModal(); go('login'); toast(kept ? 'Você saiu. Seu perfil ficou lembrado.' : 'Você saiu da conta.');
+  }),
+  quickOther: () => go('login', { form: true }),
+  quickBack: () => go('login'),
+  quickIn: async (d, el) => busy(el, async () => {
+    const p = quickList().find(x => x.id === d.id); if (!p || ONLINE.entering) return;
+    const ask = msg => go('login', { form: true, user: p.login, msg });
+    ONLINE.entering = true; accSay('Entrando…');
+    try {
+      let ses = (await withTimeout(SB.auth.getSession())).data.session;   // a sessão dele já está aberta neste aparelho?
+      if (!ses || ses.user.id !== p.id) {
+        if (!p.rt) { ask('Digite a senha para entrar neste perfil.'); return; }
+        const { data, error } = await withTimeout(SB.auth.refreshSession({ refresh_token: p.rt }).then(r => { if (r.data && r.data.session) quickSet(p.id, { rt: r.data.session.refresh_token }); return r; }), 15000);
+        if (error) {
+          if (!(error.status >= 400 && error.status < 429)) throw error;   // sem internet ou servidor ocupado: o perfil continua valendo
+          quickSet(p.id, { rt: '' }); ask('O login deste perfil venceu. Digite a senha para entrar de novo.'); return;
+        }
+        ses = data.session;
+      }
+      await afterLogin(ses.user, false);
+    } catch (e) { accSay(errText(e)); } finally { ONLINE.entering = false; }
+  }),
+  quickDel: d => { const p = quickList().find(x => x.id === d.id); if (!p) return;
+    modal(`<div class="mod acc">${MOD_X}<h3>Esquecer perfil</h3><p class="acc-note">Tirar <b>${esc(p.name || p.login)}</b> deste aparelho? A conta e o progresso continuam; para entrar de novo será preciso a senha.</p>
+      <div class="login-btns"><button class="btn-next" data-act="quickDelGo" data-id="${esc(p.id)}">Esquecer</button><button class="pill" data-act="closeModal">Cancelar</button></div></div>`); },
+  quickDelGo: d => { const p = quickList().find(x => x.id === d.id); quickDrop(d.id); closeModal(); go('login'); if (p) quickRevoke(p.rt); },
 });
 
 /* ---------------- controle parental ----------------

@@ -163,6 +163,10 @@ html.dark .hub-btn small{color:#7f8a9b}
 html.dark .sw i{background:#2a3240}
 html.dark .app-get{color:#c4ccd8}
 html.dark .dev-pc:not(.on) .dev-ck{background:#2a3240}
+html.dark .qk{background:#262d39}
+html.dark .qk-n small{color:#98a3b4}
+html.dark .qk-x{color:#98a3b4}
+html.dark .qk-back{color:#98a3b4}
 
 /* retoques */
 html.dark .home{background:linear-gradient(#171c24,#12161d)}
