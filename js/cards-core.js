@@ -362,10 +362,13 @@ function cardUse(u) {
   return { support: sup, area: u.area, dmg: sup || u.area === 'none' ? 0 : Math.max(0, +u.dmg || 0), fx: abilFx(u, true) };
 }
 /* TEXTO LIVRE: a.txt é escrito à mão no Editor. Os números vêm do que a habilidade faz de verdade, por marcas no meio da frase:
-   {dano}, {cura} e {efeito N} (N = posição na lista de efeitos). "Causa {dano} de dano e deixa o alvo envenenado
+   {dano}, {cura}, {moeda} e {efeito N} (N = posição na lista de efeitos). "Causa {dano} de dano e deixa o alvo envenenado
    ({efeito 1})." vira "Causa 15 de dano e deixa o alvo envenenado (−3 de vida por 2 turnos).". Sem a.txt, o texto é automático. */
-const TOKEN = /\{\s*(dano|cura|efeito)\s*(\d*)\s*\}/gi;
+const TOKEN = /\{\s*(dano|cura|moeda|efeito)\s*(\d*)\s*\}/gi;
 const rowsOf = (a, item) => (Array.isArray(a.fxs) ? a.fxs : fxsOf(abilFx(a, item)));
+// dentro de parênteses não há outros: "−3 de vida por 2 turnos (só Bestiais)" -> "…, só Bestiais"
+const flatPar = t => t.replace(/ \(([^()]*)\)/g, ', $1');
+const coinText = a => `jogue uma moeda: se sair coroa, ${a.kind === 'support' || a.area === 'none' ? 'não faz efeito' : 'não causa dano'}`;
 const hasTxt = a => !!String(a.txt || '').trim();
 // um efeito da lista, sem dizer em quem (para o meio de uma frase)
 function rowText(e, a, item) {
@@ -379,19 +382,20 @@ function tokText(a, item, kind, n) {
   kind = kind.toLowerCase();
   if (kind === 'dano') return String(a.kind === 'support' ? 0 : +a.dmg || 0);
   if (kind === 'cura') return String(+a.mend || 0);
+  if (kind === 'moeda') return coinText(a);
   const e = rowsOf(a, item)[(+n || 1) - 1]; if (!e) return '';
   // se a frase já diz o grupo ("seus Bestiais ganham…"), não repete "(só Bestiais)"
   const G = groupOf(e.w), said = G && nrm(String(a.txt).replace(TOKEN, '')).includes(nrm(G.n)); return rowText(said && !fxInfo(e.k).group ? { ...e, w: '' } : e, a, item);
 }
 function freeText(a, item) {
   const s = String(a.txt).replace(/\s+/g, ' ').replace(/\[/g, '(').replace(/\]/g, ')').trim();
-  return s.replace(TOKEN, (m, k, n, at) => { const t = tokText(a, item, k, n); return /(^|[.!?]\s*)$/.test(s.slice(0, at)) ? cap1(t) : t; }).replace(/[{}]/g, '').replace(/\s+/g, ' ').trim();
+  return s.replace(TOKEN, (m, k, n, at) => { const t0 = tokText(a, item, k, n), L = s.slice(0, at), t = L.split('(').length > L.split(')').length ? flatPar(t0) : t0; return /(^|[.!?]\s*)$/.test(L) ? cap1(t) : t; }).replace(/[{}]/g, '').replace(/\s+/g, ' ').trim();
 }
 // o texto automático, escrito com as marcas: ponto de partida para escrever à mão
 function txtTemplate(a, item) {
-  const sup = a.kind === 'support', w = whoText(a.area, sup), P = { hit: noArt(w.s), aid: noArt(w.s), self: 'Este personagem', allies: 'Seus personagens', bane: 'Em troca, ' + w.s };
-  return [a.coin ? `Jogue uma moeda: se sair coroa, ${sup || a.area === 'none' ? 'não faz efeito' : 'não causa dano'}.` : '', !sup && a.area !== 'none' && +a.dmg ? 'Causa {dano} de dano.' : '', sup && +a.mend ? 'Cura {cura}.' : '',
-    ...rowsOf(a, item).map((e, i) => { const p = P[e.k.split(':')[0]]; return `${p ? p + ': ' : ''}{efeito ${i + 1}}.`; })].filter(Boolean).join(' ');
+  const sup = a.kind === 'support', main = sup ? +a.mend : a.area !== 'none' && +a.dmg, w = whoText(a.area, sup, item && !main), L = item && whoText(a.area, sup, true), P = { hit: noArt(w.s), aid: noArt(w.s), self: 'Este personagem', allies: 'Seus personagens', bane: 'Em troca, ' + w.s };
+  return [a.coin ? '({moeda}).' : '', !sup && a.area !== 'none' && +a.dmg ? `Causa {dano} de dano${L ? ' ' + L.a : ''}.` : '', sup && +a.mend ? `Cura {cura}${L ? ' ' + L.de : ''}.` : '',
+    ...rowsOf(a, item).map((e, i) => { const p = P[e.k.split(':')[0]]; return `${p ? p + ' ' : ''}({efeito ${i + 1}}).`; })].filter(Boolean).join(' ');
 }
 // o que a habilidade faz e o texto livre não conta (a marca, ou o mesmo texto escrito à mão, serve)
 function txtMissing(a, item) {

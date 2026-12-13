@@ -4,10 +4,10 @@ const fs = require('fs'), path = require('path'), vm = require('vm');
 const ctx = { console, Math, JSON };
 vm.createContext(ctx);
 const load = f => vm.runInContext(fs.readFileSync(path.join(__dirname, '..', f), 'utf8'), ctx, { filename: f });
-load('js/data.js'); load('tests/test-cards.js'); load('js/cards-core.js');
+load('js/data.js'); load('tests/test-cards.js'); load('js/cards-core.js'); load('js/skill-text.js');
 vm.runInContext('var CARD = Object.fromEntries(CARDS.map(c => [c.id, c]));', ctx);
 load('js/engine.js');
-const X = vm.runInContext('({ E, CARD, STATUS, STATUS_OLD, STATUS_KEYS, stText, terText, ACTIONS, TRACOS, ITEM_FX, FX_LIST, fxInfo, newFx, fxFits, joinRows, fxsOf, toFxs, abilFx, fxL, normalizeDef, normalizeAbil, customToCard, cardUse, normalizeUse, itemUse, itemUseOf, defaultLook, traitAbil, supFace, noFx, buildDeck, abilityLine, freeText, txtTemplate, txtMissing, remapTxt, rowText })', ctx);
+const X = vm.runInContext('({ E, CARD, STATUS, STATUS_OLD, STATUS_KEYS, stText, terText, ACTIONS, TRACOS, ITEM_FX, FX_LIST, fxInfo, newFx, fxFits, joinRows, fxsOf, toFxs, abilFx, fxL, normalizeDef, normalizeAbil, customToCard, cardUse, normalizeUse, itemUse, itemUseOf, defaultLook, traitAbil, supFace, noFx, buildDeck, abilityLine, freeText, txtTemplate, txtMissing, remapTxt, rowText, skillText, readSkill, setSkill, AREAS })', ctx);
 const { E, CARD, STATUS, ACTIONS, fxL } = X;
 E.setCards(id => CARD[id]);
 const fails = [], J = v => JSON.stringify(v);
@@ -195,5 +195,29 @@ for (const ax of ['race', 'type']) for (const g in X.TRACOS[ax]) { const s = new
     const c = { ...X.noFx(), kind, area: 'single', dmg: 9, mend: 9, fxs: [X.newFx(k)] }; c.txt = X.txtTemplate(c, item); const t = X.freeText(c, item);
     ok(`texto ${k} ${kind}`, !/undefined|NaN|[{}]|\.\./.test(t) && X.rowText(c.fxs[0], c, item) && !X.txtMissing(c, item).length, t); } }
 
+/* ---------------- o texto do Editor (js/skill-text.js): escrever é montar a habilidade ---------------- */
+let nTxt = 0;
+{ const blank = (o = {}) => ({ ...X.noFx(), name: 'x', lvl: 1, range: 'melee', note: '', kind: 'attack', area: 'single', dmg: 0, mend: 0, fxs: [], ...o });
+  const read = (s, o, item = false) => { const a = blank(o), bad = X.setSkill(a, s, item, {}); return { a, bad, t: X.freeText(a, item), fx: a.fxs.map(e => [e.k, e.t, e.n, e.c, e.w || ''].join()) }; };
+  const r = read('Causa 15 de dano e deixa o alvo envenenado (-3 de vida por 2 turnos).');
+  ok('picada', r.a.dmg === 15 && J(r.fx) === '["hit:veneno,2,3,0,"]' && !r.bad.length && r.t === 'Causa 15 de dano e deixa o alvo envenenado (−3 de vida por 2 turnos).', r);
+  const s = read('Cura 9. O aliado fica forte (+6 de dano causado por 1 turno).'); ok('cura vira suporte', s.a.kind === 'support' && s.a.mend === 9 && s.fx[0] === 'aid:furia,1,6,0,', s);
+  const g = read('15 de dano. Seus Bestiais uivam (+6 de dano causado por 1 turno, só bestiais).'); ok('todos os seus, só um grupo', g.fx[0] === 'allies:furia,1,6,0,race:bestiais', g);
+  const e = read('12 de dano (-3 de vida por 2 turnos e -6 de dano causado por 1 turno).'); ok('dois efeitos num parêntese', e.fx.length === 2 && !e.bad.length, e);
+  const c = read('15 de dano (um uivo distante).'); ok('parêntese comum é só texto', !c.fx.length && !c.bad.length && c.t === '15 de dano (um uivo distante).', c);
+  ok('avisa do que não existe', read('15 de dano (-3 de vidas por 2 turnos).').bad.length === 1 && read('Cura 9.', { area: 'none' }, true).bad.length === 1);
+  ok('moeda', read('(jogue uma moeda) 15 de dano.').a.coin === true && !read('15 de dano (a moeda da sorte).').a.coin);
+  // cada efeito vai e volta pelo texto sem mudar
+  for (const item of [false, true]) for (const k of X.FX_LIST) for (const kind of ['attack', 'support']) for (const area of Object.keys(X.AREAS)) { if (!X.fxFits(k, kind, area, item) || (area === 'none' && !item)) continue;
+    const i = X.fxInfo(k), a = blank({ kind, area, dmg: kind === 'attack' && area !== 'none' ? 12 : 0, mend: kind === 'support' && area !== 'none' ? 9 : 0 }); nTxt++;
+    const f = X.newFx(k); if (i.only && !i.group) f.w = 'type:fogo'; if (i.sp) f.c = 30; a.fxs = [f];
+    const b = JSON.parse(J(a)), t = X.skillText(a, item), bad = X.setSkill(b, t, item, {});
+    ok(`ida e volta ${k} ${kind} ${area} ${item}`, !bad.length && J([b.dmg, b.mend, b.fxs.map(y => [y.k, i.t ? y.t : 0, i.num ? y.n : 0, y.c, y.w || ''])]) === J([a.dmg, a.mend, [[k, i.t ? f.t : 0, i.num ? f.n : 0, f.c, f.w || '']]]) && X.skillText(b, item) === t, [t, b.fxs, bad]); }
+  // as cartas que já existem: abrir e salvar pelo texto não muda o que elas fazem
+  const defs = Object.values(CARD).filter(c2 => !c2.id.startsWith('__') && c2.kind !== 'terreno');
+  for (const c2 of defs) for (const [a0, item] of c2.kind === 'criatura' ? (c2.attacks || []).map(a => [X.normalizeAbil({ name: a.name, kind: a.support ? 'support' : 'attack', lvl: a.lvl, area: a.area, range: a.range, dmg: a.dmg, mend: (a.fx || {}).mend || 0, coin: !!(a.fx || {}).coin, fxs: X.fxsOf(a.fx || {}), note: '' }), false]) : [[X.itemUseOf(c2), true]]) {
+    if (!a0) continue; a0.kind = a0.kind || 'attack'; const a = X.toFxs(JSON.parse(J(a0)), item), F = x => J([x.kind, +x.dmg || 0, +x.mend || 0, !!x.coin, x.fxs.map(y => { const i = X.fxInfo(y.k); return [y.k, i.t ? y.t : 0, i.num ? y.n || i.num[1] : 0, y.c || 0, y.w || '']; })]), was = F(a), t = X.skillText(a, item), bad = X.setSkill(a, t, item, {}); nTxt++;
+    ok(`carta ${c2.id}`, F(a) === was && !bad.length, [t, was, F(a), bad]); } }
+
 if (fails.length) { console.log(`FALHAS (${fails.length}):\n` + fails.slice(0, 40).join('\n')); process.exitCode = 1; }
-else console.log(`efeitos: tudo certo (${X.FX_LIST.length} efeitos, ${nItem} usos em item, ${nAb} em habilidade, ${combos} combinações de Traços)`);
+else console.log(`efeitos: tudo certo (${X.FX_LIST.length} efeitos, ${nItem} usos em item, ${nAb} em habilidade, ${combos} combinações de Traços, ${nTxt} textos lidos)`);

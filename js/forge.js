@@ -301,7 +301,7 @@ function warningsOf(d, c) {
   // problemas e dicas dos efeitos em lista (habilidades e itens): partes que se anulam ou que não adiantam
   const fxNotes = (J, n) => { J.err.forEach(e => w.push(`${n}: ${e}`)); J.tip.forEach(e => w.push(`${n} (dica): ${e}`)); };
   if (d.kind === 'terreno') { const R = TER_HP(d.rarity); if (I.hp !== R) w.push(`Vida ${I.hp}: pela regra de balanceamento um terreno ${RARITY_NAMES[d.rarity]} tem ${R}.`); return w; }
-  if (d.kind !== 'criatura') { const u0 = itemUseOf(d), u = cardUse(u0); if (u0.fxs) fxNotes(joinRows(u0, true), 'O item'); txtMissing(u0, true).forEach(t => w.push(`O texto do item não fala de: ${t}.`)); if (!u.dmg && !Object.keys(u.fx).filter(k => k !== 'coin').length) w.push('O item não faz nada: dê dano, um estado ou uma ação.');
+  if (d.kind !== 'criatura') { const u0 = itemUseOf(d), u = cardUse(u0); if (u0.fxs) fxNotes(joinRows(u0, true), 'O item'); txtMissing(u0, true).forEach(t => w.push(`O texto do item não fala de: ${t}.`)); readSkill(u0, skillText(u0, true), true).bad.forEach(b => w.push(`O item: “${b.t}” ${b.why}.`)); if (!u.dmg && !Object.keys(u.fx).filter(k => k !== 'coin').length) w.push('O item não faz nada: dê dano, um estado ou uma ação.');
     if (u.dmg || fxL(u.fx.act).length > 1) minNote(u.fx, 'O item'); return w; }
   if (!I.race) w.push('Escolha a Raça.');
   if (!I.cls) w.push('Escolha a Classe.');
@@ -318,6 +318,7 @@ function warningsOf(d, c) {
   d.abil.forEach((a, i) => {
     const n = `“${a.name || 'sem nome'}”`;
     txtMissing(a).forEach(t => w.push(`${n}: o texto não fala de: ${t}.`));
+    readSkill(a, skillText(a)).bad.forEach(b => w.push(`${n}: “${b.t}” ${b.why}.`));
     if (a.fxs) fxNotes(joinRows(a), n);
     const extra = fxL(abilFx(a).act).map(x => x[0]), others = d.abil.filter((x, j) => j !== i);   // ações que só servem com outra habilidade na carta
     if (extra.includes('energiaSi') && !others.some(x => x.kind !== 'support')) w.push(`${n}: “mais uma habilidade” só ajuda se a carta tiver outra habilidade de ataque.`);
@@ -429,77 +430,92 @@ function fitArt({ w, h, W, H }) {
 }
 
 /* ---------------- formulário ---------------- */
-/* efeitos em lista (habilidades e itens): cada linha escolhe um efeito da base única (FX_LIST em js/data.js), com os
-   campos que ele usa. Só aparecem os que cabem na mira e na área. */
-const FX_MAX = 6;
-function fxSelect(attr, cur, kind, area, item) {
-  const groups = new Map();
-  FX_LIST.filter(k => k === cur || fxFits(k, kind, area, item)).forEach(k => { const i = fxInfo(k); groups.set(i.g, [...(groups.get(i.g) || []), [k, i.n]]); });
-  return `<select class="fi" ${attr}>${cur ? '' : '<option value="">Escolha um efeito…</option>'}${[...groups].map(([g, l]) => `<optgroup label="${esc(g)}">${l.map(([k, n]) => opt(k, n, cur)).join('')}</optgroup>`).join('')}</select>`;
-}
-function fxRowsHTML(a, i, item) {
-  const rows = rowsOf(a, item);
-  return `<small class="ff-lbl">Banco de efeitos (o que acontece no jogo)</small>
-    ${rows.map((e, j) => { const x = fxInfo(e.k), F = k => `data-ab="${i}" data-fx="${j}" data-k="${k}"`;
-      return `<div class="ff-fx"><div class="ff-row">${fld(x.g, fxSelect(F('k'), e.k, a.kind, a.area, item), { w: 'w3' })}<button type="button" class="ff-x" data-act="edFxDel" data-i="${i}" data-j="${j}" title="Remover efeito" aria-label="Remover efeito">${icon('close')}</button></div>
-      ${x.t || x.num || x.only ? `<div class="ff-row">${x.num ? fld(x.num[0], numIn(F('n'), e.n || x.num[1], 1, x.num[2])) : ''}${x.t ? fld('Turnos', numIn(F('t'), e.t, 1, 9)) : ''}${x.sp ? fld('Ao vizinho (%)', numIn(F('c'), e.c, 0, 100)) : ''}${x.only ? fld(x.group ? 'Alvo' : 'Só para', groupSel(F('w'), e.w, x.group)) : ''}</div>` : ''}
-      ${x.d ? `<p class="ff-hint ff-sthint">${esc(x.d)}.</p>` : ''}</div>`; }).join('')}
-    ${rows.length < FX_MAX ? `<div class="ff-row">${fld('Adicionar efeito', fxSelect(`data-ab="${i}" data-fx="new" data-k="k"`, '', a.kind, a.area, item), { w: 'w3' })}</div>` : ''}`;
-}
-/* texto da habilidade: livre, com marcas que viram os números de verdade. Vazio = texto automático. Os botões (e o banco de
-   efeitos) põem a marca onde estava o cursor (ED.caret) */
-function toksHTML(a, i, item) {
-  const auto = !hasTxt(a), sup = a.kind === 'support', used = String(a.txt || '').toLowerCase();
-  const toks = [...(sup || a.area === 'none' ? [] : [['{dano}', `${+a.dmg || 0} (dano)`]]), ...(sup ? [['{cura}', `${+a.mend || 0} (cura)`]] : []), ...rowsOf(a, item).map((e, j) => [`{efeito ${j + 1}}`, rowText(e, a, item)])];
-  return `${toks.map(([t, n]) => `<button type="button" class="${!auto && !used.includes(t) ? 'miss' : ''}" data-act="edTok" data-i="${i}" data-t="${t}" title="Pôr no texto, onde está o cursor">＋ ${esc(n)}</button>`).join('')}
-    ${auto ? `<button type="button" class="lnk" data-act="edTxtAuto" data-i="${i}">✎ Começar do texto automático</button>` : `<button type="button" class="lnk" data-act="edTxtClear" data-i="${i}">↺ Voltar ao automático</button>`}`;
-}
-function txtHTML(a, i, item) {
-  return `<small class="ff-lbl">Texto da habilidade (escreva como quiser; vazio = automático)</small>
-    <textarea class="fi ff-ta" rows="3" data-ab="${i}" data-k="txt" placeholder="${esc((item ? useText(a) : abilityLine(a).replace(/^\[[^\]]*\]\s*/, '')) || 'Ex.: Causa 15 de dano e deixa o alvo envenenado.')}">${esc(a.txt || '')}</textarea>
-    <div class="ff-toks">${toksHTML(a, i, item)}</div>`;
-}
-// põe uma marca no texto, onde estava o cursor (ou no fim)
-function insertTok(i, a, tok) {
-  const s = String(a.txt || ''), c = ED.caret && ED.caret.i === String(i) ? Math.min(ED.caret.p, s.length) : s.length, L = s.slice(0, c), R = s.slice(c);
-  const ins = (L && !/[\s("“+−-]$/.test(L) ? ' ' : '') + tok + (R && !/^[\s.,;:!?)"”]/.test(R) ? ' ' : '');
-  a.txt = L + ins + R; ED.caret = { i: String(i), p: c + ins.length, go: true };
-}
+/* ---------- editor de uma habilidade (ou do efeito de um item) ----------
+   Nome, nível, alcance e área em botões; o resto é o texto: os efeitos ficam entre parênteses na frase (js/skill-text.js). Embaixo,
+   o que o jogo entendeu e o menu ☰ com a tabela de efeitos. i = posição da habilidade, ou 'u' no item. */
 // "Só para": uma Raça, Classe ou Elemento
-const groupSel = (attr, w, must) => `<select class="fi" ${attr}>${must ? '' : opt('', 'Todos', w || '')}${['race', 'cls', 'type'].map(x => AXES.find(a => a.k === x)).map(A2 => `<optgroup label="${A2.n}">${A2.list.map(k => opt(`${A2.k}:${k}`, A2.name(k), w || '')).join('')}</optgroup>`).join('')}</select>`;
-// quanto a habilidade sozinha desconta de Vida e o texto que vai na carta
+const groupSel = (attr, w, must) => `<select class="fi" ${attr}>${must ? '' : opt('', 'Qualquer grupo', w || '')}${['race', 'cls', 'type'].map(x => AXES.find(a => a.k === x)).map(A2 => `<optgroup label="${A2.n}">${A2.list.map(k => opt(`${A2.k}:${k}`, A2.name(k), w || '')).join('')}</optgroup>`).join('')}</select>`;
+const WHO_FX = { hit: 'Alvo', aid: 'Aliado', bane: 'Custo no aliado', self: 'Este personagem', allies: 'Todos os seus' };
+const edMem = i => ((ED.mem = ED.mem || {})[i] = ED.mem[i] || {});   // quem recebia cada estado (ver readSkill)
+// o que o jogo vai fazer, lido do texto; aqui se troca quem recebe e para qual grupo vale
+function readHTML(a, i, item) {
+  const R = readSkill(a, skillText(a, item), item, { ...edMem(i) }), L = [], F = (j, k) => `data-ab="${i}" data-fx="${j}" data-k="${k}"`;
+  if (a.coin) L.push('<li><b>Moeda</b> se sair coroa, não funciona</li>');
+  if (a.kind !== 'support' && a.area !== 'none' && +a.dmg) L.push(`<li><b>Alvo</b> ${+a.dmg} de dano</li>`);
+  if (a.kind === 'support' && +a.mend) L.push(`<li><b>Aliado</b> cura ${+a.mend}</li>`);
+  rowsOf(a, item).forEach((e, j) => { const x = fxInfo(e.k), [f, st] = e.k.split(':');
+    const alt = FX_PLACES[f] ? ['self', 'aid', 'allies'].filter(p => STATUS[st].neg === false && fxFits(`${p}:${st}`, a.kind, a.area, item)) : [];
+    L.push(`<li>${alt.length > 1 ? `<select class="fi" ${F(j, 'p')} aria-label="Quem recebe">${alt.map(p => opt(p, WHO_FX[p], f)).join('')}</select>` : WHO_FX[f] ? `<b>${WHO_FX[f]}</b>` : ''}
+      <span>${esc(fxPhrase({ ...e, w: x.group ? e.w : '' }, a, item))}</span>${x.only ? groupSel(F(j, 'w') + ` aria-label="${x.group ? 'Grupo' : 'Só para'}"`, e.w, x.group) : ''}</li>`); });
+  return `${L.length ? `<ul class="ff-read">${L.join('')}</ul>` : '<p class="ff-hint">Ainda não faz nada no jogo: escreva o dano ("Causa 15 de dano") ou toque num efeito do menu.</p>'}
+    ${R.bad.map(b => `<p class="ff-bad">⚠ “${esc(b.t)}”: ${esc(b.why)}.</p>`).join('')}`;
+}
+// a tabela de efeitos: tocar numa linha põe o efeito no texto, onde está o cursor
+const FX_GROUPS = [['Dano e cura', k => ['DANO', 'CURA', 'heal', 'healAll'].includes(k)], ['No alvo', 'hit'], ['No aliado', 'aid'], ['Neste personagem', 'self'], ['Em todos os seus', 'allies'],
+  ['Dano a mais', 'cond'], ['Golpe', k => ['pierce', 'notaunt', 'MOEDA'].includes(k)], ['Ações', 'act'], ['Custo no aliado', 'bane']];
+const basePhrase = (k, a) => (k === 'DANO' ? `Causa ${(a.area !== 'none' && dmgBase(a.area, a.lvl)) || HP_MIN} de dano` : k === 'CURA' ? `Cura ${HP_MIN}` : '');
+// a mira em que o efeito cabe junto com o que a habilidade já faz ('' = não cabe)
+function fxKind(k, a, item) {
+  const none = a.area === 'none', fit = kind => (k === 'DANO' ? kind === 'attack' && !none && !+a.dmg : k === 'CURA' ? kind === 'support' && !none && !+a.mend : k === 'MOEDA' ? !a.coin : fxFits(k, kind, a.area, item));
+  const other = a.kind === 'support' ? 'attack' : 'support'; if (fit(a.kind)) return a.kind;
+  return !none && fit(other) && !(other === 'support' ? +a.dmg : +a.mend) && rowsOf(a, item).every(e => fxFits(e.k, other, a.area, item)) ? other : '';
+}
+function menuHTML(a, i, item) {
+  const keys = ['DANO', 'CURA', 'MOEDA', ...FX_LIST]; let off = false;
+  const body = FX_GROUPS.map(([g, t]) => { const l = keys.filter(k => (typeof t === 'string' ? k.startsWith(t + ':') : t(k))).filter(k => FX_GEN.includes(k) || ['attack', 'support'].some(m => Object.keys(AREAS).some(ar => fxFits(k, m, ar, item))));
+    const rows = l.map(k => { const ok = fxKind(k, a, item), x = FX_GEN.includes(k) ? { n: k === 'DANO' ? 'Dano' : k === 'CURA' ? 'Cura' : 'Moeda' } : fxInfo(k); off = off || !ok;
+      const ph = k === 'MOEDA' ? `(${coinText(a)})` : basePhrase(k, a) || `(${fxPhrase(newFx(k), { ...a, kind: ok || a.kind }, item)})`;
+      return `<tr ${ok ? `data-act="edPut" data-i="${i}" data-fk="${k}"` : 'class="off"'}><td><button type="button" ${ok ? '' : 'disabled'}>${esc(x.n)}</button></td><td>${esc(ph)}</td></tr>`; });
+    return l.length ? `<details data-grp="${esc(g)}" ${(ED.grp || ['Dano e cura', 'No alvo']).includes(g) ? 'open' : ''}><summary>${g} <small>${l.length}</small></summary><table class="ff-fxt">${rows.join('')}</table></details>` : ''; }).join('');
+  return `<p class="ff-hint">Toque num efeito para pôr no texto, onde está o cursor. Depois, mude os números direto no texto.${off ? ' Apagados: não cabem nesta área ou não combinam com o que a habilidade já faz.' : ''}</p>${body}`;
+}
+const FX_GEN = ['DANO', 'CURA', 'MOEDA'];
+function txtHTML(a, i, item) {
+  return `<small class="ff-lbl">${item ? 'Texto do item' : 'Texto da habilidade'} (os efeitos ficam entre parênteses)</small>
+    <textarea class="fi ff-ta" rows="4" data-ab="${i}" data-k="txt" placeholder="Ex.: Causa 15 de dano e deixa o alvo envenenado (−3 de vida por 2 turnos).">${esc(skillText(a, item))}</textarea>
+    <div data-read="${i}">${readHTML(a, i, item)}</div>
+    <details class="ff-menu" data-menu="${i}" ${ED.menu === String(i) ? 'open' : ''}><summary>☰ Efeitos</summary><div data-menub="${i}">${menuHTML(a, i, item)}</div></details>`;
+}
+/* põe um efeito da tabela no texto, onde estava o cursor (ED.caret) ou no fim, e deixa o primeiro número dele selecionado */
+function putFx(i, a, k, item, live) {
+  const kind = fxKind(k, a, item); if (!kind) return;
+  toFxs(a, item); const s = live == null ? skillText(a, item) : live, c = ED.caret && ED.caret.i === String(i) ? Math.min(ED.caret.p, s.length) : s.length; let L = s.slice(0, c), R = s.slice(c);
+  if (wrapped(L)) { const e = R.indexOf(')'); L += e < 0 ? R + ')' : R.slice(0, e + 1); R = e < 0 ? '' : R.slice(e + 1); }   // cursor dentro de um efeito: entra depois dele
+  if (a.area !== 'none') a.kind = kind;
+  const gap = L && !/\s$/.test(L) ? ' ' : '', t = k === 'MOEDA' ? '(moeda)' : basePhrase(k, a) ? basePhrase(k, a) + (/^\s*[.,;]/.test(R) ? '' : '.') : `(\u0001${k}\u0001)`;
+  setSkill(a, L + gap + t + (R && !/^[\s.,;:!?)]/.test(R) ? ' ' : '') + R, item, edMem(i));
+  const now = skillText(a, item), from = Math.min(L.length + gap.length, now.length), end = basePhrase(k, a) ? now.length : now.indexOf(')', from) + 1 || now.length, n = now.slice(from, end).match(/\d+/);
+  ED.caret = n ? { i: String(i), p: from + n.index, e: from + n.index + n[0].length, go: true } : { i: String(i), p: end, go: true };
+}
+// só o que depende do texto muda na tela: refazer o formulário tiraria o cursor do lugar
+function skillRefresh(i, el = document) {
+  const a = abilAt(i), item = i === 'u', r = el.querySelector(`[data-read="${i}"]`), m = el.querySelector(`[data-menub="${i}"]`);
+  if (r) r.innerHTML = readHTML(a, i, item); if (m) m.innerHTML = menuHTML(a, i, item);
+}
+// quanto a habilidade sozinha desconta de Vida
 function costHTML(a) {
   let cost = 0; try { const c = customToCard({ ...ED.def, abil: [a], pass: [] }); cost = Math.round(HP_BASE(c.rarity) - hpRule(c).hp); } catch (e) { /* carta incompleta */ }
-  return `<div class="ff-trpv"><span>Desconta ${cost} de Vida (só a habilidade mais cara da carta conta)</span>${esc(abilityLine(a).replace(/^\[[^\]]*\]\s*/, ''))}</div>`;
+  return `<p class="ff-hint">Desconta ${cost} de Vida (só a habilidade mais cara da carta conta).</p>`;
 }
-// uma habilidade de personagem (i = posição) ou o efeito de um item (i = 'u': sem nome, nível nem "em si mesmo"; pode ser sem alvo)
+// uma habilidade de personagem (i = posição) ou o efeito de um item (i = 'u': sem nome, nível nem alcance; pode ser sem alvo)
 function abilityHTML(a, i, n) {
   const item = i === 'u', A_ = k => `data-ab="${i}" data-k="${k}"`, lv = LEVELS[a.lvl] || LEVELS[1];
-  const sup = a.kind === 'support', none = a.area === 'none', extra = a.coin || a.note;
-  const areas = item ? [...AREA_ORDER, 'none'] : AREA_ORDER;
+  const btn = (k, v, h, st = '') => `<button type="button" class="${a[k] == v ? 'on' : ''}" ${st} data-act="edAb" data-i="${i}" data-k="${k}" data-v="${v}">${h}</button>`;
   return `<div class="ff-atk" style="--lc:${lv.c}">
-    ${item ? '' : `<div class="ff-atk-h">${txtIn(`class="fi ff-an" ${A_('name')}`, a.name, 'Nome da habilidade')}
+    ${item ? '' : `<small class="ff-lbl">Nome</small>
+    <div class="ff-atk-h">${txtIn(`class="fi ff-an" ${A_('name')}`, a.name, 'Nome da habilidade')}
       <button type="button" class="ff-x" data-act="edAbMove" data-i="${i}" data-d="-1" ${i ? '' : 'disabled'} title="Subir">↑</button>
       <button type="button" class="ff-x" data-act="edAbMove" data-i="${i}" data-d="1" ${i < n - 1 ? '' : 'disabled'} title="Descer">↓</button>
       <button type="button" class="ff-x" data-act="edAbDup" data-i="${i}" title="Duplicar">⧉</button>
       <button type="button" class="ff-x" data-act="edAbDel" data-i="${i}" title="Remover">${icon('close')}</button></div>
-    <small class="ff-lbl">Nível (recarga: de quantos em quantos turnos pode ser usada)</small>
-    <div class="ff-seg">${[1, 2, 3].map(l => `<button type="button" class="${a.lvl == l ? 'on' : ''}" style="--lc:${LEVELS[l].c}" data-act="edAb" data-i="${i}" data-k="lvl" data-v="${l}">${LEVELS[l].n} · ${l === 1 ? 'todo turno' : `a cada ${l}`}</button>`).join('')}</div>`}
+    <small class="ff-lbl">Nível</small>
+    <div class="ff-seg">${[1, 2, 3].map(l => btn('lvl', l, `${LEVELS[l].n} · ${l === 1 ? 'todo turno' : `a cada ${l}`}`, `style="--lc:${LEVELS[l].c}"`)).join('')}</div>
+    <small class="ff-lbl">Alcance</small>
+    <div class="ff-seg ff-areas">${RANGES.map(r => btn('range', r, `${areaHTML(a.area, a.lvl, r)}<small>${REACH_NAMES[r]}</small>`)).join('')}</div>`}
     <small class="ff-lbl">Área</small>
-    <div class="ff-seg ff-areas">${areas.map(ar => `<button type="button" class="${a.area === ar ? 'on' : ''}" data-act="edAb" data-i="${i}" data-k="area" data-v="${ar}">${areaHTML(ar, a.lvl, item ? 0 : a.range)}<small>${ar === 'none' ? 'Sem alvo' : AREAS[ar].n}</small></button>`).join('')}</div>
-    ${item ? '' : `<small class="ff-lbl">Alcance (a forma do ícone: até quantas fileiras à frente chega)</small>
-    <div class="ff-seg ff-areas">${RANGES.map(r => `<button type="button" class="${a.range === r ? 'on' : ''}" data-act="edAb" data-i="${i}" data-k="range" data-v="${r}">${areaHTML(a.area, a.lvl, r)}<small>${REACH_NAMES[r]} (${RANGE_N[r]})${HP_DIST[r] ? ` · −${HP_DIST[r]} Vida` : ''}</small></button>`).join('')}</div>`}
-    ${none ? `<p class="ff-hint">Sem alvo: ações gerais (comprar cartas, buscar personagem…), estados e cura para todos os seus.</p>` : `
-    <small class="ff-lbl">Mira</small>
-    <div class="ff-seg ff-aim">${[['attack', '⚔ Ataque', 'nos inimigos'], ['support', '✚ Suporte', 'nos seus personagens']].map(([k, n, h]) => `<button type="button" class="${a.kind === k ? 'on' : ''}" data-act="edAb" data-i="${i}" data-k="kind" data-v="${k}">${n}<small>${h}</small></button>`).join('')}</div>
-    <div class="ff-row">${sup ? fld('Cura', numIn(A_('mend'), a.mend, 0, 60)) : fld('Dano', numIn(A_('dmg'), a.dmg, 0, 30))}</div>`}
-    ${fxRowsHTML(a, i, item)}
+    <div class="ff-seg ff-areas">${(item ? [...AREA_ORDER, 'none'] : AREA_ORDER).map(ar => btn('area', ar, `${areaHTML(ar, a.lvl, item ? 0 : a.range)}<small>${ar === 'none' ? 'Sem alvo' : AREAS[ar].n}</small>`)).join('')}</div>
     ${txtHTML(a, i, item)}
-    ${item ? '' : `<div data-cost="${i}">${costHTML(a)}</div>`}
-    <details class="ff-more" ${extra ? 'open' : ''}><summary>Mais opções</summary>
-      <div class="ff-row"><label class="ff-f ff-chk"><input type="checkbox" ${A_('coin')} ${a.coin ? 'checked' : ''}><span>Moeda: coroa ${sup || none ? 'não faz efeito' : 'erra'}</span></label></div>
-      <div class="ff-row">${fld('Texto extra (só aparece na carta)', txtIn(A_('note'), a.note, 'Opcional'), { w: 'w3' })}</div>
-    </details></div>`;
+    ${item ? '' : `<div data-cost="${i}">${costHTML(a)}</div>`}</div>`;
 }
 // habilidade passiva: qual é, o valor e um nome opcional (sem nome, usa o da passiva)
 function passiveHTML(p, i, n) {
@@ -513,7 +529,7 @@ function passiveHTML(p, i, n) {
   </div>`;
 }
 // terreno: cenário, Vida e o efeito que ele dá enquanto está em jogo
-function terrainFormHTML(d) {
+function terrainFormHTML(d, flavor) {
   const T = d.ter || newTer(), s = STATUS[T.st], T_ = k => `data-tr="${k}"`;
   return `<div class="ff-sec"><h4>Terreno</h4>
     <div class="ff-row">${fld('❤ Pontos de Vida', numIn('data-l="hp"', d.look.hp, 1, 200))}</div>
@@ -523,11 +539,17 @@ function terrainFormHTML(d) {
       Com o terreno em jogo, a arte da carta vira o fundo da batalha (sem arte, fica o cenário base).
       Só um terreno fica em jogo na mesa: outro só entra quando este for destruído. Ele pode ser atacado por habilidades de alvo único (de qualquer alcance) e de área "todos". Jogar um terreno não passa a vez.</p>
   </div>
+
+  ${flavor}
+
   <div class="ff-sec"><h4>Teste em batalha</h4><div id="edtest">${testHTML()}</div></div>`;
 }
 function editorFormHTML() {
   const d = ED.def, L = d.look, I = cardInfo(d), isCr = d.kind === 'criatura';
   const Lk = k => `data-l="${k}"`, G = k => `data-g="${k}"`;
+  const flavor = `<div class="ff-sec"><h4>Flavor</h4>
+    ${fld('Texto de ambientação da carta', `<textarea class="fi ff-ta it" rows="2" ${Lk('flavorText')}>${esc(L.flavorText)}</textarea>`, { chk: 'chkFlavor' })}
+  </div>`;   // um por carta, logo depois das habilidades
   const cols = [...new Set(CUSTOM.map(x => x.collection).filter(Boolean))];
   const sug = CLASS_RANGE[I.cls];
   const chips = [['Raça', 0, Object.values(RACES), RACES[I.race]], ['Classe', 1, Object.values(CLASSES), CLASSES[I.cls]], ['Elemento', 2, ELEMENTS.map(k => TYPES[k].n), TYPES[I.type] && ELEMENTS.includes(I.type) ? TYPES[I.type].n : '']];
@@ -554,7 +576,6 @@ function editorFormHTML() {
       <label class="ff-ck"><input type="checkbox" data-l="chkArt" ${L.chkArt ? 'checked' : ''}>Mostrar</label></div>
     <div class="ff-row">${fld('Zoom %', numIn(Lk('artZoom'), L.artZoom, 5, 600, 1))}${fld('Posição X', numIn(Lk('artX'), L.artX, -2000, 2000, 5))}${fld('Posição Y', numIn(Lk('artY'), L.artY, -2000, 2000, 5))}</div>
     <p class="ff-hint">Dica: arraste a arte na prévia para enquadrar e use a rodinha para dar zoom. <button type="button" class="lnk" data-act="edArtFit">⤢ Preencher a área</button> · <button type="button" class="lnk" data-act="edArtReset">↺ Centralizar</button></p>
-    ${fld('Texto de ambientação', `<textarea class="fi ff-ta it" rows="2" ${Lk('flavorText')}>${esc(L.flavorText)}</textarea>`, { chk: 'chkFlavor' })}
   </div>
 
   ${isCr ? `<div class="ff-sec"><h4>Números</h4>
@@ -571,11 +592,15 @@ function editorFormHTML() {
       Passivas valem o tempo todo, sem gastar a ação: ${Object.values(PASSIVES).map(p => `<b>${p.n}</b> (${esc(p.text('N').replace(/\.$/, ''))})`).join(' · ')}</p>
   </div>
 
+  ${flavor}
+
   <div class="ff-sec"><h4>Teste em batalha</h4><div id="edtest">${testHTML()}</div></div>`
-  : d.kind === 'terreno' ? terrainFormHTML(d) : `<div class="ff-sec"><h4>Efeito do item</h4>
+  : d.kind === 'terreno' ? terrainFormHTML(d, flavor) : `<div class="ff-sec"><h4>Efeito do item</h4>
     ${abilityHTML(itemUseOf(d), 'u')}
     <p class="ff-hint" id="edfxhint">${esc(fxHint(d))}</p>
   </div>
+
+  ${flavor}
 
   <div class="ff-sec"><h4>Teste em batalha</h4><div id="edtest">${testHTML()}</div></div>`}
 
@@ -599,7 +624,7 @@ function refreshPreview() {
 }
 // carta em branco: personagem com 1 habilidade para começar
 function blankDef() {
-  const d = defFromLook(defaultLook()); d.review = false; d.abil = [newAbility()];
+  const d = defFromLook(defaultLook()); d.review = false; d.abil = [{ ...newAbility(), dmg: dmgBase('single', 1), fxs: [] }];
   return syncLook(d);
 }
 function openEditor(id) {
@@ -613,6 +638,7 @@ function openEditor(id) {
     if (draft) { ED.def = normalizeDef(draft); ED.fromDraft = true; }
     else ED.def = blankDef();
   }
+  ED.mem = {}; ED.caret = null; ED.menu = null;
   ED.isNew = !d; ED.hist = []; ED.fut = []; ED.lastKey = '';
   ED.col0 = colOf(ED.def); ED.num0 = +ED.def.num || 0;   // para voltar ao número dela se a coleção voltar a ser a mesma
   go('forgeEdit');
@@ -957,12 +983,14 @@ Object.assign(SCREENS, {
         if (t.dataset.g === 'collection') d.num = BASE_CARDS[d.id] && colOf(d) === BASE_COL ? baseNum(d.id) : colOf(d) === ED.col0 ? ED.num0 : 0;   // outra coleção: ganha o próximo número de lá ao salvar
         return true; }
       if (t.dataset.ab != null) { if (t.dataset.ab !== 'u' && !d.abil[+t.dataset.ab]) return false; const fxr = t.dataset.fx;
-        if (fxr != null) {   // uma linha da lista de efeitos
-          if (fxr === 'new' && !t.value) return false;
+        if (fxr != null) {   // o que o jogo entendeu do texto (readHTML)
           edSnap(`fx:${t.dataset.ab}:${fxr}:${t.dataset.k}`, typing); const a = toFxs(abilAt(t.dataset.ab), t.dataset.ab === 'u');
-          if (fxr === 'new') { a.fxs.push(newFx(t.value)); if (hasTxt(a)) insertTok(t.dataset.ab, a, `{efeito ${a.fxs.length}}`); } else if (t.dataset.k === 'k') a.fxs[+fxr] = newFx(t.value); else if (a.fxs[+fxr]) a.fxs[+fxr][t.dataset.k] = t.dataset.k === 'w' ? val(t) : +val(t);
+          const e = a.fxs[+fxr]; if (!e) return false;
+          if (t.dataset.k === 'p') { const st = e.k.split(':')[1]; e.k = `${t.value}:${st}`; if (t.value === 'self') delete e.w; edMem(t.dataset.ab)[st] = t.value; } else e.w = t.value;   // quem recebe · só para qual grupo
           return true; }
-        edSnap('ab:' + t.dataset.ab + t.dataset.k, typing); const a = abilAt(t.dataset.ab); a[t.dataset.k] = val(t);
+        edSnap('ab:' + t.dataset.ab + t.dataset.k, typing); const a = abilAt(t.dataset.ab), item = t.dataset.ab === 'u';
+        if (t.dataset.k === 'txt') { if (t.value !== skillText(a, item)) setSkill(toFxs(a, item), t.value, item, edMem(t.dataset.ab)); }   // os efeitos saem do texto
+        else a[t.dataset.k] = val(t);
         return true; }
       if (t.dataset.tr) { edSnap('tr:' + t.dataset.tr, typing); d.ter = d.ter || newTer(); d.ter[t.dataset.tr] = val(t);
         if (t.dataset.tr === 'st') d.ter.n = 0;   // trocou o efeito: começa com a força sugerida dele
@@ -975,15 +1003,18 @@ Object.assign(SCREENS, {
     // onde está o cursor no texto da habilidade: é ali que entram as marcas
     const mark = e => { const t = e.target; if (t.dataset && t.dataset.k === 'txt' && t.dataset.ab != null) ED.caret = { i: t.dataset.ab, p: t.selectionStart }; };
     ['input', 'keyup', 'click', 'focusout'].forEach(ev => form.addEventListener(ev, mark));
-    if (ED.caret && ED.caret.go) { const c = ED.caret; delete c.go; requestAnimationFrame(() => { const t = $(`textarea[data-ab="${c.i}"][data-k="txt"]`, el); if (t) { t.focus({ preventScroll: true }); t.setSelectionRange(c.p, c.p); } }); }
+    if (ED.caret && ED.caret.go) { const c = ED.caret; delete c.go; requestAnimationFrame(() => { const t = $(`textarea[data-ab="${c.i}"][data-k="txt"]`, el); if (t) { t.focus({ preventScroll: true }); t.setSelectionRange(c.p, c.e || c.p); } }); }
+    form.addEventListener('toggle', e => { const t = e.target, g = t.dataset.grp;   // o que está aberto no menu ☰ continua aberto
+      if (t.dataset.menu != null) ED.menu = t.open ? t.dataset.menu : ED.menu === t.dataset.menu ? null : ED.menu;
+      if (g) { const L = new Set(ED.grp || ['Dano e cura', 'No alvo']); L[t.open ? 'add' : 'delete'](g); ED.grp = [...L]; } }, true);
     // campos que mudam o próprio formulário (ex.: o efeito do item mostra ou esconde a quantidade)
     const FULL = ['rarity', 'collection', 'pack'];
     form.addEventListener('input', e => {
       const t = e.target; if (t.type === 'file' || t.tagName === 'SELECT' || t.type === 'checkbox') return;
       if (apply(t, true)) {
         edChanged(false);
-        // só os botões do texto mudam: refazer o formulário aqui tiraria o cursor do lugar (e o clique no botão se perderia)
-        if (t.dataset.k === 'txt') { const b = t.parentElement.querySelector('.ff-toks'); if (b) b.innerHTML = toksHTML(abilAt(t.dataset.ab), t.dataset.ab, t.dataset.ab === 'u'); }
+        // só o que foi lido do texto muda: refazer o formulário aqui tiraria o cursor do lugar (e o clique no botão se perderia)
+        if (t.dataset.k === 'txt') skillRefresh(t.dataset.ab, el);
         const h = $('#edfxhint', el); if (h && t.dataset.ab === 'u') h.textContent = fxHint(ED.def);
       }
     });
@@ -1184,25 +1215,26 @@ Object.assign(ACT, {
     edChanged(true); toast('Alcance sugerido aplicado em todas as habilidades');
   },
   edAb: d => { if (d.i !== 'u' && !ED.def.abil[+d.i]) return; edSnap('abb', false); const a = abilAt(d.i), item = d.i === 'u';
-    if (d.k === 'area' || d.k === 'kind') toFxs(a, item);
+    if (d.k === 'area') toFxs(a, item);
+    const s = d.k === 'area' && hasTxt(a) ? skillText(a, item) : '';
+    if (s && a.area === 'none') { a.fxs = []; ED.mem = {}; }   // antes não havia alvo: quem recebe sai da frase de novo
     a[d.k] = d.k === 'lvl' ? +d.v : d.v;
-    if (a.fxs) { const n = a.fxs.length; let j = 0; remapTxt(a, a.fxs.map(e => (fxFits(e.k, a.kind, a.area, item) ? j++ : -1))); a.fxs = a.fxs.filter(e => fxFits(e.k, a.kind, a.area, item)); if (a.fxs.length < n) toast('Saíram os efeitos que não cabem nesta mira ou área (Ctrl+Z desfaz)'); }
+    if (s) setSkill(a, s, item, edMem(d.i));   // o texto fica; o que não couber na área nova aparece como aviso
+    else if (a.fxs) { const n = a.fxs.length; let j = 0; remapTxt(a, a.fxs.map(e => (fxFits(e.k, a.kind, a.area, item) ? j++ : -1))); a.fxs = a.fxs.filter(e => fxFits(e.k, a.kind, a.area, item)); if (a.fxs.length < n) toast('Saíram os efeitos que não cabem nesta mira ou área (Ctrl+Z desfaz)'); }
     edChanged(true); },
   edAbAdd: () => { edSnap('abadd', false); ED.def.abil.push({ ...newAbility(CLASS_RANGE[cardInfo(ED.def).cls] || 'melee'), dmg: dmgBase('single', 1), fxs: [] }); edChanged(true); },
-  edAbDup: d => { const a = ED.def.abil[+d.i]; if (!a) return; edSnap('abdup', false);
+  edAbDup: d => { const a = ED.def.abil[+d.i]; if (!a) return; edSnap('abdup', false); ED.mem = {}; ED.caret = null;
     const c = clone(a), names = ED.def.abil.map(x => nrm(x.name)); let k = 2; while (names.includes(nrm(`${a.name} ${k}`))) k++;
     c.name = `${a.name} ${k}`; ED.def.abil.splice(+d.i + 1, 0, c); edChanged(true); },
   edPasMove: d => { const i = +d.i, j = i + +d.d, L = ED.def.pass || []; if (j < 0 || j >= L.length) return; edSnap('pasmv', false); [L[i], L[j]] = [L[j], L[i]]; edChanged(true); },
-  edFxDel: d => { if (d.i !== 'u' && !ED.def.abil[+d.i]) return; edSnap('fxdel', false); const a = toFxs(abilAt(d.i), d.i === 'u'); remapTxt(a, a.fxs.map((e, j) => (j === +d.j ? -1 : j > +d.j ? j - 1 : j))); a.fxs.splice(+d.j, 1); edChanged(true); },
-  edTok: d => { if (d.i !== 'u' && !ED.def.abil[+d.i]) return; edSnap('tok', false); const a = toFxs(abilAt(d.i), d.i === 'u'); insertTok(d.i, a, d.t); edChanged(true); },
-  edTxtAuto: d => { if (d.i !== 'u' && !ED.def.abil[+d.i]) return; edSnap('tok', false); const a = toFxs(abilAt(d.i), d.i === 'u'); a.txt = txtTemplate(a, d.i === 'u'); ED.caret = { i: String(d.i), p: a.txt.length, go: true }; edChanged(true); },
-  edTxtClear: d => { if (d.i !== 'u' && !ED.def.abil[+d.i]) return; edSnap('tok', false); abilAt(d.i).txt = ''; ED.caret = null; edChanged(true); },
-  edAbDel: d => { edSnap('abdel', false); ED.def.abil.splice(+d.i, 1); edChanged(true); },
+  // a tabela de efeitos (menu ☰): põe o efeito no texto
+  edPut: d => { if (d.i !== 'u' && !ED.def.abil[+d.i]) return; edSnap('put', false); const t = $(`#ffform textarea[data-ab="${d.i}"][data-k="txt"]`); putFx(d.i, abilAt(d.i), d.fk, d.i === 'u', t && t.value); edChanged(true); },
+  edAbDel: d => { edSnap('abdel', false); ED.mem = {}; ED.caret = null; ED.def.abil.splice(+d.i, 1); edChanged(true); },
   edPasAdd: () => { edSnap('pasadd', false); (ED.def.pass = ED.def.pass || []).push(newPassive()); edChanged(true); },
   edPasDel: d => { edSnap('pasdel', false); ED.def.pass.splice(+d.i, 1); edChanged(true); },
   edAbMove: d => {
     const i = +d.i, j = i + +d.d, L = ED.def.abil; if (j < 0 || j >= L.length) return;
-    edSnap('abmv', false); [L[i], L[j]] = [L[j], L[i]]; edChanged(true);
+    edSnap('abmv', false); ED.mem = {}; ED.caret = null; [L[i], L[j]] = [L[j], L[i]]; edChanged(true);
   },
   // full art não depende da borda; se a imagem não cobrir a carta inteira, o zoom é ajustado
   edLayout: d => {

@@ -16,7 +16,7 @@ perto de **50%** das partidas simuladas.
 - **O efeito é o que ele faz, não um nome.** A carta diz "Alvo: −3 de vida por 2 turnos". Se isso é veneno, fogo ou
   choque, quem conta é o nome da habilidade e a arte. Dois efeitos que fazem a mesma coisa são o mesmo efeito.
 - **O texto é seu.** No Editor, escreva a frase como quiser ("Causa 15 de dano e deixa o alvo envenenado (−3 de vida por 2
-  turnos).") e puxe cada efeito do banco: o número entra sozinho e acompanha qualquer mudança.
+  turnos)."). O que está entre parênteses é o efeito de verdade: pegue no menu ☰ Efeitos ou escreva, e mude os números ali mesmo.
 - **Raça, Classe e Elemento.** Um efeito pode valer **só para** um grupo ("Seus Bestiais ganham +6 de dano causado"), e o golpe
   pode causar **dano a mais se o alvo for** de um grupo. A passiva "Os outros causam mais dano" também aceita. Custa metade.
 - **Repetir o efeito** em quem já tem não soma: fica a maior força e o maior número de turnos.
