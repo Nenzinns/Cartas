@@ -224,6 +224,7 @@ const HP_GRAU = [1, 1, 1.25, 1.5];
 // ações: por alvo (Comprar: por carta). Armadilha e Ferir a Vida máxima contam como dano; Sacrifício não custa
 const HP_ACT = { banir: 9, devolver: 9, comprar: 3, energia: 3, trocar: 3, recarregar: 3, limpar: 3, drenar: 3, dissipar: 3, mover: 3,
   empurrar: 3, transferir: 3, igualar: 3, revelar: 3, fileira: 3, recarregarSi: 3, limparSi: 3, energiaSi: 3, sacrificio: 0 };
+const HP_ONLY = .5;                                                     // efeito só para uma Raça, Classe ou Elemento: metade
 const HP_PIERCE = 3, HP_NOTAUNT = 2;
 const ABIL_BY_RARITY = { 1: [1, 1], 2: [1, 2], 3: [2, 3], 4: [3, 3] };   // Bronze 1 · Prata 1 ou 2 · Ouro 2 ou 3 · Colorido 3
 const HP_PAS = 1;                                                       // passiva: por ponto
@@ -239,12 +240,12 @@ const dmgBase = (area, lvl) => (DMG_BASE[area] ? Math.round(DMG_BASE[area] * HP_
 const hpAct = a => fxL((a.fx || {}).act).reduce((v, x) => { const k = x[0], A2 = ACTIONS[k] || {}, n = actN(x), tg = A2.on && !A2.one ? HP_TARGETS[a.area] || 1 : 1;
   if (k === 'armadilha') return v + 1 + n / 3;                         // como um ataque de alvo único
   if (k === 'ferir') return v + n / 3 * tg;                            // como dano
-  return v + (HP_ACT[k] ?? 3) * (k === 'comprar' ? n : 1) * tg; }, 0);
+  return v + (HP_ACT[k] ?? 3) * (k === 'comprar' ? n : 1) * tg * (x[3] ? HP_ONLY : 1); }, 0);
 // dano: custo da área + 1 a cada 3 de Ataque (o número escrito na habilidade) (9 de dano em alvo único = 1 + 3 = 4); cura: custo da área + 1 por ponto (cura 9 num aliado = 4 + 9 = 13)
 const hpPts = (n, area, per = 3) => (+n > 0 ? area + n / per : 0);
 // estados (um ou uma lista): custo da área × turnos × peso do estado (Atordoado e Esquivo pesam 2…) × força (a padrão = 1; o dobro custa o dobro)
 const hpFx = (l, area) => fxL(l).reduce((v, e) => { const S2 = STATUS[e[0]] || {};
-  return v + (HP_FX[area] ?? 2) * (S2.hp || 1) * Math.max(1, +e[1] || 1) * (S2.pow ? (+e[2] || S2.pow) / S2.pow : 1); }, 0);
+  return v + (HP_FX[area] ?? 2) * (S2.hp || 1) * Math.max(1, +e[1] || 1) * (S2.pow ? (+e[2] || S2.pow) / S2.pow : 1) * (e[4] ? HP_ONLY : 1); }, 0);
 function hpRule(c) {
   const parts = [], add = (n, v) => { if (v > .05) parts.push([n, v]); };
   (c.passives || []).forEach(p => add(p.name || PASSIVES[p.k].n, HP_PAS * (+p.n || 0)));
@@ -300,7 +301,7 @@ function warningsOf(d, c) {
   // problemas e dicas dos efeitos em lista (habilidades e itens): partes que se anulam ou que não adiantam
   const fxNotes = (J, n) => { J.err.forEach(e => w.push(`${n}: ${e}`)); J.tip.forEach(e => w.push(`${n} (dica): ${e}`)); };
   if (d.kind === 'terreno') { const R = TER_HP(d.rarity); if (I.hp !== R) w.push(`Vida ${I.hp}: pela regra de balanceamento um terreno ${RARITY_NAMES[d.rarity]} tem ${R}.`); return w; }
-  if (d.kind !== 'criatura') { const u0 = itemUseOf(d), u = cardUse(u0); if (u0.fxs) fxNotes(joinRows(u0, true), 'O item'); if (!u.dmg && !Object.keys(u.fx).filter(k => k !== 'coin').length) w.push('O item não faz nada: dê dano, um estado ou uma ação.');
+  if (d.kind !== 'criatura') { const u0 = itemUseOf(d), u = cardUse(u0); if (u0.fxs) fxNotes(joinRows(u0, true), 'O item'); txtMissing(u0, true).forEach(t => w.push(`O texto do item não fala de: ${t}.`)); if (!u.dmg && !Object.keys(u.fx).filter(k => k !== 'coin').length) w.push('O item não faz nada: dê dano, um estado ou uma ação.');
     if (u.dmg || fxL(u.fx.act).length > 1) minNote(u.fx, 'O item'); return w; }
   if (!I.race) w.push('Escolha a Raça.');
   if (!I.cls) w.push('Escolha a Classe.');
@@ -316,6 +317,7 @@ function warningsOf(d, c) {
   const names = d.abil.map(a => nrm(a.name));
   d.abil.forEach((a, i) => {
     const n = `“${a.name || 'sem nome'}”`;
+    txtMissing(a).forEach(t => w.push(`${n}: o texto não fala de: ${t}.`));
     if (a.fxs) fxNotes(joinRows(a), n);
     const extra = fxL(abilFx(a).act).map(x => x[0]), others = d.abil.filter((x, j) => j !== i);   // ações que só servem com outra habilidade na carta
     if (extra.includes('energiaSi') && !others.some(x => x.kind !== 'support')) w.push(`${n}: “mais uma habilidade” só ajuda se a carta tiver outra habilidade de ataque.`);
@@ -430,21 +432,41 @@ function fitArt({ w, h, W, H }) {
 /* efeitos em lista (habilidades e itens): cada linha escolhe um efeito da base única (FX_LIST em js/data.js), com os
    campos que ele usa. Só aparecem os que cabem na mira e na área. */
 const FX_MAX = 6;
-const fxRowsOf = (a, item) => (Array.isArray(a.fxs) ? a.fxs : fxsOf(abilFx(a, item)));
 function fxSelect(attr, cur, kind, area, item) {
   const groups = new Map();
   FX_LIST.filter(k => k === cur || fxFits(k, kind, area, item)).forEach(k => { const i = fxInfo(k); groups.set(i.g, [...(groups.get(i.g) || []), [k, i.n]]); });
   return `<select class="fi" ${attr}>${cur ? '' : '<option value="">Escolha um efeito…</option>'}${[...groups].map(([g, l]) => `<optgroup label="${esc(g)}">${l.map(([k, n]) => opt(k, n, cur)).join('')}</optgroup>`).join('')}</select>`;
 }
 function fxRowsHTML(a, i, item) {
-  const rows = fxRowsOf(a, item);
-  return `<small class="ff-lbl">Efeitos (os mesmos para habilidades e itens)</small>
+  const rows = rowsOf(a, item);
+  return `<small class="ff-lbl">Banco de efeitos (o que acontece no jogo)</small>
     ${rows.map((e, j) => { const x = fxInfo(e.k), F = k => `data-ab="${i}" data-fx="${j}" data-k="${k}"`;
       return `<div class="ff-fx"><div class="ff-row">${fld(x.g, fxSelect(F('k'), e.k, a.kind, a.area, item), { w: 'w3' })}<button type="button" class="ff-x" data-act="edFxDel" data-i="${i}" data-j="${j}" title="Remover efeito" aria-label="Remover efeito">${icon('close')}</button></div>
-      ${x.t || x.num ? `<div class="ff-row">${x.num ? fld(x.num[0], numIn(F('n'), e.n || x.num[1], 1, x.num[2])) : ''}${x.t ? fld('Turnos', numIn(F('t'), e.t, 1, 9)) : ''}${x.sp ? fld('Ao vizinho (%)', numIn(F('c'), e.c, 0, 100)) : ''}</div>` : ''}
+      ${x.t || x.num || x.only ? `<div class="ff-row">${x.num ? fld(x.num[0], numIn(F('n'), e.n || x.num[1], 1, x.num[2])) : ''}${x.t ? fld('Turnos', numIn(F('t'), e.t, 1, 9)) : ''}${x.sp ? fld('Ao vizinho (%)', numIn(F('c'), e.c, 0, 100)) : ''}${x.only ? fld(x.group ? 'Alvo' : 'Só para', groupSel(F('w'), e.w, x.group)) : ''}</div>` : ''}
       ${x.d ? `<p class="ff-hint ff-sthint">${esc(x.d)}.</p>` : ''}</div>`; }).join('')}
     ${rows.length < FX_MAX ? `<div class="ff-row">${fld('Adicionar efeito', fxSelect(`data-ab="${i}" data-fx="new" data-k="k"`, '', a.kind, a.area, item), { w: 'w3' })}</div>` : ''}`;
 }
+/* texto da habilidade: livre, com marcas que viram os números de verdade. Vazio = texto automático. Os botões (e o banco de
+   efeitos) põem a marca onde estava o cursor (ED.caret) */
+function toksHTML(a, i, item) {
+  const auto = !hasTxt(a), sup = a.kind === 'support', used = String(a.txt || '').toLowerCase();
+  const toks = [...(sup || a.area === 'none' ? [] : [['{dano}', `${+a.dmg || 0} (dano)`]]), ...(sup ? [['{cura}', `${+a.mend || 0} (cura)`]] : []), ...rowsOf(a, item).map((e, j) => [`{efeito ${j + 1}}`, rowText(e, a, item)])];
+  return `${toks.map(([t, n]) => `<button type="button" class="${!auto && !used.includes(t) ? 'miss' : ''}" data-act="edTok" data-i="${i}" data-t="${t}" title="Pôr no texto, onde está o cursor">＋ ${esc(n)}</button>`).join('')}
+    ${auto ? `<button type="button" class="lnk" data-act="edTxtAuto" data-i="${i}">✎ Começar do texto automático</button>` : `<button type="button" class="lnk" data-act="edTxtClear" data-i="${i}">↺ Voltar ao automático</button>`}`;
+}
+function txtHTML(a, i, item) {
+  return `<small class="ff-lbl">Texto da habilidade (escreva como quiser; vazio = automático)</small>
+    <textarea class="fi ff-ta" rows="3" data-ab="${i}" data-k="txt" placeholder="${esc((item ? useText(a) : abilityLine(a).replace(/^\[[^\]]*\]\s*/, '')) || 'Ex.: Causa 15 de dano e deixa o alvo envenenado.')}">${esc(a.txt || '')}</textarea>
+    <div class="ff-toks">${toksHTML(a, i, item)}</div>`;
+}
+// põe uma marca no texto, onde estava o cursor (ou no fim)
+function insertTok(i, a, tok) {
+  const s = String(a.txt || ''), c = ED.caret && ED.caret.i === String(i) ? Math.min(ED.caret.p, s.length) : s.length, L = s.slice(0, c), R = s.slice(c);
+  const ins = (L && !/[\s("“+−-]$/.test(L) ? ' ' : '') + tok + (R && !/^[\s.,;:!?)"”]/.test(R) ? ' ' : '');
+  a.txt = L + ins + R; ED.caret = { i: String(i), p: c + ins.length, go: true };
+}
+// "Só para": uma Raça, Classe ou Elemento
+const groupSel = (attr, w, must) => `<select class="fi" ${attr}>${must ? '' : opt('', 'Todos', w || '')}${['race', 'cls', 'type'].map(x => AXES.find(a => a.k === x)).map(A2 => `<optgroup label="${A2.n}">${A2.list.map(k => opt(`${A2.k}:${k}`, A2.name(k), w || '')).join('')}</optgroup>`).join('')}</select>`;
 // quanto a habilidade sozinha desconta de Vida e o texto que vai na carta
 function costHTML(a) {
   let cost = 0; try { const c = customToCard({ ...ED.def, abil: [a], pass: [] }); cost = Math.round(HP_BASE(c.rarity) - hpRule(c).hp); } catch (e) { /* carta incompleta */ }
@@ -472,6 +494,7 @@ function abilityHTML(a, i, n) {
     <div class="ff-seg ff-aim">${[['attack', '⚔ Ataque', 'nos inimigos'], ['support', '✚ Suporte', 'nos seus personagens']].map(([k, n, h]) => `<button type="button" class="${a.kind === k ? 'on' : ''}" data-act="edAb" data-i="${i}" data-k="kind" data-v="${k}">${n}<small>${h}</small></button>`).join('')}</div>
     <div class="ff-row">${sup ? fld('Cura', numIn(A_('mend'), a.mend, 0, 60)) : fld('Dano', numIn(A_('dmg'), a.dmg, 0, 30))}</div>`}
     ${fxRowsHTML(a, i, item)}
+    ${txtHTML(a, i, item)}
     ${item ? '' : `<div data-cost="${i}">${costHTML(a)}</div>`}
     <details class="ff-more" ${extra ? 'open' : ''}><summary>Mais opções</summary>
       <div class="ff-row"><label class="ff-f ff-chk"><input type="checkbox" ${A_('coin')} ${a.coin ? 'checked' : ''}><span>Moeda: coroa ${sup || none ? 'não faz efeito' : 'erra'}</span></label></div>
@@ -486,7 +509,7 @@ function passiveHTML(p, i, n) {
       <button type="button" class="ff-x" data-act="edPasMove" data-i="${i}" data-d="-1" ${i ? '' : 'disabled'} title="Subir">↑</button>
       <button type="button" class="ff-x" data-act="edPasMove" data-i="${i}" data-d="1" ${i < n - 1 ? '' : 'disabled'} title="Descer">↓</button>
       <button type="button" class="ff-x" data-act="edPasDel" data-i="${i}" title="Remover">${icon('close')}</button></div>
-    <div class="ff-row">${fld('O que faz', sel(P_('k'), p.k, Object.entries(PASSIVES).map(([k, f]) => [k, f.n])), { w: 'w2' })}${fld('Valor', numIn(P_('n'), p.n, 0, 30))}</div>
+    <div class="ff-row">${fld('O que faz', sel(P_('k'), p.k, Object.entries(PASSIVES).map(([k, f]) => [k, f.n])), { w: 'w2' })}${fld('Valor', numIn(P_('n'), p.n, 0, 30))}${PASSIVES[p.k].only ? fld('Só para', groupSel(P_('w'), p.w)) : ''}</div>
   </div>`;
 }
 // terreno: cenário, Vida e o efeito que ele dá enquanto está em jogo
@@ -937,7 +960,7 @@ Object.assign(SCREENS, {
         if (fxr != null) {   // uma linha da lista de efeitos
           if (fxr === 'new' && !t.value) return false;
           edSnap(`fx:${t.dataset.ab}:${fxr}:${t.dataset.k}`, typing); const a = toFxs(abilAt(t.dataset.ab), t.dataset.ab === 'u');
-          if (fxr === 'new') a.fxs.push(newFx(t.value)); else if (t.dataset.k === 'k') a.fxs[+fxr] = newFx(t.value); else if (a.fxs[+fxr]) a.fxs[+fxr][t.dataset.k] = +val(t);
+          if (fxr === 'new') { a.fxs.push(newFx(t.value)); if (hasTxt(a)) insertTok(t.dataset.ab, a, `{efeito ${a.fxs.length}}`); } else if (t.dataset.k === 'k') a.fxs[+fxr] = newFx(t.value); else if (a.fxs[+fxr]) a.fxs[+fxr][t.dataset.k] = t.dataset.k === 'w' ? val(t) : +val(t);
           return true; }
         edSnap('ab:' + t.dataset.ab + t.dataset.k, typing); const a = abilAt(t.dataset.ab); a[t.dataset.k] = val(t);
         return true; }
@@ -949,12 +972,18 @@ Object.assign(SCREENS, {
         return true; }
       return false;
     };
+    // onde está o cursor no texto da habilidade: é ali que entram as marcas
+    const mark = e => { const t = e.target; if (t.dataset && t.dataset.k === 'txt' && t.dataset.ab != null) ED.caret = { i: t.dataset.ab, p: t.selectionStart }; };
+    ['input', 'keyup', 'click', 'focusout'].forEach(ev => form.addEventListener(ev, mark));
+    if (ED.caret && ED.caret.go) { const c = ED.caret; delete c.go; requestAnimationFrame(() => { const t = $(`textarea[data-ab="${c.i}"][data-k="txt"]`, el); if (t) { t.focus({ preventScroll: true }); t.setSelectionRange(c.p, c.p); } }); }
     // campos que mudam o próprio formulário (ex.: o efeito do item mostra ou esconde a quantidade)
     const FULL = ['rarity', 'collection', 'pack'];
     form.addEventListener('input', e => {
       const t = e.target; if (t.type === 'file' || t.tagName === 'SELECT' || t.type === 'checkbox') return;
       if (apply(t, true)) {
         edChanged(false);
+        // só os botões do texto mudam: refazer o formulário aqui tiraria o cursor do lugar (e o clique no botão se perderia)
+        if (t.dataset.k === 'txt') { const b = t.parentElement.querySelector('.ff-toks'); if (b) b.innerHTML = toksHTML(abilAt(t.dataset.ab), t.dataset.ab, t.dataset.ab === 'u'); }
         const h = $('#edfxhint', el); if (h && t.dataset.ab === 'u') h.textContent = fxHint(ED.def);
       }
     });
@@ -1157,14 +1186,17 @@ Object.assign(ACT, {
   edAb: d => { if (d.i !== 'u' && !ED.def.abil[+d.i]) return; edSnap('abb', false); const a = abilAt(d.i), item = d.i === 'u';
     if (d.k === 'area' || d.k === 'kind') toFxs(a, item);
     a[d.k] = d.k === 'lvl' ? +d.v : d.v;
-    if (a.fxs) { const n = a.fxs.length; a.fxs = a.fxs.filter(e => fxFits(e.k, a.kind, a.area, item)); if (a.fxs.length < n) toast('Saíram os efeitos que não cabem nesta mira ou área (Ctrl+Z desfaz)'); }
+    if (a.fxs) { const n = a.fxs.length; let j = 0; remapTxt(a, a.fxs.map(e => (fxFits(e.k, a.kind, a.area, item) ? j++ : -1))); a.fxs = a.fxs.filter(e => fxFits(e.k, a.kind, a.area, item)); if (a.fxs.length < n) toast('Saíram os efeitos que não cabem nesta mira ou área (Ctrl+Z desfaz)'); }
     edChanged(true); },
   edAbAdd: () => { edSnap('abadd', false); ED.def.abil.push({ ...newAbility(CLASS_RANGE[cardInfo(ED.def).cls] || 'melee'), dmg: dmgBase('single', 1), fxs: [] }); edChanged(true); },
   edAbDup: d => { const a = ED.def.abil[+d.i]; if (!a) return; edSnap('abdup', false);
     const c = clone(a), names = ED.def.abil.map(x => nrm(x.name)); let k = 2; while (names.includes(nrm(`${a.name} ${k}`))) k++;
     c.name = `${a.name} ${k}`; ED.def.abil.splice(+d.i + 1, 0, c); edChanged(true); },
   edPasMove: d => { const i = +d.i, j = i + +d.d, L = ED.def.pass || []; if (j < 0 || j >= L.length) return; edSnap('pasmv', false); [L[i], L[j]] = [L[j], L[i]]; edChanged(true); },
-  edFxDel: d => { if (d.i !== 'u' && !ED.def.abil[+d.i]) return; edSnap('fxdel', false); toFxs(abilAt(d.i), d.i === 'u').fxs.splice(+d.j, 1); edChanged(true); },
+  edFxDel: d => { if (d.i !== 'u' && !ED.def.abil[+d.i]) return; edSnap('fxdel', false); const a = toFxs(abilAt(d.i), d.i === 'u'); remapTxt(a, a.fxs.map((e, j) => (j === +d.j ? -1 : j > +d.j ? j - 1 : j))); a.fxs.splice(+d.j, 1); edChanged(true); },
+  edTok: d => { if (d.i !== 'u' && !ED.def.abil[+d.i]) return; edSnap('tok', false); const a = toFxs(abilAt(d.i), d.i === 'u'); insertTok(d.i, a, d.t); edChanged(true); },
+  edTxtAuto: d => { if (d.i !== 'u' && !ED.def.abil[+d.i]) return; edSnap('tok', false); const a = toFxs(abilAt(d.i), d.i === 'u'); a.txt = txtTemplate(a, d.i === 'u'); ED.caret = { i: String(d.i), p: a.txt.length, go: true }; edChanged(true); },
+  edTxtClear: d => { if (d.i !== 'u' && !ED.def.abil[+d.i]) return; edSnap('tok', false); abilAt(d.i).txt = ''; ED.caret = null; edChanged(true); },
   edAbDel: d => { edSnap('abdel', false); ED.def.abil.splice(+d.i, 1); edChanged(true); },
   edPasAdd: () => { edSnap('pasadd', false); (ED.def.pass = ED.def.pass || []).push(newPassive()); edChanged(true); },
   edPasDel: d => { edSnap('pasdel', false); ED.def.pass.splice(+d.i, 1); edChanged(true); },

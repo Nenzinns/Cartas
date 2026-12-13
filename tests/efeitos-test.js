@@ -7,7 +7,7 @@ const load = f => vm.runInContext(fs.readFileSync(path.join(__dirname, '..', f),
 load('js/data.js'); load('tests/test-cards.js'); load('js/cards-core.js');
 vm.runInContext('var CARD = Object.fromEntries(CARDS.map(c => [c.id, c]));', ctx);
 load('js/engine.js');
-const X = vm.runInContext('({ E, CARD, STATUS, STATUS_OLD, STATUS_KEYS, stText, terText, ACTIONS, TRACOS, ITEM_FX, FX_LIST, fxInfo, newFx, fxFits, joinRows, fxsOf, toFxs, abilFx, fxL, normalizeDef, normalizeAbil, customToCard, cardUse, normalizeUse, itemUse, itemUseOf, defaultLook, traitAbil, supFace, noFx, buildDeck, abilityLine })', ctx);
+const X = vm.runInContext('({ E, CARD, STATUS, STATUS_OLD, STATUS_KEYS, stText, terText, ACTIONS, TRACOS, ITEM_FX, FX_LIST, fxInfo, newFx, fxFits, joinRows, fxsOf, toFxs, abilFx, fxL, normalizeDef, normalizeAbil, customToCard, cardUse, normalizeUse, itemUse, itemUseOf, defaultLook, traitAbil, supFace, noFx, buildDeck, abilityLine, freeText, txtTemplate, txtMissing, remapTxt, rowText })', ctx);
 const { E, CARD, STATUS, ACTIONS, fxL } = X;
 E.setCards(id => CARD[id]);
 const fails = [], J = v => JSON.stringify(v);
@@ -150,6 +150,50 @@ Object.entries(bad).forEach(([k, l]) => ok(`Traços: ${k} sem aviso`, false, [l.
 { const a = X.traitAbil({ ...X.noFx(), name: 'x', lvl: 1, area: 'single', range: 'melee', dmg: 0, tr: [1, 3, 0], trT: [1, 1, 1], trN: [0, 0, 0] }, { race: 'arcanos', cls: 'vanguarda', type: 'fogo' }); ok('Ignora defesa sem dano: avisa', a._err.some(e => /com dano/.test(e)), a._err); }
 // no Suporte, as faces de uma mesma lista não se repetem
 for (const ax of ['race', 'type']) for (const g in X.TRACOS[ax]) { const s = new Set(X.TRACOS[ax][g].map(t => { const p = X.supFace(t).p; return J([p.aid || p.self, p.allies, p.act, !!(p.heal || p.power), p.healAll, p.area]); })); ok(`faces de Suporte diferentes: ${g}`, s.size === X.TRACOS[ax][g].length); }
+
+/* ---------------- "só para": Raça, Classe e Elemento ---------------- */
+{ const use = (fx, o = {}, who = 'me') => { const { g, a, b, d, e } = table(); mk('__b', [atk()], { race: 'bestiais', cls: 'furtivos', type: 'fogo' });
+    mk('__u', [atk({ fx, ...o })]); a.id = '__u'; b.id = '__b'; d.id = '__b'; [a, b, d, e].forEach(x => { x.dmg = 20; }); const r = E.attack(g, 'me', 0, 0, o.t == null ? 1 : o.t); return { g, a, b, d, e, r }; };
+  const toFx = (k, w, n, area = 'all', kind = 'attack') => X.abilFx(X.normalizeAbil({ ...X.noFx(), name: 'x', lvl: 1, kind, area, range: 'ranged', dmg: 10, fxs: [{ k, t: 2, n: n || 0, w }] }));
+  for (const w of ['race:bestiais', 'cls:furtivos', 'type:fogo']) {
+    const h = use(toFx('hit:fraco', w), { area: 'all' }); ok('hit só para ' + w, E.hasSt(h.d, 'fraco') && !E.hasSt(h.e, 'fraco'), [h.r, h.d.st, h.e.st]);
+    const c = use(toFx('cond:alvoDe', w, 6, 'all'), { area: 'all' }); ok('+dano contra ' + w, c.d.dmg === 36 && c.e.dmg === 30, [c.d.dmg, c.e.dmg]);
+    const l = use(toFx('allies:furia', w), { area: 'all' }); ok('aliados só para ' + w, E.hasSt(l.b, 'furia') && !E.hasSt(l.a, 'furia'), [l.a.st, l.b.st]);
+  }
+  const s = use(toFx('aid:escudo', 'race:bestiais', 0, 'all', 'support'), { area: 'all', support: true, dmg: 0 }); ok('suporte só para', E.hasSt(s.b, 'escudo') && !E.hasSt(s.a, 'escudo'), [s.a.st, s.b.st]);
+  const q = use(toFx('healAll', 'race:bestiais', 5), { area: 'single' }); ok('cura todos só para', q.b.dmg === 15 && q.a.dmg === 20, [q.a.dmg, q.b.dmg]);
+  const p = use(toFx('act:dissipar', 'race:bestiais'), { area: 'all' }); ok('ação só para', p.r.ok !== false);
+  // "só para" e "para todos" convivem na mesma habilidade, e nada se perde ao ir e voltar do Editor
+  const two = X.abilFx(X.normalizeAbil({ ...X.noFx(), name: 'x', lvl: 1, area: 'all', dmg: 9, fxs: [{ k: 'allies:furia', t: 1 }, { k: 'allies:furia', t: 1, n: 9, w: 'race:bestiais' }, { k: 'act:dissipar', w: 'cls:furtivos' }, { k: 'cond:aliados', n: 4, w: 'type:agua' }, { k: 'healAll', n: 3, w: 'type:agua' }] }));
+  ok('dois grupos', two.allies.length === 2 && two.cond[2] === 'type:agua' && two.act[0][3] === 'cls:furtivos' && two.healAllW === 'type:agua', two);
+  ok('vai e volta', J(X.fxsOf(two).map(x => x.w || '')) === '["","race:bestiais","cls:furtivos","type:agua","type:agua"]', X.fxsOf(two));
+  ok('grupo que não existe é ignorado', !X.normalizeAbil({ ...X.noFx(), fxs: [{ k: 'hit:fraco', w: 'race:xyz' }] }).fxs[0].w);
+  // textos
+  const A1 = (o, f) => X.normalizeAbil({ name: 'x', lvl: 1, kind: 'attack', area: 'single', range: 'melee', dmg: 15, fxs: [f], ...o });
+  ok('texto automático', X.abilityLine(A1({}, { k: 'cond:alvoDe', n: 6, w: 'race:bestiais' })).endsWith('+6 de dano se o alvo for da Raça Bestiais.') && X.abilityLine(A1({}, { k: 'allies:furia', t: 1, n: 6, w: 'cls:furtivos' })).endsWith('Seus personagens: +6 de dano causado por 1 turno (só Furtivos).'));
+  const own = A1({ txt: 'Causa {dano} de dano e seus Bestiais ganham {efeito 1}.' }, { k: 'allies:furia', t: 1, n: 6, w: 'race:bestiais' }); ok('texto livre não repete o grupo', X.freeText(own) === 'Causa 15 de dano e seus Bestiais ganham +6 de dano causado por 1 turno.' && !X.txtMissing(own).length, X.freeText(own));
+  ok('avisa se o grupo não foi citado', X.txtMissing(A1({ txt: '15 de dano. Seus personagens: +6 de dano causado por 1 turno.' }, { k: 'allies:furia', t: 1, n: 6, w: 'race:bestiais' })).length === 1);
+  // passiva de líder só para um grupo
+  { const { g, a, b, d } = table(); const P = X.customToCard(X.normalizeDef({ id: 'p', v: 5, kind: 'criatura', look: X.defaultLook(), abil: [], pass: [{ k: 'lider', n: 3, w: 'race:bestiais' }] })); CARD.__l = { ...CARD.__d, id: '__l', passives: P.passives };
+    a.id = '__l'; b.id = '__b'; const D = id => { b.id = id; return E.calcDmg(g, 'me', b, atk(), d); }; ok('líder só para', D('__b') === 13 && D('__d') === 10 && /Seus outros personagens \(só Bestiais\): \+3/.test(P.studio.rulesText), [D('__b'), D('__d'), P.studio.rulesText]); } }
+
+/* ---------------- texto livre das habilidades e dos itens ---------------- */
+{ const mkA = (o = {}) => X.normalizeAbil({ name: 'Picada', lvl: 1, kind: 'attack', area: 'single', range: 'melee', dmg: 15, fxs: [{ k: 'hit:veneno', t: 2, n: 3 }], ...o });
+  const a = mkA({ txt: 'Causa {dano} de dano e deixa o alvo envenenado ({efeito 1}).' }), T = 'Causa 15 de dano e deixa o alvo envenenado (−3 de vida por 2 turnos).';
+  ok('texto livre', X.abilityLine(a) === '[{alvo emerald 1}Picada] ' + T, X.abilityLine(a));
+  ok('texto livre: nada faltando', !X.txtMissing(a).length, X.txtMissing(a));
+  ok('texto livre: escrito à mão também vale', !X.txtMissing(mkA({ txt: T })).length);
+  ok('texto livre: avisa o que falta', J(X.txtMissing(mkA({ txt: 'Morde.' }))) === '["15 de dano","−3 de vida por 2 turnos"]', X.txtMissing(mkA({ txt: 'Morde.' })));
+  ok('texto vazio = automático', X.abilityLine(mkA()) === '[{alvo emerald 1}Picada] 15 de dano. Alvo: −3 de vida por 2 turnos.', X.abilityLine(mkA()));
+  ok('sem marcas quebradas', X.freeText(mkA({ txt: 'A {efeito 9} [b]\nc {x}' })) === 'A (b) c x', X.freeText(mkA({ txt: 'A {efeito 9} [b]\nc {x}' })));
+  const b = { txt: '{efeito 1}, {efeito 2} e {efeito 3}' }; X.remapTxt(b, [0, -1, 1]); ok('remover efeito acerta as marcas', b.txt === '{efeito 1},  e {efeito 2}', b.txt);
+  const d = X.normalizeDef({ id: 't', v: 5, kind: 'criatura', look: X.defaultLook(), abil: [a], pass: [] }); ok('na carta e na batalha', d.look.rulesText.endsWith(T) && X.customToCard(d).attacks[0].text === T && d.abil[0].txt === a.txt);
+  const u = X.normalizeDef({ id: 'i', v: 5, kind: 'item', look: X.defaultLook(), abil: [], use: { area: 'single', kind: 'support', mend: 9, fxs: [{ k: 'act:limpar' }], txt: 'Bebida quente. Cura {cura}. {efeito 1}.' } });
+  ok('item', X.customToCard(u).text === 'Bebida quente. Cura 9. Tira os estados negativos de um personagem seu.', X.customToCard(u).text);
+  // cada efeito tem um texto que cabe no meio da frase, e o ponto de partida cita todos
+  for (const k of X.FX_LIST) for (const kind of ['attack', 'support']) for (const item of [false, true]) { if (!X.fxFits(k, kind, 'single', item)) continue;
+    const c = { ...X.noFx(), kind, area: 'single', dmg: 9, mend: 9, fxs: [X.newFx(k)] }; c.txt = X.txtTemplate(c, item); const t = X.freeText(c, item);
+    ok(`texto ${k} ${kind}`, !/undefined|NaN|[{}]|\.\./.test(t) && X.rowText(c.fxs[0], c, item) && !X.txtMissing(c, item).length, t); } }
 
 if (fails.length) { console.log(`FALHAS (${fails.length}):\n` + fails.slice(0, 40).join('\n')); process.exitCode = 1; }
 else console.log(`efeitos: tudo certo (${X.FX_LIST.length} efeitos, ${nItem} usos em item, ${nAb} em habilidade, ${combos} combinações de Traços)`);

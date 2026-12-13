@@ -55,8 +55,10 @@ const E = (() => {
   const immune = (x, k) => Object.keys(x.st).some(j => hasSt(x, j) && STATUS[j].blocks === k);
   // soma das passivas k da carta de x (Couraça, Espinhos, Vigor, Liderança)
   const stFlag = (x, f) => Object.keys(x.st).find(k => hasSt(x, k) && STATUS[k] && STATUS[k][f]);
-  const pasOf = (x, k) => (stFlag(x, 'nopas') ? 0 : ((C(x) && C(x).passives) || []).reduce((v, p) => v + (p.k === k ? +p.n || 0 : 0), 0));
+  const pasOf = (x, k, to) => (stFlag(x, 'nopas') ? 0 : ((C(x) && C(x).passives) || []).reduce((v, p) => v + (p.k === k && (!p.w || !to || isOf(C(to), p.w)) ? +p.n || 0 : 0), 0));
   // Manto: o adversário não consegue mirar nele
+  const fits = (x, w) => !w || isOf(C(x), w);   // o efeito "só para" uma Raça, Classe ou Elemento vale em x?
+  const fitFx = (l, x) => fxL(l).filter(e => fits(x, e[4]));
   const hidden = x => !!(x && stFlag(x, 'hide'));
   const visible = o => occupied(o).filter(i => !hidden(o.field[i]));
   // Provocando: entre os alvos possíveis, quem provoca é o único que pode ser mirado
@@ -108,7 +110,7 @@ const E = (() => {
     return [];
   }
   // Liderança dos outros personagens do lado de quem ataca
-  const leadOf = (s, a) => occupied(s).reduce((v, i) => v + (s.field[i] !== a ? pasOf(s.field[i], 'lider') : 0), 0);
+  const leadOf = (s, a) => occupied(s).reduce((v, i) => v + (s.field[i] !== a ? pasOf(s.field[i], 'lider', a) : 0), 0);
   // a = quem ataca (null = item: sem bônus de quem ataca nem afinidade). fx.pierce = ignora defesa e bloqueio
   // ao lado (na mesma fileira)
   const sideBy = i => [i % 3 > 0 ? i - 1 : -1, i % 3 < 2 ? i + 1 : -1].filter(j => j >= 0);
@@ -117,14 +119,15 @@ const E = (() => {
     const c = atk.fx && atk.fx.cond; if (!c || !COND[c[0]] || (!a && COND[c[0]].user)) return 0;   // a = null: item
     const s = g[who], o = g[other(who)], n = +c[1] || 0, di = o.field.indexOf(d), ai = s.field.indexOf(a);
     switch (c[0]) {
+      case 'alvoDe': return isChar(d) && fits(d, c[2]) ? n : 0;
       case 'ferido': return hpLeft(d) * 2 < hpMax(d) ? n : 0;
       case 'maisFerido': return di >= 0 && occupied(o).every(i => hpLeft(o.field[i]) >= hpLeft(d)) ? n : 0;
       case 'debuff': return negOf(d).some(k => hasSt(d, k)) ? n : 0;
       case 'escudo': return hasSt(d, 'escudo') || hasSt(d, 'protegido') ? n : 0;
       case 'sozinho': return di >= 0 && !sideBy(di).some(j => o.field[j]) ? n : 0;
       case 'tras': return di >= 3 ? n : 0;
-      case 'vizinhos': return ai >= 0 ? sideBy(ai).filter(j => s.field[j]).length * n : 0;
-      case 'aliados': return Math.max(0, occupied(s).length - (a ? 1 : 0)) * n;
+      case 'vizinhos': return ai >= 0 ? sideBy(ai).filter(j => s.field[j] && fits(s.field[j], c[2])).length * n : 0;
+      case 'aliados': return occupied(s).filter(i => i !== ai && fits(s.field[i], c[2])).length * n;
       case 'perdido': return Math.floor(a.dmg / 10) * n;
       case 'estreia': return a.fd ? 0 : n;
     }
@@ -181,10 +184,11 @@ const E = (() => {
   // vale usar o suporte neste aliado? (cura só em quem perdeu vida, tirar efeitos só em quem tem…; com várias peças, basta uma)
   function helps(s, x, u) {
     const f = u.fx, why = [];
-    if (f.aid || f.bane || f.allies) return true;
+    if (f.allies || fitFx(f.aid, x).length || fitFx(f.bane, x).length) return true;
+    if (f.aid || f.bane) why.push(false);   // o efeito é só para outra Raça, Classe ou Elemento
     if (f.mend) why.push(x.dmg > 0);
     if (f.healAll) why.push(s.field.some(y => y && y.dmg > 0));
-    actsOf(u).forEach(([k]) => { if (!ACTIONS[k].on && !ACTIONS[k].cost) why.push(true); if (ACTIONS[k].on === 'me') why.push(k === 'limpar' || k === 'absorver' ? negOf(x).length > 0 : k === 'recarregar' ? Object.values(x.cd || {}).some(v => v > 0)
+    actsOf(u).forEach(([k, , , w]) => { if (w && !fits(x, w)) return; if (!ACTIONS[k].on && !ACTIONS[k].cost) why.push(true); if (ACTIONS[k].on === 'me') why.push(k === 'limpar' || k === 'absorver' ? negOf(x).length > 0 : k === 'recarregar' ? Object.values(x.cd || {}).some(v => v > 0)
       : k === 'energia' ? (!s.acted || s.acted === x.uid) : true); });
     return why.length ? why.some(Boolean) : true;
   }
@@ -381,10 +385,11 @@ const E = (() => {
     if (u.support) hits.forEach(i => {
       const x = s.field[i]; if (!x) return;
       if (!land) { pops[x.uid] = { txt: 'Errou' }; return; }
-      fxL(f.aid).forEach(e => { giveSt(x, e); pops[x.uid] = { txt: ics(f.aid), heal: true }; });
-      fxL(f.bane).forEach(e => giveSt(x, e));
+      const got = fitFx(f.aid, x); got.forEach(e => { giveSt(x, e); pops[x.uid] = { txt: ics(got), heal: true }; });
+      fitFx(f.bane, x).forEach(e => giveSt(x, e));
       if (f.mend) heal(x, f.mend);
-      AL.forEach(([k, n]) => {
+      AL.forEach(([k, n, , w]) => {
+        if (!fits(x, w)) return;
         if (k === 'sacrificio' && !a) { x.dmg += +n || ACTIONS[k].def; selfHurt = true; pops[x.uid] = { txt: `-${+n || ACTIONS[k].def}` }; }   // item: quem perde PV é o escolhido
         if (ACTIONS[k].on !== 'me') return;
         if (k === 'limpar') { negOf(x).forEach(j => delete x.st[j]); pops[x.uid] = { txt: 'Curado', heal: true }; }
@@ -409,12 +414,12 @@ const E = (() => {
       d.dmg += dmg; dealt += dmg;
       if (dmg && hasSt(d, 'absorcao') && !stFlag(d, 'noheal')) d.dmg -= Math.min(d.dmg, stPow(d, 'absorcao'));   // Absorção: recupera PV ao ser atingido
       if (a && dmg) thorns += pasOf(d, 'espinhos') + stPow(d, 'espinhos');   // passiva e efeito Espinhos: quem acertou recebe dano de volta
-      const stuck = land ? fxL(f.hit).filter(e => giveSt(d, e, atk)) : [];
+      const stuck = land ? fitFx(f.hit, d).filter(e => giveSt(d, e, atk)) : [];
       fx[d.uid] = dmg ? 'shake' : '';
       pops[d.uid] = { txt: dmg ? `-${dmg}` : (stuck.length ? ics(stuck) : land && f.hit ? 'Imune' : land && A2 ? A2.n : 'Errou') };
       if (!land) return;
-      AL.forEach(([k, n]) => {
-        const B = ACTIONS[k]; if (B.on !== 'op' || ((B.one || B.min2) && !main(i))) return;
+      AL.forEach(([k, n, , w]) => {
+        const B = ACTIONS[k]; if (!fits(d, w) || B.on !== 'op' || ((B.one || B.min2) && !main(i))) return;
         if (k === 'banir' || k === 'devolver') gone.push([i, d, k]);
         if (k === 'dissipar') Object.keys(d.st).forEach(j => { if (!STATUS[j].neg) { delete d.st[j]; delete d.sv[j]; } });
         if (k === 'trocar' && mate && hpLeft(d) > 0) { swap(mate, d); selfHurt = true; }
@@ -480,9 +485,9 @@ const E = (() => {
     if (bleed) { a.dmg += bleed; selfHurt = true; }
     if (a) fxL(f.self).forEach(e => giveSt(a, e, atk));
     const all = land || atk;   // coroa: Suporte e item sem alvo não fazem nada; um ataque que erra ainda dá o que era para os seus
-    if (f.allies && all) s.field.forEach(x => { if (x) { fxL(f.allies).forEach(e => giveSt(x, e, atk)); pops[x.uid] = pops[x.uid] || { txt: ics(f.allies), heal: true }; } });
+    if (f.allies && all) s.field.forEach(x => { const got = x ? fitFx(f.allies, x) : []; if (got.length) { got.forEach(e => giveSt(x, e, atk)); pops[x.uid] = pops[x.uid] || { txt: ics(got), heal: true }; } });
     if (a && f.heal) heal(a, f.heal);
-    if (f.healAll && all) s.field.forEach(x => x && heal(x, f.healAll));
+    if (f.healAll && all) s.field.forEach(x => x && fits(x, f.healAllW) && heal(x, f.healAll));
     if (a && f.self) pops[a.uid] = pops[a.uid] || { txt: ics(f.self), heal: true };
     if (thorns || bleed) { pops[a.uid] = { txt: `-${thorns + bleed}` }; fx[a.uid] = 'shake'; }
     if (a || Object.keys(pops).length) ev.push({ t: 'hits', fx, pops });
@@ -610,7 +615,7 @@ const E = (() => {
 
   return {
     setCards, card: C, rand, shuffle, newSeed,
-    other, side, isOffense, occupied, frontRow, rowDist, allyDist, reachOf, inReach, hpLeft, hpMax, actsOf, condBonus, stPow, modOf, immune, pasOf, cdOf, lvlOf, hasSt, negOf, isChar, atkOf, aimSide, fieldLimit, canPlaceMore, justIn,
+    other, side, isOffense, occupied, frontRow, rowDist, allyDist, reachOf, inReach, hpLeft, hpMax, actsOf, condBonus, stPow, modOf, immune, pasOf, fits, fitFx, cdOf, lvlOf, hasSt, negOf, isChar, atkOf, aimSide, fieldLimit, canPlaceMore, justIn,
     TER, isTer, terHit, auraOn, clickTargets, hitsFor, calcDmg, previewDmg, whyNot, canAttack, canAnyAttack, canDoAnything, itemTargets, itemTargets2, itemSide, itemTwo, itemOk, useOf, actOf, twoOf, canPlay, hidden, actLimit,
     create, place, playTerrain, useItem, attack, endTurn, timeout, concede, waitingFor,
   };

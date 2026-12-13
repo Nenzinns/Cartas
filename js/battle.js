@@ -205,7 +205,7 @@ function scoreAttack(g, who, idx, ai, t) {
   const s = g[who], o = g[E.other(who)], a = s.field[idx], atk = E.atkOf(a, ai), reach = E.inReach(g, who, idx, atk);
   let v = 0;
   const p = atk.fx.coin ? .5 : 1;
-  const acts = E.actsOf(atk).map(x => x[0]), has = k => acts.includes(k), newSt = (x, l) => fxL(l).filter(e => !E.hasSt(x, e[0])).length;
+  const acts = E.actsOf(atk).map(x => x[0]), has = k => acts.includes(k), newSt = (x, l) => E.fitFx(l, x).filter(e => !E.hasSt(x, e[0])).length;
   if (atk.support) {
     E.hitsFor(atk, s, t, reach).forEach(i => { const x = s.field[i]; if (!x) return;
       if (atk.fx.mend) v += Math.min(x.dmg, atk.fx.mend) * p;
@@ -214,7 +214,7 @@ function scoreAttack(g, who, idx, ai, t) {
       if (has('recarregar')) v += Object.values(x.cd || {}).filter(n => n > 0).length * 1.5 * p; });
     if (acts.some(k => !ACTIONS[k].on)) v += 1;
     if (atk.fx.allies) s.field.forEach(x => { if (x) v += newSt(x, atk.fx.allies) * p; });
-    if (atk.fx.healAll) s.field.forEach(x => { if (x) v += Math.min(x.dmg, atk.fx.healAll) * p; });
+    if (atk.fx.healAll) s.field.forEach(x => { if (x && E.fits(x, atk.fx.healAllW)) v += Math.min(x.dmg, atk.fx.healAll) * p; });
     return v;
   }
   const hits = atk.area === 'none' ? [] : E.hitsFor(atk, o, t, reach);
@@ -223,7 +223,7 @@ function scoreAttack(g, who, idx, ai, t) {
     const dmg = E.calcDmg(g, who, a, atk, d), left = E.hpLeft(d);
     v += Math.min(dmg, left) * p;
     if (dmg >= left) v += 5 * p;
-    v += fxL(atk.fx.hit).filter(e => !E.hasSt(d, e[0]) && !E.immune(d, e[0])).length * 1.5;
+    v += E.fitFx(atk.fx.hit, d).filter(e => !E.hasSt(d, e[0]) && !E.immune(d, e[0])).length * 1.5;
     if ((has('banir') || has('devolver')) && dmg < left) v += Math.min(12, left / 4) * p;   // tirar do campo vale mais em quem tem muita vida
     if (has('drenar')) v += Math.min(Math.floor(Math.min(dmg, left) / 2), a.dmg) * p;
     if (has('dissipar')) v += Object.keys(d.st).filter(k => !STATUS[k].neg).length * 1.5 * p;
@@ -235,7 +235,7 @@ function scoreAttack(g, who, idx, ai, t) {
   v += newSt(a, atk.fx.self) * 1.5;
   if (atk.fx.allies) s.field.forEach(x => { if (x) v += newSt(x, atk.fx.allies); });
   if (atk.fx.heal) v += Math.min(a.dmg, atk.fx.heal);
-  if (atk.fx.healAll) s.field.forEach(x => { if (x) v += Math.min(x.dmg, atk.fx.healAll); });
+  if (atk.fx.healAll) s.field.forEach(x => { if (x && E.fits(x, atk.fx.healAllW)) v += Math.min(x.dmg, atk.fx.healAll); });
   return v;
 }
 // IA: em quem usar o item ([alvo, segundo alvo]) ou null para guardar a carta. O item tem as peças de uma habilidade (c.use).
