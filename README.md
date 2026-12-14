@@ -42,7 +42,7 @@ Tudo num só lugar, dentro do jogo (sem programas à parte). O formulário segue
    brilho (independente da borda).
 3. **Números** (personagem): ❤ Pontos de Vida (na caixa escura ao lado do nome, em torno de 50).
    "Usar em todas as habilidades" preenche o alcance de todas as habilidades pela classe (`CLASS_RANGE`).
-4. **Habilidades** (personagem): nome, nível (Emerald 1, Amber 2, Ruby 3 = recarga em turnos), alcance (corpo a corpo, meia distância
+4. **Habilidades** (personagem): nome, grau automático pelo número de efeitos (1, 2 ou 3 = recarga em turnos; o dano conta como um; dá para escolher uma recarga maior, e todo ataque de Titânicos é de 3 turnos, com mais Vida e mais dano), alcance (corpo a corpo, meia distância
    ou distância), área (alvo único, fila, linha de frente ou todos) e o **texto**, que é a habilidade inteira: escreva a frase como
    quiser, com os efeitos **dentro dela** — "Causa 15 de dano e aplica Silenciado.". Mudar o texto muda o jogo.
    Estado: verbo (aplica = alvo, concede = aliado, ganha = este personagem, todos ganham) + nome + força + turnos + grupo: "aplica Envenenado −6 por 3 turnos (só Bestiais)". Sem força e sem turnos valem os padrões (`STATUS.pow` e 2 turnos, `STD_T`).
@@ -100,7 +100,7 @@ Cada lado tem 2 linhas de 3 espaços. **Por turno só 1 personagem ataca**, usan
 colocar personagens, usar itens e habilidades de **cura, defesa e suporte** (suporte ou sem alvo: `E.isOffense` falso) é à vontade
 e não passa a vez, mas **atacar encerra o turno** (`RULES.endTurnOnAct`). O botão "Encerrar turno" fica no lado direito
 durante todo o seu turno; o turno também passa quando o tempo acaba ou quando não sobra nada para fazer. Vale igual contra a IA e online. Não há mais PA, ✊ Ação, ✋ Reação, Ações nem carta ex.
-O **nível** da habilidade é a recarga: depois de usada, ela volta daqui a tantos turnos do jogador (nível 1 = todo turno).
+O **nível** da habilidade é a recarga: depois de usada, ela volta daqui a tantos turnos do jogador (nível 1 = todo turno). O nível, ou grau, é o número de efeitos dela, até 3 (`grauOf` em js/forge.js).
 **Limite de personagens em campo** (`RULES.fieldMax` = 6): 1 na preparação e no 1º turno do jogador, +1 a cada
 turno dele, até 6 — evita derrotas muito rápidas. Na preparação, tocar num personagem colocado abre a carta com
 "Devolver à mão" (antes devolvia direto).
@@ -113,7 +113,7 @@ turno dele, até 6 — evita derrotas muito rápidas. Na preparação, tocar num
 As habilidades são criadas à mão no Editor, com a base única de efeitos (`FX_LIST` em `js/data.js`), a mesma dos itens.
 Raça, Classe e Elemento não montam mais a habilidade; cartas antigas feitas com Traços (`abil[i].tr`) são convertidas ao
 abrir (`dropTraits` em `js/cards-core.js`). A afinidade pelo ciclo não muda mais o dano.
-As regras de balanceamento das cartas estão em `cartas/regras-de-balanceamento.md`.
+As regras de balanceamento das cartas estão em `cartas/regras-de-balanceamento.md`; `node tools/lab-balanceamento.js` confere os custos com milhares de partidas simuladas.
 **Passivas** (`PASSIVES`): Armadura: recebe −N de dano (`couraca`); Espinhos: devolve N de dano
 (`espinhos`); Vigor: recupera N de Vida por turno (`vigor`); Liderança: os outros personagens causam +N (`lider`).
 Alcance (de cada habilidade) pela grade da mesa (3 colunas × 4 fileiras): corpo a corpo (1) acerta a fileira logo à frente, meia distância (2) até duas e distância (3) até três; quem está na fileira de trás conta 1 a mais (fileira da frente vazia: a de trás vira frente). Vale para todas as áreas; no suporte, a própria fileira está a 1 e a outra a 2. Ao escolher o alvo, quem está fora do alcance fica escurecido.

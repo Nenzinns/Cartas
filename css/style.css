@@ -883,6 +883,7 @@ select.fi{padding:8px 6px}
 .ff-seg{display:flex;flex-wrap:wrap;gap:5px;margin-bottom:8px}
 .ff-seg button{flex:1 1 0;min-width:0;padding:8px 6px;border-radius:12px;background:#eef2f7;color:#556073;font-size:12px;font-weight:800;border:2px solid transparent;display:flex;flex-direction:column;align-items:center;gap:3px}
 .ff-seg button.on{background:#fff;border-color:var(--lc,#1ea4b8);color:#1d2635;box-shadow:0 2px 8px rgba(0,0,0,.12)}
+.ff-seg button:disabled{opacity:.4;cursor:default}
 .ff-kind button{font-size:14px;padding:11px 6px}
 .ff-kind button.on{background:#1ea4b8;border-color:#1ea4b8;color:#fff}
 .ff-areas button small{font-size:10px;font-weight:700}
@@ -1362,3 +1363,5 @@ select.fi{padding:8px 6px}
 .qk-x{width:44px;height:44px;flex:none;display:grid;place-items:center;color:#7d889a}
 .qk-x svg{width:16px;height:16px}
 .qk-back{display:block;margin:12px auto 0;font-size:13px;font-weight:800;color:#7d889a;text-decoration:underline}
+.ff-grau{margin:8px 0 10px}
+.ff-grau b{color:#fff;border-radius:9px;padding:3px 9px;margin-right:4px}

@@ -12,7 +12,7 @@ load('js/engine.js');
 // só a parte da regra de Vida do js/forge.js (o resto precisa da página)
 const fg = fs.readFileSync(path.join(__dirname, '..', 'js/forge.js'), 'utf8');
 vm.runInContext(fg.slice(fg.indexOf('/* Regra da Vida'), fg.indexOf('function ruleHTML(c)')), ctx, { filename: 'js/forge.js' });
-const X = vm.runInContext('({ normalizeAbil, normalizeDef, customToCard, defaultLook, hpRule, traitAbil, TRACOS, E, CARD, buildDeck, fxL, supFace, supOk, abilityLine })', ctx);
+const X = vm.runInContext('({ normalizeAbil, normalizeDef, customToCard, defaultLook, hpRule, grauOf, dmgBase, FX_LIST, fxFits, newFx, traitAbil, TRACOS, E, CARD, buildDeck, fxL, supFace, supOk, abilityLine })', ctx);
 const { E, CARD } = X;
 E.setCards(id => CARD[id]);
 const fails = [];
@@ -76,26 +76,50 @@ ok('175 Traços', ['race', 'cls', 'type'].reduce((v, ax) => v + Object.values(X.
 { const c = card('Bestiais • Furtivos • Fogo', [ab([1, 2, 6])]);
   const ln = X.abilityLine(T('Bestiais • Furtivos • Fogo', ab([1, 2, 6])));
   ok('poder: 18 de dano de Fogo', c.attacks[0].dmg === 18 && /18 de dano de Fogo/.test(ln), [c.attacks[0].dmg, ln]);
-  ok('poder: Vida cobra o dano a mais (55 − 12)', X.hpRule(c).hp === 43, X.hpRule(c).hp);
+  ok('poder: Vida cobra o dano a mais', X.hpRule(c).hp < X.hpRule(card('Bestiais • Furtivos • Fogo', [ab([1, 2, 1])])).hp, X.hpRule(c).hp);
   const s = T('Terrenos • Suporte • Terra', ab([1, 1, 6], { trN: [0, 0, 4] }));
   ok('poder: cura +4 no Suporte', s._fx.mend === 13 && !s._err.length, [s._fx, s._err]);
 }
 
-/* ---------------- regra de Vida (exemplos de cartas/regras-de-balanceamento.md) ---------------- */
-const R = (cls, abil, rar) => X.hpRule(card(cls, abil, rar)).hp;
-ok('vida: Bronze corpo a corpo 42', R('Bestiais • Furtivos • Fogo', [ab([1, 2, 1])]) === 42, R('Bestiais • Furtivos • Fogo', [ab([1, 2, 1])]));
-ok('vida: Bronze à distância 38', R('Arcanos • Atiradores • Ar', [ab([5, 1, 5], { range: 'ranged' })]) === 38, R('Arcanos • Atiradores • Ar', [ab([5, 1, 5], { range: 'ranged' })]));
-ok('vida: Prata Suporte 40', R('Terrenos • Suporte • Terra', [ab([1, 1, 2], { lvl: 2, range: 'ranged' })], 2) === 40, R('Terrenos • Suporte • Terra', [ab([1, 1, 2], { lvl: 2, range: 'ranged' })], 2));
-ok('vida: Prata linha de frente 45', R('Titânicos • Vanguarda • Terra', [ab([6, 10, 3], { lvl: 2, dmg: 12 })], 2) === 45, R('Titânicos • Vanguarda • Terra', [ab([6, 10, 3], { lvl: 2, dmg: 12 })], 2));
-ok('vida: Ouro Banir 48', R('Arcanos • Conjuradores • Vazio', [ab([1, 10, 1], { lvl: 3, range: 'ranged' })], 3) === 48, R('Arcanos • Conjuradores • Vazio', [ab([1, 10, 1], { lvl: 3, range: 'ranged' })], 3));
-ok('vida: sem −12 de efeitos somados', R('Bestiais • Furtivos • Fogo', [ab([1, 2, 1])]) > 40);
-ok('vida: Esquivo pesa 2', R('Elementares • Furtivos • Fogo', [ab([9, 1, 1])]) === 55 - (6 + 4 + 2), R('Elementares • Furtivos • Fogo', [ab([9, 1, 1])]));
-// habilidade montada à mão continua com a mesma conta
-ok('vida: habilidade sem Traços', R('Fauna • Artífices • Fogo', [{ name: 'G', lvl: 1, kind: 'attack', area: 'single', range: 'melee', dmg: 15 }]) === 49);
+/* ---------------- regra de Vida e grau (cartas/regras-de-balanceamento.md) ---------------- */
+const G1 = (o = {}) => ({ name: 'G', kind: 'attack', area: 'single', range: 'melee', dmg: 15, fxs: [], ...o });
+const grau = o => X.grauOf(X.normalizeAbil(G1(o)));
+const R = (o, rar, more = []) => { const a = G1(o); return X.hpRule(card('Fauna • Artífices • Fogo', [{ ...a, lvl: X.grauOf(X.normalizeAbil(G1(o))) }, ...more], rar)).hp; };
+const V = (name, got, want) => ok('vida: ' + name, got === want, got);
+// grau = número de efeitos, e o dano conta como um
+V('grau: só dano', grau(), 1);
+V('grau: dano e sangramento', grau({ fxs: [{ k: 'hit:sangrando', t: 2 }] }), 2);
+V('grau: dano e dois efeitos', grau({ fxs: [{ k: 'hit:sangrando', t: 2 }, { k: 'self:furia', t: 2 }] }), 3);
+V('grau: no máximo 3', grau({ fxs: [{ k: 'hit:sangrando', t: 2 }, { k: 'self:furia', t: 2 }, { k: 'pierce' }, { k: 'heal', n: 5 }] }), 3);
+V('grau: um estado sem dano', grau({ dmg: 0, fxs: [{ k: 'hit:sangrando', t: 2 }] }), 1);
+V('grau: Sacrifício não conta', grau({ fxs: [{ k: 'act:sacrificio', n: 5 }] }), 1);
+V('grau: Silenciado sozinho exige 2', grau({ dmg: 0, fxs: [{ k: 'hit:atordoado', t: 1 }] }), 2);
+V('grau: Banir exige 3', grau({ fxs: [{ k: 'act:banir' }] }), 3);
+V('grau: cura e estado no Suporte', grau({ kind: 'support', dmg: 0, mend: 9, fxs: [{ k: 'aid:furia', t: 1 }] }), 2);
+// o golpe, o dano base e os efeitos
+V('dano base 15 corpo a corpo: 55 − 1 − 5', R(), 49);
+V('Prata: 5 a mais', R({}, 2), 54);
+V('3 de dano à distância em todos: 55 − 6 − 1 − 6', R({ area: 'all', range: 'ranged', dmg: 3 }), 42);
+V('3 de dano a mais: −1 e 3 × 2,5', R({ dmg: 18 }), 41);   // 40,5
+V('3 de dano a menos devolve', R({ dmg: 12 }), 58);   // 57,5
+V('18 de dano e Sangrando: 55 − 7 − 3', R({ dmg: 18, fxs: [{ k: 'hit:sangrando', t: 2 }] }), 45);
+V('Sangrando com o dobro da força custa o dobro', R({ dmg: 18, fxs: [{ k: 'hit:sangrando', t: 2, n: 8 }] }), 42);
+V('Sangrando com o dobro dos turnos custa o dobro', R({ dmg: 18, fxs: [{ k: 'hit:sangrando', t: 4 }] }), 42);
+V('só para um grupo: metade', R({ dmg: 18, fxs: [{ k: 'hit:exposto', t: 2, w: 'race:bestiais' }] }), 45);
+V('Fúria em si 10 e em todos 35', R({ dmg: 18, fxs: [{ k: 'self:furia', t: 2 }] }) - R({ dmg: 18, fxs: [{ k: 'allies:furia', t: 2 }] }), 25);
+V('a segunda habilidade não custa nada', R({ dmg: 18 }, 2, [G1({ name: 'B', dmg: 6, lvl: 1 })]), R({ dmg: 18 }, 2));
+ok('dano base nunca abaixo de 3', ['single', 'line', 'front', 'all'].every(ar => [1, 2, 3].every(l => ['melee', 'mid', 'ranged'].every(r => X.dmgBase(ar, l, r) >= 3))));
+ok('todo efeito tem um custo finito', X.FX_LIST.every(k => ['attack', 'support'].every(kind => !X.fxFits(k, kind, 'single', false) || Number.isFinite(R({ kind, dmg: kind === 'attack' ? 15 : 0, fxs: [X.newFx(k)] })))));
+{ const c = card('Fauna • Artífices • Fogo', [G1({ lvl: 1 })]); c.passives = [{ k: 'lider', n: 3 }]; V('Liderança 3 = −36', X.hpRule(c).hp, 13); }
 
-{ const V = (hit, n, t = 1) => X.hpRule(card('Fauna • Artífices • Fogo', [{ name: 'G', lvl: 1, kind: 'attack', area: 'single', range: 'melee', dmg: 15, fxs: [{ k: hit, t, n }] }])).hp;
-  ok('vida: força 12 custa o dobro de 6', V('hit:exposto', 6) === 47 && V('hit:exposto', 12) === 45 && V('hit:exposto', 0) === 47 && V('hit:exposto', 3) === 48, [V('hit:exposto', 6), V('hit:exposto', 12), V('hit:exposto', 3)]);
-  ok('vida: Atordoado e Isolado custam 4 por turno', V('hit:atordoado', 0) === 45 && V('hit:atordoado', 0, 2) === 41 && V('hit:isolado', 0) === 45); }
+// velocidade: Titânicos batem a cada 3 turnos, com mais Vida e mais dano; Suporte mais lento devolve 5 por turno
+{ const H = (cls, o) => X.hpRule(card(cls + ' • Vanguarda • Terra', [{ name: 'A', kind: 'attack', area: 'single', range: 'melee', lvl: 1, dmg: 15, mend: 0, fxs: [], ...o }])).hp;
+  V('outra Raça, todo turno', H('Arcanos', {}), 49);
+  V('Titânico, 3 turnos e 18 de dano', H('Titânicos', { lvl: 3, dmg: 18 }), 53);
+  V('Titânico com menos dano ganha Vida', H('Titânicos', { lvl: 3 }), 62);
+  V('Titânico com mais dano', H('Titânicos', { lvl: 3, dmg: 21 }), 45);
+  V('Titânico rápido não ganha o bônus', H('Titânicos', {}), 49);
+  V('Suporte: cada turno a mais devolve 5', H('Arcanos', { kind: 'support', dmg: 0, mend: 9, lvl: 3 }) - H('Arcanos', { kind: 'support', dmg: 0, mend: 9 }), 10); }
 
 /* ---------------- mecânicas novas no motor ---------------- */
 const atk = (o = {}) => ({ name: 'Golpe', lvl: 1, pa: 1, dmg: 10, area: 'single', fx: {}, support: false, range: 'melee', ...o });

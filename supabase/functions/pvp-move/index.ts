@@ -1,6 +1,6 @@
 // @ts-nocheck
 // GERADO por supabase/build-function.js a partir de js/data.js, js/cards-core.js, js/engine.js e supabase/function-handler.js.
-// Não edite à mão: mude os arquivos do jogo e gere de novo. (tamanho das regras: 151115)
+// Não edite à mão: mude os arquivos do jogo e gere de novo. (tamanho das regras: 151057)
 import { createClient } from 'npm:@supabase/supabase-js@2.45.4';
 
 // ===== js/data.js =====
@@ -188,7 +188,7 @@ const RULES = {
    spread = a carta pode dar uma chance (%) de passar para um aliado vizinho · blocks = efeito que não pega (e que é apagado)
    bleed = perde PV ao usar uma habilidade · noheal = não pode ser curado · slow = recarga 1 turno mais longa
    late = só ajuda no turno de quem ataca: vindo de um ataque (que encerra o turno), conta a partir do próximo turno dele
-   hp = quanto o estado pesa na regra de Vida (sem hp = 1, o normal)
+   (o custo de cada estado na regra de Vida fica em HP_ST, js/forge.js)
    thorns = quem acerta recebe dano · ward = não pega estados negativos novos · leech = recupera PV a cada ataque que acerta */
 const STATUS = {
   veneno:    { n:'Envenenado', ic:'💔', neg:true,  pow:4, tick:-1, spread:true, lbl:'Vida perdida', sg:'−', say: n => `perde ${n} de Vida no começo de cada turno` },
@@ -198,9 +198,9 @@ const STATUS = {
   amaldicoado: { n:'Amaldiçoado', ic:'🚫', neg:true, noheal:true, say: () => 'não pode ser curado' },
   congelado: { n:'Lento', ic:'⏳', neg:true,  slow:true, say: () => 'as habilidades levam 1 turno a mais para recarregar' },
   enlameado: { n:'Travado', ic:'⏸', neg:true,  freeze:true, say: () => 'as habilidades não recarregam' },
-  atordoado: { n:'Silenciado', ic:'💫', neg:true,  stun:true, hp:2, say: () => 'não usa habilidades' },
-  isolado:   { n:'Isolado', ic:'⛓', neg:true,  stun:true, nopas:true, hp:2, say: () => 'não usa habilidades e perde as passivas' },
-  desorientado:{ n:'Desorientado', ic:'😵', neg:true, daze:true, hp:.5, say: () => 'ao atacar, joga uma moeda: se der coroa, erra' },
+  atordoado: { n:'Silenciado', ic:'💫', neg:true,  stun:true, say: () => 'não usa habilidades' },
+  isolado:   { n:'Isolado', ic:'⛓', neg:true,  stun:true, nopas:true, say: () => 'não usa habilidades e perde as passivas' },
+  desorientado:{ n:'Desorientado', ic:'😵', neg:true, daze:true, say: () => 'ao atacar, joga uma moeda: se der coroa, erra' },
   rastreado: { n:'Rastreado', ic:'👁', neg:true,  blocks:'oculto', say: () => 'perde Invisibilidade e não pode recebê-la' },
   furia:     { n:'Fúria', ic:'⚔', neg:false, pow:6, late:true, out:+1, lbl:'Dano a mais', sg:'+', say: n => `causa +${n} de dano` },
   escudo:    { n:'Escudo', ic:'🛡', neg:false, pow:6, inc:-1, lbl:'Dano a menos', sg:'−', say: n => `recebe −${n} de dano` },
@@ -213,12 +213,12 @@ const STATUS = {
   oculto:    { n:'Invisibilidade', ic:'🌫', neg:false, hide:true, say: () => 'não pode ser alvo do adversário' },
   abrigado:  { n:'Abrigo', ic:'☂', neg:false, shelter:true, say: () => 'não pode ser alvo de habilidades à distância' },
   provocando:{ n:'Provocação', ic:'📣', neg:false, taunt:true, say: () => 'os ataques de alvo único e de fila só podem mirar nele' },
-  esquivo:   { n:'Esquiva', ic:'💨', neg:false, dodge:true, hp:2, say: () => 'o próximo ataque que receber erra' },
-  inabalavel:{ n:'Imortalidade', ic:'♾', neg:false, endure:true, hp:2, say: () => 'a Vida não cai abaixo de 1' },
-  firme:     { n:'Firmeza', ic:'⚓', neg:false, firm:true, hp:.5, say: () => 'não pode ser movido' },
-  adaptado:  { n:'Adaptação', ic:'🌍', neg:false, noaura:true, hp:.5, say: () => 'ignora o efeito do terreno' },
-  afiado:    { n:'Perfuração', ic:'🗡', neg:false, late:true, sharp:true, hp:1.5, say: () => 'os ataques ignoram defesa' },
-  ampliado:  { n:'Ampliação', ic:'↔', neg:false, late:true, widen:true, hp:1.5, say: () => 'o próximo ataque de alvo único atinge a fila' },
+  esquivo:   { n:'Esquiva', ic:'💨', neg:false, dodge:true, say: () => 'o próximo ataque que receber erra' },
+  inabalavel:{ n:'Imortalidade', ic:'♾', neg:false, endure:true, say: () => 'a Vida não cai abaixo de 1' },
+  firme:     { n:'Firmeza', ic:'⚓', neg:false, firm:true, say: () => 'não pode ser movido' },
+  adaptado:  { n:'Adaptação', ic:'🌍', neg:false, noaura:true, say: () => 'ignora o efeito do terreno' },
+  afiado:    { n:'Perfuração', ic:'🗡', neg:false, late:true, sharp:true, say: () => 'os ataques ignoram defesa' },
+  ampliado:  { n:'Ampliação', ic:'↔', neg:false, late:true, widen:true, say: () => 'o próximo ataque de alvo único atinge a fila' },
 };
 /* Nomes antigos que faziam a mesma coisa que outro estado: [estado que ficou, força que a carta usava sem dizer]. As cartas
    são convertidas ao abrir (sameSt em js/cards-core.js); aqui ficam só para partidas começadas antes e Traços antigos. */

@@ -211,68 +211,90 @@ const PAS_VALUE = { couraca: 1, espinhos: .6, vigor: .4, lider: 1 };
 const cardPower = c => c.kind !== 'criatura' ? Math.round(4 * atkValue({ ...E.useOf(c), lvl: 1 }))
   : Math.round(c.hp / 5 + 2 * c.attacks.reduce((s, a) => s + atkValue(a), 0) + (c.passives || []).reduce((s, p) => s + (PAS_VALUE[p.k] || 1) * (+p.n || 0), 0));
 /* Regra da Vida (cartas/regras-de-balanceamento.md): o personagem começa com a Vida base da raridade e a habilidade
-   mais cara desconta Vida pelo que ela faz. Grau 2/3 compra
-   ×1,25/×1,5 pelo mesmo custo; o alcance soma depois. As outras habilidades não custam nada. As passivas descontam.
-   Devolve a Vida que a carta deveria ter e o que custou cada parte. */
+   mais cara desconta Vida pelo que ela faz; as outras não custam nada. As passivas também descontam.
+   Os valores saíram de partidas simuladas entre cartas sorteadas (tools/lab-balanceamento.js): 1 de Vida na tabela vale o
+   mesmo que 1 de Vida na carta. O custo é linear: o dobro da força ou dos turnos custa o dobro. */
 const HP_BASE = r => 50 + 5 * (r || 1);                                 // Bronze 55, Prata 60, Ouro 65, Colorido 70
 const HP_DIST = { melee: 0, mid: 3, ranged: 6 };                        // alcance de cada habilidade: corpo a corpo 0, meia distância −3, distância −6
 const HP_DMG = { single: 1, line: 2, front: 3, all: 6, none: 0 };      // custo da área do dano (mais 1 a cada 3 de dano)
-const HP_HEAL = { single: 4, line: 5, front: 6, all: 12, none: 4 };    // custo da área da cura (mais 1 por ponto de cura)
-const HP_FX = { single: 2, line: 3, front: 4, all: 6, none: 2 };       // efeito (Fúria, Queimar, Atordoar…): Vida por turno (× STATUS.hp)
-const HP_TARGETS = { single: 1, line: 1.5, front: 2.3, all: 3.8, none: 1 };   // alvos em média (ações por alvo)
-const HP_GRAU = [1, 1, 1.25, 1.5];
-// ações: por alvo (Comprar: por carta). Armadilha e Ferir a Vida máxima contam como dano; Sacrifício não custa
-const HP_ACT = { banir: 9, devolver: 9, comprar: 3, energia: 3, trocar: 3, recarregar: 3, limpar: 3, drenar: 3, dissipar: 3, mover: 3,
-  empurrar: 3, transferir: 3, igualar: 3, revelar: 3, fileira: 3, recarregarSi: 3, limparSi: 3, energiaSi: 3, sacrificio: 0 };
-const HP_ONLY = .5;                                                     // efeito só para uma Raça, Classe ou Elemento: metade
-const HP_PIERCE = 3, HP_NOTAUNT = 2;
-const ABIL_BY_RARITY = { 1: [1, 1], 2: [1, 2], 3: [2, 3], 4: [3, 3] };   // Bronze 1 · Prata 1 ou 2 · Ouro 2 ou 3 · Colorido 3
-const HP_PAS = 1;                                                       // passiva: por ponto
-const HP_MIN = 9;                                                       // dano ou cura mínimo de uma habilidade
-const TER_HP = r => 15 + 5 * (+r || 1);                                 // Vida do terreno: Bronze 20, Prata 25, Ouro 30, Colorido 35
-// grau mínimo dos efeitos que travam o adversário (regra C6)
+/* GRAU = quantos efeitos a habilidade tem: 1 efeito grau 1, 2 efeitos grau 2, 3 ou mais grau 3. O dano (ou a cura principal)
+   conta como um. O que só atrapalha quem usa (moeda, custo no aliado, sacrifício) não conta. */
+const fxCount = (a, item) => (a.kind === 'support' ? +a.mend > 0 : a.area !== 'none' && +a.dmg > 0) + rowsOf(a, item)
+  .filter(e => !/^bane:|^act:sacrificio$/.test(e.k)).length;
+// grau mínimo dos efeitos que travam o adversário (regra C6), mesmo quando vêm sozinhos
 const GRAU_MIN = { banir: 3, devolver: 3, isolado: 3, atordoado: 2, energia: 2, energiaSi: 2, recarregar: 2, recarregarSi: 2, inabalavel: 2 };
-// base de dano no grau 1 (alvo único 15, fila/linha de frente 12, todos 9); grau 2 ×1,25 e grau 3 ×1,5
+const grauMin = a => rowsOf(a).filter(e => !e.k.startsWith('bane:')).reduce((v, e) => Math.max(v, GRAU_MIN[e.k.split(':')[1]] || 1), 1);
+const grauOf = a => Math.min(3, Math.max(1, fxCount(a), grauMin(a)));
+/* VELOCIDADE: a recarga pode ser maior que a dos efeitos (a.slow = turnos a mais, escolhidos no Editor). No ataque, bater mais devagar
+   aumenta o dano base (HP_GRAU), que vira dano ou Vida; no Suporte, cada turno a mais devolve HP_SLOW_SUP de Vida.
+   Titânicos são os lentos: todo ataque recarrega em 3 turnos e, em troca, têm mais Vida e mais dano. */
+const HP_SLOW_SUP = 5, TITAN = { lvl: 3, hp: 5, dmg: 1.2 };
+const isTitan = race => race === 'titanicos';
+const grauRule = (a, race) => (isTitan(race) && a.kind !== 'support' ? TITAN.lvl : grauOf(a));
+/* Dano base: [corpo a corpo, meia distância, à distância] no grau 1; grau 2 ×1,2 e grau 3 ×1,3. Nunca menos que DMG_MIN.
+   O dano é livre: cada ponto acima da base tira HP_PT de Vida, cada ponto abaixo devolve. */
 const AREA_TXT = { single: 'alvo único', line: 'fila', front: 'linha de frente', all: 'todos' };
-const DMG_BASE = { single: 15, line: 12, front: 12, all: 9 };
-const dmgBase = (area, lvl) => (DMG_BASE[area] ? Math.round(DMG_BASE[area] * HP_GRAU[Math.min(3, Math.max(1, +lvl || 1))]) : 0);
-// ações: custo × cartas compradas × alvos (quando a ação vale para cada alvo da área)
-const hpAct = a => fxL((a.fx || {}).act).reduce((v, x) => { const k = x[0], A2 = ACTIONS[k] || {}, n = actN(x), tg = A2.on && !A2.one ? HP_TARGETS[a.area] || 1 : 1;
-  if (k === 'armadilha') return v + 1 + n / 3;                         // como um ataque de alvo único
-  if (k === 'ferir') return v + n / 3 * tg;                            // como dano
-  return v + (HP_ACT[k] ?? 3) * (k === 'comprar' ? n : 1) * tg * (x[3] ? HP_ONLY : 1); }, 0);
-// dano: custo da área + 1 a cada 3 de Ataque (o número escrito na habilidade) (9 de dano em alvo único = 1 + 3 = 4); cura: custo da área + 1 por ponto (cura 9 num aliado = 4 + 9 = 13)
-const hpPts = (n, area, per = 3) => (+n > 0 ? area + n / per : 0);
-// estados (um ou uma lista): custo da área × turnos × peso do estado (Atordoado e Esquivo pesam 2…) × força (a padrão = 1; o dobro custa o dobro)
-const hpFx = (l, area) => fxL(l).reduce((v, e) => { const S2 = STATUS[e[0]] || {};
-  return v + (HP_FX[area] ?? 2) * (S2.hp || 1) * Math.max(1, +e[1] || 1) * (S2.pow ? (+e[2] || S2.pow) / S2.pow : 1) * (e[4] ? HP_ONLY : 1); }, 0);
+const DMG_MIN = 3, HP_GRAU = [1, 1, 1.2, 1.3];
+const DMG_BASE = { single: [15, 12, 12], line: [12, 9, 7], front: [6, 5, 5], all: [6, 3, 3] };
+const HP_PT = { single: 2.5, line: 3.5, front: 5.5, all: 7 };
+const dmgBase = (area, lvl, range, race) => (DMG_BASE[area] ? Math.max(DMG_MIN, Math.round(DMG_BASE[area][Math.max(0, RANGES.indexOf(rangeKey(range)))] * (isTitan(race) && +lvl >= TITAN.lvl ? TITAN.dmg : HP_GRAU[Math.min(3, Math.max(1, +lvl || 1))]))) : 0);
+/* Estados: Vida por turno, num alvo, na força padrão. No aliado escolhido (Suporte) custa ×1,5 e em todos os seus ×3,5;
+   no alvo, a área multiplica (HP_HITS). */
+const HP_ST = { veneno: 6, sangrando: 1.5, fraco: 1.5, exposto: 3, amaldicoado: 1, congelado: 1, enlameado: 1.5, atordoado: 3, isolado: 3, desorientado: 2, rastreado: 1,
+  furia: 5, escudo: 5, protegido: 4, regen: 10, vampirismo: 1.5, absorcao: 5, espinhos: 3.5, abencoado: 1, oculto: 18, abrigado: 3, provocando: 1, esquivo: 13, inabalavel: 17,
+  firme: 1, adaptado: 1, afiado: 1, ampliado: 1.5 };
+const HP_PLACE = { hit: 1, bane: 0, self: 1, aid: 1.5, allies: 3.5 };
+const HP_HITS = { single: 1, line: 2, front: 4, all: 5, none: 1 };      // estado no alvo, por área
+const HP_AIDS = { single: 1, line: 1, front: 1.5, all: 2, none: 1 };    // estado ou ação em aliados, por área
+// ações: custo de uma vez; [valor por unidade] quando a ação tem quantidade (carta, ponto de dano…) ou turnos
+const HP_ACT = { banir: 55, devolver: 12, trocar: 30, energia: 10, energiaSi: 12, drenar: 9, efusao: 25, dissipar: 3, recarregar: 3, recarregarSi: 3,
+  comprar: [2], reabastecer: [10], buff: [.8], ferir: [.8], armadilha: [.75], vampiro: [6], sacrificio: 0 };   // as outras: 2
+// dano a mais com condição: Vida por ponto (por personagem em campo, ao lado ou a cada 10 de Vida perdida: quase sempre vale mais de uma vez)
+const HP_COND = { aliados: 11, vizinhos: 3.5, perdido: 3, maisFerido: 2, estreia: .8, ferido: .7, tras: 1 };   // as outras: 0,5
+const HP_SUP = { single: 4, line: 5, front: 6, all: 12, none: 4 };     // Suporte: custo da área (não gasta o ataque do turno)
+const HP_MEND = { single: 2.5, line: 2.5, front: 3.5, all: 4, none: 2.5 };     // cura principal, por ponto
+const HP_HEAL = 2, HP_HEALALL = 6;                                      // cura em si e em todos os seus, por ponto
+const HP_ONLY = .5;                                                     // efeito só para uma Raça, Classe ou Elemento: metade
+const HP_PIERCE = 3, HP_NOTAUNT = 1;
+const ABIL_BY_RARITY = { 1: [1, 1], 2: [1, 2], 3: [2, 3], 4: [3, 3] };   // Bronze 1 · Prata 1 ou 2 · Ouro 2 ou 3 · Colorido 3
+const HP_PAS = { couraca: 3, espinhos: 4, vigor: 4, lider: 12 };        // passiva: por ponto (vale o tempo todo)
+const HP_MIN = 9;                                                       // cura sugerida no menu
+const TER_HP = r => 15 + 5 * (+r || 1);                                 // Vida do terreno: Bronze 20, Prata 25, Ouro 30, Colorido 35
+const hpFx = (l, place, m) => fxL(l).reduce((v, e) => { const S2 = STATUS[e[0]] || {};
+  return v + (HP_ST[e[0]] ?? 2) * HP_PLACE[place] * m * Math.max(1, +e[1] || 1) * (S2.pow ? (+e[2] || S2.pow) / S2.pow : 1) * (e[4] ? HP_ONLY : 1); }, 0);
+const hpAct = a => fxL((a.fx || {}).act).reduce((v, x) => { const A2 = ACTIONS[x[0]] || {}, p = HP_ACT[x[0]] ?? 2;
+  return v + (Array.isArray(p) ? p[0] * (A2.turns ? actT(x) : actN(x)) : p) * (A2.on && !A2.one ? HP_AIDS[a.area] || 1 : 1) * (x[3] ? HP_ONLY : 1); }, 0);
+// o que uma habilidade desconta: { hit: o golpe (área, dano e alcance), pt: dano acima (+) ou abaixo (−) da base, fx: os outros efeitos }
+function hpCost(a, race) {
+  const f = a.fx || {}, r = rangeKey(a.range), coin = f.coin ? .5 : 1, dist = HP_DIST[r];
+  const all = hpFx(f.allies, 'allies', 1) + (+f.healAll || 0) * HP_HEALALL * (f.healAllW ? HP_ONLY : 1) + hpAct(a);
+  if (a.support) return { hit: HP_SUP[a.area] + dist, pt: -HP_SLOW_SUP * Math.max(0, (+a.lvl || 1) - grauOf(abilFromAtk(a))), fx: ((+f.mend || 0) * HP_MEND[a.area] + hpFx(f.aid, 'aid', HP_AIDS[a.area]) + all) * coin };
+  const d = +a.dmg || 0, c = f.cond;
+  return { hit: HP_DMG[a.area] + d / 3 + dist, pt: (d * coin - dmgBase(a.area, a.lvl || a.pa, r, race)) * HP_PT[a.area],
+    fx: (hpFx(f.hit, 'hit', HP_HITS[a.area]) + hpFx(f.self, 'self', 1) + (+f.heal || 0) * HP_HEAL + all + (f.pierce ? HP_PIERCE : 0) + (f.notaunt ? HP_NOTAUNT : 0)
+      + (c ? (+c[1] || 0) * (HP_COND[c[0]] ?? .5) * (['front', 'all'].includes(a.area) ? 2 : 1) * (c[2] && c[0] !== 'alvoDe' ? HP_ONLY : 1) : 0)) * coin };
+}
+// a Vida que a carta deveria ter e o que custou cada parte
 function hpRule(c) {
-  const parts = [], add = (n, v) => { if (v > .05) parts.push([n, v]); };
-  (c.passives || []).forEach(p => add(p.name || PASSIVES[p.k].n, HP_PAS * (+p.n || 0)));
-  const cost = a => {
-    const f = a.fx || {}, L = Math.min(3, Math.max(1, a.lvl || a.pa || 1)), coin = f.coin ? .5 : 1;
-    const v = a.support ? hpPts(f.mend, HP_HEAL[a.area] ?? 4, 1) + hpFx(f.aid, a.area) + hpFx(f.bane, a.area) + hpAct(a) + hpFx(f.allies, 'all') + hpPts(f.healAll, HP_HEAL.all, 1)
-      : hpPts(a.dmg, HP_DMG[a.area] ?? 1) + hpFx(f.hit, a.area) + hpFx(f.self, 'single') + hpFx(f.allies, 'all')
-        + hpPts(f.heal, HP_HEAL.single, 1) + hpPts(f.healAll, HP_HEAL.all, 1) + (f.pierce ? HP_PIERCE : 0) + (f.notaunt ? HP_NOTAUNT : 0)
-        + (f.cond ? (+f.cond[1] || 0) / 6 : 0) + hpAct(a);   // condição de dano: metade do dano a mais
-    // o grau faz o mesmo custo valer ×1,25 ou ×1,5; o alcance da habilidade soma depois (não muda com o grau)
-    return v / HP_GRAU[L] * coin + HP_DIST[rangeKey(a.range)];
-  };
-  const ab = c.attacks.map(a => { const r = rangeKey(a.range), dist = HP_DIST[r];
-    return { n: dist ? `${a.name} (com ${REACH_NAMES[r].toLowerCase()})` : a.name, name: a.name, v: cost(a) }; });
+  const parts = [], add = (n, v) => { if (Math.abs(v) > .05) parts.push([n, v]); };
+  (c.passives || []).forEach(p => add(p.name || PASSIVES[p.k].n, HP_PAS[p.k] * (+p.n || 0) * (p.w ? HP_ONLY : 1)));
+  const ab = c.attacks.map(a => { const k = hpCost(a, c.race), r = rangeKey(a.range);
+    return { n: HP_DIST[r] ? `${a.name} (com ${REACH_NAMES[r].toLowerCase()})` : a.name, name: a.name, k, v: k.hit + k.pt + k.fx }; });
   // só a habilidade mais cara desconta Vida; as outras não custam nada
   ab.sort((x, y) => y.v - x.v);
-  if (ab[0]) parts.push([ab[0].n, Math.max(0, ab[0].v)]);
+  if (ab[0]) { const { n, k } = ab[0]; add(n, k.hit); add(c.attacks.find(a => a.name === ab[0].name).support ? 'recarga maior' : k.pt > 0 ? 'dano acima da base' : 'dano abaixo da base', k.pt); add('outros efeitos', k.fx); }
+  const hits = c.attacks.filter(a => !a.support);
+  if (isTitan(c.race) && hits.length && hits.every(a => (+a.lvl || 1) >= TITAN.lvl)) add('Titânico lento', -TITAN.hp);
   const base = HP_BASE(c.rarity), total = parts.reduce((s, p) => s + p[1], 0);
   return { base, rar: base, parts, free: ab.slice(1).map(x => x.name), hp: Math.round(base - total) };
 }
 function ruleHTML(c) {
   const R = hpRule(c), hp = c.hp, d = hp - R.hp;
   const [lbl, cls] = d > 3 ? [`Forte demais: tem ${d} de Vida a mais que a regra`, 'high'] : d < -3 ? [`Fraca: pela regra pode ter ${-d} de Vida a mais`, 'low'] : ['Dentro da regra', 'ok'];
-  const ln = R.parts.map(([n, v]) => `${esc(n)} <b>−${Math.round(v * 10) / 10}</b>`).join(' · ');
+  const ln = R.parts.map(([n, v]) => `${esc(n)} <b>${v < 0 ? '+' : '−'}${Math.round(Math.abs(v) * 10) / 10}</b>`).join(' · ');
   return `<div class="ff-pow ${cls}"><div class="ff-pow-h"><b>Vida pela regra: ${R.hp}</b><span>Esta carta tem ${hp} · ${lbl}</span></div>
     <div class="ff-pow-bar"><i style="width:${Math.max(0, Math.min(100, 50 * hp / Math.max(1, R.hp)))}%"></i><em></em></div>
-    <p class="ff-hint">${RARITY_NAMES[c.rarity]}: Vida base <b>${R.rar}</b>${ln ? ' · ' + ln : ''}${R.free.length ? ' · ' + R.free.map(n => `${esc(n)} <b>sem custo</b>`).join(' · ') : ''}${R.hp < 12 ? '<br>Vida muito baixa: tire força de alguma habilidade ou suba o grau dela.' : ''}</p>
+    <p class="ff-hint">${RARITY_NAMES[c.rarity]}: Vida base <b>${R.rar}</b>${ln ? ' · ' + ln : ''}${R.free.length ? ' · ' + R.free.map(n => `${esc(n)} <b>sem custo</b>`).join(' · ') : ''}${R.hp < 12 ? '<br>Vida muito baixa: diminua o dano (devolve Vida), a força ou os turnos de algum efeito.' : ''}</p>
     ${d ? `<div class="ff-row"><button type="button" class="pill" data-act="edRuleHp">Usar Vida ${Math.max(1, R.hp)}</button></div>` : ''}</div>`;
 }
 function powerHTML(c) {
@@ -290,6 +312,11 @@ function powerHTML(c) {
 function textOverflows() {
   const box = $('#fpv .parchment-box'), t = box && box.querySelector('.text-fit-wrapper');
   return !!t && t.offsetHeight > box.clientHeight - 16;
+}
+// por que a habilidade tem esse grau: "2 efeitos", ou o efeito que exige um grau maior
+function grauWhy(a) {
+  const n = fxCount(a), m = grauMin(a), k = m > n && rowsOf(a).map(e => e.k.split(':')[1]).find(x => (GRAU_MIN[x] || 1) === m);
+  return k ? `${(STATUS[k] || ACTIONS[k]).n.split(' (')[0]} exige no mínimo grau ${m}` : `${n} ${n === 1 ? 'efeito' : 'efeitos'}`;
 }
 function warningsOf(d, c) {
   const w = [], I = cardInfo(d), nm = nrm(d.look.cardTitle || '');
@@ -323,19 +350,13 @@ function warningsOf(d, c) {
     const extra = fxL(abilFx(a).act).map(x => x[0]), others = d.abil.filter((x, j) => j !== i);   // ações que só servem com outra habilidade na carta
     if (extra.includes('energiaSi') && !others.some(x => x.kind !== 'support')) w.push(`${n}: “mais uma habilidade” só ajuda se a carta tiver outra habilidade de ataque.`);
     if (extra.includes('recarregarSi') && !others.length) w.push(`${n}: recarregar só ajuda se a carta tiver outra habilidade.`);
-    if (d.kind === 'criatura') {   // regra de balanceamento: dano ou cura mínimo
-      const bd = dmgBase(a.area, a.lvl), wd = +a.dmg;
-      if (a.kind !== 'support' && wd > 0 && bd && wd !== bd) w.push(`${n}: ${wd} de dano; a base para ${AREA_TXT[a.area] || a.area} no grau ${+a.lvl || 1} é ${bd}.`);
-      if (a.kind === 'support' && +a.mend > 0 && +a.mend < HP_MIN) w.push(`${n}: cura ${a.mend}; o mínimo é ${HP_MIN}.`);
+    if (d.kind === 'criatura') {   // regra de balanceamento: dano mínimo e grau pelo número de efeitos
+      if (a.kind !== 'support' && +a.dmg > 0 && +a.dmg < DMG_MIN) w.push(`${n}: ${+a.dmg} de dano; o mínimo é ${DMG_MIN}.`);
+      const G = grauRule(a, I.race), l = +a.lvl || 1; if (l < G) w.push(`${n}: grau ${l}; pela regra é ${G} (${G > grauOf(a) ? 'Titânicos batem devagar' : grauWhy(a)}).`);   // mais lenta pode: ganha dano base ou Vida
     }
     if (!String(a.name || '').trim()) w.push(`A habilidade ${i + 1} está sem nome.`);
     else if (names.indexOf(nrm(a.name)) !== i) w.push(`Duas habilidades com o nome ${n}.`);
     const fx = abilFx(a);
-    if (d.kind === 'criatura') {   // grau mínimo (regra C6)
-      const keys = [...['hit', 'self', 'allies', 'aid'].flatMap(f => fxL(fx[f]).map(e => e[0])), ...fxL(fx.act).map(x => x[0])];
-      const need = Math.max(1, ...keys.map(k => GRAU_MIN[k] || 1));
-      if ((+a.lvl || 1) < need) w.push(`${n}: com ${keys.filter(k => (GRAU_MIN[k] || 1) === need).map(k => (STATUS[k] || ACTIONS[k]).n.split(' (')[0]).join(', ')}, o grau mínimo é ${need}.`);
-    }
     if (a.kind === 'support' && !fx.mend && !fx.aid && !fx.act && !fx.allies && !fx.healAll) w.push(`${n} é de suporte mas não cura nem dá estado nem ação.`);
     if (a.kind !== 'support' && !+a.dmg && !fx.hit && !fx.act) w.push(`${n} não causa dano, estado nem ação no alvo.`);
     if (a.kind !== 'support' && +a.dmg) minNote(fx, n);
@@ -431,7 +452,7 @@ function fitArt({ w, h, W, H }) {
 
 /* ---------------- formulário ---------------- */
 /* ---------- editor de uma habilidade (ou do efeito de um item) ----------
-   Nome, nível, alcance e área em botões; o resto é o texto: os efeitos fazem parte da frase (js/skill-text.js). Embaixo,
+   Nome, alcance e área em botões; o grau sai do número de efeitos; o resto é o texto: os efeitos fazem parte da frase (js/skill-text.js). Embaixo,
    o que o jogo entendeu e o menu ☰ com a tabela de efeitos. i = posição da habilidade, ou 'u' no item. */
 // "Só para": uma Raça, Classe ou Elemento
 const groupSel = (attr, w, must) => `<select class="fi" ${attr}>${must ? '' : opt('', 'Qualquer grupo', w || '')}${['race', 'cls', 'type'].map(x => AXES.find(a => a.k === x)).map(A2 => `<optgroup label="${A2.n}">${A2.list.map(k => opt(`${A2.k}:${k}`, A2.name(k), w || '')).join('')}</optgroup>`).join('')}</select>`;
@@ -452,7 +473,7 @@ function readHTML(a, i, item) {
 // a tabela de efeitos: tocar numa linha põe o efeito no texto, onde está o cursor
 const FX_GROUPS = [['Dano e cura', k => ['DANO', 'CURA', 'heal', 'healAll'].includes(k)], ['No alvo', 'hit'], ['No aliado', 'aid'], ['Neste personagem', 'self'], ['Em todos os seus', 'allies'],
   ['Dano a mais', 'cond'], ['Golpe', k => ['pierce', 'notaunt', 'MOEDA'].includes(k)], ['Ações', 'act'], ['Custo no aliado', 'bane']];
-const basePhrase = (k, a) => (k === 'DANO' ? `Causa ${(a.area !== 'none' && dmgBase(a.area, a.lvl)) || HP_MIN} de dano` : k === 'CURA' ? `Cura ${HP_MIN}` : '');
+const basePhrase = (k, a) => (k === 'DANO' ? `Causa ${(a.area !== 'none' && dmgBase(a.area, a.lvl, a.range, edRace())) || DMG_MIN + 6} de dano` : k === 'CURA' ? `Cura ${HP_MIN}` : '');
 // a mira em que o efeito cabe junto com o que a habilidade já faz ('' = não cabe)
 function fxKind(k, a, item) {
   const none = a.area === 'none', fit = kind => (k === 'DANO' ? kind === 'attack' && !none && !+a.dmg : k === 'CURA' ? kind === 'support' && !none && !+a.mend : k === 'MOEDA' ? !a.coin : fxFits(k, kind, a.area, item));
@@ -504,10 +525,22 @@ function skillRefresh(i, el = document) {
   const a = abilAt(i), item = i === 'u', r = el.querySelector(`[data-read="${i}"]`), m = el.querySelector(`[data-menub="${i}"]`);
   if (r) r.innerHTML = readHTML(a, i, item); if (m) m.innerHTML = menuHTML(a, i, item);
 }
+/* o grau sai sozinho do número de efeitos e da Raça (grauRule): muda ao mexer no texto, na área ou nos efeitos. Dá para escolher
+   uma recarga maior (a.slow = turnos a mais). Uma carta feita antes desta regra fica com o grau dela até ser mexida. */
+const edRace = () => (ED.def ? cardInfo(ED.def).race : '');
+const setGrau = a => { const g = grauRule(a, edRace()); a.lvl = Math.min(3, g + (+a.slow || 0)); if (a.lvl > g) a.slow = a.lvl - g; else delete a.slow; };
+function grauHTML(a, i) {
+  const l = LEVELS[a.lvl] ? +a.lvl : 1, g = grauRule(a, edRace()), titan = g > grauOf(a), sup = a.kind === 'support';
+  const why = titan ? 'Titânicos batem devagar, com mais Vida e mais dano' : grauWhy(a);
+  return `<small class="ff-lbl">Recarga</small>
+    <div class="ff-seg">${[1, 2, 3].map(v => `<button type="button" class="${v === l ? 'on' : ''}" data-act="edLvl" data-i="${i}" data-v="${v}" ${v < g ? 'disabled' : ''}>${v === 1 ? 'Todo turno' : `${v} turnos`}</button>`).join('')}</div>
+    <p class="ff-hint ff-grau"><b style="background:${LEVELS[l].c}">Grau ${l}</b> ${l === g ? why : l < g ? `pela regra é ${g} (${why})` : `mais lenta que o mínimo (${g}): ${sup ? `devolve ${HP_SLOW_SUP * (l - g)} de Vida` : 'o dano base sobe'}`}</p>`;
+}
 // quanto a habilidade sozinha desconta de Vida
+const numBR = n => String(n).replace('.', ',');
 function costHTML(a) {
   let cost = 0; try { const c = customToCard({ ...ED.def, abil: [a], pass: [] }); cost = Math.round(HP_BASE(c.rarity) - hpRule(c).hp); } catch (e) { /* carta incompleta */ }
-  return `<p class="ff-hint">Desconta ${cost} de Vida (só a habilidade mais cara da carta conta).</p>`;
+  return `<p class="ff-hint">${cost < 0 ? `Devolve ${-cost}` : `Desconta ${cost}`} de Vida (só a habilidade mais cara da carta conta).${a.kind !== 'support' && a.area !== 'none' ? ` Dano base no grau ${+a.lvl || 1}: ${dmgBase(a.area, a.lvl, a.range, edRace())}. Cada 1 de dano acima tira ${numBR(HP_PT[a.area])} de Vida; cada 1 abaixo devolve.` : ''}</p>`;
 }
 // uma habilidade de personagem (i = posição) ou o efeito de um item (i = 'u': sem nome, nível nem alcance; pode ser sem alvo)
 function abilityHTML(a, i, n) {
@@ -520,8 +553,7 @@ function abilityHTML(a, i, n) {
       <button type="button" class="ff-x" data-act="edAbMove" data-i="${i}" data-d="1" ${i < n - 1 ? '' : 'disabled'} title="Descer">↓</button>
       <button type="button" class="ff-x" data-act="edAbDup" data-i="${i}" title="Duplicar">⧉</button>
       <button type="button" class="ff-x" data-act="edAbDel" data-i="${i}" title="Remover">${icon('close')}</button></div>
-    <small class="ff-lbl">Nível</small>
-    <div class="ff-seg">${[1, 2, 3].map(l => btn('lvl', l, `${LEVELS[l].n} · ${l === 1 ? 'todo turno' : `a cada ${l}`}`, `style="--lc:${LEVELS[l].c}"`)).join('')}</div>
+    <div data-grau="${i}">${grauHTML(a, i)}</div>
     <small class="ff-lbl">Alcance</small>
     <div class="ff-seg ff-areas">${RANGES.map(r => btn('range', r, `${areaHTML(a.area, a.lvl, r)}<small>${REACH_NAMES[r]}</small>`)).join('')}</div>`}
     <small class="ff-lbl">Área</small>
@@ -630,13 +662,14 @@ function refreshPreview() {
   const p = $('#fpv'); if (p) p.innerHTML = cardHTML(previewCard());
   const t = $('#edtest'); if (t) t.innerHTML = testHTML();
   const w = $('#edwarn'); if (w) w.innerHTML = warnHTML();
+  document.querySelectorAll('#ffform [data-grau]').forEach(x => { const a = ED.def.abil[+x.dataset.grau]; if (a) { x.innerHTML = grauHTML(a, x.dataset.grau); x.parentElement.style.setProperty('--lc', (LEVELS[a.lvl] || LEVELS[1]).c); } });
   document.querySelectorAll('#ffform [data-cost]').forEach(x => { const a = ED.def.abil[+x.dataset.cost]; if (a) x.innerHTML = costHTML(a); });
   const u = $('#edundo'); if (u) u.disabled = !ED.hist.length;
   const r = $('#edredo'); if (r) r.disabled = !ED.fut.length;
 }
 // carta em branco: personagem com 1 habilidade para começar
 function blankDef() {
-  const d = defFromLook(defaultLook()); d.review = false; d.abil = [{ ...newAbility(), dmg: dmgBase('single', 1), fxs: [] }];
+  const d = defFromLook(defaultLook()); d.review = false; d.abil = [{ ...newAbility(), dmg: dmgBase('single', 1, 'melee'), fxs: [] }];
   return syncLook(d);
 }
 function openEditor(id) {
@@ -755,37 +788,41 @@ async function publishDef() {
 }
 
 /* ---------------- seleção: publicar, alterar e excluir várias cartas de uma vez ----------------
-   ED.sel = null fora do modo de seleção, ou o conjunto de ids marcados. Só entram as cartas do Editor deste aparelho. */
+   ED.sel = null fora do modo de seleção, ou o conjunto de ids marcados. Entra qualquer carta da lista: as do Editor, as oficiais
+   publicadas em outro aparelho e as originais do jogo. Essas duas só ganham uma cópia no Editor quando alguma coisa muda nelas. */
 const KEEP = '__keep';
-const selDefs = () => ED.sel ? CUSTOM.filter(d => ED.sel.has(d.id) && !BASE_CARDS[d.id]) : [];
-// cartas que aparecem na lista agora (mesma busca e coleção da tela)
-function visibleDefs() {
-  const q = nrm(ED.q);
-  return CUSTOM.filter(d => !BASE_CARDS[d.id] && CARD[d.id] && (!ED.col || d.collection === ED.col) &&
-    (!q || nrm([CARD[d.id].name, d.look.cardSubtitle, d.look.cardClass, d.look.rulesText, d.collection].join(' ')).includes(q)));
+// a carta para editar: a do Editor, a oficial (cópia do que está no servidor) ou a original do jogo
+function defOf(id) {
+  const d = CUSTOM.find(x => x.id === id); if (d) return d;
+  if (BASE_CARDS[id]) return baseDef(id);
+  const o = typeof OFFICIAL !== 'undefined' && OFFICIAL.get(id); return o ? remoteDef(o) : null;
 }
+const selDefs = () => ED.sel ? [...ED.sel].map(defOf).filter(Boolean) : [];
+const inEditor = d => CUSTOM.some(x => x.id === d.id);
 const SEL_PICKS = [['all', 'Todas'], ['criatura', 'Personagens'], ['item', 'Itens'], ['draft', 'Rascunhos'], ['changed', 'Alteradas'], ['noart', 'Sem imagem'], ['none', 'Nenhuma']];
 function selPick(k) {
-  const vis = visibleDefs(), st = d => pubStatus(d).k;
+  const vis = forgeRows().map(r => r.d), st = d => pubStatus(d).k;   // só as que aparecem na lista agora, com a busca e os filtros
   const pick = { all: () => true, criatura: d => d.kind === 'criatura', item: d => d.kind === 'item', draft: d => st(d) === 'draft',
     changed: d => st(d) === 'changed', noart: d => !d.look.artSrc }[k];
   ED.sel = new Set(k === 'none' ? [] : vis.filter(pick).map(d => d.id));
 }
 function selBarHTML() {
   if (!ED.sel) return '';
-  const n = selDefs().length, dis = n ? '' : 'disabled';
+  const l = selDefs(), n = l.length, dis = n ? '' : 'disabled';
   return `<div class="ff-selbar" id="edselbar">
     <div class="chips ff-selpick">${SEL_PICKS.map(([k, t]) => `<button data-act="edSelPick" data-k="${k}">${t}</button>`).join('')}</div>
     <div class="ff-selact"><b>${n} ${n === 1 ? 'selecionada' : 'selecionadas'}</b>
       <button class="btn-main" data-act="edBatchPub" ${dis}>⬆ Publicar</button>
       <button class="pill" data-act="edBatchEdit" ${dis}>✎ Alterar</button>
-      <button class="pill ff-del" data-act="edBatchDel" ${dis}>Excluir</button>
+      <button class="pill ff-del" data-act="edBatchDel" ${l.some(inEditor) ? '' : 'disabled'}>Excluir</button>
       <button class="pill" data-act="edSelEnd" title="Sair da seleção">✕ Sair</button></div></div>`;
 }
 const selRefresh = () => { const g = $('#edgrid'), b = $('#edselbar'); if (g) g.innerHTML = forgeGridHTML(); if (b) b.outerHTML = selBarHTML(); };
 
+// das marcadas, as que têm algo para publicar: oficiais e originais sem mudança já estão no jogo
+const pubDefs = () => selDefs().filter(inEditor);
 async function batchPublish() {
-  const list = selDefs();
+  const list = pubDefs();
   if (!canPublish()) { toast('Entre com uma conta de desenvolvedor para publicar.'); return; }
   const ok = [], bad = [];
   for (const d of list) {
@@ -817,7 +854,7 @@ function batchEditHTML(list) {
     <p class="ff-hint" style="text-align:center">Só muda o que você escolher. As cartas ficam como rascunho: publique depois para valer no jogo.</p>
     <div class="ff-batch-grid">
       ${row('Raridade', s('bx-rar', [keep, [1, 'Bronze'], [2, 'Prata'], [3, 'Ouro'], [4, 'Colorida']]))}
-      ${row('Aparece no pacote', s('bx-pack', [keep, ['todos', 'Todos os pacotes'], ...PACKS.map(p => [p.id, p.name])]))}
+      ${row('Mover para o pacote', s('bx-pack', [keep, ['todos', 'Todos os pacotes'], ...PACKS.map(p => [p.id, p.name])]))}
       ${row('Coleção', `<input class="fi" id="bx-col" list="bx-cols" placeholder="Não mudar" autocomplete="off"><datalist id="bx-cols">${cols.map(c => `<option value="${esc(c)}">`).join('')}</datalist>`)}
       ${row('Cor da carta', s('bx-ink', [keep, ...inks.map(k => [k, inkName(k)])]))}
       ${row('Borda', s('bx-border', [keep, ...BORDERS]))}
@@ -825,8 +862,8 @@ function batchEditHTML(list) {
       ${row('Layout', s('bx-layout', [keep, ['', 'Padrão (arte em cima)'], ['full', 'Full art (carta inteira)']]))}
       ${row('Faixa do nome <small>(full art)</small>', s('bx-name', [keep, ...NAME_STYLES]))}
       ${row('Fundo do texto <small>(full art)</small>', s('bx-text', [keep, ...TEXT_STYLES]))}
-      ${row('Ilustrador', `<input class="fi" id="bx-artist" placeholder="Não mudar" autocomplete="off">`)}
-      ${row('Mostrar ilustrador', s('bx-chkartist', [keep, ['1', 'Mostrar'], ['0', 'Esconder']]))}
+      ${row('Artista', `<input class="fi" id="bx-artist" placeholder="Não mudar" autocomplete="off">`)}
+      ${row('Mostrar artista', s('bx-chkartist', [keep, ['1', 'Mostrar'], ['0', 'Esconder']]))}
       ${row('Texto de ambientação', s('bx-chkflavor', [keep, ['1', 'Mostrar'], ['0', 'Esconder']]))}
       ${items ? row(`Turnos dos efeitos (${items} ${items === 1 ? 'item' : 'itens'})`, `<input class="fi" id="bx-turns" type="number" min="1" max="9" placeholder="Não mudar">`) : ''}
     </div>
@@ -836,7 +873,7 @@ function batchEditApply() {
   const v = id => { const el = $('#' + id); return el ? el.value : KEEP; }, set = x => x !== KEEP && x !== '';
   const f = { rar: v('bx-rar'), pack: v('bx-pack'), col: v('bx-col').trim(), ink: v('bx-ink'), border: v('bx-border'), foil: v('bx-foil'), layout: v('bx-layout'),
     nameStyle: v('bx-name'), textStyle: v('bx-text'), artist: v('bx-artist').trim(), chkArtist: v('bx-chkartist'), chkFlavor: v('bx-chkflavor'), turns: v('bx-turns') };
-  const list = selDefs();
+  const list = selDefs(), prev = clone(CUSTOM);
   let n = 0;
   for (const d of list) {
     const before = JSON.stringify(d), L = d.look;
@@ -855,18 +892,30 @@ function batchEditApply() {
     if (set(f.chkFlavor)) L.chkFlavor = f.chkFlavor === '1';
     if (set(f.turns) && d.kind === 'item' && !d.use && ITEM_FX[d.effect] && ITEM_FX[d.effect].turns) d.effT = Math.min(9, Math.max(1, Math.round(+f.turns || 1)));
     syncLook(d);
-    if (JSON.stringify(d) !== before) { d.updatedAt = new Date().toISOString(); n++; }
+    if (JSON.stringify(d) !== before) { d.updatedAt = new Date().toISOString(); n++; if (!inEditor(d)) CUSTOM.push(d); }
   }
-  if (!saveCustom()) return;
+  if (!saveCustom()) { CUSTOM.splice(0, CUSTOM.length, ...prev); return; }
+  const lists = set(f.pack) ? movePackLists(list.map(d => d.id), f.pack) : 0;
   CUSTOM.forEach(registerCustom); renumberCards(); save();
   closeModal(); rerender();
-  toast(n ? `${n} ${n === 1 ? 'carta alterada' : 'cartas alteradas'}. Publique para valer no jogo.` : 'Nada mudou.');
+  toast(n || lists ? `${n ? `${n} ${n === 1 ? 'carta alterada' : 'cartas alteradas'}. Publique para valer no jogo.` : ''}${lists ? ' A lista de cartas do pacote também mudou: publique na aba Pacotes.' : ''}`.trim() : 'Nada mudou.');
+}
+/* Um pacote com cartas escolhidas uma a uma (aba Pacotes) ignora o campo "Aparece no pacote" da carta. Ao mover, as cartas saem das
+   listas dos outros pacotes e entram na do pacote novo ('todos' = em todas). Fica no rascunho da aba Pacotes. Devolve quantas listas mudaram. */
+function movePackLists(ids, to) {
+  const L = devGet('packs'); let n = 0;
+  L.forEach(p => { if (!(p.cards || []).length) return;
+    const inn = to === 'todos' || p.id === to, next = inn ? [...new Set([...p.cards, ...ids])] : p.cards.filter(id => !ids.includes(id));
+    if (next.length !== p.cards.length) { p.cards = next; n++; } });
+  if (n) devMark('packs');
+  return n;
 }
 function batchDelete() {
-  const list = selDefs(), ids = new Set(list.map(d => d.id));
+  const list = pubDefs(), ids = new Set(list.map(d => d.id));
   CUSTOM = CUSTOM.filter(x => !ids.has(x.id));
   if (!saveCustom()) return;
-  list.forEach(d => { const o = typeof OFFICIAL !== 'undefined' && OFFICIAL.get(d.id); if (o) registerOfficial(o); else unregisterCustom(d.id); });
+  list.forEach(d => { if (BASE_CARDS[d.id]) return;   // original: só o rascunho sai, a carta do jogo fica
+    const o = typeof OFFICIAL !== 'undefined' && OFFICIAL.get(d.id); if (o) registerOfficial(o); else unregisterCustom(d.id); });
   CUSTOM.forEach(registerCustom); renumberCards(); save(); artGC();
   ED.sel = new Set(); closeModal(); rerender();
   toast(`${list.length} ${list.length === 1 ? 'carta excluída' : 'cartas excluídas'} do Editor`);
@@ -882,6 +931,10 @@ async function setActive(on) {
   } catch (e) { toast(pubErr(e)); }
 }
 // cartas oficiais que não estão neste aparelho (publicadas em outro): tocar copia para o Editor
+function remoteDef(o) {
+  const d = fixNum(normalizeDef(clone(o.def))); d.id = o.id; d.pubKey = pubKey(d); d.pubAt = o.updated_at; d.review = false;
+  return d;
+}
 function remoteOfficial() {
   if (typeof OFFICIAL === 'undefined') return [];
   return [...OFFICIAL.values()].filter(o => !BASE_CARDS[o.id] && !CUSTOM.some(d => d.id === o.id) && CARD[o.id]);
@@ -899,27 +952,30 @@ const fgPass = (c, k) => c && (!ED.fk || c.kind === ED.fk) && (!ED.fr || +c.rari
   && (!ED.fa || hasArt(c) === (ED.fa === 'com'));
 // quantas cartas têm algo para publicar (o aviso da aba Cartas)
 const forgePending = () => CUSTOM.filter(d => { const k = pubStatus(d).k; return k === 'draft' || k === 'changed'; }).length;
-function forgeGridHTML() {
+// as cartas da lista com a busca, a coleção e os filtros da tela: { c (a carta), d (para editar), st (situação), remote }
+function forgeRows() {
   const q = nrm(ED.q);
   const list = CUSTOM.filter(d => !BASE_CARDS[d.id] && CARD[d.id] && (!ED.col || d.collection === ED.col) &&
     (!q || nrm([CARD[d.id].name, d.look.cardSubtitle, d.look.cardClass, d.look.rulesText, d.collection].join(' ')).includes(q)));
-  const remote = remoteOfficial().filter(o => !q || nrm(CARD[o.id].name).includes(q));
+  const remote = remoteOfficial().map(o => ({ o, d: remoteDef(o) })).filter(({ o, d }) => (!ED.col || colOf(d) === ED.col) && (!q || nrm(CARD[o.id].name).includes(q)));
   // cartas originais do jogo: o rascunho deste aparelho, a versão publicada ou a de fábrica
   const base = Object.keys(BASE_CARDS).map(id => CUSTOM.find(d => d.id === id) || baseDef(id)).filter(d => (!ED.col || d.collection === ED.col) &&
     (!q || nrm([d.look.cardTitle, d.look.cardSubtitle, d.look.cardClass, d.look.rulesText, d.collection].join(' ')).includes(q)));
-  // cada carta: { c (a carta), st (situação), html }
   const rows = [
     ...list.map(d => ({ c: CARD[d.id], d, st: pubStatus(d) })),
-    ...remote.map(o => ({ c: CARD[o.id], st: { k: 'remote', n: 'Oficial · tocar para editar' }, remote: true })),
+    ...remote.map(({ o, d }) => ({ c: CARD[o.id], d, st: { k: 'remote', n: 'Oficial · tocar para editar' }, remote: true })),
     ...base.map(d => ({ c: customToCard(d), d, st: pubStatus(d) })),
   ].filter(r => fgPass(r.c, r.st.k));
   const nb = r => (r.d && +r.d.num) || 9999, by = { name: (a, b) => a.c.name.localeCompare(b.c.name), num: (a, b) => nb(a) - nb(b) || a.c.name.localeCompare(b.c.name),
     rarity: (a, b) => b.c.rarity - a.c.rarity || a.c.name.localeCompare(b.c.name) }[ED.sort];
   if (by) rows.sort(by);
+  return rows;
+}
+function forgeGridHTML() {
+  const rows = forgeRows();
   if (!rows.length) return '<p class="empty-msg" style="padding:0 30px">Nenhuma carta encontrada.</p>';
-  if (ED.sel) return rows.filter(r => r.d && !BASE_CARDS[r.d.id]).map(r => { const on = ED.sel.has(r.d.id);   // modo de seleção: tocar marca ou desmarca
-      return `<div class="gc ff-selc ${on ? 'on' : ''}" data-act="edSelTog" data-id="${r.d.id}">${cardHTML(r.c)}<span class="ff-ck-mark">${on ? '✓' : ''}</span><span class="ff-pub ${r.st.k}">${r.st.n}</span></div>`; }).join('')
-    || '<p class="empty-msg" style="padding:0 30px">Nenhuma carta do Editor nesta busca.</p>';
+  if (ED.sel) return rows.map(r => { const on = ED.sel.has(r.d.id);   // modo de seleção: tocar marca ou desmarca
+      return `<div class="gc ff-selc ${on ? 'on' : ''}" data-act="edSelTog" data-id="${r.d.id}">${cardHTML(r.c)}<span class="ff-ck-mark">${on ? '✓' : ''}</span><span class="ff-pub ${r.st.k}">${r.remote ? 'Oficial' : r.st.n}</span></div>`; }).join('');
   return rows.map(r => `<div class="gc" data-act="${r.remote ? 'forgeFetch' : 'forgeEdit'}" data-id="${r.c.id}">${cardHTML(r.c)}<span class="ff-pub ${r.st.k}">${r.st.n}</span></div>`).join('');
 }
 Object.assign(SCREENS, {
@@ -938,7 +994,7 @@ Object.assign(SCREENS, {
             <label class="pill ff-up">Importar .json<input type="file" accept=".json,application/json" id="ffimp" hidden></label>
             <button class="pill" data-act="forgeExport" ${CUSTOM.length ? '' : 'disabled'}>Salvar backup</button>
             ${oldItems().length ? `<button class="pill" data-act="edConvert">⟳ Converter itens antigos (${oldItems().length})</button>` : ''}
-            <button class="pill ${ED.sel ? 'on' : ''}" data-act="${ED.sel ? 'edSelEnd' : 'edSelStart'}" ${CUSTOM.length ? '' : 'disabled'}>☑ ${ED.sel ? 'Sair da seleção' : 'Selecionar'}</button>
+            <button class="pill ${ED.sel ? 'on' : ''}" data-act="${ED.sel ? 'edSelEnd' : 'edSelStart'}">☑ ${ED.sel ? 'Sair da seleção' : 'Selecionar'}</button>
           </div>
         </div>
         <div class="col-search-w">${icon('search')}<input class="col-search" id="edq" placeholder="Buscar cartas…" value="${esc(ED.q)}" autocomplete="off"></div>
@@ -999,9 +1055,10 @@ Object.assign(SCREENS, {
           edSnap(`fx:${t.dataset.ab}:${fxr}:${t.dataset.k}`, typing); const a = toFxs(abilAt(t.dataset.ab), t.dataset.ab === 'u');
           const e = a.fxs[+fxr]; if (!e) return false;
           if (t.dataset.k === 'p') { const st = e.k.split(':')[1]; e.k = `${t.value}:${st}`; if (t.value === 'self') delete e.w; } else e.w = t.value;   // quem recebe · só para qual grupo
+          if (t.dataset.ab !== 'u') setGrau(a);
           return true; }
         edSnap('ab:' + t.dataset.ab + t.dataset.k, typing); const a = abilAt(t.dataset.ab), item = t.dataset.ab === 'u';
-        if (t.dataset.k === 'txt') { if (t.value !== skillText(a, item)) setSkill(toFxs(a, item), t.value, item); }   // os efeitos saem do texto
+        if (t.dataset.k === 'txt') { if (t.value !== skillText(a, item)) { setSkill(toFxs(a, item), t.value, item); if (!item) setGrau(a); } }   // os efeitos saem do texto
         else a[t.dataset.k] = val(t);
         return true; }
       if (t.dataset.tr) { edSnap('tr:' + t.dataset.tr, typing); d.ter = d.ter || newTer(); d.ter[t.dataset.tr] = val(t);
@@ -1144,7 +1201,7 @@ Object.assign(ACT, {
   edSelTog: d => { if (!ED.sel) return; if (ED.sel.has(d.id)) ED.sel.delete(d.id); else ED.sel.add(d.id); selRefresh(); },
   edSelPick: d => { selPick(d.k); selRefresh(); },
   edBatchPub: () => {
-    const list = selDefs(); if (!list.length) return;
+    const list = pubDefs(); if (!list.length) { toast('Nada para publicar: as cartas marcadas não mudaram.'); return; }
     if (!canPublish()) { toast('Entre com uma conta de desenvolvedor para publicar.'); return; }
     const noArt = list.filter(d => !d.look.artSrc).length;
     modal(`<div class="mod"><h3>Publicar ${list.length} ${list.length === 1 ? 'carta' : 'cartas'}?</h3>
@@ -1156,10 +1213,11 @@ Object.assign(ACT, {
   edBatchEdit: () => { const list = selDefs(); if (list.length) modal(batchEditHTML(list)); },
   edBatchEditOk: () => batchEditApply(),
   edBatchDel: () => {
-    const list = selDefs(); if (!list.length) return;
+    const list = pubDefs(), out = selDefs().length - list.length; if (!list.length) return;
     const pub = list.filter(d => typeof OFFICIAL !== 'undefined' && OFFICIAL.has(d.id)).length;
     modal(`<div class="mod"><h3>Excluir ${list.length} ${list.length === 1 ? 'carta' : 'cartas'}?</h3>
       <p style="text-align:center">Elas saem do Editor deste aparelho${pub < list.length ? ', da sua coleção e do seu baralho' : ''}.${pub ? ` ${pub === 1 ? 'A que já foi publicada continua' : `As ${pub} já publicadas continuam`} no jogo (use “Tirar dos pacotes” para pararem de sair).` : ''} Não dá para desfazer (a não ser que você tenha um backup).</p>
+      ${out ? `<p class="ff-hint" style="text-align:center">${out === 1 ? 'Outra marcada não tem' : `Outras ${out} marcadas não têm`} cópia neste aparelho e ${out === 1 ? 'fica' : 'ficam'} como ${out === 1 ? 'está' : 'estão'}.</p>` : ''}
       <div class="mod-foot"><button class="pill" data-act="closeModal">Cancelar</button><button class="pill" style="background:#ff5a7a;color:#fff" data-act="edBatchDelOk">Excluir</button></div></div>`);
   },
   edBatchDelOk: () => batchDelete(),
@@ -1178,8 +1236,7 @@ Object.assign(ACT, {
   // carta oficial publicada em outro aparelho: copia para o Editor deste
   forgeFetch: d => {
     const o = OFFICIAL.get(d.id); if (!o) return;
-    const def = fixNum(normalizeDef(clone(o.def))); def.id = o.id; def.pubKey = pubKey(def); def.pubAt = o.updated_at; def.review = false;
-    CUSTOM.push(def); saveCustom(); registerCustom(def); openEditor(def.id);
+    const def = remoteDef(o); CUSTOM.push(def); saveCustom(); registerCustom(def); openEditor(def.id);
   },
   edDraftDiscard: () => { const id = ED.def.id, isNew = ED.isNew; clearDraft(); ED.hist = []; ED.fut = [];
     if (isNew) ED.def = blankDef(); else { const o = CUSTOM.find(x => x.id === id); ED.def = o ? normalizeDef(clone(o)) : baseDef(id); }
@@ -1218,7 +1275,9 @@ Object.assign(ACT, {
     const parts = String(L.cardClass || '').split(/\s*•\s*/);
     while (parts.length < 3) parts.push('');
     parts[+d.pos] = d.t;
+    const was = isTitan(edRace());
     L.cardClass = parts.map(x => x.trim()).join(' • ');
+    if (isTitan(edRace()) !== was) (ED.def.abil || []).forEach(setGrau);   // virou (ou deixou de ser) Titânico: a recarga muda
     edChanged(true);
   },
   edSuggest: () => {
@@ -1229,17 +1288,19 @@ Object.assign(ACT, {
   edAb: d => { if (d.i !== 'u' && !ED.def.abil[+d.i]) return; edSnap('abb', false); const a = abilAt(d.i), item = d.i === 'u';
     if (d.k === 'area') toFxs(a, item);
     const s = d.k === 'area' && hasTxt(a) ? skillText(a, item) : '';
-    a[d.k] = d.k === 'lvl' ? +d.v : d.v;
+    a[d.k] = d.v;
     if (s) setSkill(a, s, item);   // o texto fica; o que não couber na área nova aparece como aviso
     else if (a.fxs) { const n = a.fxs.length; let j = 0; remapTxt(a, a.fxs.map(e => (fxFits(e.k, a.kind, a.area, item) ? j++ : -1))); a.fxs = a.fxs.filter(e => fxFits(e.k, a.kind, a.area, item)); if (a.fxs.length < n) toast('Saíram os efeitos que não cabem nesta mira ou área (Ctrl+Z desfaz)'); }
+    if (!item) setGrau(a);
     edChanged(true); },
-  edAbAdd: () => { edSnap('abadd', false); ED.def.abil.push({ ...newAbility(CLASS_RANGE[cardInfo(ED.def).cls] || 'melee'), dmg: dmgBase('single', 1), fxs: [] }); edChanged(true); },
+  edLvl: d => { const a = ED.def.abil[+d.i]; if (!a) return; edSnap('grau', false); a.slow = Math.max(0, +d.v - grauRule(a, edRace())); setGrau(a); edChanged(true); },
+  edAbAdd: () => { edSnap('abadd', false); const r = CLASS_RANGE[cardInfo(ED.def).cls] || 'melee'; const a = { ...newAbility(r), fxs: [], dmg: 1 }; setGrau(a); a.dmg = dmgBase('single', a.lvl, r, edRace()); ED.def.abil.push(a); edChanged(true); },
   edAbDup: d => { const a = ED.def.abil[+d.i]; if (!a) return; edSnap('abdup', false); ED.caret = null;
     const c = clone(a), names = ED.def.abil.map(x => nrm(x.name)); let k = 2; while (names.includes(nrm(`${a.name} ${k}`))) k++;
     c.name = `${a.name} ${k}`; ED.def.abil.splice(+d.i + 1, 0, c); edChanged(true); },
   edPasMove: d => { const i = +d.i, j = i + +d.d, L = ED.def.pass || []; if (j < 0 || j >= L.length) return; edSnap('pasmv', false); [L[i], L[j]] = [L[j], L[i]]; edChanged(true); },
   // a tabela de efeitos (menu ☰): põe o efeito no texto
-  edPut: d => { if (d.i !== 'u' && !ED.def.abil[+d.i]) return; edSnap('put', false); const t = $(`#ffform textarea[data-ab="${d.i}"][data-k="txt"]`); putFx(d.i, abilAt(d.i), d.fk, d.i === 'u', t && t.value); edChanged(true); },
+  edPut: d => { if (d.i !== 'u' && !ED.def.abil[+d.i]) return; edSnap('put', false); const t = $(`#ffform textarea[data-ab="${d.i}"][data-k="txt"]`); putFx(d.i, abilAt(d.i), d.fk, d.i === 'u', t && t.value); if (d.i !== 'u') setGrau(abilAt(d.i)); edChanged(true); },
   edAbDel: d => { edSnap('abdel', false); ED.caret = null; ED.def.abil.splice(+d.i, 1); edChanged(true); },
   edPasAdd: () => { edSnap('pasadd', false); (ED.def.pass = ED.def.pass || []).push(newPassive()); edChanged(true); },
   edPasDel: d => { edSnap('pasdel', false); ED.def.pass.splice(+d.i, 1); edChanged(true); },
