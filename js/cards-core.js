@@ -582,7 +582,7 @@ const BASE_CARDS = Object.fromEntries(CARDS.map(c => [c.id, c]));
 /* Legenda de uma carta: o que fazem os estados que ela cita, com a força que ela usa (ao ampliar a carta e no menu de
    habilidades da batalha). [{ ic, n, d }] */
 function cardTerms(c) {
-  const out = new Map(), add = (k, n) => { const s = STATUS[k]; if (s) out.set(s.n + (n || s.pow || ''), { ic: s.ic, n: s.n, d: s.say(n || s.pow) }); };
+  const out = new Map(), add = (k, n) => { const s = STATUS[k]; if (s) out.set(s.n + (n || s.pow || ''), { k, ic: s.ic, n: s.n, d: s.say(n || s.pow) }); };
   [...(c.attacks || []), ...(c.use ? [c.use] : [])].forEach(a => Object.keys(FX_PLACES).forEach(f => fxL((a.fx || {})[f]).forEach(e => add(e[0], e[2]))));
   if (c.aura) add(c.aura.st, c.aura.n);
   return [...out.values()];

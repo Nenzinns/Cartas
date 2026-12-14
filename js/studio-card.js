@@ -1,7 +1,7 @@
 /* =========================================================
    CARTA NO LAYOUT DO CARDSTUDIO
    Desenho da carta (layout do CardStudio), usado em todo o jogo e no Editor de Cartas, em JS puro.
-   A Vida fica no escudo à direita do nome (icons/escudo-vida.png); a estrela do rodapé é a raridade. O alcance é de cada habilidade (forma do ícone).
+   A Vida fica na poção à direita do nome (icons/pocao-vida.png); a estrela do rodapé é a raridade. O alcance é de cada habilidade (forma do ícone).
    A carta tem 450×630 px e é escalada para caber no espaço (ver fitStudioCards).
    ========================================================= */
 const STUDIO_W = 450, STUDIO_H = 630;
@@ -83,10 +83,62 @@ function scInline(str) {
     .replace(/\{passiva\}/gi, () => targetIcon('passiva', pal('steel')))
     .replace(new RegExp(`\\{(${INK_RE})\\}`, 'gi'), (_, ink) => targetIcon('nada', pal(ink) || pal('emerald')));
 }
+/* ETIQUETAS: no desenho da carta, os efeitos que mais se repetem viram um ícone, com o número ao lado quando há ("18 de dano" -> 18 ✹).
+   O texto guardado e o do Editor continuam por extenso. Para um ícone novo: o desenho em FX_ICON (100 × 100) e uma linha em FX_TAGS:
+   [ícone, nome, trecho do texto com os grupos (pre) = o que continua escrito e (n) = o número, número quando o texto não diz].
+   O desenho é o d de um path, ou o SVG de dentro quando começa com < */
+const FX_ICON = {
+  dano: 'M50,0 63.1,17.9 85.2,14.8 81.9,36.7 99.8,50 81.9,63.1 85.2,85.2 63.1,81.9 50,100 36.7,81.9 14.8,85.2 18.1,63.1 0,50 18.1,36.7 14.8,14.8 36.7,17.9Z',
+  vida: 'M39.6,0.1 60.1,0 67.7,5.8 65.9,13.3 70,16.1 69.7,21.8 60.1,21.9 29.8,21.8 29.5,15.9 33.6,13.5 31.8,5.8ZM33.4,26.4 66.5,26.3 67.4,29 69.1,30.9 73.7,33.2 78.7,37.5 83.4,43.7 85.2,47.3 87.5,55.8 88,63.5 87.5,68.4 84.9,76.2 80.3,83.4 75,88.9 69.8,92.8 63,96.3 57.2,98.5 49.2,100 42.3,98.5 34.3,95.4 27.6,91.2 22.6,86.7 17.9,81.1 14.3,74.4 12.5,68.4 12,64.6 12.2,57.3 14,49.4 16.6,43.7 20.2,38.5 25,34 30.9,30.9 32.3,29.5ZM45.9,37.4 38.1,39.9 31.3,45.2 27.4,50.6 25.6,55 24.6,60.2 26.3,60.6 30.7,60.8 32.1,55.3 35.2,50.1 40.2,45.9 42.8,44.6 47.3,43.4 46.8,38.3 46.5,37.5Z',
+  fogo: 'M48.5,0.1 51,0 53.5,0.9 59.7,4.1 65.7,7.9 71.7,12.6 79.9,21.3 85.3,29.2 89.1,37.5 91.9,47.5 92.9,57.8 92.5,65.7 90.8,72.3 87.4,79.4 83.1,85.1 77.5,90.6 70.8,95.1 63.8,98.3 57.2,100 62.3,96.6 67.1,91.1 69.2,87.3 70.5,83.7 70.9,81.5 70.9,77 69.7,72.3 67.9,68.7 62.2,60.6 52.7,51.3 50.7,50.4 48.8,50.6 46.3,52.1 39.5,58.9 35,64.4 31,71.3 29.1,77.5 29.1,81.5 29.5,83.7 30.8,87.3 32.9,91.1 37.7,96.6 42.8,100 35.1,97.9 28.1,94.4 22.5,90.6 16.9,85.1 12.6,79.4 9.8,74 7.7,67.2 7.1,62.1 7.7,53.3 9.6,44.8 12.4,37.5 17.3,29.2 19.6,27.1 22.5,26.9 24.3,27.8 26.4,29.9 28.4,21.5 30.1,17.6 32.5,13.8 36.5,8.9 39.6,6 45.8,1.5ZM50,61.4 54.7,66.1 58.3,70.8 60.9,75.5 61.8,78.3 61.8,80.4 60.9,83.2 57.9,87.9 54,91.2 52,92.1 50.1,92.3 46.9,91.7 43.9,89.7 40.2,85.4 38.2,80.7 38.5,77.5 40.8,72.3 44.9,66.8Z',
+  cego: 'M93,4.4 94.4,4.3 95.5,5.2 95.5,7.3 80.3,22.6 87,28.3 93.8,35.8 97.7,41.3 99,44.2 99.8,47.2 100,51.5 98.6,56.7 97.7,58.7 93.8,64.2 88.5,70.2 81.3,76.6 73.1,81.8 67.5,84.4 62.6,85.9 57.9,86.9 52.2,87.5 47.8,87.5 39.9,86.5 31.5,84 23.1,79.7 7,95.6 5.6,95.7 4.5,94.8 4.5,92.7 19.7,77.4 12.6,71.3 6.2,64.2 2.3,58.7 1.2,56.3 0.2,52.8 0,48.5 1.2,43.7 4.5,38.2 11.3,30 18.7,23.4 26.9,18.2 36,14.5 43.3,12.9 52.4,12.5 61,13.7 69.4,16.4 76.9,20.3ZM47.9,16.6 41.3,17.4 34.9,19.1 29.4,21.5 22.4,25.8 16.7,30.5 11.7,35.6 7.4,41.1 4.9,45.4 4.1,48.7 4.1,51.3 4.7,54 5.9,56.5 9.2,61.2 13.7,66.5 20.6,72.9 22.8,74.4 31,66.2 34,63.2 32,60.4 30.1,56.2 29.3,52.6 29.3,47.4 30.9,41.7 34.2,36.4 36.4,34.2 39.7,31.8 42.7,30.5 47.4,29.3 52.6,29.3 56.2,30.1 60.4,32 63.2,34 73.6,23.5 72.4,22.5 68.1,20.3 62,18.2 54.8,16.8ZM77.2,25.8 66,36.8 68,39.6 69.7,43.3 70.5,46.2 70.9,49.9 70.1,55.6 69.1,58.3 67.2,61.8 63.6,65.8 61.2,67.6 57.3,69.5 52.6,70.7 47.4,70.7 44.6,70.1 39.6,68 36.8,66 26.4,76.7 31.5,79.5 37.3,81.5 45.2,83.2 52.2,83.4 59.7,82.4 66.7,80.3 73.1,77.1 80.2,72.3 86.5,66.3 92.6,58.9 94.1,56.5 95.7,52.6 95.9,48.7 95.1,45.4 92.6,41.1 86.3,33.5 81.5,28.9ZM50.1,33.2 45,34 41.5,35.5 36.9,39.6 34.6,43.5 33.4,47.6 33.4,52.4 34.4,56 36.8,60.2 40.2,56.9 60.2,37 58.7,35.7 56,34.4 53.4,33.6ZM63.2,39.8 39.8,63 41.3,64.3 44.5,65.7 46.6,66.4 49.9,66.8 55,66 59.7,63.7 63.7,59.7 66.2,54.4 66.8,49.7 65.6,44Z',
+  escudo: 'M49.6,0.1 51.3,0.2 90.1,11.9 91.6,13 92.2,14.6 92.2,58.3 91.4,63.6 89.6,68.3 86.3,73.7 82.6,78.2 75.3,85 64.2,92.8 58.1,96.3 50.5,100 48.9,99.8 46,98.4 34.3,91.8 24.7,85 18.8,79.7 14.3,74.5 10.7,69 8.6,63.6 7.8,58.3 7.8,14.6 8.4,13 9.1,12.3 11.6,11.3ZM49.7,6.1 13.7,16.9 13.7,59.5 14.6,63.6 16.4,67.3 18.6,70.6 23.3,76 28.6,80.7 37.4,86.9 45.8,91.8 50.3,93.8 62.6,86.9 72.6,79.7 76.7,76 80.7,71.6 83,68.3 85,64.6 86.3,59.5 86.3,16.9 51.3,6.2Z',
+  exposto: 'M49.6,0.1 50,0.1 36.4,27.1 36.2,29.5 37.8,32.5 54.6,48.3 36,67.1 34.8,69.1 34.8,72.7 44.2,99.5 44.1,99.8 38.4,96.7 28.3,90.2 22.9,86 18.1,81.6 12.8,75.5 8.6,68.1 7.2,63.5 6.8,59.7 6.8,14.9 7.4,13.3 8.9,12.2ZM60,3.1 61.3,3.2 89.3,11.6 91.9,12.6 92.6,13.3 93.2,14.9 93.2,59.7 92.4,65.1 90.6,69.9 87.2,75.5 83.4,80.1 77.1,86 71.7,90.2 58.3,98.6 55.4,99.9 45.8,71.9 65.8,51.7 67.2,48.9 67,46.5 65.8,44.5 47.8,27.7Z',
+  furia: '<path d="M30,2 Q34,50 8,98 Q16,46 30,2Z M60,2 Q66,52 36,98 Q46,46 60,2Z M90,2 Q98,52 66,98 Q76,46 90,2Z" stroke="currentColor" stroke-width="8" stroke-linejoin="round"/>',
+  travado: '<g transform="rotate(-45 50 50)" fill="none" stroke="currentColor" stroke-width="13"><rect x="-8" y="33" width="56" height="34" rx="17"/><rect x="52" y="33" width="56" height="34" rx="17"/><path d="M30,50H70"/></g>',
+  oculto: 'M12,96V44A38,40 0 0 1 88,44V96L75,84 62,96 50,84 38,96 25,84ZM28,44a8,11 0 1 0 16,0a8,11 0 1 0 -16,0ZM56,44a8,11 0 1 0 16,0a8,11 0 1 0 -16,0Z',
+  muro: 'M2,12H60V36H2ZM67,12H98V36H67ZM2,43H30V67H2ZM37,43H98V67H37ZM2,74H60V98H2ZM67,74H98V98H67Z',
+  silenciado: '<g fill="none" stroke="currentColor" stroke-width="15"><circle cx="50" cy="50" r="41"/><path d="M22,22L78,78"/></g>',
+  isolado: 'M32,22a18,18 0 1 0 36,0a18,18 0 1 0 -36,0ZM14,98V80Q14,46 50,46Q86,46 86,80V98Z',
+  chifre: 'M2,34Q0,24 10,22L22,22Q30,58 58,62Q72,64 84,30L100,40Q94,98 52,92Q8,86 2,34ZM38,58L44,58L38,86L32,86ZM64,64L70,64L74,87L68,87Z',
+  regen: 'M34,4H66V34H96V66H66V96H34V66H4V34H34Z',
+  turno: 'M82.8,1.5 84.7,1.6 86.2,2.5 99.2,16.3 100,18.3 99.8,20 99.2,21.2 85.4,35.5 83.7,36.1 82.1,35.9 81,35.4 79.5,33.7 79.2,25 33.1,25 27.8,26.2 24.7,27.5 21.4,29.7 16.6,34.7 15,37.2 14.1,39.7 12.9,43.1 12.1,50.1 10.3,52.7 7.3,54.1 3.8,53.7 2.2,52.7 1,51.3 0,48.7 0.4,42.3 2.5,34.7 4.3,31 6.6,27.2 11.8,21.5 18.5,16.8 24.9,14.1 29.8,12.9 33.5,12.5 79.2,12.5 79.3,4.4 81,2.1ZM92.6,46 94.8,45.9 97,46.7 98.6,48.1 99.8,50.5 99.8,56.2 97.9,64.4 94.9,70.4 91,75.7 85.3,80.9 78.8,84.6 72.2,86.7 66.5,87.5 20.8,87.5 20.7,95.6 19,97.9 17.1,98.6 15.3,98.4 13.8,97.5 6,89.1 0.4,83.1 0,81.9 0.4,79.4 13.5,65.3 15.3,64.1 17.1,63.9 18.5,64.3 20.5,66.3 20.8,75 66.9,75 69.4,74.6 74.1,73 76.7,71.7 79.8,69.3 82.8,66.1 85,62.8 86.5,59.1 87.3,55.8 87.9,49.9 89.7,47.3Z',
+};
+const FX_FOR = '(?:\\s+por\\s+(?<t>\\d+)\\s+turnos?(?!\\p{L}))?';   // " por 2 turnos"
+// um estado, a força e os turnos. (on) = a marca de FX_ON: a habilidade aplica esse estado (não só o cita, como em "ignora Provocação")
+const fxName = n => new RegExp(`(?<on>\\u0003)?(?<!\\p{L})(?<nm>${n})(?!\\p{L})(?:\\s*(?<n>[+−–-]\\d+))?${FX_FOR}`, 'gu');
+const FX_ALL = STATUS_KEYS.map(k => STATUS[k].n).join('|');
+const FX_ONE = `(?:${FX_ALL})(?!\\p{L})(?:\\s*[+−–-]\\d+)?(?:\\s+por\\s+\\d+\\s+turnos?)?(?:\\s*\\([^)]*\\))?`;
+const FX_ON = new RegExp(`(?<!\\p{L})(?:[Aa]plica|[Cc]oncede|[Gg]anham?)\\s+${FX_ONE}(?:(?:, e |, | e )${FX_ONE})*`, 'gu');
+// os estados que viram ícone (os outros ficam com o nome na etiqueta). A legenda, ao ampliar a carta, mostra o ícone e o nome
+const FX_ST = { veneno: 'vida', fraco: 'dano', desorientado: 'cego', escudo: 'escudo', exposto: 'exposto', furia: 'furia', enlameado: 'travado', oculto: 'oculto', protegido: 'muro', regen: 'regen', atordoado: 'silenciado', isolado: 'isolado', provocando: 'chifre' };
+const FX_TAGS = [
+  ['dano', 'de dano', /(?<n>[+−–-]?\d+)(?:\s+pontos)?\s+de\s+dano(?!\p{L})/giu],
+  ['vida', 'de Vida', /(?<pre>(?<!\p{L})(?:cura|recupera|restaura|perde)\s+)(?<n>\d+)(?!\d|\s*%)(?:\s+de\s+vida(?!\p{L}))?/giu],
+  ...Object.keys(FX_ST).map(k => [FX_ST[k], STATUS[k].n, fxName(STATUS[k].n), STATUS[k].pow ? STATUS[k].sg + STATUS[k].pow : '']),
+  ['fogo', 'Fogo', /(?<pre>(?<!\p{L})(?:contra|só|de)\s+)Fogo(?!\p{L})/gu],
+  ['', '', fxName(FX_ALL)],   // os outros estados: o nome, com os turnos dentro da etiqueta
+  ['', '', /(?<!\p{L})por\s+(?<t>\d+)\s+turnos?(?!\p{L})/giu],             // turnos que não são de um estado
+];
+const fxIcon = k => `<svg class="fx-ic ${k}" viewBox="0 0 100 100" aria-hidden="true">${FX_ICON[k][0] === '<' ? FX_ICON[k] : `<path fill-rule="evenodd" d="${FX_ICON[k]}"/>`}</svg>`;
+// nm = o nome escrito (estados sem ícone) · n = o número · k = o ícone · t = os turnos, dentro das setas
+function fxTag(k, name, { n = '', nm = '', t = '' }) {
+  const say = [n && k ? n : '', name || nm, n && !k ? n : '', t ? 'por ' + turns(+t) : ''].filter(Boolean).join(' ');
+  return `<span class="fx-tag ${n || t || !k ? '' : 'solo'}" role="img" title="${say}" aria-label="${say}">${!k && nm ? `<em>${nm}</em>` : ''}${n ? `<b>${n}</b>` : ''}${k ? fxIcon(k) : ''}${t ? `<span class="fx-t">${fxIcon('turno')}<b>${t}</b></span>` : ''}</span>`;
+}
+function scTags(t) {
+  const out = [];   // as etiquetas entram só no fim: o nome dentro de uma não pode virar outra
+  t = t.replace(FX_ON, l => l.replace(new RegExp(`(?<!\\p{L})(?:${FX_ALL})(?!\\p{L})`, 'gu'), '\u0003$&'));
+  FX_TAGS.forEach(([k, name, re, std]) => { t = t.replace(re, (...m) => { const g = { ...m[m.length - 1] };
+    if (g.on && !g.t) g.t = STD_T;   // a carta não diz os turnos: é a duração padrão
+    if (g.nm && !g.t) return m[0];   // só citado: fica por extenso
+    out.push(fxTag(k, name, { ...g, n: g.n || std })); return `${g.pre || ''}\u0001${out.length - 1}\u0002`; }); });
+  return t.replace(/((?:\u0001\d+\u0002 ?)*\u0001\d+\u0002)([.,;:)]*)/g, (_, l, end) => `<span class="fx-tagw">${l.replace(/\u0001(\d+)\u0002/g, (x, i) => out[i])}${end}</span>`);   // a pontuação e a duração não ficam sozinhas na outra linha
+}
 function scRules(raw) {
   if (!String(raw).trim()) return '';
   return String(raw).split('\n').map(line => {
-    const h = esc(line).replace(/\[([^\]]+)\]/g, '<span class="ability-badge">$1</span>');
+    const h = esc(line).split(/(\[[^\]]+\])/).map((t, i) => (i % 2 ? t : scTags(t))).join('').replace(/\[([^\]]+)\]/g, '<span class="ability-badge">$1</span>');
     return `<div class="rule-line">${scInline(h)}</div>`;
   }).join('');
 }

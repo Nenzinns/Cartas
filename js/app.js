@@ -269,7 +269,7 @@ let toastT;
 function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), 2200); }
 
 // a legenda dos estados que a carta cita
-const termsHTML = c => { const l = cardTerms(c); return l.length ? `<ul class="terms">${l.map(t => `<li><b>${t.ic} ${esc(t.n)}</b> ${esc(t.d)}</li>`).join('')}</ul>` : ''; };
+const termsHTML = c => { const l = cardTerms(c); return l.length ? `<ul class="terms">${l.map(t => `<li><b>${FX_ST[t.k] ? fxIcon(FX_ST[t.k]) : t.ic} ${esc(t.n)}</b> ${esc(t.d)}</li>`).join('')}</ul>` : ''; };
 function zoomCard(id, info = '') {
   const c = CARD[id];
   const star = owned(id) ? `<button class="zfav ${isFav(id) ? 'on' : ''}" data-act="fav" data-id="${id}">${icon('star')}<span>Favorita</span></button>` : '';
