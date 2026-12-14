@@ -1,7 +1,7 @@
 /* =========================================================
    CARTA NO LAYOUT DO CARDSTUDIO
    Desenho da carta (layout do CardStudio), usado em todo o jogo e no Editor de Cartas, em JS puro.
-   A Vida fica na caixa escura ao lado do nome; a estrela do rodapé é a raridade. O alcance é de cada habilidade (forma do ícone).
+   A Vida fica no escudo à direita do nome (icons/escudo-vida.png); a estrela do rodapé é a raridade. O alcance é de cada habilidade (forma do ícone).
    A carta tem 450×630 px e é escalada para caber no espaço (ver fitStudioCards).
    ========================================================= */
 const STUDIO_W = 450, STUDIO_H = 630;
@@ -117,10 +117,10 @@ function studioCardHTML(d, ov = {}) {
     <div class="foil-card-overlay"></div>
     <div class="art-layer">${card.chkArt && card.artSrc ? `<img src="${artURL(card.artSrc)}" alt="" class="art-img" draggable="false" style="transform:translate(calc(-50% + ${+card.artX || 0}px), calc(-50% + ${+card.artY || 0}px)) scale(${(+card.artZoom || 100) / 100})">` : ''}<div class="foil-art-overlay"></div></div>
     <div class="card-lower-section"><div class="middle-assembly">
-      <div class="name-bar ${!title && !subt ? 'is-empty-name' : ''}" style="padding-left:16px;padding-right:${ch ? 104 : 16}px">
+      <div class="name-bar ${!title && !subt ? 'is-empty-name' : ''}" style="padding-left:16px;padding-right:${ch ? 94 : 16}px">
         ${title ? `<div class="card-title-text">${esc(title)}${border === 'prism' && !title.includes('♢') ? ' ♢' : ''}</div>` : ''}
         ${subt ? `<div class="card-subtitle-text">${esc(subt)}</div>` : ''}
-        ${ch ? `<div class="hp-box" title="Pontos de Vida"><span>${esc(String(card.hp ?? '').trim() || '0')}</span></div>` : ''}
+        ${ch ? `<div class="hp-box ${s(card.hp).trim().length > 2 ? 'long' : ''}" title="Pontos de Vida"><span>${esc(s(card.hp).trim() || '0')}</span></div>` : ''}
       </div>
       ${s(card.cardClass).trim() ? `<div class="classification-bar"><div class="classification-label">${esc(card.cardClass)}</div></div>` : ''}
     </div>

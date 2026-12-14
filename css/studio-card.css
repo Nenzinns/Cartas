@@ -396,31 +396,35 @@
   text-shadow: 0 1px 3px rgba(0, 0, 0, 0.8);
 }
 
-/* VIDA: caixa escura ao lado do nome, com a borda esquerda inclinada */
+/* VIDA: escudo na faixa do nome. Uma pontinha (9 px) sai por cima e outra entra na linha da Raça; cresce junto com a faixa
+   quando o nome tem duas linhas */
+.lorcana-card .name-bar { z-index: 2; }
 .lorcana-card .hp-box {
   position: absolute;
-  top: -2px;
-  bottom: 0;
-  right: -12px;
-  width: 112px;
-  background: linear-gradient(180deg, #1d1d20 0%, #0c0c0e 100%);
-  clip-path: polygon(0 0, 100% 0, 100% 100%, 22% 100%);
+  top: -11px;   /* 9 px + a borda de 2 px da faixa */
+  bottom: -9px;
+  right: 10px;
+  aspect-ratio: 337 / 420;
+  background: url(../icons/escudo-vida.png) center / 100% 100% no-repeat;
   display: flex;
   align-items: center;
   justify-content: center;
-  padding-left: 18px;
-  z-index: 35;
+  filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.45));
 }
+.lorcana-card.is-full.nm-outline .hp-box { top: -9px; }   /* sem a borda */
 
 .lorcana-card .hp-box span {
+  position: relative;
+  margin-top: -4px;
   font-family: 'Barlow Condensed', sans-serif;
   font-weight: 800;
-  font-style: italic;
-  font-size: 44px;
+  font-size: 36px;
   line-height: 1;
   color: #ffffff;
-  text-shadow: 0 2px 4px rgba(0, 0, 0, 0.8);
+  -webkit-text-stroke: 6px #000000;   /* separa o número dos riscos do escudo */
+  paint-order: stroke fill;
 }
+.lorcana-card .hp-box.long span { font-size: 27px; }
 
 /* BARRA DE CLASSIFICAÇÃO DUAL-INK */
 .lorcana-card .classification-bar {

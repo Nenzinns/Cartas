@@ -40,7 +40,7 @@ Tudo num só lugar, dentro do jogo (sem programas à parte). O formulário segue
 2. **Carta**: nome, subtítulo, Raça • Classe • Elemento (botões, na ordem do ciclo), tintas (cor),
    formato **Padrão** ou **Full art** (a arte ocupa a carta inteira, com qualquer borda; escolha a faixa do nome e o fundo do texto), borda,
    brilho (independente da borda).
-3. **Números** (personagem): ❤ Pontos de Vida (na caixa escura ao lado do nome, em torno de 50).
+3. **Números** (personagem): ❤ Pontos de Vida (no escudo à direita do nome, em torno de 50).
    "Usar em todas as habilidades" preenche o alcance de todas as habilidades pela classe (`CLASS_RANGE`).
 4. **Habilidades** (personagem): nome, grau automático pelo número de efeitos (1, 2 ou 3 = recarga em turnos; o dano conta como um; dá para escolher uma recarga maior, e todo ataque de Titânicos é de 3 turnos, com mais Vida e mais dano), alcance (corpo a corpo, meia distância
    ou distância), área (alvo único, fila, linha de frente ou todos) e o **texto**, que é a habilidade inteira: escreva a frase como
