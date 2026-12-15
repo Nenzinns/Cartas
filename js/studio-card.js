@@ -163,7 +163,9 @@ function scTags(t) {
     if (g.on && !g.t) g.t = STD_T;   // a carta não diz os turnos: é a duração padrão
     if (g.nm && !g.t) return m[0];   // só citado: fica por extenso
     // o nome do estado fica escrito, junto da etiqueta dos turnos (no mesmo bloco, para não se separarem)
-    if (g.nm) { out.push(`${g.nm}${g.n ? ' ' + g.n : ''} ${fxTag('', '', { t: g.t })}`); return `${g.pre || ''}\u0001${out.length - 1}\u0002`; }
+    // a força vira etiqueta de Vida ou de dano (pelo que o número mede): "Envenenado −3 por 1 turno" -> Envenenado [−3 ✚ | 1 ↻] (uma etiqueta só)
+    if (g.nm) { const sk = STATUS_KEYS.find(x => STATUS[x].n === g.nm), vida = sk && /Vida/.test(STATUS[sk].lbl || '');
+      out.push(`${g.nm} ${g.n ? fxTag(vida ? 'vida' : 'dano', vida ? 'de Vida' : 'de dano', { n: g.n, t: g.t }) : fxTag('', '', { t: g.t })}`); return `${g.pre || ''}\u0001${out.length - 1}\u0002`; }
     out.push(fxTag(k, name, { ...g, n: g.n || std })); return `${g.pre || ''}\u0001${out.length - 1}\u0002`; }); });
   return t.replace(/((?:\u0001\d+\u0002 ?)*\u0001\d+\u0002)([.,;:)]*)/g, (_, l, end) => `<span class="fx-tagw">${l.replace(/\u0001(\d+)\u0002/g, (x, i) => out[i])}${end}</span>`);   // a pontuação e a duração não ficam sozinhas na outra linha
 }
