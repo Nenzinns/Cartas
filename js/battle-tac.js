@@ -27,8 +27,8 @@ function tacMarks() {
     });
     return M;
   }
-  if (sel.kind === 'place') M.tgt = E.canPlaceMore(g, myK()) ? E.homeSq(myK()).filter(i => E.freeSq(g, i)) : [];
-  else if (sel.kind === 'terrain') M.tgt = E.cornerSq(myK()).filter(i => E.freeSq(g, i));
+  if (sel.kind === 'place') M.tgt = E.canPlaceMore(g, myK()) ? E.placeSq(g, myK()) : [];
+  else if (sel.kind === 'terrain') M.tgt = E.terSq(g, myK());
   else if (sel.kind === 'item') { const c = C(me.hand[sel.hi]);
     M.tgt = (sel.first != null ? E.itemTargets2(g, myK(), c, sel.first) : E.itemTargets(g, myK(), c)) || []; }
   else if (sel.kind === 'attack') M.tgt = E.clickTargets(g, myK(), sel.idx, sel.ai) || [];
@@ -55,8 +55,8 @@ function onSq(sq) {
   if (sel && sel.kind !== 'piece') {
     if (!tacMarks().tgt.includes(sq)) {
       if (sel.kind === 'attack' && at && at.k !== myK()) toast('Fora do alcance desta habilidade');
-      else if (sel.kind === 'place') toast('Coloque numa casa vazia da sua primeira fila');
-      else if (sel.kind === 'terrain') toast('O terreno vai num canto vazio da sua primeira fila');
+      else if (sel.kind === 'place') toast('Coloque numa casa vazia marcada');
+      else if (sel.kind === 'terrain') toast('O terreno vai numa casa vazia da sua primeira fila');
       return;
     }
     clearSel();
@@ -204,22 +204,31 @@ function tacNextAct(g, who) {
   return cands.length && cands[0].v > 0 ? cands[0] : null;
 }
 // onde colocar: quem luta no meio da primeira fila; Missões nas pontas (deixando um canto livre se há terreno na mão)
+// quem luta pode entrar mais à frente, na área de um Posto avançado seu (perto do adversário, mas não colado nele)
 function tacPlaceSq(g, who, h) {
-  const home = E.homeSq(who), cor = E.cornerSq(who), free = home.filter(q => E.freeSq(g, q));
-  if (!free.length) return null;
+  const home = E.homeSq(who), cor = E.cornerSq(who), free = home.filter(q => E.freeSq(g, q)), all = E.placeSq(g, who);
+  if (!all.length) return null;
+  if (E.isMis(h) && E.occupied(g[who]).some(i => E.isMis(g[who].field[i]))) return null;   // só 1 Missão na mesa
   if (E.isMis(h)) { const ter = g[who].hand.some(E.isTer), fc = cor.filter(q => E.freeSq(g, q));
     if (free.length < 2 || (ter && fc.length < 2)) return null;
     return fc.length ? fc[0] : null; }
+  const foes = E.occupied(g[E.other(who)]), near = q => (foes.length ? Math.min(...foes.map(f => E.sqDist(q, f))) : 9);
+  const fwd = all.filter(q => !home.includes(q) && near(q) >= 2).sort((p, q) => near(p) - near(q));
+  if (fwd.length) return fwd[0];
   const mid = free.filter(q => !cor.includes(q));
-  return (mid.length ? mid : free)[0];
+  return (mid.length ? mid : free)[0] ?? null;
 }
-// em qual canto pôr o terreno: onde o efeito pega mais gente que ele ajuda (e menos gente que ele atrapalha)
+// em qual casa pôr o terreno: onde o efeito pega mais gente que ele ajuda (e menos gente que ele atrapalha);
+// Posto avançado: onde abre mais casas livres fora da primeira fila. Deixa uma casa livre para quem está na mão
 function tacTerSq(g, who, c) {
-  const A = c.aura || {}, good = STATUS[A.st] && !STATUS[A.st].neg ? 1 : -1;
-  const score = q => ['me', 'op'].reduce((v, w) => v + E.occupied(g[w]).filter(i => E.sqDist(i, q) <= 1 && E.fighter(g[w].field[i])
-    && !(A.who === 'own' && w !== who) && !(A.who === 'opp' && w === who)).length * (w === who ? good : -good), 0);
-  const fc = E.cornerSq(who).filter(q => E.freeSq(g, q)); if (!fc.length) return null;
-  return fc.sort((p, q) => score(q) - score(p))[0];
+  const A = c.aura || {}, good = STATUS[A.st] && !STATUS[A.st].neg ? 1 : -1, home = E.homeSq(who);
+  const fake = q => ({ sq: q, own: who, id: c.id });
+  const score = A.st === 'base' ? q => Array.from({ length: E.TAC.cols * E.TAC.rows }, (_, i) => i).filter(i => !home.includes(i) && E.freeSq(g, i) && E.terIn(fake(q), i)).length
+    : q => ['me', 'op'].reduce((v, w) => v + E.occupied(g[w]).filter(i => E.terIn(fake(q), i) && E.fighter(g[w].field[i])
+      && !(A.who === 'own' && w !== who) && !(A.who === 'opp' && w === who)).length * (w === who ? good : -good), 0);
+  const fc = E.terSq(g, who); if (!fc.length) return null;
+  if (fc.length < 2 && g[who].hand.some(h => E.isChar(h) && !E.isMis(h)) && !E.placeSq(g, who).some(q => !home.includes(q))) return null;
+  return fc.sort((p, q) => score(q) - score(p) || (E.cornerSq(who).includes(q) ? 1 : 0) - (E.cornerSq(who).includes(p) ? 1 : 0))[0];
 }
 // fim das decisões do robô
 async function aiPlayTac(st, g, who) {

@@ -627,14 +627,14 @@ function histFormHTML(d, flavor) {
 }
 // terreno: cenário, Vida e o efeito que ele dá enquanto está em jogo
 function terrainFormHTML(d, flavor) {
-  const T = d.ter || newTer(), s = STATUS[T.st], T_ = k => `data-tr="${k}"`;
+  const T = d.ter || newTer(), base = T.st === 'base', s = base ? TER_BASE : STATUS[T.st], T_ = k => `data-tr="${k}"`;
   return `<div class="ff-sec"><h4>Terreno</h4>
     <div class="ff-row">${fld('❤ Pontos de Vida', numIn('data-l="hp"', d.look.hp, 1, 200))}</div>
-    <div class="ff-row">${fld('Efeito', sel(T_('st'), T.st, TER_STATUS.map(k => [k, `${STATUS[k].ic} ${STATUS[k].n}`])), { w: 'w2' })}${s.pow ? fld(s.lbl, numIn(T_('n'), +T.n || s.pow, 1, 20)) : ''}</div>
-    <div class="ff-row">${fld('Quem recebe', sel(T_('who'), T.who, Object.entries(TER_WHO).map(([k, n]) => [k, cap1(n)])), { w: 'w2' })}${fld('Elemento', sel(T_('el'), T.el, [['', 'Qualquer um'], ...ELEMENTS.map(k => [k, TYPES[k].n])]), { w: 'w2' })}</div>
-    <p class="ff-hint">${s.ic} ${cap1(s.d)}. O efeito vale enquanto o terreno estiver em jogo ("seus" = de quem jogou o terreno).
-      Com o terreno em jogo, a arte da carta vira o fundo da batalha (sem arte, fica o cenário base).
-      Só um terreno fica em jogo na mesa: outro só entra quando este for destruído. Ele pode ser atacado por habilidades de alvo único (de qualquer alcance) e de área "todos". Jogar um terreno não passa a vez.</p>
+    <div class="ff-row">${fld('Efeito', sel(T_('st'), T.st, [...TER_STATUS.map(k => [k, `${STATUS[k].ic} ${STATUS[k].n}`]), ['base', `${TER_BASE.ic} ${TER_BASE.n}`]]), { w: 'w2' })}${!base && s.pow ? fld(s.lbl, numIn(T_('n'), +T.n || s.pow, 1, 20)) : ''}</div>
+    <div class="ff-row">${fld('Área', sel(T_('area'), T.area || 'r1', Object.entries(TER_AREA).map(([k, a]) => [k, a.n])), { w: 'w2' })}</div>
+    ${base ? '' : `<div class="ff-row">${fld('Quem recebe', sel(T_('who'), T.who, Object.entries(TER_WHO).map(([k, n]) => [k, cap1(n)])), { w: 'w2' })}${fld('Elemento', sel(T_('el'), T.el, [['', 'Qualquer um'], ...ELEMENTS.map(k => [k, TYPES[k].n])]), { w: 'w2' })}</div>`}
+    <p class="ff-hint">${s.ic} ${cap1(s.d)}. O efeito vale enquanto o terreno estiver em jogo, só na área dele: casas vizinhas, até 2 casas ao redor, a fila dele (a coluna, de cima a baixo) ou a linha dele (de um lado ao outro)${base ? '' : ' ("seus" = de quem jogou o terreno)'}.
+      O terreno vai numa casa vazia da primeira fila de quem joga (1 por jogador de cada vez), ocupa a casa e pode ser atacado por habilidades de alvo único e de área "todos". Jogar um terreno não gasta pontos de ação.</p>
   </div>
 
   ${flavor}

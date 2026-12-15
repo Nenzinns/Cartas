@@ -195,7 +195,8 @@ function terGain(g, who, c, own) {
   return v;
 }
 // vale jogar este terreno? (efeito bom nos seus ou ruim nos do adversário; sem ninguém em campo ainda, pelo que ele diz)
-const aiTerrainOk = (g, who, c) => { const A = c.aura, neg = STATUS[A.st].neg, v = terGain(g, who, c, who);
+const aiTerrainOk = (g, who, c) => { const A = c.aura; if (A.st === 'base') return true;   // Posto avançado: abre casas para colocar
+  const neg = STATUS[A.st].neg, v = terGain(g, who, c, who);
   return v > 0 || (v === 0 && A.who !== 'all' && (A.who === 'own') === !neg); };
 // quanto vale acertar o terreno em jogo: destruir um terreno que atrapalha (ou abrir lugar para o seu)
 function terScore(g, who, dmg) {
@@ -411,8 +412,8 @@ function onBattle(el) {
   if (k === 'play') {
     closeModal(); if (!myMain()) return;
     const hi = +el.dataset.i, h = g[myK()].hand[hi], c = C(h);
-    if (c.kind === 'criatura' || E.isMis(h)) return setSel({ kind: 'place', hi }, E.isTac(g) ? 'Escolha uma casa vazia da sua primeira fila' : 'Escolha um espaço vazio');
-    if (c.kind === 'terreno') { if (E.isTac(g)) return setSel({ kind: 'terrain', hi }, 'Escolha um canto vazio da sua primeira fila'); doMove('playTerrain', [hi], { chain: false }); return; }
+    if (c.kind === 'criatura' || E.isMis(h)) return setSel({ kind: 'place', hi }, E.isTac(g) ? 'Escolha uma casa vazia marcada' : 'Escolha um espaço vazio');
+    if (c.kind === 'terreno') { if (E.isTac(g)) return setSel({ kind: 'terrain', hi }, 'Escolha uma casa vazia da sua primeira fila'); doMove('playTerrain', [hi], { chain: false }); return; }
     // itens são lançados por você: com alvo (dano, cura…), você sempre escolhe em quem (ou a fila); sem alvo, vale na hora
     const tt = E.itemTargets(g, myK(), c);
     if (tt) return setSel({ kind: 'item', hi }, E.itemSide(c) === 'op' ? `Escolha o alvo de ${c.name}` : (TWO_ASK[E.twoOf(E.useOf(c))] || [`Escolha quem recebe ${c.name}`])[0]);
@@ -432,8 +433,8 @@ function onHand(i) {
   const swap = mis ? 'A Missão ocupa um espaço e não luta. Concluída, a recompensa vale até o fim do jogo e ela sai do campo.' : '';
   let why = '';
   const tac = E.isTac(g);
-  if (myMain() && !ok) why = c.kind === 'criatura' || mis ? ((tac ? E.homeSq(myK()).some(q => E.freeSq(g, q)) : me.field.includes(null)) ? limitMsg() : tac ? 'A sua primeira fila está cheia.' : 'Todos os espaços estão ocupados.')
-    : c.kind === 'terreno' ? (tac ? 'Os dois cantos da sua primeira fila estão ocupados.' : 'Já há um terreno em jogo: ele precisa ser destruído antes.')
+  if (myMain() && !ok) why = c.kind === 'criatura' || mis ? ((tac && mis && E.occupied(me).some(i => E.isMis(me.field[i]))) ? 'Você já tem uma Missão na mesa: conclua ou perca a que está lá antes.' : (tac ? E.placeSq(g, myK()).length > 0 : me.field.includes(null)) ? limitMsg() : tac ? 'Não há casa vazia onde colocar.' : 'Todos os espaços estão ocupados.')
+    : c.kind === 'terreno' ? (tac ? (g.ters.filter(x => x.own === myK()).length >= E.TAC.terMax ? 'Você já tem um terreno na mesa: ele precisa sair antes.' : 'A sua primeira fila está cheia.') : 'Já há um terreno em jogo: ele precisa ser destruído antes.')
     : conto && !E.reqOk(g, myK(), c) ? `Falta o pré-requisito: ${reqText(c.req)}` : 'Não há efeito para usar agora.';
   modal(`<div style="width:78%;margin:0 auto">${cardHTML(c)}</div>
     ${why || swap ? `<div class="prev-stat">${why || swap}</div>` : ''}

@@ -289,7 +289,7 @@ const ACTIONS = {
   fileiras:    { n:'Trocar a primeira fila com a segunda', say: (n, item) => 'troca a sua primeira fila com a segunda', text: () => 'Sua primeira fila troca de lugar com a segunda, coluna por coluna (menos onde houver adversário ou terreno).' },
   invocar:     { n:'Trazer personagem do baralho ao campo', only:true, say: (n, item) => 'traz 1 personagem do baralho ao campo', text: () => 'Coloca 1 personagem aleatório do seu baralho numa casa livre da sua primeira fila, de costas.' },
   reviver:     { n:'Trazer personagem do descarte ao campo', only:true, say: (n, item) => 'traz 1 personagem do descarte ao campo', text: () => 'Coloca 1 personagem aleatório do seu descarte numa casa livre da sua primeira fila, de costas, com metade da Vida.' },
-  terreno:     { n:'Trocar o terreno', say: (n, item) => 'troca o terreno', text: () => 'Tira um terreno da mesa (primeiro os do adversário) e põe um terreno do seu baralho num canto livre da sua primeira fila, se houver.' },
+  terreno:     { n:'Trocar o terreno', say: (n, item) => 'troca o terreno', text: () => 'Tira um terreno da mesa (primeiro os do adversário) e põe um terreno do seu baralho numa casa livre da sua primeira fila, se houver.' },
   sacrificio:  { n:'Sacrifício (perde Vida)', cost:true, def:5, say: (n, item) => `perde ${n} de Vida`, text: (n, t, a) => a && a.item ? `Em troca, ${a.one || /^um /i.test(a.s) ? 'ele perde' : 'eles perdem'} ${n} de Vida.` : `Este personagem perde ${n} de Vida.` },
 };
 /* Condição de dano: +N de dano só quando a condição vale. fx.cond = [condição, N]. user = depende de quem usa a

@@ -1,6 +1,6 @@
 // @ts-nocheck
 // GERADO por supabase/build-function.js a partir de js/data.js, js/cards-core.js, js/engine.js e supabase/function-handler.js.
-// Não edite à mão: mude os arquivos do jogo e gere de novo. (tamanho das regras: 181354)
+// Não edite à mão: mude os arquivos do jogo e gere de novo. (tamanho das regras: 184166)
 import { createClient } from 'npm:@supabase/supabase-js@2.45.4';
 
 // ===== js/data.js =====
@@ -295,7 +295,7 @@ const ACTIONS = {
   fileiras:    { n:'Trocar a primeira fila com a segunda', say: (n, item) => 'troca a sua primeira fila com a segunda', text: () => 'Sua primeira fila troca de lugar com a segunda, coluna por coluna (menos onde houver adversário ou terreno).' },
   invocar:     { n:'Trazer personagem do baralho ao campo', only:true, say: (n, item) => 'traz 1 personagem do baralho ao campo', text: () => 'Coloca 1 personagem aleatório do seu baralho numa casa livre da sua primeira fila, de costas.' },
   reviver:     { n:'Trazer personagem do descarte ao campo', only:true, say: (n, item) => 'traz 1 personagem do descarte ao campo', text: () => 'Coloca 1 personagem aleatório do seu descarte numa casa livre da sua primeira fila, de costas, com metade da Vida.' },
-  terreno:     { n:'Trocar o terreno', say: (n, item) => 'troca o terreno', text: () => 'Tira um terreno da mesa (primeiro os do adversário) e põe um terreno do seu baralho num canto livre da sua primeira fila, se houver.' },
+  terreno:     { n:'Trocar o terreno', say: (n, item) => 'troca o terreno', text: () => 'Tira um terreno da mesa (primeiro os do adversário) e põe um terreno do seu baralho numa casa livre da sua primeira fila, se houver.' },
   sacrificio:  { n:'Sacrifício (perde Vida)', cost:true, def:5, say: (n, item) => `perde ${n} de Vida`, text: (n, t, a) => a && a.item ? `Em troca, ${a.one || /^um /i.test(a.s) ? 'ele perde' : 'eles perdem'} ${n} de Vida.` : `Este personagem perde ${n} de Vida.` },
 };
 /* Condição de dano: +N de dano só quando a condição vale. fx.cond = [condição, N]. user = depende de quem usa a
@@ -1168,19 +1168,27 @@ function parseAbility(line) {
 }
 
 /* ---------------- terrenos ----------------
-   Carta de terreno: só um em jogo na mesa inteira. Enquanto está em jogo a arte da carta vira o fundo da batalha
-   e dá um estado (st, força n) a quem ele diz: who = 'own' (personagens de quem jogou), 'opp' (do adversário)
-   ou 'all' (todos); el = só os de um Elemento ('' = todos). Tem Vida e pode ser atacado (ver js/engine.js).
+   Carta de terreno: vai numa casa da primeira fila de quem joga. Enquanto está em jogo dá um estado (st, força n),
+   na área dele (area, ver TER_AREA), a quem ele diz: who = 'own' (personagens de quem jogou), 'opp' (do adversário)
+   ou 'all' (todos); el = só os de um Elemento ('' = todos). st = 'base' (Posto avançado) em vez de um estado: quem jogou
+   pode colocar cartas nas casas livres da área. Tem Vida e pode ser atacado (ver js/engine.js).
    Os efeitos que impedem de agir ou de ser alvo (não usar habilidades, não poder ser alvo, atrair os ataques) ficam de fora: travariam a partida. */
 const TER_STATUS = ['furia', 'escudo', 'regen', 'protegido', 'espinhos', 'abencoado', 'vampirismo',
   'veneno', 'sangrando', 'congelado', 'enlameado', 'amaldicoado', 'fraco', 'exposto'];
 const TER_WHO = { own: 'seus personagens', opp: 'os personagens do adversário', all: 'todos os personagens' };
-const newTer = () => ({ st: 'furia', n: 0, who: 'own', el: '' });
+// área do efeito no tabuleiro (a fila é a coluna da carta, de cima a baixo; a linha, de um lado ao outro)
+const TER_AREA = { r1: { n: 'Casas vizinhas', say: 'nas casas vizinhas a ele' }, r2: { n: 'Até 2 casas ao redor', say: 'até 2 casas ao redor dele' },
+  col: { n: 'A fila inteira', say: 'na fila dele inteira' }, row: { n: 'A linha inteira', say: 'na linha dele inteira' } };
+// efeito que não é um estado: base = quem jogou pode colocar personagens e Missões nas casas livres da área
+const TER_BASE = { k: 'base', ic: '🏕️', n: 'Posto avançado', d: 'quem jogou pode colocar personagens e Missões nas casas livres da área do terreno' };
+const newTer = () => ({ st: 'furia', n: 0, who: 'own', el: '', area: 'r1' });
 function normalizeTer(t) {
   t = { ...newTer(), ...(t || {}) };
   const o = STATUS_OLD[t.st]; if (o) { t.st = o[0]; t.n = +t.n || o[1]; }
-  if (!TER_STATUS.includes(t.st)) t.st = 'furia';
-  t.n = STATUS[t.st].pow ? Math.min(20, Math.max(0, Math.round(+t.n || 0))) : 0;
+  if (!TER_STATUS.includes(t.st) && t.st !== 'base') t.st = 'furia';
+  if (!TER_AREA[t.area]) t.area = 'r1';
+  if (t.st === 'base') { t.n = 0; t.who = 'own'; t.el = ''; }
+  t.n = STATUS[t.st] && STATUS[t.st].pow ? Math.min(20, Math.max(0, Math.round(+t.n || 0))) : 0;
   if (!TER_WHO[t.who]) t.who = 'own';
   if (!ELEMENTS.includes(t.el)) t.el = '';
   delete t.scene;
@@ -1218,10 +1226,12 @@ const histText = (h, use) => h.sub === 'conto' ? `[Requer] ${reqText(h.req)}\n[C
 const histClass = h => `História • ${h && h.sub === 'conto' ? 'Conto' : 'Missão'}`;
 
 // o efeito como o motor usa (força já resolvida) e o texto da carta
-const terAura = t => ({ st: t.st, n: +t.n || STATUS[t.st].pow || 0, who: t.who, el: t.el });
+const terAura = t => ({ st: t.st, n: +t.n || (STATUS[t.st] && STATUS[t.st].pow) || 0, who: t.who, el: t.el, area: TER_AREA[t.area] ? t.area : 'r1' });
 function terText(t) {
+  const ar = (TER_AREA[t.area] || TER_AREA.r1).say;
+  if (t.st === 'base') return `Enquanto estiver em jogo, você pode colocar personagens e Missões ${{ r1: 'nas casas livres vizinhas a ele', r2: 'nas casas livres até 2 casas ao redor dele', col: 'nas casas livres da fila dele', row: 'nas casas livres da linha dele' }[t.area] || 'nas casas livres vizinhas a ele'}.`;
   const s = STATUS[t.st], n = +t.n || s.pow;
-  return `Enquanto estiver em jogo, ${TER_WHO[t.who]}${t.el && TYPES[t.el] ? ` de ${TYPES[t.el].n}` : ''} recebem ${s.n}${s.pow && n !== s.pow ? ` ${s.sg}${n}` : ''}.`;
+  return `Enquanto estiver em jogo, ${TER_WHO[t.who]}${t.el && TYPES[t.el] ? ` de ${TYPES[t.el].n}` : ''} ${ar} recebem ${s.n}${s.pow && n !== s.pow ? ` ${s.sg}${n}` : ''}.`;
 }
 
 /* ---------------- carta do editor (def) ----------------
@@ -1418,11 +1428,11 @@ const E = (() => {
      Um tabuleiro só, de TAC.cols × TAC.rows casas, dividido pelos dois jogadores. A casa i fica na fila floor(i / cols) e na
      coluna i % cols; as listas s.field dos dois lados usam os mesmos números de casa, cada uma só com as cartas daquele
      jogador. A primeira fila de 'me' é a de baixo (rows − 1); a de 'op', a de cima (0); a do meio é neutra.
-     Terrenos: g.ters (cada um com own = quem jogou e sq = a casa), nos cantos da primeira fila de quem jogou.
+     Terrenos: g.ters (cada um com own = quem jogou e sq = a casa), numa casa da primeira fila de quem jogou (até TAC.terMax cada; Missões, até TAC.misMax).
      Pontos de ação: s.ap (TAC.ap por turno). Andar 1 casa (8 direções) e usar uma habilidade custam 1; colocar cartas,
      usar itens e Contos e equipar não custam. Carta que acabou de entrar fica de costas (x.down) até o próximo turno do
      dono: não anda, não age e nada dela conta. Ao chegar ao turno TAC.lastTurn, a partida termina empatada. */
-  const TAC = { cols: 4, rows: 5, ap: 3, lastTurn: 99 };
+  const TAC = { cols: 4, rows: 5, ap: 3, lastTurn: 99, terMax: 1, misMax: 1 };   // terMax / misMax = terrenos / Missões de cada jogador na mesa
   const tac = s => !!(s && s.cols);
   const isTac = g => !!g && g.mode === 'tatico';
   const sqR = i => Math.floor(i / TAC.cols), sqC = i => i % TAC.cols;
@@ -1436,6 +1446,17 @@ const E = (() => {
   const near8 = i => ALL_SQ.filter(j => j !== i && sqDist(i, j) === 1);
   const terAt = (g, i) => ((g && g.ters) || []).find(x => x.sq === i) || null;
   const freeSq = (g, i) => i >= 0 && i < ALL_SQ.length && !g.me.field[i] && !g.op.field[i] && !terAt(g, i);
+  // área do efeito de um terreno T: r1 = casas vizinhas, r2 = até 2 casas, col = a fila (coluna) dele, row = a linha dele
+  const terIn = (T, i) => { const a = (C(T).aura || {}).area || 'r1';
+    return i !== T.sq && (a === 'col' ? sqC(i) === sqC(T.sq) : a === 'row' ? sqR(i) === sqR(T.sq) : sqDist(i, T.sq) <= (a === 'r2' ? 2 : 1)); };
+  // onde `who` pode pôr personagens e Missões: casas livres da primeira fila e da área dos seus Postos avançados
+  const placeSq = (g, who) => { const out = new Set(homeSq(who).filter(i => freeSq(g, i)));
+    ((g && g.ters) || []).forEach(T => { if (T.own === who && (C(T).aura || {}).st === 'base') ALL_SQ.forEach(i => terIn(T, i) && freeSq(g, i) && out.add(i)); });
+    return [...out].sort((p, q) => p - q); };
+  // no Tático, cada jogador tem no máximo TAC.misMax Missões na mesa
+  const misFull = (g, who, h) => isTac(g) && isMis(h) && occupied(g[who]).filter(i => isMis(g[who].field[i])).length >= TAC.misMax;
+  // onde `who` pode jogar um terreno: casa livre da primeira fila, até TAC.terMax dele na mesa
+  const terSq = (g, who) => (g.ters.filter(x => x.own === who).length >= TAC.terMax ? [] : homeSq(who).filter(i => freeSq(g, i)));
   const sgn = v => (v > 0 ? 1 : v < 0 ? -1 : 0);
   /* Alcance pela grade da mesa (3 colunas × 4 fileiras: trás e frente de cada lado). Distância em fileiras:
      da sua frente até a frente do adversário = 1, até a fileira de trás dele = 2; da sua fileira de trás, +1.
@@ -1488,7 +1509,7 @@ const E = (() => {
   const fieldLimit = (g, who) => Math.min(6, Math.min(RULES.fieldMax || 6, Math.max(1, g.turn)) + rewN(g[who], 'campo'));
   // entrou em campo neste turno (durante a partida): ainda não age
   const justIn = (g, x) => isTac(g) ? !!(x && x.down) : !!(RULES.waitOnEnter && x && x.played && x.played === g.turn);
-  const canPlaceMore = (g, who) => (isTac(g) ? homeSq(who).some(i => freeSq(g, i)) : g[who].field.includes(null)) && occupied(g[who]).length < fieldLimit(g, who);
+  const canPlaceMore = (g, who) => (isTac(g) ? placeSq(g, who).length > 0 : g[who].field.includes(null)) && occupied(g[who]).length < fieldLimit(g, who);
   const atkOf = (x, ai) => atksOf(C(x))[ai];
   // lado que a habilidade mira: ataque = oponente, suporte = os seus personagens
   const aimSide = (g, who, atk) => (atk.support ? g[who] : g[other(who)]);
@@ -1659,7 +1680,7 @@ const E = (() => {
       case 'fileiras': return occupied(s).length > 0;
       case 'invocar': return s.deck.some(fighter) && room(g, who);
       case 'reviver': return s.discard.some(fighter) && room(g, who);
-      case 'terreno': return isTac(g) ? g.ters.length > 0 || (s.deck.some(isTer) && cornerSq(who).some(i => freeSq(g, i))) : !!g.ter || s.deck.some(isTer);
+      case 'terreno': return isTac(g) ? g.ters.length > 0 || (s.deck.some(isTer) && homeSq(who).some(i => freeSq(g, i))) : !!g.ter || s.deck.some(isTer);
     }
     return true;
   }
@@ -1669,7 +1690,7 @@ const E = (() => {
   function canPlay(g, who, hi) {
     const s = g[who], h = s.hand[hi]; if (!h) return false;
     if (g.phase !== 'main' || g.cur !== who) return false;
-    return isChar(h) ? canPlaceMore(g, who) : isTer(h) ? (isTac(g) ? cornerSq(who).some(i => freeSq(g, i)) : !g.ter) : isConto(h) ? reqOk(g, who, C(h)) && itemOk(g, who, C(h)) : itemOk(g, who, C(h));
+    return isChar(h) ? canPlaceMore(g, who) && !misFull(g, who, h) : isTer(h) ? (isTac(g) ? terSq(g, who).length > 0 : !g.ter) : isConto(h) ? reqOk(g, who, C(h)) && itemOk(g, who, C(h)) : itemOk(g, who, C(h));
   }
 
   /* ---------------- criação da partida ---------------- */
@@ -1743,7 +1764,7 @@ const E = (() => {
     if (stFlag(x, 'noaura') || x.down) return false;   // Adaptado (e, no Tático, quem está de costas)
     if (A.who === 'own' && w !== ter.own) return false;
     if (A.who === 'opp' && w === ter.own) return false;
-    if (isTac(g) && sqDist(g[w].field.indexOf(x), ter.sq) > 1) return false;
+    if (isTac(g) && !terIn(ter, g[w].field.indexOf(x))) return false;
     return !A.el || C(x).type === A.el;
   }
   function applyAura(g) {
@@ -1771,8 +1792,9 @@ const E = (() => {
     if (g.phase !== 'main') return fail('A partida acabou');
     if (g.cur !== who) return fail('Não é o seu turno');
     if (isTac(g)) {
-      if (sq == null) sq = cornerSq(who).find(i => freeSq(g, i));
-      if (!cornerSq(who).includes(sq) || !freeSq(g, sq)) return fail('O terreno vai num canto vazio da sua primeira fila');
+      if (g.ters.filter(x => x.own === who).length >= TAC.terMax) return fail(`Você já tem ${TAC.terMax} terrenos na mesa`);
+      if (sq == null) sq = terSq(g, who)[0];
+      if (!homeSq(who).includes(sq) || !freeSq(g, sq)) return fail('O terreno vai numa casa vazia da sua primeira fila');
       s.hand.splice(hi, 1); Object.assign(h, { dmg: 0, st: {}, sv: {}, own: who, sq }); g.ters.push(h);
       applyAura(g);
       return okH(g, [{ t: 'terrain', who, uid: h.uid, name: C(h).name, sq }]);
@@ -1863,9 +1885,10 @@ const E = (() => {
   function place(g, who, hi, slot) {
     const s = g[who], h = s.hand[hi];
     if (!h || !isChar(h)) return fail('Só personagens vão para o campo');
-    if (isTac(g) ? !homeSq(who).includes(slot) || !freeSq(g, slot) : !(slot >= 0 && slot < 6) || s.field[slot]) return fail(isTac(g) ? 'Coloque numa casa vazia da sua primeira fila' : 'Espaço ocupado');
+    if (isTac(g) ? !placeSq(g, who).includes(slot) : !(slot >= 0 && slot < 6) || s.field[slot]) return fail(isTac(g) ? 'Coloque numa casa vazia da sua primeira fila' : 'Espaço ocupado');
     if (g.phase !== 'main') return fail('A partida acabou');
     if (g.cur !== who) return fail('Não é o seu turno');
+    if (misFull(g, who, h)) return fail(`Você já tem ${TAC.misMax} Missão na mesa`);
     if (occupied(s).length >= fieldLimit(g, who)) { const n = fieldLimit(g, who); return fail(`Limite de ${n} ${n === 1 ? 'personagem' : 'personagens'} em campo agora (é o número do turno da partida, até ${RULES.fieldMax || 6})`); }
     s.hand.splice(hi, 1); s.field[slot] = h; h.played = g.turn; h.used = []; h.cd = {}; delete h.tera;
     if (isTac(g)) h.down = true;   // entra de costas
@@ -1993,7 +2016,7 @@ const E = (() => {
           } else [0, 1, 2].forEach(i => { const y = s.field[i]; s.field[i] = s.field[i + 3]; s.field[i + 3] = y; });
           s.field.forEach(y => { if (y) pops[y.uid] = pops[y.uid] || { txt: '⇅' }; }); break;
         case 'invocar': case 'reviver': {   // do baralho (ou do descarte, com metade da Vida) para o primeiro espaço vazio
-          const src = k === 'invocar' ? s.deck : s.discard, pool = src.filter(y => fighter(y) && fits(y, x[3])), j = isTac(g) ? homeSq(who).find(i => freeSq(g, i)) : s.field.indexOf(null);
+          const src = k === 'invocar' ? s.deck : s.discard, pool = src.filter(y => fighter(y) && fits(y, x[3])), j = isTac(g) ? placeSq(g, who)[0] : s.field.indexOf(null);
           if (!pool.length || !room(g, who)) break;
           const y = pool[Math.floor(rand(g) * pool.length)]; src.splice(src.indexOf(y), 1);
           Object.assign(y, { dmg: 0, st: {}, sv: {}, cd: {}, used: [], cut: 0, fd: 0, played: g.turn }); delete y.tera;
@@ -2004,7 +2027,7 @@ const E = (() => {
           if (isTac(g)) {   // Tático: sai um terreno (primeiro os do adversário) e o do baralho vai num canto vazio seu
             const old = g.ters.find(y => y.own !== who) || g.ters[0];
             if (old) { g.ters = g.ters.filter(y => y !== old); g[old.own].discard.push(old); }
-            const ti = s.deck.findIndex(isTer), sq = cornerSq(who).find(i => freeSq(g, i));
+            const ti = s.deck.findIndex(isTer), sq = terSq(g, who)[0];
             if (ti >= 0 && sq != null) { const h = s.deck.splice(ti, 1)[0]; Object.assign(h, { dmg: 0, st: {}, sv: {}, own: who, sq }); g.ters.push(h); }
             applyAura(g); break; }
           const old = g.ter; if (old) { clearAura(g); g.ter = null; g[old.own].discard.push(old); }
@@ -2194,7 +2217,7 @@ const E = (() => {
   function timeout(g, who) {
     if (g.phase !== 'main' || g.cur !== who) return fail('Não é o turno dele');
     const s = g[who], ev0 = [];
-    if (mustPlace(g, who)) { const hi = s.hand.findIndex(isChar), slot = isTac(g) ? homeSq(who).find(i => freeSq(g, i)) : s.field.indexOf(null);
+    if (mustPlace(g, who)) { const hi = s.hand.findIndex(isChar), slot = isTac(g) ? placeSq(g, who)[0] : s.field.indexOf(null);
       ev0.push(...(place(g, who, hi, slot).events || [])); }
     if (!occupied(s).length) { g.phase = 'over'; g.winner = other(who); return ok([{ t: 'timeout', who }, { t: 'over', winner: g.winner, abandoned: who }]); }
     g.strikes = g.strikes || { me: 0, op: 0 };
@@ -2215,7 +2238,7 @@ const E = (() => {
     setCards, card: C, rand, shuffle, newSeed,
     other, side, isOffense, occupied, frontRow, rowDist, allyDist, reachOf, inReach, hpLeft, hpMax, actsOf, condBonus, stPow, modOf, immune, pasOf, fits, fitFx, cdOf, lvlOf, hasSt, negOf, isChar, atkOf, aimSide, fieldLimit, canPlaceMore, justIn,
     TER, isTer, terHit, auraOn, clickTargets, hitsFor, calcDmg, previewDmg, whyNot, canAttack, canAnyAttack, canDoAnything, itemTargets, itemTargets2, itemSide, itemTwo, itemOk, useOf, actOf, twoOf, canPlay, hidden, actLimit,
-    TAC, isTac, sqR, sqC, sqOf, sqDist, homeSq, cornerSq, freeSq, terAt, moveTargets, move,
+    TAC, isTac, sqR, sqC, sqOf, sqDist, homeSq, cornerSq, freeSq, terAt, terIn, placeSq, terSq, moveTargets, move,
     create, place, playTerrain, isMis, isConto, fighter, reqOk, misList, rewN, useItem, isEquip, eqOf, pasList, attack, endTurn, timeout, concede, waitingFor,
   };
 })();

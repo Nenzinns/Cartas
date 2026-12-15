@@ -428,19 +428,27 @@ function parseAbility(line) {
 }
 
 /* ---------------- terrenos ----------------
-   Carta de terreno: só um em jogo na mesa inteira. Enquanto está em jogo a arte da carta vira o fundo da batalha
-   e dá um estado (st, força n) a quem ele diz: who = 'own' (personagens de quem jogou), 'opp' (do adversário)
-   ou 'all' (todos); el = só os de um Elemento ('' = todos). Tem Vida e pode ser atacado (ver js/engine.js).
+   Carta de terreno: vai numa casa da primeira fila de quem joga. Enquanto está em jogo dá um estado (st, força n),
+   na área dele (area, ver TER_AREA), a quem ele diz: who = 'own' (personagens de quem jogou), 'opp' (do adversário)
+   ou 'all' (todos); el = só os de um Elemento ('' = todos). st = 'base' (Posto avançado) em vez de um estado: quem jogou
+   pode colocar cartas nas casas livres da área. Tem Vida e pode ser atacado (ver js/engine.js).
    Os efeitos que impedem de agir ou de ser alvo (não usar habilidades, não poder ser alvo, atrair os ataques) ficam de fora: travariam a partida. */
 const TER_STATUS = ['furia', 'escudo', 'regen', 'protegido', 'espinhos', 'abencoado', 'vampirismo',
   'veneno', 'sangrando', 'congelado', 'enlameado', 'amaldicoado', 'fraco', 'exposto'];
 const TER_WHO = { own: 'seus personagens', opp: 'os personagens do adversário', all: 'todos os personagens' };
-const newTer = () => ({ st: 'furia', n: 0, who: 'own', el: '' });
+// área do efeito no tabuleiro (a fila é a coluna da carta, de cima a baixo; a linha, de um lado ao outro)
+const TER_AREA = { r1: { n: 'Casas vizinhas', say: 'nas casas vizinhas a ele' }, r2: { n: 'Até 2 casas ao redor', say: 'até 2 casas ao redor dele' },
+  col: { n: 'A fila inteira', say: 'na fila dele inteira' }, row: { n: 'A linha inteira', say: 'na linha dele inteira' } };
+// efeito que não é um estado: base = quem jogou pode colocar personagens e Missões nas casas livres da área
+const TER_BASE = { k: 'base', ic: '🏕️', n: 'Posto avançado', d: 'quem jogou pode colocar personagens e Missões nas casas livres da área do terreno' };
+const newTer = () => ({ st: 'furia', n: 0, who: 'own', el: '', area: 'r1' });
 function normalizeTer(t) {
   t = { ...newTer(), ...(t || {}) };
   const o = STATUS_OLD[t.st]; if (o) { t.st = o[0]; t.n = +t.n || o[1]; }
-  if (!TER_STATUS.includes(t.st)) t.st = 'furia';
-  t.n = STATUS[t.st].pow ? Math.min(20, Math.max(0, Math.round(+t.n || 0))) : 0;
+  if (!TER_STATUS.includes(t.st) && t.st !== 'base') t.st = 'furia';
+  if (!TER_AREA[t.area]) t.area = 'r1';
+  if (t.st === 'base') { t.n = 0; t.who = 'own'; t.el = ''; }
+  t.n = STATUS[t.st] && STATUS[t.st].pow ? Math.min(20, Math.max(0, Math.round(+t.n || 0))) : 0;
   if (!TER_WHO[t.who]) t.who = 'own';
   if (!ELEMENTS.includes(t.el)) t.el = '';
   delete t.scene;
@@ -478,10 +486,12 @@ const histText = (h, use) => h.sub === 'conto' ? `[Requer] ${reqText(h.req)}\n[C
 const histClass = h => `História • ${h && h.sub === 'conto' ? 'Conto' : 'Missão'}`;
 
 // o efeito como o motor usa (força já resolvida) e o texto da carta
-const terAura = t => ({ st: t.st, n: +t.n || STATUS[t.st].pow || 0, who: t.who, el: t.el });
+const terAura = t => ({ st: t.st, n: +t.n || (STATUS[t.st] && STATUS[t.st].pow) || 0, who: t.who, el: t.el, area: TER_AREA[t.area] ? t.area : 'r1' });
 function terText(t) {
+  const ar = (TER_AREA[t.area] || TER_AREA.r1).say;
+  if (t.st === 'base') return `Enquanto estiver em jogo, você pode colocar personagens e Missões ${{ r1: 'nas casas livres vizinhas a ele', r2: 'nas casas livres até 2 casas ao redor dele', col: 'nas casas livres da fila dele', row: 'nas casas livres da linha dele' }[t.area] || 'nas casas livres vizinhas a ele'}.`;
   const s = STATUS[t.st], n = +t.n || s.pow;
-  return `Enquanto estiver em jogo, ${TER_WHO[t.who]}${t.el && TYPES[t.el] ? ` de ${TYPES[t.el].n}` : ''} recebem ${s.n}${s.pow && n !== s.pow ? ` ${s.sg}${n}` : ''}.`;
+  return `Enquanto estiver em jogo, ${TER_WHO[t.who]}${t.el && TYPES[t.el] ? ` de ${TYPES[t.el].n}` : ''} ${ar} recebem ${s.n}${s.pow && n !== s.pow ? ` ${s.sg}${n}` : ''}.`;
 }
 
 /* ---------------- carta do editor (def) ----------------

@@ -1,4 +1,4 @@
-/* Teste do modo Tático em js/engine.js (tabuleiro 4 × 5, pontos de ação, cartas de costas, terrenos nos cantos).
+/* Teste do modo Tático em js/engine.js (tabuleiro 4 × 5, pontos de ação, cartas de costas, terrenos na primeira fila).
    Rode com:  node tests/tatico-test.js
    Casas: número = fila × 4 + coluna. A primeira fila de 'me' é a de baixo (16 a 19); a de 'op', a de cima (0 a 3);
    a fila do meio (8 a 11) é neutra. */
@@ -28,6 +28,8 @@ ch('__forte', [atk()], { passives: [{ k: 'couraca', n: 4 }] });                 
 ch('__alvo', [atk({ dmg: 0, name: 'Nada' })], { hp: 30 });
 CARD.__mis = customToCard(normalizeDef({ id: '__mis', kind: 'historia', hist: { sub: 'missao', mis: { k: 'derrotar', n: 9 }, rew: [{ k: 'forca', n: 2 }] }, look: { cardTitle: 'Missão', hp: '20' }, abil: [] }));
 CARD.__ter = { id: '__ter', kind: 'terreno', name: 'Mapa', hp: 20, aura: { st: 'escudo', who: 'own', n: 6 }, text: '' };
+for (const ar of ['r2', 'col', 'row']) CARD['__ter_' + ar] = { id: '__ter_' + ar, kind: 'terreno', name: 'Mapa ' + ar, hp: 20, aura: { st: 'escudo', who: 'own', n: 6, area: ar }, text: '' };
+CARD.__base = customToCard(normalizeDef({ id: '__base', kind: 'terreno', ter: { st: 'base', area: 'r1' }, look: { cardTitle: 'Acampamento', hp: '20' }, abil: [] }));
 CARD.__pot = customToCard(normalizeDef({ id: '__pot', kind: 'item', effect: 'heal', effN: 20, look: { cardTitle: 'Poção' }, abil: [] }));
 
 /* ---------------- mesa montada à mão ---------------- */
@@ -100,11 +102,49 @@ const ai = (g, w, sq, name) => (E.card(g[w].field[sq]).attacks || []).findIndex(
   put('me', '__mis', 17); put('me', '__perto', 12);
   ok('Missão: não anda', !E.move(g, 'me', 17, 13).ok);
   const r = E.playTerrain(g, 'me', hand('me', '__ter'), 16);
-  ok('terreno: no canto da primeira fila', r.ok, r.why);
+  ok('terreno: na primeira fila', r.ok, r.why);
   ok('terreno: não gasta pontos', g.me.ap === 3);
   ok('terreno: bloqueia a casa', !E.freeSq(g, 16) && !E.moveTargets(g, 'me', 12).includes(16), E.moveTargets(g, 'me', 12));
-  ok('terreno: fora do canto não', !E.playTerrain(g, 'me', hand('me', '__ter'), 18).ok);
-  ok('terreno: no canto do adversário não', !E.playTerrain(g, 'me', hand('me', '__ter'), 0).ok); }
+  ok('terreno: fora da primeira fila não', !E.playTerrain(g, 'me', hand('me', '__ter'), 13).ok);
+  ok('terreno: na fila do adversário não', !E.playTerrain(g, 'me', hand('me', '__ter'), 0).ok);
+  ok('terreno: só 1 por jogador', !E.playTerrain(g, 'me', hand('me', '__ter'), 18).ok && E.terSq(g, 'me').length === 0);
+  g.cur = 'op'; ok('terreno: o adversário pode ter o dele', E.playTerrain(g, 'op', hand('op', '__ter'), 1).ok); g.cur = 'me'; }
+{ const { g, hand } = setup();
+  const r = E.playTerrain(g, 'me', hand('me', '__ter'), 18);
+  ok('terreno: no meio da primeira fila também', r.ok, r.why); }
+
+// só 1 Missão de cada jogador na mesa
+{ const { g, put, hand } = setup();
+  put('me', '__mis', 16);
+  const hi = hand('me', '__mis');
+  ok('Missão: só 1 na mesa', !E.canPlay(g, 'me', hi) && !E.place(g, 'me', hi, 18).ok);
+  ok('Missão: personagem continua entrando', E.place(g, 'me', hand('me', '__perto'), 18).ok); }
+
+// área do efeito do terreno: até 2 casas, a fila (coluna) e a linha
+{ const { g, put, hand } = setup();
+  const a = put('me', '__perto', 9), b = put('me', '__perto', 6), c = put('me', '__perto', 19);
+  E.playTerrain(g, 'me', hand('me', '__ter_r2'), 17);
+  ok('área até 2 casas: pega a 2 casas', !!a.st.escudo && !!c.st.escudo, [a.st, c.st]);
+  ok('área até 2 casas: não pega a 3', !b.st.escudo, b.st); }
+{ const { g, put, hand } = setup();
+  const a = put('me', '__perto', 1), b = put('me', '__perto', 18);
+  E.playTerrain(g, 'me', hand('me', '__ter_col'), 17);
+  ok('área fila: a coluna inteira, até o outro lado', !!a.st.escudo && !b.st.escudo, [a.st, b.st]); }
+{ const { g, put, hand } = setup();
+  const a = put('me', '__perto', 19), b = put('me', '__perto', 12);
+  E.playTerrain(g, 'me', hand('me', '__ter_row'), 16);
+  ok('área linha: a linha inteira e só ela', !!a.st.escudo && !b.st.escudo, [a.st, b.st]); }
+
+// Posto avançado: coloca personagens nas casas livres da área dele
+{ const { g, put, hand } = setup();
+  ok('Posto avançado: o texto', /colocar personagens e Missões nas casas livres vizinhas/.test(E.card({ id: '__base' }).text), E.card({ id: '__base' }).text);
+  E.playTerrain(g, 'me', hand('me', '__base'), 17);
+  const ps = E.placeSq(g, 'me');
+  ok('Posto avançado: abre as casas vizinhas', [12, 13, 14].every(q => ps.includes(q)) && !ps.includes(9), ps);
+  const r = E.place(g, 'me', hand('me', '__perto'), 13);
+  ok('Posto avançado: coloca na casa da frente', r.ok && g.me.field[13] && g.me.field[13].down, r.why);
+  ok('sem Posto: fora da primeira fila não', !E.place(g, 'me', hand('me', '__perto'), 9).ok);
+  g.cur = 'op'; ok('Posto do adversário não serve para mim', !E.placeSq(g, 'op').includes(13) && !E.placeSq(g, 'op').some(q => E.sqR(q) === 3)); }
 
 // efeito do terreno só nas casas vizinhas
 { const { g, put, hand } = setup();
@@ -287,6 +327,19 @@ for (const w of ['me', 'op']) { const g = E.create({ seed: 31, mode: 'tatico', m
         if (ci >= 0 && q != null) E.place(g, w, ci, q); if (!E.endTurn(g, w).ok) { bad++; break; } } }
     if (g.winner === sm) won++; else if (g.winner) lost++; else draw++;
   }
+  // o robô com Postos avançados no baralho: joga o Posto, coloca gente na frente e não trava
+  let usedBase = 0, frontPlace = 0, badB = 0;
+  for (let k = 0; k < 6; k++) {
+    const deck = t => [...buildDeck(t).slice(0, buildDeck(t).length - 3), '__base', '__base', '__base'];
+    const g = E.create({ seed: 900 + k, mode: 'tatico', me: { ids: deck('fogo') }, op: { ids: deck('agua') } });
+    for (let t = 0; t < 400 && g.phase === 'main'; t++) { const w = g.cur, before = new Set(E.occupied(g[w]));
+      smart(g, w);
+      if (g.ters.some(x => x.own === w && E.card(x).aura.st === 'base')) usedBase++;
+      E.occupied(g[w]).forEach(i => { if (!before.has(i) && g[w].field[i].down && !E.homeSq(w).includes(i)) frontPlace++; });
+      if (g.phase === 'main' && g.cur === w && !E.endTurn(g, w).ok) { const ci = g[w].hand.findIndex(E.isChar), q = E.placeSq(g, w)[0];
+        if (ci >= 0 && q != null) E.place(g, w, ci, q); if (!E.endTurn(g, w).ok) { badB++; break; } } }
+  }
+  ok('robô com Posto avançado: joga o Posto e coloca gente na frente, sem travar', usedBase > 0 && frontPlace > 0 && !badB, { usedBase, frontPlace, badB });
   ok('robô do Tático ganha do robô ao acaso na maioria', won >= N * .7, { won, lost, draw });
   ok('robô do Tático: sem travar', !bad, bad);
   var robo = `robô do Tático contra robô ao acaso: ${won} vitórias, ${lost} derrotas, ${draw} empates em ${N}`; }
