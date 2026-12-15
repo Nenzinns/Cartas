@@ -330,7 +330,8 @@ function warningsOf(d, c) {
   const fxNotes = (J, n) => { J.err.forEach(e => w.push(`${n}: ${e}`)); J.tip.forEach(e => w.push(`${n} (dica): ${e}`)); };
   if (d.kind === 'terreno') { const R = TER_HP(d.rarity); if (I.hp !== R) w.push(`Vida ${I.hp}: pela regra de balanceamento um terreno ${RARITY_NAMES[d.rarity]} tem ${R}.`); return w; }
   if (d.kind !== 'criatura' && d.slot) return w;   // equipamento: só passivas
-  if (d.kind === 'historia') { const m = d.hist && d.hist.mis; if (m && HIST_MIS[m.k] && HIST_MIS[m.k].ter && !m.ter) w.push('Escolha o mapa (terreno) da missão.'); return w; }
+  if (d.kind === 'historia') { const m = d.hist && d.hist.mis; if (m && HIST_MIS[m.k] && HIST_MIS[m.k].ter && !m.ter) w.push('Escolha o mapa (terreno) da missão.');
+    if (d.hist && d.hist.sub === 'conto' && d.use) { const u0 = normalizeUse(d.use); if (u0.fxs) fxNotes(joinRows(u0, true), 'O Conto'); } return w; }
   if (d.kind !== 'criatura') { const u0 = itemUseOf(d), u = cardUse(u0); if (u0.fxs) fxNotes(joinRows(u0, true), 'O item'); txtMissing(u0, true).forEach(t => w.push(`O texto do item não fala de: ${t}.`)); readSkill(u0, skillText(u0, true), true).bad.forEach(b => w.push(`O item: “${b.t}” ${b.why}.`)); if (!u.dmg && !Object.keys(u.fx).filter(k => k !== 'coin').length) w.push('O item não faz nada: dê dano, um estado ou uma ação.');
     if (u.dmg || fxL(u.fx.act).length > 1) minNote(u.fx, 'O item'); return w; }
   if (!I.race) w.push('Escolha a Raça.');
@@ -374,9 +375,8 @@ function simTurn(g, who) {
   place();
   const ti = s.hand.findIndex(h => E.isTer(h) && aiTerrainOk(g, who, C(h)));
   if (ti >= 0 && E.canPlay(g, who, ti)) E.playTerrain(g, who, ti);
-  const hsi = s.hand.findIndex(E.isHist); if (hsi >= 0 && !E.histOf(s)) E.playHist(g, who, hsi);
   for (let i = s.hand.length - 1; i >= 0 && on(); i--) {
-    const h = s.hand[i]; if (!h || E.isChar(h) || E.isTer(h) || E.isHist(h) || !E.canPlay(g, who, i)) continue;
+    const h = s.hand[i]; if (!h || E.isChar(h) || E.isTer(h) || !E.canPlay(g, who, i)) continue;
     const p = aiItem(g, who, C(h)); if (!p) continue;
     if (E.useItem(g, who, i, ...p).ok) i = s.hand.length;
   }
@@ -580,9 +580,29 @@ function passiveHTML(p, i, n) {
 /* História: a narrativa (texto de ambientação), a missão e até 3 recompensas.
    Os mapas são as cartas de terreno do catálogo; "Leve um personagem" aceita um grupo ou uma carta. */
 function histFormHTML(d, flavor) {
-  const H = d.hist = normalizeHist(d.hist), m = H.mis, M = HIST_MIS[m.k], A = k => `data-hm="${k}"`;
-  const maps = CARDS.filter(c => c.kind === 'terreno'), chars = CARDS.filter(c => c.kind === 'criatura').sort((a, b) => a.name.localeCompare(b.name));
-  return `<div class="ff-sec"><h4>Missão</h4>
+  const H = d.hist = normalizeHist(d.hist), maps = CARDS.filter(c => c.kind === 'terreno');
+  const seg = `<div class="ff-sec"><h4>Tipo de História</h4>
+    <div class="ff-seg">${[['conto', 'Conto', 'um efeito, uma vez'], ['missao', 'Missão', 'personagem que pede algo']].map(([k, n, h]) => `<button type="button" class="${H.sub === k ? 'on' : ''}" data-act="edHistSub" data-k="${k}">${n}<small>${h}</small></button>`).join('')}</div>
+  </div>`;
+  if (H.sub === 'conto') { const r = H.req, R = CONTO_REQ[r.k], Q = k => `data-hq="${k}"`;
+    return `${seg}<div class="ff-sec"><h4>Pré-requisito</h4>
+    <div class="ff-row">${fld('O que precisa', sel(Q('k'), r.k, Object.entries(CONTO_REQ).map(([k, x]) => [k, x.n])), { w: 'w3' })}</div>
+    <div class="ff-row">${R.one ? '' : fld('Quantidade', numIn(Q('n'), r.n, 1, 20))}${R.w ? fld('Só personagens de', groupSel(Q('w'), r.w), { w: 'w2' }) : ''}</div>
+    ${R.ter ? `<div class="ff-row">${fld('Mapa (terreno em jogo)', sel(Q('ter'), r.ter || '', [['', 'Qualquer terreno'], ...maps.map(c => [c.id, c.name])]), { w: 'w3' })}</div>` : ''}
+    <p class="ff-hint">${esc(reqText(r))} Sem o pré-requisito, o Conto não pode ser jogado.</p>
+  </div>
+  <div class="ff-sec"><h4>Efeito do Conto</h4>
+    ${abilityHTML(itemUseOf(d), 'u')}
+    <p class="ff-hint" id="edfxhint">${esc(fxHint(d))} O Conto faz o efeito uma vez e vai para o descarte, como um Consumível; não passa a vez.</p>
+  </div>
+
+  ${flavor}
+
+  <div class="ff-sec"><h4>Teste em batalha</h4><div id="edtest">${testHTML()}</div></div>`; }
+  const m = H.mis, M = HIST_MIS[m.k], A = k => `data-hm="${k}"`;
+  const chars = CARDS.filter(c => c.kind === 'criatura').sort((a, b) => a.name.localeCompare(b.name));
+  return `${seg}<div class="ff-sec"><h4>Missão</h4>
+    <div class="ff-row">${fld('❤ Pontos de Vida', numIn('data-l="hp"', d.look.hp, 1, 200))}</div>
     <div class="ff-row">${fld('O que pede', sel(A('k'), m.k, Object.entries(HIST_MIS).map(([k, x]) => [k, x.n])), { w: 'w3' })}</div>
     <div class="ff-row">${M.one ? '' : fld('Quantidade', numIn(A('n'), m.n, 1, 200))}
       ${M.w && !m.id ? fld('Só personagens de', groupSel(A('w'), m.w), { w: 'w2' }) : ''}</div>
@@ -597,8 +617,8 @@ function histFormHTML(d, flavor) {
       ${REWARDS[r.k].w ? fld('Só para', groupSel(`data-hr="${i}" data-k="w"`, r.w), { w: 'w2' }) : ''}
       ${H.rew.length > 1 ? `<button type="button" class="ff-x" data-act="edRewDel" data-i="${i}" title="Remover">${icon('close')}</button>` : ''}</div>`).join('')}
     ${H.rew.length < 3 ? '<div class="ff-row"><button type="button" class="pill ff-add" data-act="edRewAdd">＋ Recompensa</button></div>' : ''}
-    <p class="ff-hint">Concluída a missão, a recompensa vale enquanto a carta estiver na mesa. Cada jogador tem um espaço de História:
-      jogar outra troca a atual, e a recompensa da antiga se perde. Jogar uma História é grátis e não passa a vez.</p>
+    <p class="ff-hint">A Missão é colocada em campo como um personagem, mas não luta: tem Vida, pode ser atacada e não tem habilidades.
+      Concluída, a recompensa vale até o fim do jogo e a Missão sai do campo. Se ela cair antes, a missão se perde.</p>
   </div>
 
   ${flavor}
@@ -1110,6 +1130,11 @@ Object.assign(SCREENS, {
         else if (k === 'id') { const c = CARD[v]; H.mis.id = v; H.mis.cn = c ? c.name : ''; if (!v) { delete H.mis.id; delete H.mis.cn; } }
         else if (k === 'w') { if (v) H.mis.w = v; else delete H.mis.w; } else H.mis.n = v;
         return true; }
+      if (t.dataset.hq) { edSnap('hq:' + t.dataset.hq, typing); const H = d.hist = normalizeHist(d.hist), k = t.dataset.hq, v = val(t);
+        if (k === 'k') H.req = { k: v, n: CONTO_REQ[v].def };
+        else if (k === 'ter') { const c = CARD[v]; if (v) { H.req.ter = v; H.req.tn = c ? c.name : ''; } else { delete H.req.ter; delete H.req.tn; } }
+        else if (k === 'w') { if (v) H.req.w = v; else delete H.req.w; } else H.req.n = v;
+        return true; }
       if (t.dataset.hr != null) { const H = d.hist = normalizeHist(d.hist), r = H.rew[+t.dataset.hr]; if (!r) return false; edSnap('hr:' + t.dataset.hr + t.dataset.k, typing);
         const v = val(t); if (t.dataset.k === 'k') { r.k = v; r.n = REWARDS[v].def; if (!REWARDS[v].w) delete r.w; } else if (t.dataset.k === 'w') { if (v) r.w = v; else delete r.w; } else r.n = v;
         return true; }
@@ -1150,7 +1175,7 @@ Object.assign(SCREENS, {
       }
       if (t.id === 'edvs') { ED.vs = t.value; refreshPreview(); return; }
       if (t.tagName === 'SELECT' || t.type === 'checkbox') { if (!apply(t, false)) return; }
-      edChanged(FULL.includes(t.dataset.g) || t.dataset.tr === 'st' || t.dataset.hm != null || (t.dataset.hr != null && t.dataset.k === 'k') || (t.dataset.ab != null && (t.dataset.fx != null || /^dmg$|^mend$/.test(t.dataset.k))) || (t.dataset.pv != null && t.dataset.k === 'k'));
+      edChanged(FULL.includes(t.dataset.g) || t.dataset.tr === 'st' || t.dataset.hm != null || t.dataset.hq != null || (t.dataset.hr != null && t.dataset.k === 'k') || (t.dataset.ab != null && (t.dataset.fx != null || /^dmg$|^mend$/.test(t.dataset.k))) || (t.dataset.pv != null && t.dataset.k === 'k'));
     });
     // arrastar a arte na prévia para enquadrar
     const pv = $('#fpv', el); let drag = null;
@@ -1237,7 +1262,7 @@ const edDirty = () => { const o = CUSTOM.find(x => x.id === ED.def.id);
   return ED.isNew ? ED.hist.length > 0 || ED.fromDraft : !o || JSON.stringify(normalizeDef(clone(o))) !== JSON.stringify(ED.def); };
 // o efeito do item é editado em d.use (um item antigo passa a ter d.use na primeira mudança)
 const abilAt = i => i === 'u' ? (ED.def.use = ED.def.use || itemUseOf(ED.def)) : ED.def.abil[+i];
-const fxHint = d => `Na carta: “${d.use ? useText(d.use) : itemText(d.effect, d.effN, d.effT)}” Itens podem ser usados à vontade.`;
+const fxHint = d => d.kind === 'historia' ? `Na carta: “${useText(d.use || newContoUse())}”` : `Na carta: “${d.use ? useText(d.use) : itemText(d.effect, d.effN, d.effT)}” Itens podem ser usados à vontade.`;
 
 Object.assign(ACT, {
   forgeNew: () => openEditor(null),
@@ -1295,7 +1320,11 @@ Object.assign(ACT, {
     rerender(); toast(isNew ? 'Rascunho descartado' : 'Mudanças descartadas'); },
   edKind: d => { if (ED.def.kind === d.k) return; edSnap('kind', false); ED.def.kind = d.k;
     if (d.k === 'terreno') { ED.def.ter = normalizeTer(ED.def.ter); ED.def.look.hp = String(TER_HP(ED.def.rarity)); }
-    if (d.k === 'historia') { ED.def.hist = normalizeHist(ED.def.hist); ED.def.look.chkFlavor = true; }
+    if (d.k === 'historia') { ED.def.hist = normalizeHist(ED.def.hist); ED.def.look.chkFlavor = true; if (ED.def.hist.sub === 'missao') ED.def.look.hp = String(TER_HP(ED.def.rarity)); }
+    edChanged(true); },
+  // História: Conto (um efeito, com pré-requisito) ou Missão (personagem que não luta; Vida pela regra dos terrenos)
+  edHistSub: d => { const D = ED.def; if (normalizeHist(D.hist).sub === d.k) return; edSnap('histsub', false);
+    D.hist = newHist(d.k); if (d.k === 'conto') D.use = newContoUse(); else { delete D.use; D.look.hp = String(TER_HP(D.rarity)); }
     edChanged(true); },
   edRewAdd: () => { const H = ED.def.hist = normalizeHist(ED.def.hist); if (H.rew.length >= 3) return; edSnap('rewadd', false); H.rew.push({ k: 'couraca', n: REWARDS.couraca.def }); edChanged(true); },
   edRewDel: d => { const H = ED.def.hist = normalizeHist(ED.def.hist); if (H.rew.length <= 1) return; edSnap('rewdel', false); H.rew.splice(+d.i, 1); edChanged(true); },

@@ -1,6 +1,6 @@
 // @ts-nocheck
 // GERADO por supabase/build-function.js a partir de js/data.js, js/cards-core.js, js/engine.js e supabase/function-handler.js.
-// Não edite à mão: mude os arquivos do jogo e gere de novo. (tamanho das regras: 163795)
+// Não edite à mão: mude os arquivos do jogo e gere de novo. (tamanho das regras: 169893)
 import { createClient } from 'npm:@supabase/supabase-js@2.45.4';
 
 // ===== js/data.js =====
@@ -291,6 +291,11 @@ const ACTIONS = {
   recarregarSi:{ n:'Recarregar (este personagem)', char:true, say: (n, item) => 'recarrega as próprias habilidades', text: () => 'As outras habilidades deste personagem ficam prontas para usar.' },
   limparSi:    { n:'Tirar estados negativos (este personagem)', char:true, say: (n, item) => 'remove os próprios estados negativos', text: () => 'Tira os estados negativos deste personagem.' },
   energiaSi:   { n:'Mais uma habilidade (este personagem)', char:true, say: (n, item) => 'ganha uma ação extra', text: () => 'Este personagem pode usar mais uma habilidade neste turno.' },
+  // ações que reorganizam o tabuleiro (feitas para os Contos, valem em qualquer item)
+  fileiras:    { n:'Trocar as suas fileiras', say: (n, item) => 'troca as suas fileiras', text: () => 'Sua fileira da frente troca de lugar com a de trás.' },
+  invocar:     { n:'Trazer personagem do baralho ao campo', only:true, say: (n, item) => 'traz 1 personagem do baralho ao campo', text: () => 'Coloca em campo 1 personagem aleatório do seu baralho.' },
+  reviver:     { n:'Trazer personagem do descarte ao campo', only:true, say: (n, item) => 'traz 1 personagem do descarte ao campo', text: () => 'Coloca em campo 1 personagem aleatório do seu descarte, com metade da Vida.' },
+  terreno:     { n:'Trocar o terreno', say: (n, item) => 'troca o terreno', text: () => 'Tira o terreno da mesa e joga um terreno do seu baralho, se houver.' },
   sacrificio:  { n:'Sacrifício (perde Vida)', cost:true, def:5, say: (n, item) => `perde ${n} de Vida`, text: (n, t, a) => a && a.item ? `Em troca, ${a.one || /^um /i.test(a.s) ? 'ele perde' : 'eles perdem'} ${n} de Vida.` : `Este personagem perde ${n} de Vida.` },
 };
 /* Condição de dano: +N de dano só quando a condição vale. fx.cond = [condição, N]. user = depende de quem usa a
@@ -324,7 +329,7 @@ const FX_MISC = { pierce:['Golpe', 'Ignora defesa e bloqueio'], notaunt:['Golpe'
 function fxInfo(k) {
   const [f, x] = k.split(':');
   if (FX_PLACES[f]) { const s = STATUS[x]; return { g: FX_PLACES[f], n: `${s.ic} ${s.n}`, t: STD_T, num: s.pow ? [s.lbl, s.pow, 20] : null, c: 0, only: f !== 'self', sp: f === 'hit' && !!s.spread }; }
-  if (f === 'act') { const A2 = ACTIONS[x]; return { g:'Ação na hora', n: A2.n, t: A2.turns || 0, num: A2.def != null ? ['Quantidade', A2.def, 50] : null, c: 0, only: !!A2.on && !A2.two && !A2.item && x !== 'drenar' }; }
+  if (f === 'act') { const A2 = ACTIONS[x]; return { g:'Ação na hora', n: A2.n, t: A2.turns || 0, num: A2.def != null ? ['Quantidade', A2.def, 50] : null, c: 0, only: (!!A2.on && !A2.two && !A2.item && x !== 'drenar') || !!A2.only }; }
   if (f === 'cond') return { g:'Dano a mais com condição', n: COND[x].n, t: 0, num: ['Dano a mais', 6, 30], c: 0, only: !!COND[x].only || !!COND[x].group, group: !!COND[x].group };
   const m = FX_MISC[k]; return { g: m[0], n: m[1], t: 0, num: m[2] ? ['Cura', m[2], 60] : null, c: 0, only: k === 'healAll' };
 }
@@ -425,9 +430,12 @@ const PASSIVES = {
 };
 /* Equipamentos: itens que ficam num personagem até ele cair e dão as passivas da carta enquanto estiverem nele.
    Um por parte: um novo na mesma parte troca o antigo (que vai para o descarte). Os outros itens são Consumíveis. */
-/* Histórias: carta com uma narrativa (o texto de ambientação), uma missão e a recompensa. Um espaço de História por jogador:
-   jogar outra troca a atual (a missão e a recompensa da antiga se perdem). A missão só conta o que acontece depois que a
-   carta entra e depende só das cartas de quem joga. Concluída, a recompensa vale enquanto a carta estiver na mesa.
+/* Histórias: Contos e Missões, com uma narrativa (o texto de ambientação).
+   Conto: faz um efeito uma vez (como um Consumível: o efeito é um `use` de item) e vai para o descarte. Só pode ser
+   jogado com o pré-requisito cumprido (CONTO_REQ).
+   Missão: um personagem que não luta (tem Vida, pode ser atacado, não tem habilidades). Pede que algo aconteça;
+   concluída, entrega a recompensa até o fim do jogo e sai do campo. Se cair antes, a missão se perde.
+   A missão só conta o que acontece depois que ela entra e depende só das cartas de quem joga.
    Missão = { k, n, w (grupo: "type:fogo"), ter / tn (o terreno, o "mapa": id e nome), id / cn (uma carta: id e nome) }.
    end = conta no fim do seu turno · one = feita ou não (n = 1) · w = aceita grupo · ter = pede um mapa · card = aceita uma carta */
 const grpText = w => { const G = groupOf(w); return G ? ` ${G.x === 'type' ? 'de ' : ''}${G.n}` : ''; };
@@ -459,6 +467,15 @@ const REWARDS = {
   campo:    { n:'Limite em campo', def:1, text: n => `+${n} no limite de personagens em campo.` },
 };
 const rewText = r => (REWARDS[r.k] || REWARDS.forca).text(+r.n || 0, r.w);
+// pré-requisitos dos Contos ({ k, n, w, ter / tn })
+const CONTO_REQ = {
+  meus:      { n:'Personagens seus em campo', def:3, w:true, text: (n, r) => `Ter ${n} ${n === 1 ? 'personagem seu' : 'personagens seus'} em campo${onlyText(r.w)}.` },
+  deles:     { n:'Personagens do adversário em campo', def:3, text: n => `O adversário ter ${n} ${n === 1 ? 'personagem' : 'personagens'} em campo.` },
+  terreno:   { n:'Terreno em jogo', def:1, one:true, ter:true, text: (n, r) => r.ter ? `Ter o terreno ${r.tn || '…'} em jogo.` : 'Ter um terreno em jogo.' },
+  descarte:  { n:'Cartas no seu descarte', def:4, text: n => `Ter ${n} ${n === 1 ? 'carta' : 'cartas'} no seu descarte.` },
+  negativos: { n:'Personagens seus com estados negativos', def:2, text: n => `Ter ${n} ${n === 1 ? 'personagem seu' : 'personagens seus'} com estados negativos.` },
+};
+const reqText = r => (CONTO_REQ[r.k] || CONTO_REQ.meus).text(+r.n || 1, r);
 const EQUIP_SLOTS = { arma: 'Arma', escudo: 'Escudo', cabeca: 'Cabeça', corpo: 'Corpo', pes: 'Pés' };
 const passiveText = p => (PASSIVES[p.k] || PASSIVES.couraca).text(+p.n || 0, p.w);
 /* Itens (cartas utilizáveis): efeito + quantidade. O texto da carta sai do efeito.
@@ -1169,9 +1186,18 @@ function normalizeTer(t) {
 }
 /* ---------------- Histórias ----------------
    hist = { mis: a missão (ver HIST_MIS em js/data.js), rew: [recompensas] }. A narrativa é o texto de ambientação da carta. */
-const newHist = () => ({ mis: { k: 'derrotar', n: HIST_MIS.derrotar.def }, rew: [{ k: 'forca', n: REWARDS.forca.def }] });
+const newHist = (sub = 'missao') => sub === 'conto' ? { sub, req: { k: 'meus', n: CONTO_REQ.meus.def } }
+  : { sub, mis: { k: 'derrotar', n: HIST_MIS.derrotar.def }, rew: [{ k: 'forca', n: REWARDS.forca.def }] };
 function normalizeHist(h) {
   h = h || newHist();
+  const sub = h.sub === 'conto' ? 'conto' : 'missao';
+  if (sub === 'conto') {   // o efeito do Conto fica em d.use (como um item)
+    const r0 = h.req || {}, k = CONTO_REQ[r0.k] ? r0.k : 'meus', R = CONTO_REQ[k];
+    const req = { k, n: R.one ? 1 : Math.min(20, Math.max(1, Math.round(+r0.n || R.def))) };
+    if (k === 'meus' && groupOf(r0.w)) req.w = r0.w;
+    if (R.ter && r0.ter) { req.ter = String(r0.ter); req.tn = String(r0.tn || ''); }
+    return { sub, req };
+  }
   const m0 = h.mis || {}, k = HIST_MIS[m0.k] ? m0.k : 'derrotar', M = HIST_MIS[k];
   const m = { k, n: M.one ? 1 : Math.min(200, Math.max(1, Math.round(+m0.n || M.def))) };
   if (M.w && groupOf(m0.w)) m.w = m0.w;
@@ -1180,9 +1206,14 @@ function normalizeHist(h) {
   let rew = (Array.isArray(h.rew) ? h.rew : []).filter(r => r && REWARDS[r.k]).slice(0, 3)
     .map(r => ({ k: r.k, n: Math.min(20, Math.max(1, Math.round(+r.n || REWARDS[r.k].def))), ...(REWARDS[r.k].w && groupOf(r.w) ? { w: r.w } : {}) }));
   if (!rew.length) rew = newHist().rew;
-  return { mis: m, rew };
+  return { sub, mis: m, rew };
 }
-const histText = h => `[Missão] ${misText(h.mis)}\n[Recompensa] ${h.rew.map(rewText).join(' ')}`;
+// efeito padrão de um Conto novo: trocar as suas fileiras
+const newContoUse = () => normalizeUse({ kind: 'support', area: 'none', dmg: 0, fxs: [newFx('act:fileiras')] });
+const histText = (h, use) => h.sub === 'conto' ? `[Requer] ${reqText(h.req)}\n[Conto] ${useText(use || newContoUse())}`
+  : `[Missão] ${misText(h.mis)}\n[Recompensa] ${h.rew.map(rewText).join(' ')}`;
+// a faixa da carta: "História • Conto" ou "História • Missão"
+const histClass = h => `História • ${h && h.sub === 'conto' ? 'Conto' : 'Missão'}`;
 
 // o efeito como o motor usa (força já resolvida) e o texto da carta
 const terAura = t => ({ st: t.st, n: +t.n || STATUS[t.st].pow || 0, who: t.who, el: t.el });
@@ -1215,7 +1246,7 @@ function normalizeDef(d) {
   d.look = normalizeLook(d.look);
   d.kind = d.kind === 'item' || d.kind === 'apoiador' ? 'item' : ['terreno', 'historia'].includes(d.kind) ? d.kind : 'criatura';
   if (d.kind === 'terreno') { d.ter = normalizeTer(d.ter); d.abil = []; d.pass = []; } else delete d.ter;
-  if (d.kind === 'historia') { d.hist = normalizeHist(d.hist); d.abil = []; d.pass = []; } else delete d.hist;
+  if (d.kind === 'historia') { d.hist = normalizeHist(d.hist); d.abil = []; d.pass = []; if (d.hist.sub === 'conto' && !d.use) d.use = newContoUse(); if (d.hist.sub === 'missao') delete d.use; } else delete d.hist;
   // Elemento/Raça/Classe que antes eram escolhidos fora do texto passam para o texto da carta
   if (d.elem || d.raceK || d.clsK) {
     const parts = String(d.look.cardClass || '').split(/\s*•\s*/); while (parts.length < 3) parts.push('');
@@ -1258,12 +1289,12 @@ function syncLook(d) {
   const L = d.look, cr = d.kind === 'criatura', ter = d.kind === 'terreno';
   L.char = cr || ter;   // personagem e terreno mostram a Vida
   if (ter) { d.ter = normalizeTer(d.ter); L.cardClass = 'Terreno'; }
-  const hi = d.kind === 'historia'; if (hi) { d.hist = normalizeHist(d.hist); L.cardClass = 'História'; }
+  const hi = d.kind === 'historia'; if (hi) { d.hist = normalizeHist(d.hist); L.cardClass = histClass(d.hist); L.char = d.hist.sub === 'missao'; }   // a Missão mostra a Vida
   Object.keys(LOOK_OPT).forEach(k => { if (!LOOK_OPT[k].includes(L[k])) delete L[k]; });
   // a classe Elementais virou Canalizadores: cartas do Editor feitas antes trocam o texto sozinhas
   L.cardClass = String(L.cardClass || '').replace(/^([^•]*•\s*)elementa(?:is|l)(?=\s*(?:•|$))/i, '$1Canalizadores');
   const I = cr ? cardInfo(d) : null;
-  L.rulesText = ter ? terText(d.ter) : hi ? histText(d.hist) : cr ? [...(d.pass || []).map(passiveLine), ...d.abil.map(a => abilityLine(withTraits(a, I)))].join('\n') : d.slot ? equipText(d.pass) : d.use ? useText(d.use) : itemText(d.effect, d.effN, d.effT);
+  L.rulesText = ter ? terText(d.ter) : hi ? histText(d.hist, d.use) : cr ? [...(d.pass || []).map(passiveLine), ...d.abil.map(a => abilityLine(withTraits(a, I)))].join('\n') : d.slot ? equipText(d.pass) : d.use ? useText(d.use) : itemText(d.effect, d.effN, d.effT);
   L.rarityType = RARITY_LOOK[d.rarity] || RARITY_LOOK[1];
   return d;
 }
@@ -1289,7 +1320,11 @@ function customToCard(d) {
   const studio = { ...d.look, cardClass: cr || d.kind === 'terreno' || d.kind === 'historia' ? d.look.cardClass : itemClass(d.slot), setInfo: typeof setInfoOf === 'function' ? setInfoOf(d) : (d.look.setInfo || '') };
   const base = { id: d.id, name: I.name, rarity: +d.rarity || 1, pack: d.pack || 'todos', img: null, custom: !BASE_CARDS[d.id], studio, studioOv: null };
   if (d.kind === 'terreno') return { ...base, kind: 'terreno', hp: I.hp, aura: terAura(d.ter), text: terText(d.ter) };
-  if (d.kind === 'historia') { const H = normalizeHist(d.hist); return { ...base, kind: 'historia', mis: H.mis, rew: H.rew, lore: String(d.look.flavorText || ''), text: `Missão: ${misText(H.mis)} Recompensa: ${H.rew.map(rewText).join(' ')}` }; }
+  if (d.kind === 'historia') { const H = normalizeHist(d.hist), lore = String(d.look.flavorText || '');
+    if (H.sub === 'conto') { const u = normalizeUse(d.use || newContoUse());
+      return { ...base, kind: 'historia', sub: 'conto', req: H.req, lore, effect: '', n: 0, t: 0, use: cardUse(u), text: `Requer: ${reqText(H.req)} ${useText(u)}` }; }
+    return { ...base, kind: 'historia', sub: 'missao', hp: I.hp, type: '', race: '', cls: '', attacks: [], passives: [], mis: H.mis, rew: H.rew, lore,
+      text: `Missão: ${misText(H.mis)} Recompensa: ${H.rew.map(rewText).join(' ')}` }; }
   if (!cr && d.slot) return { ...base, kind: 'item', effect: '', n: 0, t: 0, use: null, text: equipText(d.pass),
     equip: { slot: d.slot, pass: d.pass.map(p => ({ k: p.k, n: +p.n || 0, name: p.name || '', ...(p.w ? { w: p.w } : {}) })) } };
   if (!cr) return { ...base, kind: 'item', effect: d.use ? '' : d.effect, n: +d.effN || 0, t: +d.effT || 0,
@@ -1316,7 +1351,7 @@ function lookFromCard(c, num, total) {
   return { ...defaultLook(),
     activeInks: [cr ? INK_OF_TYPE[c.type] || 'steel' : 'steel'], borderStyle: 'default',
     cardTitle: c.name, cardSubtitle: cr ? 'Personagem' : 'Item',
-    cardClass: cr ? [RACES[c.race], CLASSES[c.cls], TYPES[c.type].n].join(' • ') : c.kind === 'terreno' ? 'Terreno' : c.kind === 'historia' ? 'História' : itemClass(c.equip && c.equip.slot),
+    cardClass: cr ? [RACES[c.race], CLASSES[c.cls], TYPES[c.type].n].join(' • ') : c.kind === 'terreno' ? 'Terreno' : c.kind === 'historia' ? histClass(c) : itemClass(c.equip && c.equip.slot),
     char: cr, hp: String(c.hp || ''),
     rulesText: cr ? [...(c.passives || []).map(passiveLine), ...c.attacks.map(a => abilityLine(abilFromAtk(a)))].join('\n') : c.text,
     setInfo: `${String(num).padStart(3, '0')}/${String(total).padStart(3, '0')} • PT • ${packCode(c.pack)}`,
@@ -1413,7 +1448,11 @@ const E = (() => {
   // espaços vizinhos: os lados na mesma linha e quem está à frente/atrás
   const neighbors = i => [i % 3 > 0 ? i - 1 : -1, i % 3 < 2 ? i + 1 : -1, i < 3 ? i + 3 : i - 3].filter(j => j >= 0);
   const negOf = x => Object.keys(x.st).filter(k => STATUS[k].neg);
-  const isChar = x => !!C(x) && C(x).kind === 'criatura';
+  // Missão: personagem que não luta (kind 'historia', sub 'missao'); Conto: carta de um efeito só (sub 'conto')
+  const isMis = x => !!C(x) && C(x).kind === 'historia' && C(x).sub === 'missao';
+  const isConto = x => !!C(x) && C(x).kind === 'historia' && C(x).sub === 'conto';
+  const isChar = x => !!C(x) && (C(x).kind === 'criatura' || isMis(x));
+  const fighter = x => isChar(x) && !isMis(x);   // personagem que luta (as Missões ficam de fora das contas das missões)
   /* terreno: um só na mesa (g.ter = a carta em jogo, com own = quem jogou). Tem Vida e pode ser atacado:
      alvo TER nas habilidades de ataque de alvo único (qualquer alcance) e atingido também pelas de área "todos". */
   const TER = 6;
@@ -1576,6 +1615,10 @@ const E = (() => {
       case 'efusao': return s.discard.some(isHealItem);
       case 'reabastecer': return s.discard.some(x => !isRefill(x));
       case 'revelar': return g[other(who)].field.some(x => x && hasSt(x, 'oculto'));
+      case 'fileiras': return occupied(s).length > 0;
+      case 'invocar': return s.deck.some(fighter) && room(g, who);
+      case 'reviver': return s.discard.some(fighter) && room(g, who);
+      case 'terreno': return !!g.ter || s.deck.some(isTer);
     }
     return true;
   }
@@ -1585,7 +1628,7 @@ const E = (() => {
   function canPlay(g, who, hi) {
     const s = g[who], h = s.hand[hi]; if (!h) return false;
     if (g.phase !== 'main' || g.cur !== who) return false;
-    return isChar(h) ? canPlaceMore(g, who) : isTer(h) ? !g.ter : isHist(h) ? true : itemOk(g, who, C(h));
+    return isChar(h) ? canPlaceMore(g, who) : isTer(h) ? !g.ter : isConto(h) ? reqOk(g, who, C(h)) && itemOk(g, who, C(h)) : itemOk(g, who, C(h));
   }
 
   /* ---------------- criação da partida ---------------- */
@@ -1686,14 +1729,13 @@ const E = (() => {
     return [{ t: 'terko', who: x.own, uid: x.uid, name: C(x).name, ghost: JSON.parse(JSON.stringify(x)) }];
   }
 
-  /* ---------------- Histórias ----------------
-     s.hist = { c: a carta, p: progresso, done: concluída }. A recompensa entra nos personagens em campo (hb = passivas,
-     hv = Vida máxima) e sai junto com a carta. */
-  const isHist = x => !!C(x) && C(x).kind === 'historia';
-  const histOf = s => (s.hist && C(s.hist.c) ? s.hist : null);
-  const rewOf = s => { const h = histOf(s); return h && h.done ? C(h.c).rew || [] : []; };
+  /* ---------------- Histórias: Missões e Contos ----------------
+     Missão em campo: x.mp = progresso. Concluída, a recompensa entra em s.rew (vale até o fim do jogo) e a Missão sai do campo.
+     A recompensa entra nos personagens que lutam (hb = passivas, hv = Vida máxima). */
+  const rewOf = s => s.rew || [];
   const rewN = (s, k) => rewOf(s).reduce((v, r) => v + (r.k === k ? +r.n || 0 : 0), 0);
   function stampRew(s, x) {
+    if (isMis(x)) return;
     const l = rewOf(s).filter(r => PASSIVES[r.k] && fits(x, r.w)).map(r => ({ k: r.k, n: +r.n || 0 }));
     if (l.length) x.hb = l; else delete x.hb;
     const was = hpLeft(x), v = rewOf(s).reduce((t, r) => t + (r.k === 'vidaMax' && fits(x, r.w) ? +r.n || 0 : 0), 0);
@@ -1701,44 +1743,53 @@ const E = (() => {
     if (hpLeft(x) <= 0 && was > 0) x.dmg = hpMax(x) - 1;   // perder a Vida a mais não derruba ninguém
   }
   const stampAll = s => s.field.forEach(x => x && stampRew(s, x));
-  // a missão de s anda (k = o que aconteceu, by = o personagem: quem causou o dano, quem caiu)
+  const misList = s => occupied(s).map(i => s.field[i]).filter(isMis);
+  // as Missões de who andam (k = o que aconteceu, by = o personagem: quem causou o dano, quem caiu)
   function track(g, who, k, n = 1, by) {
-    const h = histOf(g[who]); if (!h || h.done) return;
-    const m = C(h.c).mis; if (!m || m.k !== k) return;
-    if (m.w && (!by || !fits(by, m.w))) return;
-    h.p = Math.min(+m.n || 1, (h.p || 0) + n);
+    misList(g[who]).forEach(m => {
+      const M = C(m).mis; if (!M || M.k !== k) return;
+      if (M.w && (!by || !fits(by, M.w))) return;
+      m.mp = Math.min(+M.n || 1, (m.mp || 0) + n);
+    });
   }
-  // confere a missão de who (end = fim do turno dele) e entrega a recompensa
+  // confere as Missões de who (end = fim do turno dele): as concluídas entregam a recompensa e saem do campo
   function histCheck(g, who, end) {
-    const s = g[who], h = histOf(s); if (!h || h.done) { if (end) s.lost = false; return []; }
-    const m = C(h.c).mis, n = +m.n || 1, mine = occupied(s).map(i => s.field[i]), onMap = !!(m.ter && g.ter && g.ter.id === m.ter);
-    switch (m.k) {
-      case 'campo': h.p = Math.min(n, mine.length); break;
-      case 'elementos': h.p = Math.min(n, new Set(mine.map(x => C(x).type).filter(Boolean)).size); break;
-      case 'levar': h.p = onMap && mine.some(x => (m.id ? x.id === m.id : fits(x, m.w))) ? 1 : 0; break;
-      case 'frente': if (end) h.p = [0, 1, 2].every(i => s.field[i]) && [3, 4, 5].every(i => !s.field[i]) ? 1 : 0; break;
-      case 'mapa': if (end && onMap) h.p = (h.p || 0) + 1; break;
-      case 'semPerder': if (end) h.p = s.lost ? 0 : (h.p || 0) + 1; break;
-    }
+    const s = g[who], ev = [], mine = occupied(s).map(i => s.field[i]).filter(fighter);
+    misList(s).forEach(m => {
+      const M = C(m).mis, n = +M.n || 1, onMap = !!(M.ter && g.ter && g.ter.id === M.ter);
+      switch (M.k) {
+        case 'campo': m.mp = Math.min(n, mine.length); break;
+        case 'elementos': m.mp = Math.min(n, new Set(mine.map(x => C(x).type).filter(Boolean)).size); break;
+        case 'levar': m.mp = onMap && mine.some(x => (M.id ? x.id === M.id : fits(x, M.w))) ? 1 : 0; break;
+        case 'frente': if (end) m.mp = [0, 1, 2].every(i => s.field[i] && fighter(s.field[i])) && [3, 4, 5].every(i => !s.field[i] || isMis(s.field[i])) ? 1 : 0; break;
+        case 'mapa': if (end && onMap) m.mp = (m.mp || 0) + 1; break;
+        case 'semPerder': if (end) m.mp = s.lost ? 0 : (m.mp || 0) + 1; break;
+      }
+      if ((m.mp || 0) < n) return;
+      s.rew = [...rewOf(s), ...(C(m).rew || [])];
+      const i = s.field.indexOf(m); s.field[i] = null; dropEq(s, m); s.discard.push(m);
+      ev.push({ t: 'hist', who, uid: m.uid, name: C(m).name, ghost: [i, JSON.parse(JSON.stringify(m))] });
+    });
     if (end) s.lost = false;
-    if ((h.p || 0) < n) return [];
-    h.p = n; h.done = true; stampAll(s);
-    return [{ t: 'hist', who, name: C(h.c).name }];
+    if (ev.length) stampAll(s);
+    return ev;
   }
   const histAll = g => g.phase === 'main' ? [...histCheck(g, 'me'), ...histCheck(g, 'op')] : [];
   const okH = (g, ev) => ok([...ev, ...histAll(g)]);
-  // jogar uma História (no seu turno, grátis). A anterior vai para o descarte com a recompensa dela
-  function playHist(g, who, hi) {
-    const s = g[who], h = s.hand[hi];
-    if (!h || !isHist(h)) return fail('Só cartas de História vão para o espaço da História');
-    if (g.phase !== 'main') return fail('A partida acabou');
-    if (g.cur !== who) return fail('Não é o seu turno');
-    s.hand.splice(hi, 1);
-    const old = histOf(s); if (old) s.discard.push(old.c);
-    s.hist = { c: h, p: 0, done: false }; s.lost = false;
-    stampAll(s);   // a recompensa da antiga sai
-    return okH(g, [{ t: 'histPlay', who, uid: h.uid, name: C(h).name }]);
+  // pré-requisito do Conto c para who
+  function reqOk(g, who, c) {
+    const r = c && c.req; if (!r) return true;
+    const s = g[who], o = g[other(who)], n = +r.n || 1, F = w => occupied(w).map(i => w.field[i]).filter(fighter);
+    switch (r.k) {
+      case 'meus': return F(s).filter(x => fits(x, r.w)).length >= n;
+      case 'deles': return F(o).length >= n;
+      case 'terreno': return !!g.ter && (!r.ter || g.ter.id === r.ter);
+      case 'descarte': return s.discard.length >= n;
+      case 'negativos': return F(s).filter(x => negOf(x).length).length >= n;
+    }
+    return true;
   }
+  const room = (g, who) => g[who].field.includes(null) && occupied(g[who]).length < fieldLimit(g, who);
 
   // colocar personagem da mão num espaço vazio (no seu turno)
   function place(g, who, hi, slot) {
@@ -1863,6 +1914,21 @@ const E = (() => {
         case 'buff': s.buff += an; break;
         case 'revelar': o.field.forEach(y => { if (y && hasSt(y, 'oculto')) { delete y.st.oculto; pops[y.uid] = { txt: '👁' }; } }); break;
         case 'armadilha': s.trap = Math.max(s.trap || 0, an); break;
+        case 'fileiras': [0, 1, 2].forEach(i => { const y = s.field[i]; s.field[i] = s.field[i + 3]; s.field[i + 3] = y; });
+          s.field.forEach(y => { if (y) pops[y.uid] = pops[y.uid] || { txt: '⇅' }; }); break;
+        case 'invocar': case 'reviver': {   // do baralho (ou do descarte, com metade da Vida) para o primeiro espaço vazio
+          const src = k === 'invocar' ? s.deck : s.discard, pool = src.filter(y => fighter(y) && fits(y, x[3])), j = s.field.indexOf(null);
+          if (!pool.length || !room(g, who)) break;
+          const y = pool[Math.floor(rand(g) * pool.length)]; src.splice(src.indexOf(y), 1);
+          Object.assign(y, { dmg: 0, st: {}, sv: {}, cd: {}, used: [], cut: 0, fd: 0, played: g.turn }); delete y.tera;
+          s.field[j] = y; stampRew(s, y); if (k === 'reviver') y.dmg = hpMax(y) - Math.ceil(hpMax(y) / 2);
+          if (k === 'invocar') shuffle(g, s.deck);
+          pops[y.uid] = { txt: '✦', heal: true }; applyAura(g); break; }
+        case 'terreno': {   // o terreno da mesa vai para o descarte de quem jogou; entra o primeiro terreno do seu baralho
+          const old = g.ter; if (old) { clearAura(g); g.ter = null; g[old.own].discard.push(old); }
+          const ti = s.deck.findIndex(isTer);
+          if (ti >= 0) { const h = s.deck.splice(ti, 1)[0]; h.dmg = 0; h.st = {}; h.sv = {}; h.own = who; g.ter = h; }
+          applyAura(g); break; }
       }
       if (!a) return;
       const ai = s.field.indexOf(a);
@@ -1910,6 +1976,7 @@ const E = (() => {
     const c = C(h);
     if (g.phase !== 'main' || g.cur !== who) return fail('Não é o seu turno');
     if (isChar(h) || isTer(h) || !itemOk(g, who, c)) return fail('Não há efeito para usar agora');
+    if (isConto(h) && !reqOk(g, who, c)) return fail(`Falta o pré-requisito: ${reqText(c.req)}`);
     const tt = itemTargets(g, who, c);
     if (tt && !tt.includes(slot)) return fail('Alvo inválido');
     const t2 = tt && itemTargets2(g, who, c, slot);
@@ -1921,7 +1988,7 @@ const E = (() => {
       x.eq[k] = h; track(g, who, 'equipar');
       return okH(g, [{ t: 'item', who, name: c.name, pops: { [x.uid]: { txt: EQUIP_SLOTS[k] } } }]);
     }
-    const u = useOf(c); track(g, who, 'consumir');
+    const u = useOf(c); if (c.kind === 'item') track(g, who, 'consumir');
     // área sem escolha (linha de frente, todos): o jogo acha os alvos
     const ev = resolve(g, who, null, u, tt ? slot : null, slot2, null);
     s.discard.push(h);
@@ -1954,7 +2021,7 @@ const E = (() => {
     // ghosts: cópia de quem caiu, para a tela mostrar o nocaute antes de tirar do campo
     const ev = [{ t: 'ko', side: w, uids: dead.map(i => s.field[i].uid), names: dead.map(i => C(s.field[i]).name),
       ghosts: dead.map(i => [i, JSON.parse(JSON.stringify(s.field[i]))]) }];
-    dead.forEach(i => { const x = s.field[i]; track(g, w, 'perder', 1, x); track(g, other(w), 'derrotar', 1, x); s.lost = true;
+    dead.forEach(i => { const x = s.field[i]; if (!isMis(x)) { track(g, w, 'perder', 1, x); s.lost = true; } track(g, other(w), 'derrotar', 1, x);
       dropEq(s, x); delete x.hb; delete x.hv; s.discard.push(x); s.field[i] = null; });
     if (!occupied(s).length) { g.phase = 'over'; g.winner = killer; ev.push({ t: 'empty', side: w }, { t: 'over', winner: killer }); }
     return ev;
@@ -2033,7 +2100,7 @@ const E = (() => {
     setCards, card: C, rand, shuffle, newSeed,
     other, side, isOffense, occupied, frontRow, rowDist, allyDist, reachOf, inReach, hpLeft, hpMax, actsOf, condBonus, stPow, modOf, immune, pasOf, fits, fitFx, cdOf, lvlOf, hasSt, negOf, isChar, atkOf, aimSide, fieldLimit, canPlaceMore, justIn,
     TER, isTer, terHit, auraOn, clickTargets, hitsFor, calcDmg, previewDmg, whyNot, canAttack, canAnyAttack, canDoAnything, itemTargets, itemTargets2, itemSide, itemTwo, itemOk, useOf, actOf, twoOf, canPlay, hidden, actLimit,
-    create, place, playTerrain, playHist, isHist, histOf, rewN, useItem, isEquip, eqOf, pasList, attack, endTurn, timeout, concede, waitingFor,
+    create, place, playTerrain, isMis, isConto, fighter, reqOk, misList, rewN, useItem, isEquip, eqOf, pasList, attack, endTurn, timeout, concede, waitingFor,
   };
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = E;
@@ -2047,7 +2114,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = E;
    Refaz a partida inteira com o mesmo motor do jogo (mesma semente e jogadas já registradas),
    confere se a jogada é válida e só então grava. Guarda também quem precisa agir agora e quando o turno
    começou (relógio de RULES.turnSeconds). Quando a partida acaba, marca o vencedor e dá a EXP dos dois. */
-const MOVES_OK = ['place', 'playTerrain', 'playHist', 'useItem', 'attack', 'endTurn', 'concede'];
+const MOVES_OK = ['place', 'playTerrain', 'useItem', 'attack', 'endTurn', 'concede'];
 const CORS = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',

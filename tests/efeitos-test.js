@@ -49,7 +49,8 @@ for (const k of X.FX_LIST) for (const kind of ['attack', 'support']) for (const 
   const c = item({ kind, area, dmg, fxs: [X.newFx(k)] }), n = `item ${k} ${kind} ${area}`;
   ok(n + ': texto', c.text && !/undefined|NaN|[Ee]ste personagem|Sem efeito/.test(c.text), c.text);
   ok(n + ': sem problema', !X.joinRows(X.normalizeUse({ kind, area, dmg, fxs: [X.newFx(k)] }), true).err.length);
-  const T = rich(), before = J([T.g.me.field, T.g.op.field, T.g.me.buff, T.g.me.vamp, T.g.me.trap, T.g.me.extra, T.g.me.deck.length, T.g.me.discard.length]);
+  const T = rich(); if (k === 'act:terreno') { CARD.__terr = CARD.__terr || { id: '__terr', kind: 'terreno', name: 'Mapa', hp: 20, aura: null, text: '' }; T.g.me.deck.push(inst(T.g, '__terr')); }   // Trocar o terreno precisa de um terreno
+  const before = J([T.g.me.field, T.g.op.field, T.g.me.buff, T.g.me.vamp, T.g.me.trap, T.g.me.extra, T.g.me.deck.length, T.g.me.discard.length]);
   let r; try { r = use(T, c); } catch (e) { ok(n + ': erro', false, e.message); continue; }
   ok(n + ': dá para usar', r.ok, r.why);
   T.g.me.discard.pop();   // o próprio item

@@ -285,6 +285,11 @@ const ACTIONS = {
   recarregarSi:{ n:'Recarregar (este personagem)', char:true, say: (n, item) => 'recarrega as próprias habilidades', text: () => 'As outras habilidades deste personagem ficam prontas para usar.' },
   limparSi:    { n:'Tirar estados negativos (este personagem)', char:true, say: (n, item) => 'remove os próprios estados negativos', text: () => 'Tira os estados negativos deste personagem.' },
   energiaSi:   { n:'Mais uma habilidade (este personagem)', char:true, say: (n, item) => 'ganha uma ação extra', text: () => 'Este personagem pode usar mais uma habilidade neste turno.' },
+  // ações que reorganizam o tabuleiro (feitas para os Contos, valem em qualquer item)
+  fileiras:    { n:'Trocar as suas fileiras', say: (n, item) => 'troca as suas fileiras', text: () => 'Sua fileira da frente troca de lugar com a de trás.' },
+  invocar:     { n:'Trazer personagem do baralho ao campo', only:true, say: (n, item) => 'traz 1 personagem do baralho ao campo', text: () => 'Coloca em campo 1 personagem aleatório do seu baralho.' },
+  reviver:     { n:'Trazer personagem do descarte ao campo', only:true, say: (n, item) => 'traz 1 personagem do descarte ao campo', text: () => 'Coloca em campo 1 personagem aleatório do seu descarte, com metade da Vida.' },
+  terreno:     { n:'Trocar o terreno', say: (n, item) => 'troca o terreno', text: () => 'Tira o terreno da mesa e joga um terreno do seu baralho, se houver.' },
   sacrificio:  { n:'Sacrifício (perde Vida)', cost:true, def:5, say: (n, item) => `perde ${n} de Vida`, text: (n, t, a) => a && a.item ? `Em troca, ${a.one || /^um /i.test(a.s) ? 'ele perde' : 'eles perdem'} ${n} de Vida.` : `Este personagem perde ${n} de Vida.` },
 };
 /* Condição de dano: +N de dano só quando a condição vale. fx.cond = [condição, N]. user = depende de quem usa a
@@ -318,7 +323,7 @@ const FX_MISC = { pierce:['Golpe', 'Ignora defesa e bloqueio'], notaunt:['Golpe'
 function fxInfo(k) {
   const [f, x] = k.split(':');
   if (FX_PLACES[f]) { const s = STATUS[x]; return { g: FX_PLACES[f], n: `${s.ic} ${s.n}`, t: STD_T, num: s.pow ? [s.lbl, s.pow, 20] : null, c: 0, only: f !== 'self', sp: f === 'hit' && !!s.spread }; }
-  if (f === 'act') { const A2 = ACTIONS[x]; return { g:'Ação na hora', n: A2.n, t: A2.turns || 0, num: A2.def != null ? ['Quantidade', A2.def, 50] : null, c: 0, only: !!A2.on && !A2.two && !A2.item && x !== 'drenar' }; }
+  if (f === 'act') { const A2 = ACTIONS[x]; return { g:'Ação na hora', n: A2.n, t: A2.turns || 0, num: A2.def != null ? ['Quantidade', A2.def, 50] : null, c: 0, only: (!!A2.on && !A2.two && !A2.item && x !== 'drenar') || !!A2.only }; }
   if (f === 'cond') return { g:'Dano a mais com condição', n: COND[x].n, t: 0, num: ['Dano a mais', 6, 30], c: 0, only: !!COND[x].only || !!COND[x].group, group: !!COND[x].group };
   const m = FX_MISC[k]; return { g: m[0], n: m[1], t: 0, num: m[2] ? ['Cura', m[2], 60] : null, c: 0, only: k === 'healAll' };
 }
@@ -419,9 +424,12 @@ const PASSIVES = {
 };
 /* Equipamentos: itens que ficam num personagem até ele cair e dão as passivas da carta enquanto estiverem nele.
    Um por parte: um novo na mesma parte troca o antigo (que vai para o descarte). Os outros itens são Consumíveis. */
-/* Histórias: carta com uma narrativa (o texto de ambientação), uma missão e a recompensa. Um espaço de História por jogador:
-   jogar outra troca a atual (a missão e a recompensa da antiga se perdem). A missão só conta o que acontece depois que a
-   carta entra e depende só das cartas de quem joga. Concluída, a recompensa vale enquanto a carta estiver na mesa.
+/* Histórias: Contos e Missões, com uma narrativa (o texto de ambientação).
+   Conto: faz um efeito uma vez (como um Consumível: o efeito é um `use` de item) e vai para o descarte. Só pode ser
+   jogado com o pré-requisito cumprido (CONTO_REQ).
+   Missão: um personagem que não luta (tem Vida, pode ser atacado, não tem habilidades). Pede que algo aconteça;
+   concluída, entrega a recompensa até o fim do jogo e sai do campo. Se cair antes, a missão se perde.
+   A missão só conta o que acontece depois que ela entra e depende só das cartas de quem joga.
    Missão = { k, n, w (grupo: "type:fogo"), ter / tn (o terreno, o "mapa": id e nome), id / cn (uma carta: id e nome) }.
    end = conta no fim do seu turno · one = feita ou não (n = 1) · w = aceita grupo · ter = pede um mapa · card = aceita uma carta */
 const grpText = w => { const G = groupOf(w); return G ? ` ${G.x === 'type' ? 'de ' : ''}${G.n}` : ''; };
@@ -453,6 +461,15 @@ const REWARDS = {
   campo:    { n:'Limite em campo', def:1, text: n => `+${n} no limite de personagens em campo.` },
 };
 const rewText = r => (REWARDS[r.k] || REWARDS.forca).text(+r.n || 0, r.w);
+// pré-requisitos dos Contos ({ k, n, w, ter / tn })
+const CONTO_REQ = {
+  meus:      { n:'Personagens seus em campo', def:3, w:true, text: (n, r) => `Ter ${n} ${n === 1 ? 'personagem seu' : 'personagens seus'} em campo${onlyText(r.w)}.` },
+  deles:     { n:'Personagens do adversário em campo', def:3, text: n => `O adversário ter ${n} ${n === 1 ? 'personagem' : 'personagens'} em campo.` },
+  terreno:   { n:'Terreno em jogo', def:1, one:true, ter:true, text: (n, r) => r.ter ? `Ter o terreno ${r.tn || '…'} em jogo.` : 'Ter um terreno em jogo.' },
+  descarte:  { n:'Cartas no seu descarte', def:4, text: n => `Ter ${n} ${n === 1 ? 'carta' : 'cartas'} no seu descarte.` },
+  negativos: { n:'Personagens seus com estados negativos', def:2, text: n => `Ter ${n} ${n === 1 ? 'personagem seu' : 'personagens seus'} com estados negativos.` },
+};
+const reqText = r => (CONTO_REQ[r.k] || CONTO_REQ.meus).text(+r.n || 1, r);
 const EQUIP_SLOTS = { arma: 'Arma', escudo: 'Escudo', cabeca: 'Cabeça', corpo: 'Corpo', pes: 'Pés' };
 const passiveText = p => (PASSIVES[p.k] || PASSIVES.couraca).text(+p.n || 0, p.w);
 /* Itens (cartas utilizáveis): efeito + quantidade. O texto da carta sai do efeito.

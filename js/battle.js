@@ -85,8 +85,7 @@ async function play(events) {
     switch (e.t) {
       case 'place': st.fx = { [e.uid]: 'evo' }; renderBattle(); break;
       case 'terrain': st.fx = { [e.uid]: 'evo' }; showBanner(`${mine ? 'Você jogou' : `${oppName()} jogou`} ${e.name}`, 1300); renderBattle(); await sleep(900); st.fx = {}; break;
-      case 'histPlay': showBanner(`${mine ? 'Você jogou a História' : `${oppName()} jogou a História`} ${e.name}`, 1300); renderBattle(); await sleep(900); break;
-      case 'hist': showBanner(`${mine ? 'Missão concluída' : `${oppName()} concluiu a missão`}: ${e.name}!`, 1600); renderBattle(); await sleep(1200); break;
+      case 'hist': showBanner(`${mine ? 'Missão concluída' : `${oppName()} concluiu a missão`}: ${e.name}! A recompensa vale até o fim do jogo.`, 1800); renderBattle(); await sleep(1300); break;
       case 'terko':
         st.fx = { [e.uid]: 'ko' }; renderBattle(); await sleep(650);
         st.fx = {}; st.terGhost = null; showBanner(`O terreno ${e.name} foi destruído!`, 1300); renderBattle(); await sleep(1000); break;
@@ -175,6 +174,7 @@ function finish(winnerSide) {
 
 /* ---------------- IA ---------------- */
 function aiSlotFor(s, inst) {
+  if (E.isMis(inst)) return [4, 3, 5, 1, 0, 2].find(i => !s.field[i]);   // a Missão fica atrás, protegida
   // quem tem algum ataque corpo a corpo vai para a frente (de trás ele não alcança ninguém)
   const pref = atksOf(C(inst)).some(a => !a.support && a.range === 'melee') ? [1, 0, 2, 4, 3, 5] : [4, 3, 5, 1, 0, 2];
   // a linha de frente nunca fica vazia se der para evitar
@@ -320,8 +320,10 @@ async function aiPlay(st, g, who) {
   // com o "Auto" deste jogador numa partida online, as jogadas também vão para o outro aparelho
   const act = (a, args, opts) => (mine ? doMove(a, args, opts) : run(E[a](g, who, ...args), opts));
   const placeAll = () => {
-    for (let i = s.hand.length - 1; i >= 0; i--) {
-      if (!E.isChar(s.hand[i]) || !E.canPlaceMore(g, who)) continue;
+    // primeiro quem luta; as Missões depois, e só com alguém lutando em campo
+    for (const mis of [false, true]) for (let i = s.hand.length - 1; i >= 0; i--) {
+      if (!E.isChar(s.hand[i]) || E.isMis(s.hand[i]) !== mis || !E.canPlaceMore(g, who)) continue;
+      if (mis && !s.field.some(x => x && E.fighter(x))) continue;
       const slot = aiSlotFor(s, s.hand[i]);
       if (mine) { const r = E.place(g, who, i, slot); if (r.ok && isPvp()) pvpSend({ who, a: 'place', args: [i, slot] }); } else E.place(g, who, i, slot);
     }
@@ -335,13 +337,9 @@ async function aiPlay(st, g, who) {
   const ti = s.hand.findIndex(h => E.isTer(h) && aiTerrainOk(g, who, C(h)));
   if (stillAuto() && ti >= 0 && E.canPlay(g, who, ti)) { await act('playTerrain', [ti], { chain: false }); st.busy = true; await sleep(300); }
   if (g.phase !== 'main' || g.cur !== who) return;
-  // 2b. História: só com o espaço vazio (não troca uma que já está em jogo)
-  const hsi = s.hand.findIndex(E.isHist);
-  if (stillAuto() && hsi >= 0 && !E.histOf(s)) { await act('playHist', [hsi], { chain: false }); st.busy = true; await sleep(300); }
-  if (g.phase !== 'main' || g.cur !== who) return;
   // 3. Itens
   for (let i = s.hand.length - 1; i >= 0 && stillAuto(); i--) {
-    const h = s.hand[i]; if (!h || E.isChar(h) || E.isTer(h) || E.isHist(h) || !E.canPlay(g, who, i)) continue;
+    const h = s.hand[i]; if (!h || E.isChar(h) || E.isTer(h) || !E.canPlay(g, who, i)) continue;   // itens e Contos
     const pick = aiItem(g, who, C(h)); if (!pick) continue;
     await act('useItem', [i, ...pick], { chain: false }); st.busy = true; await sleep(300);
     if (g.phase !== 'main' || g.cur !== who) return;
@@ -391,7 +389,6 @@ function onBattle(el) {
   if (k === 'hand') return onHand(+el.dataset.i);
   if (k === 'slot') return onSlot(el.dataset.side, +el.dataset.pos);
   if (k === 'ter') return onTerrain();
-  if (k === 'hist') return onHist(el.dataset.w);
   if (k === 'end') { if (myMain()) { clearSel(); doMove('endTurn', []); } return; }
   if (k === 'atk') {
     closeModal(); if (!myMain()) return;
@@ -405,9 +402,8 @@ function onBattle(el) {
   if (k === 'play') {
     closeModal(); if (!myMain()) return;
     const hi = +el.dataset.i, h = g[myK()].hand[hi], c = C(h);
-    if (c.kind === 'criatura') return setSel({ kind: 'place', hi }, 'Escolha um espaço vazio');
+    if (c.kind === 'criatura' || E.isMis(h)) return setSel({ kind: 'place', hi }, 'Escolha um espaço vazio');
     if (c.kind === 'terreno') { doMove('playTerrain', [hi], { chain: false }); return; }
-    if (c.kind === 'historia') { doMove('playHist', [hi], { chain: false }); return; }
     // itens são lançados por você: com alvo (dano, cura…), você sempre escolhe em quem (ou a fila); sem alvo, vale na hora
     const tt = E.itemTargets(g, myK(), c);
     if (tt) return setSel({ kind: 'item', hi }, E.itemSide(c) === 'op' ? `Escolha o alvo de ${c.name}` : (TWO_ASK[E.twoOf(E.useOf(c))] || [`Escolha quem recebe ${c.name}`])[0]);
@@ -422,11 +418,13 @@ function onHand(i) {
   const g = G(), me = g[myK()], h = me.hand[i]; if (!h) return;
   const c = C(h);
   const ok = myMain() && E.canPlay(g, myK(), i);
-  const label = c.kind === 'criatura' ? 'Colocar em campo' : c.kind === 'terreno' ? 'Jogar terreno' : c.kind === 'historia' ? (E.histOf(me) ? 'Trocar a História' : 'Jogar História') : 'Usar';
-  const swap = c.kind === 'historia' && E.histOf(me) ? `A História ${esc(C(E.histOf(me).c).name)} vai para o descarte${E.histOf(me).done ? ', com a recompensa dela' : ''}.` : '';
+  const mis = E.isMis(h), conto = E.isConto(h);
+  const label = c.kind === 'criatura' || mis ? 'Colocar em campo' : c.kind === 'terreno' ? 'Jogar terreno' : conto ? 'Jogar Conto' : 'Usar';
+  const swap = mis ? 'A Missão ocupa um espaço e não luta. Concluída, a recompensa vale até o fim do jogo e ela sai do campo.' : '';
   let why = '';
-  if (myMain() && !ok) why = c.kind === 'criatura' ? (me.field.includes(null) ? limitMsg() : 'Todos os espaços estão ocupados.')
-    : c.kind === 'terreno' ? 'Já há um terreno em jogo: ele precisa ser destruído antes.' : 'Não há efeito para usar agora.';
+  if (myMain() && !ok) why = c.kind === 'criatura' || mis ? (me.field.includes(null) ? limitMsg() : 'Todos os espaços estão ocupados.')
+    : c.kind === 'terreno' ? 'Já há um terreno em jogo: ele precisa ser destruído antes.'
+    : conto && !E.reqOk(g, myK(), c) ? `Falta o pré-requisito: ${reqText(c.req)}` : 'Não há efeito para usar agora.';
   modal(`<div style="width:78%;margin:0 auto">${cardHTML(c)}</div>
     ${why || swap ? `<div class="prev-stat">${why || swap}</div>` : ''}
     <div class="prev-act"><button class="pill" data-b="close">Fechar</button>${ok ? `<button class="btn-main" data-b="play" data-i="${i}">${label}</button>` : ''}</div>`, 'clear');
@@ -470,6 +468,8 @@ function onSlot(view, pos) {
     renderBattle(); return;
   }
   if (!inst) return;
+  if (E.isMis(inst)) { modal(`<div style="width:78%;margin:0 auto">${cardHTML(C(inst))}</div>${misLine(inst)}${statusLine(inst)}
+    <div class="prev-act"><button class="pill" data-b="close">Fechar</button></div>`, 'clear'); return; }
   if (view === 'me' && myMain()) return attackMenu(pos);
   modal(`<div style="width:78%;margin:0 auto">${cardHTML(C(inst))}</div>${termsHTML(C(inst))}${statusLine(inst)}
     <div class="prev-act"><button class="pill" data-b="close">Fechar</button></div>`, 'clear');
@@ -549,26 +549,18 @@ function slotHTML(view, pos, tg) {
   return `<div class="${cls}" data-b="slot" data-side="${view}" data-pos="${pos}">
     <div class="hp">${hp}<span class="bar ${pct <= 25 ? 'low' : pct <= 50 ? 'mid' : ''}"><i style="width:${pct}%"></i></span></div>
     ${cardHTML(c)}
+    ${E.isMis(inst) ? `<div class="misp" title="Missão">📜 ${misProg(inst).join('/')}</div>` : ''}
     ${E.eqOf(inst).length ? `<div class="eqs">${Object.keys(inst.eq).map(k2 => `<i title="${esc(C(inst.eq[k2]).name)}">${EQUIP_IC[k2]}</i>`).join('')}</div>` : ''}
     <div class="sts">${Object.keys(inst.st).map(k2 => `<i class="${STATUS[k2].neg ? 'neg' : 'pos'}" title="${stText([k2, inst.st[k2], E.stPow(inst, k2), inst.sv[k2] && inst.sv[k2].c])}">${STATUS[k2].ic}<b>${inst.st[k2]}</b></i>`).join('')}</div>
     ${pop ? `<div class="pop" ${pop.heal ? 'style="color:#2fd08a"' : ''}>${pop.txt}</div>` : ''}
     ${wait ? '<div class="zz" title="Acabou de entrar: age no próximo turno">💤</div>' : ''}
   </div>`;
 }
-/* História de cada jogador: um selo com o nome e o progresso da missão (✔ = concluída, a recompensa vale).
-   O seu fica acima do seu nome; o do adversário, abaixo do nome dele. Tocar mostra a carta e a missão. */
-function histChipHTML(w) {
-  const g = B.st.g, h = E.histOf(g[w]); if (!h) return '';
-  const c = C(h.c), n = +c.mis.n || 1;
-  return `<div class="bt-hist ${w === myK() ? 'mine' : 'theirs'} ${h.done ? 'done' : ''} ${B.st.fx[h.c.uid] || ''}" data-b="hist" data-w="${w}" title="${esc(c.text)}">
-    <span class="hi">📜</span><b>${esc(c.name)}</b><span class="hp2">${h.done ? '✔' : `${Math.min(h.p || 0, n)}/${n}`}</span></div>`;
-}
-function onHist(w) {
-  const g = G(), h = E.histOf(g[w]); if (!h) return;
-  const c = C(h.c), n = +c.mis.n || 1, who = w === myK() ? 'Sua História' : `História de ${esc(oppName())}`;
-  modal(`<div style="width:78%;margin:0 auto">${cardHTML(c)}</div>
-    <div class="prev-stat">${who} · ${h.done ? 'Missão concluída: a recompensa vale enquanto a carta estiver na mesa.' : `Missão: ${Math.min(h.p || 0, n)} de ${n}.`}</div>
-    <div class="prev-act"><button class="pill" data-b="close">Fechar</button></div>`, 'clear');
+// Missão em campo: o progresso ("2/3") num selo no espaço e, ao tocar, por extenso
+const misProg = inst => { const M = C(inst).mis || {}, n = +M.n || 1; return [Math.min(inst.mp || 0, n), n]; };
+function misLine(inst) {
+  const [p, n] = misProg(inst), c = C(inst);
+  return `<div class="prev-stat">Missão: ${esc(misText(c.mis))} · ${p} de ${n}<br>Recompensa: ${esc(c.rew.map(rewText).join(' '))}</div>`;
 }
 /* terreno da mesa: carta deitada à esquerda da linha do meio, com a Vida em cima e o efeito num selo.
    Borda azul = seu, laranja = do adversário. A seta do selo diz quem recebe o efeito (↓ você, ↑ o adversário, ↕ os dois). */
@@ -725,7 +717,6 @@ function renderBattle() {
   root.innerHTML = `
     <div class="bt-line timed ${g.phase === 'main' && g.cur !== myK() ? 'op' : ''}">${timeBarHTML()}</div>
     ${terrainHTML()}
-    ${histChipHTML(opK())}${histChipHTML(myK())}
     <div class="bt-oppbar"><span>${esc(isPvp() ? op.name || 'Adversário' : 'Oponente')}</span></div>
     <div class="bt-ohand">${op.hand.map((_, i) => `<div class="cback" style="--r:${(i - (op.hand.length - 1) / 2) * 7}deg"></div>`).join('')}</div>
     <div class="pile o"><div class="cback"></div><span>${op.deck.length}</span></div>

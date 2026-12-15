@@ -140,8 +140,8 @@ function defFromLook(look, id, collection) {
 }
 // carta nova a partir de uma carta de teste (o "Começar de um modelo" do Editor)
 function defFromCard(c, id) {
-  const d = { id: id || newCardId(), kind: ['criatura', 'terreno', 'historia'].includes(c.kind) ? c.kind : 'item', ter: c.kind === 'terreno' ? { ...(c.aura || {}) } : undefined, hist: c.kind === 'historia' ? { mis: c.mis, rew: c.rew } : undefined, look: lookFromCard(c, 1, 1), collection: BASE_CARDS[id] ? BASE_COL : DEF_COL,
-    rarity: c.rarity || 1, pack: 'todos', effect: c.effect || 'draw', effN: c.n, effT: c.t || undefined, ...(c.kind === 'item' && !c.effect && c.use ? { use: useFromCard(c.use) } : {}), ...(c.equip ? { slot: c.equip.slot } : {}),
+  const d = { id: id || newCardId(), kind: ['criatura', 'terreno', 'historia'].includes(c.kind) ? c.kind : 'item', ter: c.kind === 'terreno' ? { ...(c.aura || {}) } : undefined, hist: c.kind === 'historia' ? (c.sub === 'conto' ? { sub: 'conto', req: c.req } : { sub: 'missao', mis: c.mis, rew: c.rew }) : undefined, look: lookFromCard(c, 1, 1), collection: BASE_CARDS[id] ? BASE_COL : DEF_COL,
+    rarity: c.rarity || 1, pack: 'todos', effect: c.effect || 'draw', effN: c.n, effT: c.t || undefined, ...((c.kind === 'item' || c.sub === 'conto') && !c.effect && c.use ? { use: useFromCard(c.use) } : {}), ...(c.equip ? { slot: c.equip.slot } : {}),
     abil: (c.attacks || []).map(abilFromAtk), pass: (c.equip ? c.equip.pass : c.passives || []).map(p => ({ k: p.k, n: p.n, name: p.name || '' })),
     review: false, updatedAt: new Date().toISOString() };
   return normalizeDef(d);

@@ -1,15 +1,17 @@
-/* Gera cartas/historias-1.json: as 12 primeiras cartas de História, no formato que o Editor importa
-   (Editor de Cartas → Importar .json). A narrativa é o texto de ambientação; a missão e a recompensa, o texto da carta.
-   Os mapas são os terrenos publicados (id e nome da carta de terreno).
+/* Gera cartas/historias-1.json: as cartas de História (12 Missões e 8 Contos), no formato que o Editor importa
+   (Editor de Cartas → Importar .json). A narrativa é o texto de ambientação.
+   Missão: personagem que não luta, com Vida pela raridade (como os terrenos: 15 + 5 × raridade).
+   Conto: pré-requisito e um efeito de item. Os mapas são os terrenos publicados (id e nome da carta de terreno).
    Rode com:  node tools/gen-cartas-historias.js */
 const fs = require('fs'), path = require('path'), vm = require('vm');
 const read = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
 const ctx = {}; vm.createContext(ctx);
-vm.runInContext(read('js/data.js') + '\n' + read('js/cards-core.js') + '\n;this.__ = { normalizeDef, customToCard };', ctx);
-const { normalizeDef, customToCard } = ctx.__;
+vm.runInContext(read('js/data.js') + '\n' + read('js/cards-core.js') + '\n;this.__ = { normalizeDef, customToCard, newFx };', ctx);
+const { normalizeDef, customToCard, newFx } = ctx.__;
 
 const COL = 'Coleção Principal';
-const VULCANO = { ter: 'u_mxias3bxkr8l', tn: 'Vulcano' }, CAMPINA = { ter: 'u_mxi9qawkuaph', tn: 'Campina tranquila' };
+const VULCANO = { ter: 'u_mxias3bxkr8l', tn: 'Vulcano' }, CAMPINA = { ter: 'u_mxi9qawkuaph', tn: 'Campina tranquila' }, LAGO = { ter: 'u_mxiamb4ds2gs', tn: 'Lago dos desejos' };
+const fx = (k, o = {}) => ({ ...newFx(k), ...o });
 // [nome, raridade, cor, narrativa, missão, recompensas]
 const LISTA = [
   ['A Grande Caçada', 1, 'ruby', 'As trompas soam ao amanhecer. Quem voltar com mais troféus será lembrado nas canções.',
@@ -37,21 +39,50 @@ const LISTA = [
   ['A Convergência', 4, 'amethyst', 'Quando três elementos dividem o mesmo campo, o mundo inteiro presta atenção.',
     { k: 'elementos', n: 3 }, [{ k: 'forca', n: 1 }, { k: 'couraca', n: 1 }]],
 ];
+// Contos: [nome, raridade, cor, narrativa, pré-requisito, efeito (use de item)]
+const CONTOS = [
+  ['A Retirada Estratégica', 1, 'steel', 'Um passo atrás, dois à frente. Quem recua no momento certo vence a guerra.',
+    { k: 'meus', n: 3 }, { kind: 'support', area: 'none', fxs: [fx('act:fileiras')] }],
+  ['O Vendaval', 2, 'sapphire', 'O vento uivou por três dias, e nenhum exército ficou de pé onde estava.',
+    { k: 'deles', n: 3 }, { kind: 'attack', area: 'all', dmg: 0, fxs: [fx('act:empurrar')] }],
+  ['O Chamado da Matilha', 2, 'emerald', 'Um uivo na colina, e as sombras da floresta respondem.',
+    { k: 'meus', n: 1, w: 'race:bestiais' }, { kind: 'support', area: 'none', fxs: [fx('act:invocar', { w: 'race:bestiais' })] }],
+  ['O Retorno dos Heróis', 3, 'amber', 'Os caídos ouviram o tambor de guerra, e alguns decidiram voltar.',
+    { k: 'descarte', n: 4 }, { kind: 'support', area: 'none', fxs: [fx('act:reviver')] }],
+  ['A Névoa do Esquecimento', 2, 'amethyst', 'Quando a névoa baixou, um dos guerreiros já não lembrava por que lutava.',
+    { k: 'deles', n: 4 }, { kind: 'attack', area: 'single', dmg: 0, fxs: [fx('act:devolver')] }],
+  ['A Bênção da Aurora', 1, 'emerald', 'A primeira luz do dia lava o veneno, o medo e a dor.',
+    { k: 'negativos', n: 2 }, { kind: 'support', area: 'all', fxs: [fx('act:limpar')] }],
+  ['A Maldição do Lago', 3, 'amethyst', 'Quem bebe do Lago dos desejos sem pedir licença paga com o próprio sangue.',
+    { k: 'terreno', n: 1, ...LAGO }, { kind: 'attack', area: 'all', dmg: 0, fxs: [fx('hit:veneno', { n: 3, t: 2 })] }],
+  ['O Desmoronamento', 2, 'ruby', 'A terra tremeu, e o mundo que conhecíamos desabou para dar lugar a outro.',
+    { k: 'terreno', n: 1 }, { kind: 'support', area: 'none', fxs: [fx('act:terreno')] }],
+];
 // código aceito pelo servidor: "u_" + 4 a 40 letras minúsculas ou números (igual ao cleanCardId de js/custom.js)
 const slug = s => { let x = s.toLowerCase().normalize('NFD').replace(/[^a-z0-9]/g, '').slice(0, 40); while (x.length < 4) x += '0'; return x; };
 const now = new Date().toISOString();
-const cards = LISTA.map(([nome, rarity, ink, lore, mis, rew]) => {
+const look = (nome, ink, lore, sub, hp) => ({ activeInks: [ink], cardTitle: nome, cardSubtitle: sub, cardClass: '', flavorText: lore, chkFlavor: true, artistName: '', chkArtist: false, ...(hp ? { hp: String(hp) } : {}) });
+const missoes = LISTA.map(([nome, rarity, ink, lore, mis, rew]) => {
   const d = normalizeDef({
     id: 'u_' + slug(nome), kind: 'historia', collection: COL, num: 0, rarity, pack: 'todos', review: true, updatedAt: now, abil: [], pass: [],
-    hist: { mis, rew },
-    look: { activeInks: [ink], cardTitle: nome, cardSubtitle: 'História', cardClass: 'História', flavorText: lore, chkFlavor: true, artistName: '', chkArtist: false },
+    hist: { sub: 'missao', mis, rew }, look: look(nome, ink, lore, 'Missão', 15 + 5 * rarity),
   });
   const c = customToCard(d);   // confere se o jogo entende a carta
-  if (c.mis.k !== mis.k || c.rew.length !== rew.length) throw new Error(nome + ': missão ou recompensa inválida');
+  if (c.sub !== 'missao' || c.mis.k !== mis.k || c.rew.length !== rew.length || c.hp !== 15 + 5 * rarity) throw new Error(nome + ': missão inválida');
   return d;
 });
+const contos = CONTOS.map(([nome, rarity, ink, lore, req, use]) => {
+  const d = normalizeDef({
+    id: 'u_' + slug(nome), kind: 'historia', collection: COL, num: 0, rarity, pack: 'todos', review: true, updatedAt: now, abil: [], pass: [],
+    hist: { sub: 'conto', req }, use, look: look(nome, ink, lore, 'Conto'),
+  });
+  const c = customToCard(d);
+  if (c.sub !== 'conto' || c.req.k !== req.k || !c.use) throw new Error(nome + ': conto inválido');
+  return d;
+});
+const cards = [...missoes, ...contos];
 
 const out = path.join(__dirname, '..', 'cartas', 'historias-1.json');
 fs.writeFileSync(out, JSON.stringify({ app: 'OpenTCG', exportType: 'cards', version: 3, cards }, null, 2));
-console.log(`${path.relative(process.cwd(), out)}: ${cards.length} histórias`);
+console.log(`${path.relative(process.cwd(), out)}: ${missoes.length} Missões e ${contos.length} Contos`);
 cards.forEach(d => console.log(`- ${d.look.cardTitle} (${d.rarity}): ${d.look.rulesText.replace(/\n/g, ' | ')}`));

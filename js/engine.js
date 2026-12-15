@@ -72,7 +72,11 @@ const E = (() => {
   // espaços vizinhos: os lados na mesma linha e quem está à frente/atrás
   const neighbors = i => [i % 3 > 0 ? i - 1 : -1, i % 3 < 2 ? i + 1 : -1, i < 3 ? i + 3 : i - 3].filter(j => j >= 0);
   const negOf = x => Object.keys(x.st).filter(k => STATUS[k].neg);
-  const isChar = x => !!C(x) && C(x).kind === 'criatura';
+  // Missão: personagem que não luta (kind 'historia', sub 'missao'); Conto: carta de um efeito só (sub 'conto')
+  const isMis = x => !!C(x) && C(x).kind === 'historia' && C(x).sub === 'missao';
+  const isConto = x => !!C(x) && C(x).kind === 'historia' && C(x).sub === 'conto';
+  const isChar = x => !!C(x) && (C(x).kind === 'criatura' || isMis(x));
+  const fighter = x => isChar(x) && !isMis(x);   // personagem que luta (as Missões ficam de fora das contas das missões)
   /* terreno: um só na mesa (g.ter = a carta em jogo, com own = quem jogou). Tem Vida e pode ser atacado:
      alvo TER nas habilidades de ataque de alvo único (qualquer alcance) e atingido também pelas de área "todos". */
   const TER = 6;
@@ -235,6 +239,10 @@ const E = (() => {
       case 'efusao': return s.discard.some(isHealItem);
       case 'reabastecer': return s.discard.some(x => !isRefill(x));
       case 'revelar': return g[other(who)].field.some(x => x && hasSt(x, 'oculto'));
+      case 'fileiras': return occupied(s).length > 0;
+      case 'invocar': return s.deck.some(fighter) && room(g, who);
+      case 'reviver': return s.discard.some(fighter) && room(g, who);
+      case 'terreno': return !!g.ter || s.deck.some(isTer);
     }
     return true;
   }
@@ -244,7 +252,7 @@ const E = (() => {
   function canPlay(g, who, hi) {
     const s = g[who], h = s.hand[hi]; if (!h) return false;
     if (g.phase !== 'main' || g.cur !== who) return false;
-    return isChar(h) ? canPlaceMore(g, who) : isTer(h) ? !g.ter : isHist(h) ? true : itemOk(g, who, C(h));
+    return isChar(h) ? canPlaceMore(g, who) : isTer(h) ? !g.ter : isConto(h) ? reqOk(g, who, C(h)) && itemOk(g, who, C(h)) : itemOk(g, who, C(h));
   }
 
   /* ---------------- criação da partida ---------------- */
@@ -345,14 +353,13 @@ const E = (() => {
     return [{ t: 'terko', who: x.own, uid: x.uid, name: C(x).name, ghost: JSON.parse(JSON.stringify(x)) }];
   }
 
-  /* ---------------- Histórias ----------------
-     s.hist = { c: a carta, p: progresso, done: concluída }. A recompensa entra nos personagens em campo (hb = passivas,
-     hv = Vida máxima) e sai junto com a carta. */
-  const isHist = x => !!C(x) && C(x).kind === 'historia';
-  const histOf = s => (s.hist && C(s.hist.c) ? s.hist : null);
-  const rewOf = s => { const h = histOf(s); return h && h.done ? C(h.c).rew || [] : []; };
+  /* ---------------- Histórias: Missões e Contos ----------------
+     Missão em campo: x.mp = progresso. Concluída, a recompensa entra em s.rew (vale até o fim do jogo) e a Missão sai do campo.
+     A recompensa entra nos personagens que lutam (hb = passivas, hv = Vida máxima). */
+  const rewOf = s => s.rew || [];
   const rewN = (s, k) => rewOf(s).reduce((v, r) => v + (r.k === k ? +r.n || 0 : 0), 0);
   function stampRew(s, x) {
+    if (isMis(x)) return;
     const l = rewOf(s).filter(r => PASSIVES[r.k] && fits(x, r.w)).map(r => ({ k: r.k, n: +r.n || 0 }));
     if (l.length) x.hb = l; else delete x.hb;
     const was = hpLeft(x), v = rewOf(s).reduce((t, r) => t + (r.k === 'vidaMax' && fits(x, r.w) ? +r.n || 0 : 0), 0);
@@ -360,44 +367,53 @@ const E = (() => {
     if (hpLeft(x) <= 0 && was > 0) x.dmg = hpMax(x) - 1;   // perder a Vida a mais não derruba ninguém
   }
   const stampAll = s => s.field.forEach(x => x && stampRew(s, x));
-  // a missão de s anda (k = o que aconteceu, by = o personagem: quem causou o dano, quem caiu)
+  const misList = s => occupied(s).map(i => s.field[i]).filter(isMis);
+  // as Missões de who andam (k = o que aconteceu, by = o personagem: quem causou o dano, quem caiu)
   function track(g, who, k, n = 1, by) {
-    const h = histOf(g[who]); if (!h || h.done) return;
-    const m = C(h.c).mis; if (!m || m.k !== k) return;
-    if (m.w && (!by || !fits(by, m.w))) return;
-    h.p = Math.min(+m.n || 1, (h.p || 0) + n);
+    misList(g[who]).forEach(m => {
+      const M = C(m).mis; if (!M || M.k !== k) return;
+      if (M.w && (!by || !fits(by, M.w))) return;
+      m.mp = Math.min(+M.n || 1, (m.mp || 0) + n);
+    });
   }
-  // confere a missão de who (end = fim do turno dele) e entrega a recompensa
+  // confere as Missões de who (end = fim do turno dele): as concluídas entregam a recompensa e saem do campo
   function histCheck(g, who, end) {
-    const s = g[who], h = histOf(s); if (!h || h.done) { if (end) s.lost = false; return []; }
-    const m = C(h.c).mis, n = +m.n || 1, mine = occupied(s).map(i => s.field[i]), onMap = !!(m.ter && g.ter && g.ter.id === m.ter);
-    switch (m.k) {
-      case 'campo': h.p = Math.min(n, mine.length); break;
-      case 'elementos': h.p = Math.min(n, new Set(mine.map(x => C(x).type).filter(Boolean)).size); break;
-      case 'levar': h.p = onMap && mine.some(x => (m.id ? x.id === m.id : fits(x, m.w))) ? 1 : 0; break;
-      case 'frente': if (end) h.p = [0, 1, 2].every(i => s.field[i]) && [3, 4, 5].every(i => !s.field[i]) ? 1 : 0; break;
-      case 'mapa': if (end && onMap) h.p = (h.p || 0) + 1; break;
-      case 'semPerder': if (end) h.p = s.lost ? 0 : (h.p || 0) + 1; break;
-    }
+    const s = g[who], ev = [], mine = occupied(s).map(i => s.field[i]).filter(fighter);
+    misList(s).forEach(m => {
+      const M = C(m).mis, n = +M.n || 1, onMap = !!(M.ter && g.ter && g.ter.id === M.ter);
+      switch (M.k) {
+        case 'campo': m.mp = Math.min(n, mine.length); break;
+        case 'elementos': m.mp = Math.min(n, new Set(mine.map(x => C(x).type).filter(Boolean)).size); break;
+        case 'levar': m.mp = onMap && mine.some(x => (M.id ? x.id === M.id : fits(x, M.w))) ? 1 : 0; break;
+        case 'frente': if (end) m.mp = [0, 1, 2].every(i => s.field[i] && fighter(s.field[i])) && [3, 4, 5].every(i => !s.field[i] || isMis(s.field[i])) ? 1 : 0; break;
+        case 'mapa': if (end && onMap) m.mp = (m.mp || 0) + 1; break;
+        case 'semPerder': if (end) m.mp = s.lost ? 0 : (m.mp || 0) + 1; break;
+      }
+      if ((m.mp || 0) < n) return;
+      s.rew = [...rewOf(s), ...(C(m).rew || [])];
+      const i = s.field.indexOf(m); s.field[i] = null; dropEq(s, m); s.discard.push(m);
+      ev.push({ t: 'hist', who, uid: m.uid, name: C(m).name, ghost: [i, JSON.parse(JSON.stringify(m))] });
+    });
     if (end) s.lost = false;
-    if ((h.p || 0) < n) return [];
-    h.p = n; h.done = true; stampAll(s);
-    return [{ t: 'hist', who, name: C(h.c).name }];
+    if (ev.length) stampAll(s);
+    return ev;
   }
   const histAll = g => g.phase === 'main' ? [...histCheck(g, 'me'), ...histCheck(g, 'op')] : [];
   const okH = (g, ev) => ok([...ev, ...histAll(g)]);
-  // jogar uma História (no seu turno, grátis). A anterior vai para o descarte com a recompensa dela
-  function playHist(g, who, hi) {
-    const s = g[who], h = s.hand[hi];
-    if (!h || !isHist(h)) return fail('Só cartas de História vão para o espaço da História');
-    if (g.phase !== 'main') return fail('A partida acabou');
-    if (g.cur !== who) return fail('Não é o seu turno');
-    s.hand.splice(hi, 1);
-    const old = histOf(s); if (old) s.discard.push(old.c);
-    s.hist = { c: h, p: 0, done: false }; s.lost = false;
-    stampAll(s);   // a recompensa da antiga sai
-    return okH(g, [{ t: 'histPlay', who, uid: h.uid, name: C(h).name }]);
+  // pré-requisito do Conto c para who
+  function reqOk(g, who, c) {
+    const r = c && c.req; if (!r) return true;
+    const s = g[who], o = g[other(who)], n = +r.n || 1, F = w => occupied(w).map(i => w.field[i]).filter(fighter);
+    switch (r.k) {
+      case 'meus': return F(s).filter(x => fits(x, r.w)).length >= n;
+      case 'deles': return F(o).length >= n;
+      case 'terreno': return !!g.ter && (!r.ter || g.ter.id === r.ter);
+      case 'descarte': return s.discard.length >= n;
+      case 'negativos': return F(s).filter(x => negOf(x).length).length >= n;
+    }
+    return true;
   }
+  const room = (g, who) => g[who].field.includes(null) && occupied(g[who]).length < fieldLimit(g, who);
 
   // colocar personagem da mão num espaço vazio (no seu turno)
   function place(g, who, hi, slot) {
@@ -522,6 +538,21 @@ const E = (() => {
         case 'buff': s.buff += an; break;
         case 'revelar': o.field.forEach(y => { if (y && hasSt(y, 'oculto')) { delete y.st.oculto; pops[y.uid] = { txt: '👁' }; } }); break;
         case 'armadilha': s.trap = Math.max(s.trap || 0, an); break;
+        case 'fileiras': [0, 1, 2].forEach(i => { const y = s.field[i]; s.field[i] = s.field[i + 3]; s.field[i + 3] = y; });
+          s.field.forEach(y => { if (y) pops[y.uid] = pops[y.uid] || { txt: '⇅' }; }); break;
+        case 'invocar': case 'reviver': {   // do baralho (ou do descarte, com metade da Vida) para o primeiro espaço vazio
+          const src = k === 'invocar' ? s.deck : s.discard, pool = src.filter(y => fighter(y) && fits(y, x[3])), j = s.field.indexOf(null);
+          if (!pool.length || !room(g, who)) break;
+          const y = pool[Math.floor(rand(g) * pool.length)]; src.splice(src.indexOf(y), 1);
+          Object.assign(y, { dmg: 0, st: {}, sv: {}, cd: {}, used: [], cut: 0, fd: 0, played: g.turn }); delete y.tera;
+          s.field[j] = y; stampRew(s, y); if (k === 'reviver') y.dmg = hpMax(y) - Math.ceil(hpMax(y) / 2);
+          if (k === 'invocar') shuffle(g, s.deck);
+          pops[y.uid] = { txt: '✦', heal: true }; applyAura(g); break; }
+        case 'terreno': {   // o terreno da mesa vai para o descarte de quem jogou; entra o primeiro terreno do seu baralho
+          const old = g.ter; if (old) { clearAura(g); g.ter = null; g[old.own].discard.push(old); }
+          const ti = s.deck.findIndex(isTer);
+          if (ti >= 0) { const h = s.deck.splice(ti, 1)[0]; h.dmg = 0; h.st = {}; h.sv = {}; h.own = who; g.ter = h; }
+          applyAura(g); break; }
       }
       if (!a) return;
       const ai = s.field.indexOf(a);
@@ -569,6 +600,7 @@ const E = (() => {
     const c = C(h);
     if (g.phase !== 'main' || g.cur !== who) return fail('Não é o seu turno');
     if (isChar(h) || isTer(h) || !itemOk(g, who, c)) return fail('Não há efeito para usar agora');
+    if (isConto(h) && !reqOk(g, who, c)) return fail(`Falta o pré-requisito: ${reqText(c.req)}`);
     const tt = itemTargets(g, who, c);
     if (tt && !tt.includes(slot)) return fail('Alvo inválido');
     const t2 = tt && itemTargets2(g, who, c, slot);
@@ -580,7 +612,7 @@ const E = (() => {
       x.eq[k] = h; track(g, who, 'equipar');
       return okH(g, [{ t: 'item', who, name: c.name, pops: { [x.uid]: { txt: EQUIP_SLOTS[k] } } }]);
     }
-    const u = useOf(c); track(g, who, 'consumir');
+    const u = useOf(c); if (c.kind === 'item') track(g, who, 'consumir');
     // área sem escolha (linha de frente, todos): o jogo acha os alvos
     const ev = resolve(g, who, null, u, tt ? slot : null, slot2, null);
     s.discard.push(h);
@@ -613,7 +645,7 @@ const E = (() => {
     // ghosts: cópia de quem caiu, para a tela mostrar o nocaute antes de tirar do campo
     const ev = [{ t: 'ko', side: w, uids: dead.map(i => s.field[i].uid), names: dead.map(i => C(s.field[i]).name),
       ghosts: dead.map(i => [i, JSON.parse(JSON.stringify(s.field[i]))]) }];
-    dead.forEach(i => { const x = s.field[i]; track(g, w, 'perder', 1, x); track(g, other(w), 'derrotar', 1, x); s.lost = true;
+    dead.forEach(i => { const x = s.field[i]; if (!isMis(x)) { track(g, w, 'perder', 1, x); s.lost = true; } track(g, other(w), 'derrotar', 1, x);
       dropEq(s, x); delete x.hb; delete x.hv; s.discard.push(x); s.field[i] = null; });
     if (!occupied(s).length) { g.phase = 'over'; g.winner = killer; ev.push({ t: 'empty', side: w }, { t: 'over', winner: killer }); }
     return ev;
@@ -692,7 +724,7 @@ const E = (() => {
     setCards, card: C, rand, shuffle, newSeed,
     other, side, isOffense, occupied, frontRow, rowDist, allyDist, reachOf, inReach, hpLeft, hpMax, actsOf, condBonus, stPow, modOf, immune, pasOf, fits, fitFx, cdOf, lvlOf, hasSt, negOf, isChar, atkOf, aimSide, fieldLimit, canPlaceMore, justIn,
     TER, isTer, terHit, auraOn, clickTargets, hitsFor, calcDmg, previewDmg, whyNot, canAttack, canAnyAttack, canDoAnything, itemTargets, itemTargets2, itemSide, itemTwo, itemOk, useOf, actOf, twoOf, canPlay, hidden, actLimit,
-    create, place, playTerrain, playHist, isHist, histOf, rewN, useItem, isEquip, eqOf, pasList, attack, endTurn, timeout, concede, waitingFor,
+    create, place, playTerrain, isMis, isConto, fighter, reqOk, misList, rewN, useItem, isEquip, eqOf, pasList, attack, endTurn, timeout, concede, waitingFor,
   };
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = E;
