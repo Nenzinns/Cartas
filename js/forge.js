@@ -208,7 +208,7 @@ function atkValue(a) {
 }
 const PAS_VALUE = { couraca: 1, espinhos: .6, vigor: .4, lider: 1, forca: 1, fragil: -1 };
 // estimativa simples para comparar cartas (não é regra do jogo). Item: o efeito de um uso, na mesma escala.
-const cardPower = c => c.equip ? Math.round(4 * c.equip.pass.reduce((s, p) => s + (PAS_VALUE[p.k] || 1) * (+p.n || 0), 0))   // equipamento: as passivas, que valem o jogo todo
+const cardPower = c => c.kind === 'historia' ? 0 : c.equip ? Math.round(4 * c.equip.pass.reduce((s, p) => s + (PAS_VALUE[p.k] || 1) * (+p.n || 0), 0))   // equipamento: as passivas, que valem o jogo todo
   : c.kind !== 'criatura' ? Math.round(4 * atkValue({ ...E.useOf(c), lvl: 1 }))
   : Math.round(c.hp / 5 + 2 * c.attacks.reduce((s, a) => s + atkValue(a), 0) + (c.passives || []).reduce((s, p) => s + (PAS_VALUE[p.k] || 1) * (+p.n || 0), 0));
 /* Regra da Vida (cartas/regras-de-balanceamento.md): o personagem começa com a Vida base da raridade e a habilidade
@@ -301,8 +301,8 @@ function ruleHTML(c) {
 function powerHTML(c) {
   const item = c.kind !== 'criatura';
   if (!item) return ruleHTML(c);
-  let ref = CARDS.filter(x => x.active !== false && x.id !== c.id && (x.kind === 'criatura') === !item && x.rarity === c.rarity);
-  if (!ref.length) ref = CARDS.filter(x => x.active !== false && x.id !== c.id && (x.kind === 'criatura') === !item);
+  let ref = CARDS.filter(x => x.active !== false && x.id !== c.id && x.kind !== 'historia' && (x.kind === 'criatura') === !item && x.rarity === c.rarity);
+  if (!ref.length) ref = CARDS.filter(x => x.active !== false && x.id !== c.id && x.kind !== 'historia' && (x.kind === 'criatura') === !item);
   const avg = ref.length ? ref.reduce((s, x) => s + cardPower(x), 0) / ref.length : cardPower(c);
   const p = cardPower(c), r = avg ? p / avg : 1;
   const [lbl, cls] = r < .85 ? ['Mais fraca que a média', 'low'] : r > 1.15 ? ['Mais forte que a média', 'high'] : ['Na média', 'ok'];
@@ -330,6 +330,7 @@ function warningsOf(d, c) {
   const fxNotes = (J, n) => { J.err.forEach(e => w.push(`${n}: ${e}`)); J.tip.forEach(e => w.push(`${n} (dica): ${e}`)); };
   if (d.kind === 'terreno') { const R = TER_HP(d.rarity); if (I.hp !== R) w.push(`Vida ${I.hp}: pela regra de balanceamento um terreno ${RARITY_NAMES[d.rarity]} tem ${R}.`); return w; }
   if (d.kind !== 'criatura' && d.slot) return w;   // equipamento: só passivas
+  if (d.kind === 'historia') { const m = d.hist && d.hist.mis; if (m && HIST_MIS[m.k] && HIST_MIS[m.k].ter && !m.ter) w.push('Escolha o mapa (terreno) da missão.'); return w; }
   if (d.kind !== 'criatura') { const u0 = itemUseOf(d), u = cardUse(u0); if (u0.fxs) fxNotes(joinRows(u0, true), 'O item'); txtMissing(u0, true).forEach(t => w.push(`O texto do item não fala de: ${t}.`)); readSkill(u0, skillText(u0, true), true).bad.forEach(b => w.push(`O item: “${b.t}” ${b.why}.`)); if (!u.dmg && !Object.keys(u.fx).filter(k => k !== 'coin').length) w.push('O item não faz nada: dê dano, um estado ou uma ação.');
     if (u.dmg || fxL(u.fx.act).length > 1) minNote(u.fx, 'O item'); return w; }
   if (!I.race) w.push('Escolha a Raça.');
@@ -373,8 +374,9 @@ function simTurn(g, who) {
   place();
   const ti = s.hand.findIndex(h => E.isTer(h) && aiTerrainOk(g, who, C(h)));
   if (ti >= 0 && E.canPlay(g, who, ti)) E.playTerrain(g, who, ti);
+  const hsi = s.hand.findIndex(E.isHist); if (hsi >= 0 && !E.histOf(s)) E.playHist(g, who, hsi);
   for (let i = s.hand.length - 1; i >= 0 && on(); i--) {
-    const h = s.hand[i]; if (!h || E.isChar(h) || E.isTer(h) || !E.canPlay(g, who, i)) continue;
+    const h = s.hand[i]; if (!h || E.isChar(h) || E.isTer(h) || E.isHist(h) || !E.canPlay(g, who, i)) continue;
     const p = aiItem(g, who, C(h)); if (!p) continue;
     if (E.useItem(g, who, i, ...p).ok) i = s.hand.length;
   }
@@ -419,6 +421,7 @@ function simHTML() {
 }
 function testHTML() {
   const d = ED.def;
+  if (d.kind === 'historia') return '<p class="ff-hint">As Histórias ainda não têm simulação: teste numa partida contra o robô.</p>';
   if (d.kind === 'terreno') { const R = TER_HP(d.rarity), hp = cardInfo(d).hp;
     return `<div class="ff-pow ${hp > R ? 'high' : hp < R ? 'low' : 'ok'}"><div class="ff-pow-h"><b>Vida pela regra: ${R}</b><span>Este terreno tem ${hp}</span></div></div>
       ${hp !== R ? `<div class="ff-row"><button type="button" class="pill" data-act="edTerHp">Usar Vida ${R}</button></div>` : ''}${simHTML()}`; }
@@ -574,6 +577,34 @@ function passiveHTML(p, i, n) {
     <div class="ff-row">${fld('O que faz', sel(P_('k'), p.k, Object.entries(PASSIVES).map(([k, f]) => [k, f.n])), { w: 'w2' })}${fld('Valor', numIn(P_('n'), p.n, 0, 30))}${PASSIVES[p.k].only ? fld('Só para', groupSel(P_('w'), p.w)) : ''}</div>
   </div>`;
 }
+/* História: a narrativa (texto de ambientação), a missão e até 3 recompensas.
+   Os mapas são as cartas de terreno do catálogo; "Leve um personagem" aceita um grupo ou uma carta. */
+function histFormHTML(d, flavor) {
+  const H = d.hist = normalizeHist(d.hist), m = H.mis, M = HIST_MIS[m.k], A = k => `data-hm="${k}"`;
+  const maps = CARDS.filter(c => c.kind === 'terreno'), chars = CARDS.filter(c => c.kind === 'criatura').sort((a, b) => a.name.localeCompare(b.name));
+  return `<div class="ff-sec"><h4>Missão</h4>
+    <div class="ff-row">${fld('O que pede', sel(A('k'), m.k, Object.entries(HIST_MIS).map(([k, x]) => [k, x.n])), { w: 'w3' })}</div>
+    <div class="ff-row">${M.one ? '' : fld('Quantidade', numIn(A('n'), m.n, 1, 200))}
+      ${M.w && !m.id ? fld('Só personagens de', groupSel(A('w'), m.w), { w: 'w2' }) : ''}</div>
+    ${M.card ? `<div class="ff-row">${fld('Ou uma carta', sel(A('id'), m.id || '', [['', 'Nenhuma (vale o grupo)'], ...chars.map(c => [c.id, c.name])]), { w: 'w3' })}</div>` : ''}
+    ${M.ter ? `<div class="ff-row">${fld('Mapa (terreno em jogo)', sel(A('ter'), m.ter || '', [['', 'Escolha um terreno'], ...maps.map(c => [c.id, c.name])]), { w: 'w3' })}</div>` : ''}
+    <p class="ff-hint">${esc(misText(m))} A missão só conta o que acontece depois que a carta entra${M.end ? ', e é conferida no fim do seu turno' : ''}.
+      ${M.ter ? 'O mapa é o terreno na mesa (o seu ou o do adversário).' : ''}</p>
+  </div>
+  <div class="ff-sec"><h4>Recompensa</h4>
+    ${H.rew.map((r, i) => `<div class="ff-row">${fld('Recompensa', sel(`data-hr="${i}" data-k="k"`, r.k, Object.entries(REWARDS).map(([k, x]) => [k, x.n])), { w: 'w2' })}
+      ${fld('Valor', numIn(`data-hr="${i}" data-k="n"`, r.n, 1, 20))}
+      ${REWARDS[r.k].w ? fld('Só para', groupSel(`data-hr="${i}" data-k="w"`, r.w), { w: 'w2' }) : ''}
+      ${H.rew.length > 1 ? `<button type="button" class="ff-x" data-act="edRewDel" data-i="${i}" title="Remover">${icon('close')}</button>` : ''}</div>`).join('')}
+    ${H.rew.length < 3 ? '<div class="ff-row"><button type="button" class="pill ff-add" data-act="edRewAdd">＋ Recompensa</button></div>' : ''}
+    <p class="ff-hint">Concluída a missão, a recompensa vale enquanto a carta estiver na mesa. Cada jogador tem um espaço de História:
+      jogar outra troca a atual, e a recompensa da antiga se perde. Jogar uma História é grátis e não passa a vez.</p>
+  </div>
+
+  ${flavor}
+
+  <div class="ff-sec"><h4>Teste em batalha</h4><div id="edtest">${testHTML()}</div></div>`;
+}
 // terreno: cenário, Vida e o efeito que ele dá enquanto está em jogo
 function terrainFormHTML(d, flavor) {
   const T = d.ter || newTer(), s = STATUS[T.st], T_ = k => `data-tr="${k}"`;
@@ -601,7 +632,7 @@ function editorFormHTML() {
   const chips = [['Raça', 0, Object.values(RACES), RACES[I.race]], ['Classe', 1, Object.values(CLASSES), CLASSES[I.cls]], ['Elemento', 2, ELEMENTS.map(k => TYPES[k].n), TYPES[I.type] && ELEMENTS.includes(I.type) ? TYPES[I.type].n : '']];
   return `
   ${BASE_CARDS[d.id] ? '' : `<div class="ff-sec"><h4>Tipo de carta</h4>
-    <div class="ff-seg ff-kind">${[['criatura', 'Personagem'], ['item', 'Item'], ['terreno', 'Terreno']].map(([k, n]) => `<button type="button" class="${d.kind === k ? 'on' : ''}" data-act="edKind" data-k="${k}">${n}</button>`).join('')}</div>
+    <div class="ff-seg ff-kind">${[['criatura', 'Personagem'], ['item', 'Item'], ['terreno', 'Terreno'], ['historia', 'História']].map(([k, n]) => `<button type="button" class="${d.kind === k ? 'on' : ''}" data-act="edKind" data-k="${k}">${n}</button>`).join('')}</div>
   </div>`}
 
   <div class="ff-sec"><h4>Carta</h4>
@@ -641,7 +672,7 @@ function editorFormHTML() {
   ${flavor}
 
   <div class="ff-sec"><h4>Teste em batalha</h4><div id="edtest">${testHTML()}</div></div>`
-  : d.kind === 'terreno' ? terrainFormHTML(d, flavor) : `<div class="ff-sec"><h4>Tipo de item</h4>
+  : d.kind === 'terreno' ? terrainFormHTML(d, flavor) : d.kind === 'historia' ? histFormHTML(d, flavor) : `<div class="ff-sec"><h4>Tipo de item</h4>
     <div class="ff-seg">${[['', 'Consumível', 'usado uma vez'], ['eq', 'Equipamento', 'fica no personagem']].map(([k, n, h]) => `<button type="button" class="${(d.slot ? 'eq' : '') === k ? 'on' : ''}" data-act="edSlot" data-k="${k}">${n}<small>${h}</small></button>`).join('')}</div>
     ${d.slot ? `<small class="ff-lbl">Parte do corpo</small>
     <div class="ff-seg">${Object.entries(EQUIP_SLOTS).map(([k, n]) => `<button type="button" class="${d.slot === k ? 'on' : ''}" data-act="edSlot" data-k="${k}">${n}</button>`).join('')}</div>` : ''}
@@ -952,7 +983,7 @@ function remoteOfficial() {
   return [...OFFICIAL.values()].filter(o => !BASE_CARDS[o.id] && !CUSTOM.some(d => d.id === o.id) && CARD[o.id]);
 }
 // filtros da lista: tipo, raridade, situação e ordem
-const FG_KIND = [['', 'Todos os tipos'], ['criatura', 'Personagens'], ['item', 'Itens'], ['terreno', 'Terrenos']];
+const FG_KIND = [['', 'Todos os tipos'], ['criatura', 'Personagens'], ['item', 'Itens'], ['terreno', 'Terrenos'], ['historia', 'Histórias']];
 const FG_STATUS = [['', 'Qualquer situação'], ['pend', 'Falta publicar'], ['draft', 'Rascunho'], ['changed', 'Alterada'], ['pub', 'Publicada'], ['off', 'Fora dos pacotes'], ['base', 'Original'], ['remote', 'Oficial (de outro aparelho)']];
 const FG_SORT = [['', 'Ordem: padrão'], ['name', 'Ordem: nome'], ['num', 'Ordem: número'], ['rarity', 'Ordem: raridade']];
 const fgPacks = () => [['', 'Qualquer pacote'], ...PACKS.map(p => [p.id, 'Pacote: ' + (p.name || 'Sem nome')]), ['todos', 'Marcadas "Todos os pacotes"'], ['nenhum', 'Em nenhum pacote']];
@@ -1073,6 +1104,15 @@ Object.assign(SCREENS, {
         if (t.dataset.k === 'txt') { if (t.value !== skillText(a, item)) { setSkill(toFxs(a, item), t.value, item); if (!item) setGrau(a); } }   // os efeitos saem do texto
         else a[t.dataset.k] = val(t);
         return true; }
+      if (t.dataset.hm) { edSnap('hm:' + t.dataset.hm, typing); const H = d.hist = normalizeHist(d.hist), k = t.dataset.hm, v = val(t);
+        if (k === 'k') { H.mis = { k: v, n: HIST_MIS[v].def }; }
+        else if (k === 'ter') { const c = CARD[v]; H.mis.ter = v; H.mis.tn = c ? c.name : ''; if (!v) { delete H.mis.ter; delete H.mis.tn; } }
+        else if (k === 'id') { const c = CARD[v]; H.mis.id = v; H.mis.cn = c ? c.name : ''; if (!v) { delete H.mis.id; delete H.mis.cn; } }
+        else if (k === 'w') { if (v) H.mis.w = v; else delete H.mis.w; } else H.mis.n = v;
+        return true; }
+      if (t.dataset.hr != null) { const H = d.hist = normalizeHist(d.hist), r = H.rew[+t.dataset.hr]; if (!r) return false; edSnap('hr:' + t.dataset.hr + t.dataset.k, typing);
+        const v = val(t); if (t.dataset.k === 'k') { r.k = v; r.n = REWARDS[v].def; if (!REWARDS[v].w) delete r.w; } else if (t.dataset.k === 'w') { if (v) r.w = v; else delete r.w; } else r.n = v;
+        return true; }
       if (t.dataset.tr) { edSnap('tr:' + t.dataset.tr, typing); d.ter = d.ter || newTer(); d.ter[t.dataset.tr] = val(t);
         if (t.dataset.tr === 'st') d.ter.n = 0;   // trocou o efeito: começa com a força sugerida dele
         return true; }
@@ -1110,7 +1150,7 @@ Object.assign(SCREENS, {
       }
       if (t.id === 'edvs') { ED.vs = t.value; refreshPreview(); return; }
       if (t.tagName === 'SELECT' || t.type === 'checkbox') { if (!apply(t, false)) return; }
-      edChanged(FULL.includes(t.dataset.g) || t.dataset.tr === 'st' || (t.dataset.ab != null && (t.dataset.fx != null || /^dmg$|^mend$/.test(t.dataset.k))) || (t.dataset.pv != null && t.dataset.k === 'k'));
+      edChanged(FULL.includes(t.dataset.g) || t.dataset.tr === 'st' || t.dataset.hm != null || (t.dataset.hr != null && t.dataset.k === 'k') || (t.dataset.ab != null && (t.dataset.fx != null || /^dmg$|^mend$/.test(t.dataset.k))) || (t.dataset.pv != null && t.dataset.k === 'k'));
     });
     // arrastar a arte na prévia para enquadrar
     const pv = $('#fpv', el); let drag = null;
@@ -1255,7 +1295,10 @@ Object.assign(ACT, {
     rerender(); toast(isNew ? 'Rascunho descartado' : 'Mudanças descartadas'); },
   edKind: d => { if (ED.def.kind === d.k) return; edSnap('kind', false); ED.def.kind = d.k;
     if (d.k === 'terreno') { ED.def.ter = normalizeTer(ED.def.ter); ED.def.look.hp = String(TER_HP(ED.def.rarity)); }
+    if (d.k === 'historia') { ED.def.hist = normalizeHist(ED.def.hist); ED.def.look.chkFlavor = true; }
     edChanged(true); },
+  edRewAdd: () => { const H = ED.def.hist = normalizeHist(ED.def.hist); if (H.rew.length >= 3) return; edSnap('rewadd', false); H.rew.push({ k: 'couraca', n: REWARDS.couraca.def }); edChanged(true); },
+  edRewDel: d => { const H = ED.def.hist = normalizeHist(ED.def.hist); if (H.rew.length <= 1) return; edSnap('rewdel', false); H.rew.splice(+d.i, 1); edChanged(true); },
   // item: Consumível (k = '') ou Equipamento ('eq' = a primeira parte, ou a parte escolhida)
   edSlot: d => { const D = ED.def, k = d.k === 'eq' ? D.slot || Object.keys(EQUIP_SLOTS)[0] : d.k; if ((D.slot || '') === k) return;
     edSnap('slot', false); if (k) { D.slot = k; if (!(D.pass || []).length) D.pass = [newPassive()]; } else { delete D.slot; D.pass = []; }

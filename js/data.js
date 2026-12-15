@@ -419,6 +419,40 @@ const PASSIVES = {
 };
 /* Equipamentos: itens que ficam num personagem até ele cair e dão as passivas da carta enquanto estiverem nele.
    Um por parte: um novo na mesma parte troca o antigo (que vai para o descarte). Os outros itens são Consumíveis. */
+/* Histórias: carta com uma narrativa (o texto de ambientação), uma missão e a recompensa. Um espaço de História por jogador:
+   jogar outra troca a atual (a missão e a recompensa da antiga se perdem). A missão só conta o que acontece depois que a
+   carta entra e depende só das cartas de quem joga. Concluída, a recompensa vale enquanto a carta estiver na mesa.
+   Missão = { k, n, w (grupo: "type:fogo"), ter / tn (o terreno, o "mapa": id e nome), id / cn (uma carta: id e nome) }.
+   end = conta no fim do seu turno · one = feita ou não (n = 1) · w = aceita grupo · ter = pede um mapa · card = aceita uma carta */
+const grpText = w => { const G = groupOf(w); return G ? ` ${G.x === 'type' ? 'de ' : ''}${G.n}` : ''; };
+const HIST_MIS = {
+  derrotar:  { n:'Derrotar personagens', def:3, text: n => `Derrote ${n} ${n === 1 ? 'personagem' : 'personagens'} do adversário.` },
+  perder:    { n:'Personagens seus derrotados ou sacrificados', def:2, w:true,
+               text: (n, m) => `${n} ${n === 1 ? 'personagem' : 'personagens'}${grpText(m.w)} ${n === 1 ? 'seu' : 'seus'} ${n === 1 ? 'deve ser derrotado ou sacrificado' : 'devem ser derrotados ou sacrificados'}.` },
+  dano:      { n:'Causar dano', def:40, w:true, text: (n, m) => `Cause ${n} de dano${m.w ? ` com personagens${grpText(m.w)}` : ''}.` },
+  cura:      { n:'Curar Vida', def:25, text: n => `Cure ${n} de Vida dos seus personagens.` },
+  equipar:   { n:'Equipar personagens', def:3, text: n => `Equipe seus personagens ${n} ${n === 1 ? 'vez' : 'vezes'}.` },
+  consumir:  { n:'Usar Consumíveis', def:3, text: n => `Use ${n} ${n === 1 ? 'Consumível' : 'Consumíveis'}.` },
+  semPerder: { n:'Turnos seguidos sem perder personagens', def:3, end:true, text: n => `Passe ${n} turnos seguidos sem perder personagens.` },
+  campo:     { n:'Personagens em campo', def:5, text: n => `Tenha ${n} personagens em campo.` },
+  elementos: { n:'Elementos diferentes em campo', def:3, text: n => `Tenha em campo personagens de ${n} Elementos diferentes.` },
+  frente:    { n:'Formação: só a fileira da frente', def:1, one:true, end:true, text: () => 'Termine o seu turno com a fileira da frente cheia e a de trás vazia.' },
+  levar:     { n:'Levar um personagem ao mapa', def:1, one:true, w:true, ter:true, card:true,
+               text: (n, m) => `Leve ${m.cn ? m.cn : `um personagem${grpText(m.w)}`} ao mapa ${m.tn || '…'}.` },
+  mapa:      { n:'Turnos no mapa', def:3, end:true, ter:true, text: (n, m) => `Passe ${n} ${n === 1 ? 'turno' : 'turnos'} no mapa ${m.tn || '…'}.` },
+};
+const misText = m => (HIST_MIS[m.k] || HIST_MIS.derrotar).text(+m.n || 1, m);
+/* recompensas: as passivas (para todos os seus personagens ou só os de um grupo) e os recursos */
+const REWARDS = {
+  forca:    { n:'Força', def:2, w:true, text: (n, w) => `Seus personagens${grpText(w)} causam +${n} de dano.` },
+  couraca:  { n:'Armadura', def:2, w:true, text: (n, w) => `Seus personagens${grpText(w)} recebem −${n} de dano.` },
+  vigor:    { n:'Vigor', def:2, w:true, text: (n, w) => `Seus personagens${grpText(w)} recuperam ${n} de Vida por turno.` },
+  espinhos: { n:'Espinhos', def:2, w:true, text: (n, w) => `Quem ataca seus personagens${grpText(w)} recebe ${n} de dano.` },
+  vidaMax:  { n:'Vida máxima', def:5, w:true, text: (n, w) => `Seus personagens${grpText(w)} ganham +${n} de Vida máxima.` },
+  compra:   { n:'Comprar cartas', def:1, text: n => `Compre +${n} ${n === 1 ? 'carta' : 'cartas'} por turno.` },
+  campo:    { n:'Limite em campo', def:1, text: n => `+${n} no limite de personagens em campo.` },
+};
+const rewText = r => (REWARDS[r.k] || REWARDS.forca).text(+r.n || 0, r.w);
 const EQUIP_SLOTS = { arma: 'Arma', escudo: 'Escudo', cabeca: 'Cabeça', corpo: 'Corpo', pes: 'Pés' };
 const passiveText = p => (PASSIVES[p.k] || PASSIVES.couraca).text(+p.n || 0, p.w);
 /* Itens (cartas utilizáveis): efeito + quantidade. O texto da carta sai do efeito.

@@ -446,6 +446,23 @@ function normalizeTer(t) {
   delete t.scene;
   return t;
 }
+/* ---------------- Histórias ----------------
+   hist = { mis: a missão (ver HIST_MIS em js/data.js), rew: [recompensas] }. A narrativa é o texto de ambientação da carta. */
+const newHist = () => ({ mis: { k: 'derrotar', n: HIST_MIS.derrotar.def }, rew: [{ k: 'forca', n: REWARDS.forca.def }] });
+function normalizeHist(h) {
+  h = h || newHist();
+  const m0 = h.mis || {}, k = HIST_MIS[m0.k] ? m0.k : 'derrotar', M = HIST_MIS[k];
+  const m = { k, n: M.one ? 1 : Math.min(200, Math.max(1, Math.round(+m0.n || M.def))) };
+  if (M.w && groupOf(m0.w)) m.w = m0.w;
+  if (M.ter && m0.ter) { m.ter = String(m0.ter); m.tn = String(m0.tn || ''); }
+  if (M.card && m0.id) { m.id = String(m0.id); m.cn = String(m0.cn || ''); delete m.w; }
+  let rew = (Array.isArray(h.rew) ? h.rew : []).filter(r => r && REWARDS[r.k]).slice(0, 3)
+    .map(r => ({ k: r.k, n: Math.min(20, Math.max(1, Math.round(+r.n || REWARDS[r.k].def))), ...(REWARDS[r.k].w && groupOf(r.w) ? { w: r.w } : {}) }));
+  if (!rew.length) rew = newHist().rew;
+  return { mis: m, rew };
+}
+const histText = h => `[Missão] ${misText(h.mis)}\n[Recompensa] ${h.rew.map(rewText).join(' ')}`;
+
 // o efeito como o motor usa (força já resolvida) e o texto da carta
 const terAura = t => ({ st: t.st, n: +t.n || STATUS[t.st].pow || 0, who: t.who, el: t.el });
 function terText(t) {
@@ -475,8 +492,9 @@ function upgradeV5(d) {
 function normalizeDef(d) {
   const upgrade = typeof d.v === 'number' && d.v >= 2 && d.v < 5;
   d.look = normalizeLook(d.look);
-  d.kind = d.kind === 'item' || d.kind === 'apoiador' ? 'item' : d.kind === 'terreno' ? 'terreno' : 'criatura';
+  d.kind = d.kind === 'item' || d.kind === 'apoiador' ? 'item' : ['terreno', 'historia'].includes(d.kind) ? d.kind : 'criatura';
   if (d.kind === 'terreno') { d.ter = normalizeTer(d.ter); d.abil = []; d.pass = []; } else delete d.ter;
+  if (d.kind === 'historia') { d.hist = normalizeHist(d.hist); d.abil = []; d.pass = []; } else delete d.hist;
   // Elemento/Raça/Classe que antes eram escolhidos fora do texto passam para o texto da carta
   if (d.elem || d.raceK || d.clsK) {
     const parts = String(d.look.cardClass || '').split(/\s*•\s*/); while (parts.length < 3) parts.push('');
@@ -519,11 +537,12 @@ function syncLook(d) {
   const L = d.look, cr = d.kind === 'criatura', ter = d.kind === 'terreno';
   L.char = cr || ter;   // personagem e terreno mostram a Vida
   if (ter) { d.ter = normalizeTer(d.ter); L.cardClass = 'Terreno'; }
+  const hi = d.kind === 'historia'; if (hi) { d.hist = normalizeHist(d.hist); L.cardClass = 'História'; }
   Object.keys(LOOK_OPT).forEach(k => { if (!LOOK_OPT[k].includes(L[k])) delete L[k]; });
   // a classe Elementais virou Canalizadores: cartas do Editor feitas antes trocam o texto sozinhas
   L.cardClass = String(L.cardClass || '').replace(/^([^•]*•\s*)elementa(?:is|l)(?=\s*(?:•|$))/i, '$1Canalizadores');
   const I = cr ? cardInfo(d) : null;
-  L.rulesText = ter ? terText(d.ter) : cr ? [...(d.pass || []).map(passiveLine), ...d.abil.map(a => abilityLine(withTraits(a, I)))].join('\n') : d.slot ? equipText(d.pass) : d.use ? useText(d.use) : itemText(d.effect, d.effN, d.effT);
+  L.rulesText = ter ? terText(d.ter) : hi ? histText(d.hist) : cr ? [...(d.pass || []).map(passiveLine), ...d.abil.map(a => abilityLine(withTraits(a, I)))].join('\n') : d.slot ? equipText(d.pass) : d.use ? useText(d.use) : itemText(d.effect, d.effN, d.effT);
   L.rarityType = RARITY_LOOK[d.rarity] || RARITY_LOOK[1];
   return d;
 }
@@ -546,9 +565,10 @@ function cardInfo(d) {
 function customToCard(d) {
   const I = cardInfo(d), cr = d.kind === 'criatura';
   // numeração: no navegador vem da posição na coleção (setInfoOf em js/custom.js); no servidor, a gravada na carta
-  const studio = { ...d.look, cardClass: cr || d.kind === 'terreno' ? d.look.cardClass : itemClass(d.slot), setInfo: typeof setInfoOf === 'function' ? setInfoOf(d) : (d.look.setInfo || '') };
+  const studio = { ...d.look, cardClass: cr || d.kind === 'terreno' || d.kind === 'historia' ? d.look.cardClass : itemClass(d.slot), setInfo: typeof setInfoOf === 'function' ? setInfoOf(d) : (d.look.setInfo || '') };
   const base = { id: d.id, name: I.name, rarity: +d.rarity || 1, pack: d.pack || 'todos', img: null, custom: !BASE_CARDS[d.id], studio, studioOv: null };
   if (d.kind === 'terreno') return { ...base, kind: 'terreno', hp: I.hp, aura: terAura(d.ter), text: terText(d.ter) };
+  if (d.kind === 'historia') { const H = normalizeHist(d.hist); return { ...base, kind: 'historia', mis: H.mis, rew: H.rew, lore: String(d.look.flavorText || ''), text: `Missão: ${misText(H.mis)} Recompensa: ${H.rew.map(rewText).join(' ')}` }; }
   if (!cr && d.slot) return { ...base, kind: 'item', effect: '', n: 0, t: 0, use: null, text: equipText(d.pass),
     equip: { slot: d.slot, pass: d.pass.map(p => ({ k: p.k, n: +p.n || 0, name: p.name || '', ...(p.w ? { w: p.w } : {}) })) } };
   if (!cr) return { ...base, kind: 'item', effect: d.use ? '' : d.effect, n: +d.effN || 0, t: +d.effT || 0,
@@ -575,7 +595,7 @@ function lookFromCard(c, num, total) {
   return { ...defaultLook(),
     activeInks: [cr ? INK_OF_TYPE[c.type] || 'steel' : 'steel'], borderStyle: 'default',
     cardTitle: c.name, cardSubtitle: cr ? 'Personagem' : 'Item',
-    cardClass: cr ? [RACES[c.race], CLASSES[c.cls], TYPES[c.type].n].join(' • ') : itemClass(c.equip && c.equip.slot),
+    cardClass: cr ? [RACES[c.race], CLASSES[c.cls], TYPES[c.type].n].join(' • ') : c.kind === 'terreno' ? 'Terreno' : c.kind === 'historia' ? 'História' : itemClass(c.equip && c.equip.slot),
     char: cr, hp: String(c.hp || ''),
     rulesText: cr ? [...(c.passives || []).map(passiveLine), ...c.attacks.map(a => abilityLine(abilFromAtk(a)))].join('\n') : c.text,
     setInfo: `${String(num).padStart(3, '0')}/${String(total).padStart(3, '0')} • PT • ${packCode(c.pack)}`,

@@ -45,7 +45,7 @@ const E = (() => {
   const rowDist = (s, idx, o, t) => (frontRow(s).includes(idx) ? 1 : 2) + (frontRow(o).includes(t) ? 0 : 1);
   const allyDist = (idx, t) => ((idx < 3) === (t < 3) ? 1 : 2);
   // Vida máxima (Ferir a Vida máxima tira cut dela) e Vida que falta
-  const hpMax = x => C(x).hp - (x.cut || 0);
+  const hpMax = x => C(x).hp - (x.cut || 0) + (x.hv || 0);   // hv = Vida máxima a mais (recompensa de História)
   const hpLeft = x => hpMax(x) - x.dmg;
   const hasSt = (x, k) => !!(x.st[k] > 0);
   // força do efeito k em x (0 = não tem) e a soma com sinal de um campo ('out' ou 'inc') de todos os estados
@@ -57,7 +57,7 @@ const E = (() => {
   const stFlag = (x, f) => Object.keys(x.st).find(k => hasSt(x, k) && STATUS[k] && STATUS[k][f]);
   // os equipamentos que x usa (x.eq = { parte: carta }) e as passivas deles somadas às da carta
   const eqOf = x => Object.values((x && x.eq) || {}).filter(e => C(e));
-  const pasList = x => [...((C(x) && C(x).passives) || []), ...eqOf(x).flatMap(e => C(e).equip.pass || [])];
+  const pasList = x => [...((C(x) && C(x).passives) || []), ...eqOf(x).flatMap(e => C(e).equip.pass || []), ...(x.hb || [])];   // hb = passivas da História
   const pasOf = (x, k, to) => (stFlag(x, 'nopas') ? 0 : pasList(x).reduce((v, p) => v + (p.k === k && (!p.w || !to || isOf(C(to), p.w)) ? +p.n || 0 : 0), 0));
   // Manto: o adversário não consegue mirar nele
   const fits = (x, w) => !w || isOf(C(x), w);   // o efeito "só para" uma Raça, Classe ou Elemento vale em x?
@@ -80,7 +80,7 @@ const E = (() => {
   const terHit = atk => !!atk && !atk.support && (atk.area === 'single' || atk.area === 'all');
   // quantos personagens o jogador pode ter em campo agora: o número do turno da partida, até RULES.fieldMax
   // turnos progressivos: o limite é o número do turno da partida (quem começa: 1, 3, 5…; o outro: 2, 4, 6…), até RULES.fieldMax
-  const fieldLimit = (g, who) => Math.min(RULES.fieldMax || 6, Math.max(1, g.turn));
+  const fieldLimit = (g, who) => Math.min(6, Math.min(RULES.fieldMax || 6, Math.max(1, g.turn)) + rewN(g[who], 'campo'));
   // entrou em campo neste turno (durante a partida): ainda não age
   const justIn = (g, x) => !!(RULES.waitOnEnter && x && x.played && x.played === g.turn);
   const canPlaceMore = (g, who) => g[who].field.includes(null) && occupied(g[who]).length < fieldLimit(g, who);
@@ -244,7 +244,7 @@ const E = (() => {
   function canPlay(g, who, hi) {
     const s = g[who], h = s.hand[hi]; if (!h) return false;
     if (g.phase !== 'main' || g.cur !== who) return false;
-    return isChar(h) ? canPlaceMore(g, who) : isTer(h) ? !g.ter : itemOk(g, who, C(h));
+    return isChar(h) ? canPlaceMore(g, who) : isTer(h) ? !g.ter : isHist(h) ? true : itemOk(g, who, C(h));
   }
 
   /* ---------------- criação da partida ---------------- */
@@ -336,13 +336,67 @@ const E = (() => {
     if (g.ter) return fail('Já há um terreno em jogo: destrua-o antes de jogar outro');
     s.hand.splice(hi, 1); h.dmg = 0; h.st = {}; h.sv = {}; h.own = who; g.ter = h;
     applyAura(g);
-    return ok([{ t: 'terrain', who, uid: h.uid, name: C(h).name }]);
+    return okH(g, [{ t: 'terrain', who, uid: h.uid, name: C(h).name }]);
   }
   // terreno sem Vida: vai para o descarte de quem jogou e o efeito acaba
   function terKO(g) {
     const x = g.ter; if (!x || hpLeft(x) > 0) return [];
     clearAura(g); g.ter = null; g[x.own].discard.push(x);
     return [{ t: 'terko', who: x.own, uid: x.uid, name: C(x).name, ghost: JSON.parse(JSON.stringify(x)) }];
+  }
+
+  /* ---------------- Histórias ----------------
+     s.hist = { c: a carta, p: progresso, done: concluída }. A recompensa entra nos personagens em campo (hb = passivas,
+     hv = Vida máxima) e sai junto com a carta. */
+  const isHist = x => !!C(x) && C(x).kind === 'historia';
+  const histOf = s => (s.hist && C(s.hist.c) ? s.hist : null);
+  const rewOf = s => { const h = histOf(s); return h && h.done ? C(h.c).rew || [] : []; };
+  const rewN = (s, k) => rewOf(s).reduce((v, r) => v + (r.k === k ? +r.n || 0 : 0), 0);
+  function stampRew(s, x) {
+    const l = rewOf(s).filter(r => PASSIVES[r.k] && fits(x, r.w)).map(r => ({ k: r.k, n: +r.n || 0 }));
+    if (l.length) x.hb = l; else delete x.hb;
+    const was = hpLeft(x), v = rewOf(s).reduce((t, r) => t + (r.k === 'vidaMax' && fits(x, r.w) ? +r.n || 0 : 0), 0);
+    if (v) x.hv = v; else delete x.hv;
+    if (hpLeft(x) <= 0 && was > 0) x.dmg = hpMax(x) - 1;   // perder a Vida a mais não derruba ninguém
+  }
+  const stampAll = s => s.field.forEach(x => x && stampRew(s, x));
+  // a missão de s anda (k = o que aconteceu, by = o personagem: quem causou o dano, quem caiu)
+  function track(g, who, k, n = 1, by) {
+    const h = histOf(g[who]); if (!h || h.done) return;
+    const m = C(h.c).mis; if (!m || m.k !== k) return;
+    if (m.w && (!by || !fits(by, m.w))) return;
+    h.p = Math.min(+m.n || 1, (h.p || 0) + n);
+  }
+  // confere a missão de who (end = fim do turno dele) e entrega a recompensa
+  function histCheck(g, who, end) {
+    const s = g[who], h = histOf(s); if (!h || h.done) { if (end) s.lost = false; return []; }
+    const m = C(h.c).mis, n = +m.n || 1, mine = occupied(s).map(i => s.field[i]), onMap = !!(m.ter && g.ter && g.ter.id === m.ter);
+    switch (m.k) {
+      case 'campo': h.p = Math.min(n, mine.length); break;
+      case 'elementos': h.p = Math.min(n, new Set(mine.map(x => C(x).type).filter(Boolean)).size); break;
+      case 'levar': h.p = onMap && mine.some(x => (m.id ? x.id === m.id : fits(x, m.w))) ? 1 : 0; break;
+      case 'frente': if (end) h.p = [0, 1, 2].every(i => s.field[i]) && [3, 4, 5].every(i => !s.field[i]) ? 1 : 0; break;
+      case 'mapa': if (end && onMap) h.p = (h.p || 0) + 1; break;
+      case 'semPerder': if (end) h.p = s.lost ? 0 : (h.p || 0) + 1; break;
+    }
+    if (end) s.lost = false;
+    if ((h.p || 0) < n) return [];
+    h.p = n; h.done = true; stampAll(s);
+    return [{ t: 'hist', who, name: C(h.c).name }];
+  }
+  const histAll = g => g.phase === 'main' ? [...histCheck(g, 'me'), ...histCheck(g, 'op')] : [];
+  const okH = (g, ev) => ok([...ev, ...histAll(g)]);
+  // jogar uma História (no seu turno, grátis). A anterior vai para o descarte com a recompensa dela
+  function playHist(g, who, hi) {
+    const s = g[who], h = s.hand[hi];
+    if (!h || !isHist(h)) return fail('Só cartas de História vão para o espaço da História');
+    if (g.phase !== 'main') return fail('A partida acabou');
+    if (g.cur !== who) return fail('Não é o seu turno');
+    s.hand.splice(hi, 1);
+    const old = histOf(s); if (old) s.discard.push(old.c);
+    s.hist = { c: h, p: 0, done: false }; s.lost = false;
+    stampAll(s);   // a recompensa da antiga sai
+    return okH(g, [{ t: 'histPlay', who, uid: h.uid, name: C(h).name }]);
   }
 
   // colocar personagem da mão num espaço vazio (no seu turno)
@@ -354,17 +408,19 @@ const E = (() => {
     if (g.cur !== who) return fail('Não é o seu turno');
     if (occupied(s).length >= fieldLimit(g, who)) { const n = fieldLimit(g, who); return fail(`Limite de ${n} ${n === 1 ? 'personagem' : 'personagens'} em campo agora (é o número do turno da partida, até ${RULES.fieldMax || 6})`); }
     s.hand.splice(hi, 1); s.field[slot] = h; h.played = g.turn; h.used = []; h.cd = {}; delete h.tera;
+    stampRew(s, h);
     applyAura(g);
     const ev = [{ t: 'place', who, uid: h.uid }], foe = g[other(who)];
+    track(g, who, 'jogar', 1, h);
     if (foe.trap) {   // Armadilha do adversário: quem entra recebe o dano
       const v = foe.trap; foe.trap = 0; h.dmg += v;
       ev.push({ t: 'hits', fx: { [h.uid]: 'shake' }, pops: { [h.uid]: { txt: `🪤 -${v}` } } }, ...removeKOs(g, who, other(who)));
     }
-    return ok(ev);
+    return okH(g, ev);
   }
   // o personagem sai do campo: os equipamentos dele vão para o descarte
   const dropEq = (s, x) => { eqOf(x).forEach(e => s.discard.push(e)); delete x.eq; };
-  const fresh = x => Object.assign(x, { dmg: 0, st: {}, sv: {}, cd: {}, used: [], cut: 0, fd: 0 });
+  const fresh = x => (delete x.hb, delete x.hv, Object.assign(x, { dmg: 0, st: {}, sv: {}, cd: {}, used: [], cut: 0, fd: 0 }));
   /* aplica uma habilidade ou um item — as mesmas regras para os dois.
      a = personagem que usa (null = item) · u = { support, area, dmg, fx } · t = alvo · t2 = 2º alvo (itens com dois alvos)
      head = acontecimento que vem depois da moeda (o "usou" da habilidade). Devolve { ev, off } (off = foi ataque). */
@@ -383,7 +439,7 @@ const E = (() => {
     if (f.coin) { land = rand(g) < 0.5; ev.push({ t: 'coin', land }); }
     if (a && land && isOffense(u) && stFlag(a, 'daze')) { land = rand(g) < 0.5; ev.push({ t: 'coin', land }); }   // Desorientado: moeda ao atacar
     if (head) ev.push(head);
-    const heal = (x, n) => { const v = stFlag(x, 'noheal') ? 0 : Math.min(x.dmg, n); if (v) { x.dmg -= v; pops[x.uid] = { txt: `+${v}`, heal: true }; } };
+    const heal = (x, n) => { const v = stFlag(x, 'noheal') ? 0 : Math.min(x.dmg, n); if (v) { x.dmg -= v; pops[x.uid] = { txt: `+${v}`, heal: true }; if (s.field.includes(x)) track(g, who, 'cura', v); } };
     const swap = (x, d) => { const hx = hpLeft(x), hd = hpLeft(d); x.dmg = hpMax(x) - Math.min(hd, hpMax(x)); d.dmg = hpMax(d) - Math.min(hx, hpMax(d));
       pops[x.uid] = { txt: `${hpLeft(x)} PV`, heal: true }; pops[d.uid] = { txt: `${hpLeft(d)} PV` }; };
     const ics = l => fxL(l).map(e => STATUS[e[0]].ic).join('');
@@ -500,6 +556,7 @@ const E = (() => {
     if (a && f.self) pops[a.uid] = pops[a.uid] || { txt: ics(f.self), heal: true };
     if (thorns || bleed) { pops[a.uid] = { txt: `-${thorns + bleed}` }; fx[a.uid] = 'shake'; }
     if (a || Object.keys(pops).length) ev.push({ t: 'hits', fx, pops });
+    if (dealt) track(g, who, 'dano', dealt, a);   // missão de dano (com a = null, um item: só nas missões sem grupo)
     if (terT) ev.push(...terKO(g));
     ev.push(...removeKOs(g, ow, who));
     if (selfHurt && g.phase !== 'over') ev.push(...removeKOs(g, who, ow));
@@ -520,14 +577,14 @@ const E = (() => {
     if (isEquip(c)) {   // fica no personagem; o que ele usava na mesma parte vai para o descarte
       const x = s.field[slot], k = c.equip.slot, old = (x.eq = x.eq || {})[k];
       if (old) s.discard.push(old);
-      x.eq[k] = h;
-      return ok([{ t: 'item', who, name: c.name, pops: { [x.uid]: { txt: EQUIP_SLOTS[k] } } }]);
+      x.eq[k] = h; track(g, who, 'equipar');
+      return okH(g, [{ t: 'item', who, name: c.name, pops: { [x.uid]: { txt: EQUIP_SLOTS[k] } } }]);
     }
-    const u = useOf(c);
+    const u = useOf(c); track(g, who, 'consumir');
     // área sem escolha (linha de frente, todos): o jogo acha os alvos
     const ev = resolve(g, who, null, u, tt ? slot : null, slot2, null);
     s.discard.push(h);
-    return ok([{ t: 'item', who, name: c.name, pops: {} }, ...ev]);
+    return okH(g, [{ t: 'item', who, name: c.name, pops: {} }, ...ev]);
   }
   // usar uma habilidade. Ataque gasta a ação do turno (e passa a vez); cura/defesa não. t = espaço escolhido como alvo (quando há escolha)
   function attack(g, who, idx, ai, t) {
@@ -543,6 +600,7 @@ const E = (() => {
     a.fd = 1;
     // atacar é a última coisa do turno: a vez passa sozinha (e conta como ter jogado a tempo). Cura e defesa não passam a vez
     // (com Pote de Energia, o personagem ainda pode atacar de novo: a vez passa depois disso ou se não tiver mais o que usar)
+    ev.push(...histAll(g));   // antes de passar a vez (a do adversário é vista no fim do turno dele)
     if (RULES.endTurnOnAct && off && g.phase === 'main' && (s.acts >= actLimit(s, a) || !s.field.includes(a) || !canAnyAttack(g, who, s.field.indexOf(a)))) { if (g.strikes) g.strikes[who] = 0; ev.push(...passTurn(g, who)); }
     return ok(ev);
   }
@@ -555,7 +613,8 @@ const E = (() => {
     // ghosts: cópia de quem caiu, para a tela mostrar o nocaute antes de tirar do campo
     const ev = [{ t: 'ko', side: w, uids: dead.map(i => s.field[i].uid), names: dead.map(i => C(s.field[i]).name),
       ghosts: dead.map(i => [i, JSON.parse(JSON.stringify(s.field[i]))]) }];
-    dead.forEach(i => { dropEq(s, s.field[i]); s.discard.push(s.field[i]); s.field[i] = null; });
+    dead.forEach(i => { const x = s.field[i]; track(g, w, 'perder', 1, x); track(g, other(w), 'derrotar', 1, x); s.lost = true;
+      dropEq(s, x); delete x.hb; delete x.hv; s.discard.push(x); s.field[i] = null; });
     if (!occupied(s).length) { g.phase = 'over'; g.winner = killer; ev.push({ t: 'empty', side: w }, { t: 'over', winner: killer }); }
     return ev;
   }
@@ -589,7 +648,7 @@ const E = (() => {
     ev.push(...removeKOs(g, who, other(who)));
     if (g.phase === 'over') return ev;
     applyAura(g);
-    drawN(s, 1);
+    drawN(s, 1 + rewN(s, 'compra'));   // recompensa de História: compra a mais
     return ev;
   }
   // encerrar o turno: estados negativos de quem jogou diminuem; vez do outro
@@ -603,8 +662,9 @@ const E = (() => {
   }
   // passa a vez: estados negativos de quem jogou diminuem; começa o turno do outro
   function passTurn(g, who) {
+    const hev = histCheck(g, who, true);   // missões que contam no fim do turno
     g[who].field.forEach(x => { if (x) for (const k in x.st) if (STATUS[k].neg && --x.st[k] <= 0) delete x.st[k]; });
-    return beginTurn(g, other(who));
+    return [...hev, ...beginTurn(g, other(who))];
   }
   // tempo esgotado (partidas online; o servidor confere o relógio antes de aceitar).
   // No turno: passa a vez; quem deixar o tempo acabar RULES.strikesToLose vezes seguidas perde.
@@ -632,7 +692,7 @@ const E = (() => {
     setCards, card: C, rand, shuffle, newSeed,
     other, side, isOffense, occupied, frontRow, rowDist, allyDist, reachOf, inReach, hpLeft, hpMax, actsOf, condBonus, stPow, modOf, immune, pasOf, fits, fitFx, cdOf, lvlOf, hasSt, negOf, isChar, atkOf, aimSide, fieldLimit, canPlaceMore, justIn,
     TER, isTer, terHit, auraOn, clickTargets, hitsFor, calcDmg, previewDmg, whyNot, canAttack, canAnyAttack, canDoAnything, itemTargets, itemTargets2, itemSide, itemTwo, itemOk, useOf, actOf, twoOf, canPlay, hidden, actLimit,
-    create, place, playTerrain, useItem, isEquip, eqOf, pasList, attack, endTurn, timeout, concede, waitingFor,
+    create, place, playTerrain, playHist, isHist, histOf, rewN, useItem, isEquip, eqOf, pasList, attack, endTurn, timeout, concede, waitingFor,
   };
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = E;

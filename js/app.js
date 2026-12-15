@@ -193,7 +193,7 @@ function cardHTML(c, extra = '') {
       <div class="catks">${c.attacks.map(a => `<div class="ca">${paHTML(a.pa, a.lvl)}<b>${esc(a.name)}</b>${areaHTML(a.area, a.lvl, a.range)}<span class="cd">${a.dmg || ''}</span></div>${a.text ? `<div class="ct">${esc(a.text)}</div>` : ''}`).join('')}</div>
 `;
   } else {
-    body = c.kind === 'terreno' ? `<div class="ch"><span class="cst">TERRENO</span><b class="cn">${esc(c.name)}</b><span class="chp"><small>PV</small>${c.hp}</span></div>` : `<div class="ch"><span class="cst">ITEM</span><b class="cn">${esc(c.name)}</b><span class="ctr">UTILIZÁVEL</span></div>
+    body = c.kind === 'terreno' ? `<div class="ch"><span class="cst">TERRENO</span><b class="cn">${esc(c.name)}</b><span class="chp"><small>PV</small>${c.hp}</span></div>` : `<div class="ch"><span class="cst">${c.kind === 'historia' ? 'HISTÓRIA' : 'ITEM'}</span><b class="cn">${esc(c.name)}</b><span class="ctr">${c.kind === 'historia' ? 'MISSÃO' : 'UTILIZÁVEL'}</span></div>
       ${artHTML(c)}<div class="ctext">${esc(c.text)}</div>
 `;
   }
@@ -597,7 +597,7 @@ const norm = t => String(t).toLowerCase().normalize('NFD').replace(/[\u0300-\u03
 // a busca acha por nome, elemento, raça, classe, habilidade ou texto
 function matchCard(c, q) {
   if (!q.trim()) return true;
-  const hay = norm([c.name, c.type ? TYPES[c.type].n : c.kind === 'terreno' ? 'terreno' : (c.equip ? 'item equipamento ' + EQUIP_SLOTS[c.equip.slot] : 'item consumivel'), raceName(c), clsName(c), c.kind, ...(c.attacks || []).map(a => a.name), c.text || ''].join(' '));
+  const hay = norm([c.name, c.type ? TYPES[c.type].n : c.kind === 'terreno' ? 'terreno' : c.kind === 'historia' ? 'historia missao' : (c.equip ? 'item equipamento ' + EQUIP_SLOTS[c.equip.slot] : 'item consumivel'), raceName(c), clsName(c), c.kind, ...(c.attacks || []).map(a => a.name), c.text || ''].join(' '));
   return norm(q).trim().split(/\s+/).every(w => hay.includes(w));
 }
 function searchHTML(p) {
@@ -617,7 +617,7 @@ function colGridHTML(p) {
 function deckEditorHTML(p) {
   const ids = knownIds(deckIds()), n = ids.length, basics = deckBasics();
   const groups = [...new Set(ids)].sort((a, b) => {
-    const A = CARD[a], B = CARD[b], ko = k => ({ criatura: 0, terreno: 1 })[k] ?? 2, ka = ko(A.kind), kb = ko(B.kind);
+    const A = CARD[a], B = CARD[b], ko = k => ({ criatura: 0, terreno: 1, historia: 2 })[k] ?? 3, ka = ko(A.kind), kb = ko(B.kind);
     return ka - kb || (A.type || '').localeCompare(B.type || '') || A.name.localeCompare(B.name); });
   const prob = deckProblem(ids);
   const status = !basics ? `<span class="bad">Coloque pelo menos 1 personagem</span>` : n < deckMin() ? `<span class="bad">Faltam ${deckMin() - n} para o mínimo de ${deckMin()} cartas</span>`
@@ -910,6 +910,7 @@ function showRules() {
     <p>• Você começa com ${RULES.hand} cartas e compra 1 por turno. Cada lado tem <b>2 linhas de 3 espaços</b>: a <b>linha de frente</b> (perto do meio) e a <b>linha de trás</b>.</p>
     <p>• Existem dois tipos de carta: <b>Personagens</b> e <b>Itens</b>. Colocar personagens em campo e usar Itens é <b>grátis</b>.</p>
     <p>• <b>Itens são de dois tipos.</b> Os <b>Consumíveis</b> (poções, bombas, pergaminhos…) fazem efeito uma vez e vão para o descarte. Os <b>Equipamentos</b> (arma, escudo, capacete, armadura, botas) você põe num personagem seu: ficam nele até ele cair e dão as passivas da carta. Um por parte do corpo: outro na mesma parte troca o antigo.</p>
+    <p>• <b>Histórias</b> contam uma narrativa e trazem uma <b>missão</b>. Cada jogador tem um espaço de História: jogar uma é grátis e não passa a vez, e jogar outra troca a atual. A missão só conta o que acontece depois que a carta entra. Concluída, a <b>recompensa</b> (passivas para o time, mais cartas, mais Vida…) vale enquanto a carta estiver na mesa; trocar de História perde a recompensa.</p>
     <p>• <b>Limite de personagens em campo:</b> a partida começa com o campo vazio, e o limite é o <b>número do turno da partida</b>, até ${RULES.fieldMax}. Quem começa joga os turnos 1, 3, 5… (1, 3, 5 personagens); o outro, os turnos 2, 4, 6… (2, 4, 6). Não dá para passar a vez com o campo vazio.</p>
     ${RULES.waitOnEnter ? '<p>• <b>Quem entra em campo espera um turno:</b> um personagem só usa habilidades no seu próximo turno depois de entrar em campo (as passivas valem na hora). Por isso ninguém ataca nos dois primeiros turnos da partida.</p>' : ''}
     <p>• <b>Itens são lançados por você:</b> não precisam de nenhum personagem. Nos itens com alvo (dano, cura, defesa…), você escolhe em quem (ou em qual fila); os de área, como a Bomba, atingem todos sozinhos. Usar item não gasta a ação de ninguém.</p>
