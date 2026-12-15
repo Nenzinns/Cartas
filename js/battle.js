@@ -17,7 +17,7 @@ const isPvp = () => !!(B.st && B.st.pvp);
 
 /* ---------------- início ---------------- */
 function startBattle(opp) {
-  const g = E.create({ seed: E.newSeed(), mode: 'tatico',   // toda batalha contra o robô é no tabuleiro (as online passam na Etapa 5)
+  const g = E.create({ seed: E.newSeed(), mode: 'tatico',   // toda batalha é no tabuleiro (as online também, ver js/pvp.js)
     me: { name: S.name, type: S.deck, ids: knownIds(deckIds()) },
     op: { name: 'Oponente', type: opp.type, ids: oppDeck(opp) } });
   openBattle({ g, lk: 'me', opp });
@@ -152,9 +152,9 @@ function finish(winnerSide) {
   const win = winnerSide === myK(), draw = winnerSide == null;   // modo Tático: no turno 99 é empate
   if (isPvp()) { // partida online: o servidor confere o fim e dá a EXP (vencer +25, perder +10; moedas só nas missões)
     pvpFinish();
-    showBanner(win ? 'Vitória!' : 'Derrota…', 3000); renderBattle();
-    const mid = st.pvp.id, side = myK(), ranked = !!PVP.ranked;
-    setTimeout(() => go('result', { win, opp: { id: 'pvp', name: oppName() }, exp: win ? ECONOMY.pvpWinExp : ECONOMY.pvpLoseExp, first: false, pvp: true, mid, side, ranked }), 1900);
+    showBanner(win ? 'Vitória!' : draw ? 'Empate' : 'Derrota…', 3000); renderBattle();
+    const mid = st.pvp.id, side = myK(), ranked = !!PVP.ranked;   // empate (turno 99): o servidor não dá EXP nem mexe no ranking
+    setTimeout(() => go('result', { win, draw, opp: { id: 'pvp', name: oppName() }, exp: win ? ECONOMY.pvpWinExp : draw ? 0 : ECONOMY.pvpLoseExp, first: false, pvp: true, mid, side, ranked }), 1900);
     return;
   }
   if (online()) { // com conta, quem dá a EXP é o servidor

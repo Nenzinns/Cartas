@@ -5,7 +5,7 @@
    Refaz a partida inteira com o mesmo motor do jogo (mesma semente e jogadas já registradas),
    confere se a jogada é válida e só então grava. Guarda também quem precisa agir agora e quando o turno
    começou (relógio de RULES.turnSeconds). Quando a partida acaba, marca o vencedor e dá a EXP dos dois. */
-const MOVES_OK = ['place', 'playTerrain', 'useItem', 'attack', 'endTurn', 'concede'];
+const MOVES_OK = ['place', 'playTerrain', 'useItem', 'attack', 'move', 'endTurn', 'concede'];   // move = andar 1 casa (modo Tático)
 const CORS = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
@@ -55,7 +55,8 @@ async function handle(req) {
   // refaz a partida com as jogadas já registradas
   const { data: done, error: mvErr } = await admin.from('match_moves').select('n, move').eq('match_id', match_id).order('n');
   if (mvErr) return reply({ error: 'servidor', why: mvErr.message }, 500);
-  const g = E.create({ seed: Number(m.seed), me: { name: m.p1_name, ids: m.p1_deck || [] }, op: { name: m.p2_name, ids: m.p2_deck || [] } });
+  const g = E.create({ seed: Number(m.seed), mode: 'tatico',   // toda partida é no tabuleiro (modo Tático)
+    me: { name: m.p1_name, ids: m.p1_deck || [] }, op: { name: m.p2_name, ids: m.p2_deck || [] } });
   for (const r of done || []) {
     const x = E[r.move.a] ? E[r.move.a](g, r.move.who, ...(r.move.args || [])) : { ok: false };
     if (!x.ok) {

@@ -62,7 +62,7 @@ vm.runInContext('var CARD = Object.fromEntries(CARDS.map(c => [c.id, c]));', ctx
 const { E, buildDeck, atksOf } = vm.runInContext('({ E, buildDeck, atksOf })', ctx);
 db.matches[0].p1_deck = buildDeck('fogo'); db.matches[0].p2_deck = buildDeck('terra');
 const m = db.matches[0];
-const replica = () => { const g = E.create({ seed: m.seed, me: { ids: m.p1_deck }, op: { ids: m.p2_deck } });
+const replica = () => { const g = E.create({ seed: m.seed, mode: 'tatico', me: { ids: m.p1_deck }, op: { ids: m.p2_deck } });
   db.match_moves.forEach(r => E[r.move.a](g, r.move.who, ...(r.move.args || []))); return g; };
 const tok = { me: 'tok-ana', op: 'tok-beto' };
 let ok = 0, rejectedCheats = 0, problems = [];
@@ -85,9 +85,9 @@ for (let turn = 0; turn < 400; turn++) {
   let g = replica(); if (g.phase !== 'main') break;
   const w = g.cur, other = E.other(w);
   // coloca personagens até o limite (o número do turno); uma vez, tenta passar do limite
-  for (let k = 0; k < 6; k++) { g = replica(); const s = g[w], hi = s.hand.findIndex(E.isChar); if (hi < 0 || !s.field.includes(null)) break;
-    if (!E.canPlaceMore(g, w)) { if (!overLimit) { overLimit = true; await send(w, 'place', [hi, s.field.indexOf(null)], 422); } break; }
-    await send(w, 'place', [hi, s.field.indexOf(null)]); }
+  for (let k = 0; k < 6; k++) { g = replica(); const s = g[w], hi = s.hand.findIndex(E.isChar), q = E.homeSq(w).find(i => E.freeSq(g, i)); if (hi < 0 || q == null) break;
+    if (!E.canPlaceMore(g, w)) { if (!overLimit) { overLimit = true; await send(w, 'place', [hi, q], 422); } break; }
+    await send(w, 'place', [hi, q]); }
   g = replica();
   if (turn % 7 === 3) await send(other, 'endTurn', [], 422);                                    // jogar fora da vez
   if (turn % 11 === 5) await send(w, 'attack', [0, 9, 0], 422);                                 // habilidade que não existe
@@ -113,7 +113,7 @@ const early = await claim('tok-ana');                                           
 m2.turn_started = ago(61);
 const setupTo = await claim('tok-beto');                                         // turno 1 com o campo vazio: coloca 1 personagem e passa a vez
 const moves2 = () => db.match_moves.filter(r => r.match_id === 'M2');
-const rep2 = () => { const g = E.create({ seed: m2.seed, me: { ids: m2.p1_deck }, op: { ids: m2.p2_deck } }); moves2().forEach(r => E[r.move.a](g, r.move.who, ...(r.move.args || []))); return g; };
+const rep2 = () => { const g = E.create({ seed: m2.seed, mode: 'tatico', me: { ids: m2.p1_deck }, op: { ids: m2.p2_deck } }); moves2().forEach(r => E[r.move.a](g, r.move.who, ...(r.move.args || []))); return g; };
 let g2 = rep2(); const loser = g2.cur, winner = E.other(loser), tokOf = { me: 'tok-ana', op: 'tok-beto' };
 const clockOk = [early.status === 409 && early.body.error === 'cedo', setupTo.status === 200 && g2.phase === 'main'];
 for (let k = 1; k <= 3; k++) {
@@ -143,15 +143,54 @@ db.cards.push({ id: 'brasinho', def: { kind: 'criatura', rarity: 1, pack: 'todos
 db.matches.push({ ...db.matches[0], id: 'M4', status: 'playing', winner: null, p1_deck: Array(20).fill('brasinho'), p2_deck: Array(20).fill('brasinho'), turn_started: new Date().toISOString(), waiting_for: ['me', 'op'] });
 const inM4 = (tk, who, a, args) => call(tk, { match_id: 'M4', move: { who, a, args } });
 const m4 = db.matches[3], tk4 = { me: 'tok-ana', op: 'tok-beto' };
-const f4 = E.create({ seed: Number(m4.seed), me: { ids: m4.p1_deck }, op: { ids: m4.p2_deck } }).cur, o4 = E.other(f4);
-for (const w of [f4, o4]) { await inM4(tk4[w], w, 'place', [0, 0]); await inM4(tk4[w], w, 'endTurn', []); }
+const f4 = E.create({ seed: Number(m4.seed), mode: 'tatico', me: { ids: m4.p1_deck }, op: { ids: m4.p2_deck } }).cur, o4 = E.other(f4);
+for (const w of [f4, o4]) { await inM4(tk4[w], w, 'place', [0, E.homeSq(w)[0]]); await inM4(tk4[w], w, 'endTurn', []); }
 // Brasinho de fábrica tem 2 ataques (Ação e Brasa); o editado só a Ação: usar a Brasa tem que ser recusado
-const g4r = await inM4(tk4[f4], f4, 'attack', [0, 1, 0]), g4 = [g4r.status, g4r.body.why];
+const g4r = await inM4(tk4[f4], f4, 'attack', [E.homeSq(f4)[0], 1, E.homeSq(o4)[0]]), g4 = [g4r.status, g4r.body.why];
 const editOk = g4r.status === 422 && /inexistente/.test(g4r.body.why);   // no turno 3 já poderia agir: o motivo é a Brasa não existir mais
 console.log('carta original editada vale no servidor: ' + editOk + ' ' + JSON.stringify(g4));
 if (!editOk) process.exit(1);
+// ---------- partida no tabuleiro (modo Tático): andar, atacar e trapaças do tabuleiro ----------
+db.matches.push({ id: 'M5', code: 'TAC555', status: 'playing', seed: 4242, p1: 'U1', p2: 'U2', p1_name: 'Ana', p2_name: 'Beto',
+  p1_deck: buildDeck('agua'),   // sem o Brasinho, que o teste acima editou no servidor
+  p2_deck: buildDeck('terra'), winner: null, rewarded: false, turn_started: new Date().toISOString(), waiting_for: ['me', 'op'] });
+const m5 = db.matches[db.matches.length - 1], tk5 = { me: 'tok-ana', op: 'tok-beto' }, prob5 = [];
+const rep5 = () => { const g = E.create({ seed: m5.seed, mode: 'tatico', me: { ids: m5.p1_deck }, op: { ids: m5.p2_deck } });
+  db.match_moves.filter(r => r.match_id === 'M5').forEach(r => E[r.move.a](g, r.move.who, ...(r.move.args || []))); return g; };
+const in5 = async (who, a, args, expect = 200) => { const r = await call(tk5[who], { match_id: 'M5', move: { who, a, args } });
+  if (r.status !== expect) prob5.push(`${a} ${JSON.stringify(args)} por ${who}: esperado ${expect}, veio ${r.status} ${JSON.stringify(r.body)}`); return r; };
+let moved5 = 0, cheat5 = 0;
+for (let turn = 0; turn < 600 && m5.status === 'playing'; turn++) {
+  let g = rep5(); if (g.phase !== 'main') break;
+  const w = g.cur;
+  for (let k = 0; k < 6; k++) { g = rep5(); const hi = g[w].hand.findIndex(E.isChar), q = E.homeSq(w).find(i => E.freeSq(g, i));
+    if (hi < 0 || q == null || !E.canPlaceMore(g, w)) break; await in5(w, 'place', [hi, q]); }
+  g = rep5();
+  // trapaças: colocar fora da primeira fila, andar 2 casas, andar com carta de costas
+  if (turn === 4) { const hi = g[w].hand.findIndex(E.isChar); if (hi >= 0) { await in5(w, 'place', [hi, 9], 422); cheat5++; } }
+  const down = E.occupied(g[w]).find(i => g[w].field[i].down); if (down != null && cheat5 < 3) { await in5(w, 'move', [down, down - 4 * (w === 'me' ? 1 : -1)], 422); cheat5++; }
+  const up = E.occupied(g[w]).find(i => E.moveTargets(g, w, i).length);
+  if (up != null && turn === 6) { await in5(w, 'move', [up, up + (w === 'me' ? -8 : 8)], 422); cheat5++; }
+  for (let ap = 0; ap < 3 && m5.status === 'playing'; ap++) {
+    g = rep5(); if (g.cur !== w) break;
+    let mv = null;
+    for (const idx of E.occupied(g[w])) { const at = atksOf(E.card(g[w].field[idx]));
+      for (let ai = 0; ai < at.length && !mv; ai++) if (E.canAttack(g, w, idx, ai)) mv = ['attack', [idx, ai, (E.clickTargets(g, w, idx, ai) || [null])[0]]];
+      if (mv) break; }
+    if (!mv) { const foes = E.occupied(g[E.other(w)]);
+      for (const idx of E.occupied(g[w])) { const mt = E.moveTargets(g, w, idx); if (!mt.length || !foes.length) continue;
+        const d = q => Math.min(...foes.map(f => E.sqDist(q, f))), best = mt.sort((p, q) => d(p) - d(q))[0];
+        if (d(best) < d(idx)) { mv = ['move', [idx, best]]; break; } } }
+    if (!mv) break;
+    await in5(w, ...mv); if (mv[0] === 'move') moved5++;
+  }
+  g = rep5(); if (g.phase === 'main' && g.cur === w) await in5(w, 'endTurn', []);
+}
+const fin5 = rep5(), tacOk = !prob5.length && m5.status === 'over' && m5.winner === fin5.winner && moved5 > 0 && cheat5 >= 3;
+console.log(`tabuleiro: partida ${m5.status}, vencedor ${m5.winner} (réplica: ${fin5.winner}) · ${moved5} passos aceitos · ${cheat5} trapaças recusadas`);
+if (!tacOk) { console.log('PROBLEMAS no tabuleiro:\n' + prob5.slice(0, 10).join('\n')); process.exit(1); }
 console.log(`jogadas aceitas: ${ok} · trapaças recusadas: ${rejectedCheats} · partida: ${m.status}, vencedor ${m.winner} (réplica: ${fin.winner}) · EXP dada: ${db.rewards}x`);
 await send('me', 'endTurn', [], 409);                                                         // jogar depois do fim
 if (problems.length) { console.log('PROBLEMAS:\n' + problems.slice(0, 10).join('\n')); process.exit(1); }
-if (m.status !== 'over' || m.winner !== fin.winner || db.rewards !== 3) { console.log('fim da partida errado'); process.exit(1); }
+if (m.status !== 'over' || m.winner !== fin.winner || db.rewards !== 4) { console.log('fim da partida errado'); process.exit(1); }
 console.log('OK');

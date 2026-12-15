@@ -192,6 +192,12 @@ const ai = (g, w, sq, name) => (E.card(g[w].field[sq]).attacks || []).findIndex(
   E.attack(g, 'me', 13, 0, 9);
   ok('vitória: sem cartas na mesa', g.phase === 'over' && g.winner === 'me', [g.phase, g.winner]); }
 
+// tempo esgotado com o campo vazio: coloca uma carta na primeira fila de quem joga (dos dois lados)
+for (const w of ['me', 'op']) { const g = E.create({ seed: 31, mode: 'tatico', me: { ids: buildDeck('fogo') }, op: { ids: buildDeck('agua') } });
+  if (g.cur !== w) { E.timeout(g, g.cur); }
+  const r = E.timeout(g, w);
+  ok('tempo esgotado: coloca na primeira fila (' + w + ')', r.ok && g.phase === 'main' && E.occupied(g[w]).every(i => E.homeSq(w).includes(i)) && E.occupied(g[w]).length === 1, [r.why, g.phase, E.occupied(g[w])]); }
+
 // turno 99: empate
 { const { g, put } = setup();
   put('me', '__perto', 17); put('op', '__perto', 1);

@@ -40,7 +40,8 @@ async function pvpEnsureCards(ids) {
 }
 // monta a partida desde o começo, aplicando todas as jogadas já feitas (sem animação)
 function pvpBuild(row, moves) {
-  const g = E.create({ seed: Number(row.seed), me: { name: row.p1_name || 'Jogador 1', ids: row.p1_deck || [] }, op: { name: row.p2_name || 'Jogador 2', ids: row.p2_deck || [] } });
+  const g = E.create({ seed: Number(row.seed), mode: 'tatico',   // toda partida é no tabuleiro (como no servidor, supabase/function-handler.js)
+    me: { name: row.p1_name || 'Jogador 1', ids: row.p1_deck || [] }, op: { name: row.p2_name || 'Jogador 2', ids: row.p2_deck || [] } });
   moves.forEach(m => { const r = E[m.move.a] ? E[m.move.a](g, m.move.who, ...(m.move.args || [])) : { ok: false }; if (!r.ok) console.warn('jogada inválida no histórico', m.n, r.why); });
   return g;
 }

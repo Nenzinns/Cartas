@@ -816,7 +816,8 @@ const E = (() => {
   function timeout(g, who) {
     if (g.phase !== 'main' || g.cur !== who) return fail('Não é o turno dele');
     const s = g[who], ev0 = [];
-    if (mustPlace(g, who)) { const hi = s.hand.findIndex(isChar); ev0.push(...place(g, who, hi, s.field.indexOf(null)).events); }
+    if (mustPlace(g, who)) { const hi = s.hand.findIndex(isChar), slot = isTac(g) ? homeSq(who).find(i => freeSq(g, i)) : s.field.indexOf(null);
+      ev0.push(...(place(g, who, hi, slot).events || [])); }
     if (!occupied(s).length) { g.phase = 'over'; g.winner = other(who); return ok([{ t: 'timeout', who }, { t: 'over', winner: g.winner, abandoned: who }]); }
     g.strikes = g.strikes || { me: 0, op: 0 };
     const n = ++g.strikes[who], max = RULES.strikesToLose || 3;
