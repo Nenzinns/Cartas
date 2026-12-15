@@ -206,13 +206,13 @@ const STATUS = {
   abencoado: { n:'Bênção', ic:'✨', neg:false, ward:true, say: () => 'não recebe estados negativos' },
   oculto:    { n:'Invisibilidade', ic:'🌫', neg:false, hide:true, say: () => 'não pode ser alvo do adversário' },
   abrigado:  { n:'Abrigo', ic:'☂', neg:false, shelter:true, say: () => 'não pode ser alvo de habilidades à distância' },
-  provocando:{ n:'Provocação', ic:'📣', neg:false, taunt:true, say: () => 'os ataques de alvo único e de fila só podem mirar nele' },
+  provocando:{ n:'Provocação', ic:'📣', neg:false, taunt:true, say: () => 'os ataques de alvo único, de fila e de linha de frente só podem mirar nele' },
   esquivo:   { n:'Esquiva', ic:'💨', neg:false, dodge:true, say: () => 'o próximo ataque que receber erra' },
   inabalavel:{ n:'Imortalidade', ic:'♾', neg:false, endure:true, say: () => 'a Vida não cai abaixo de 1' },
   firme:     { n:'Firmeza', ic:'⚓', neg:false, firm:true, say: () => 'não pode ser movido' },
   adaptado:  { n:'Adaptação', ic:'🌍', neg:false, noaura:true, say: () => 'ignora o efeito do terreno' },
   afiado:    { n:'Perfuração', ic:'🗡', neg:false, late:true, sharp:true, say: () => 'os ataques ignoram defesa' },
-  ampliado:  { n:'Ampliação', ic:'↔', neg:false, late:true, widen:true, say: () => 'o próximo ataque de alvo único atinge a fila' },
+  ampliado:  { n:'Ampliação', ic:'↔', neg:false, late:true, widen:true, say: () => 'o próximo ataque de alvo único atinge a fila (o alvo e quem está atrás dele)' },
 };
 /* Nomes antigos que faziam a mesma coisa que outro estado: [estado que ficou, força que a carta usava sem dizer]. As cartas
    são convertidas ao abrir (sameSt em js/cards-core.js); aqui ficam só para partidas começadas antes e Traços antigos. */
@@ -264,7 +264,7 @@ const ACTIONS = {
   limpar:      { n:'Tirar estados negativos', on:'me', say: (n, item) => 'remove os estados negativos', text: (n, t, a) => `Tira os estados negativos ${a.de}.` },
   recarregar:  { n:'Recarregar habilidades', on:'me', say: (n, item) => 'recarrega as habilidades', text: (n, t, a) => `As habilidades ${a.de} ficam prontas para usar.` },
   energia:     { n:'Mais uma habilidade', on:'me', one:true, say: (n, item) => 'concede uma ação extra', text: (n, t, a) => `${cap1(a.s)} pode usar mais uma habilidade neste turno.` },
-  mover:       { n:'Mudar de lugar', on:'me', one:true, two:'me', item:true, say: (n, item) => 'muda um personagem seu de lugar', text: () => 'Um personagem seu muda de lugar no campo ou troca de lugar com outro personagem seu.' },
+  mover:       { n:'Mudar de lugar', on:'me', one:true, two:'me', item:true, say: (n, item) => 'muda um personagem seu de lugar', text: () => 'Um personagem seu vai para uma casa livre do tabuleiro ou troca de lugar com outro personagem seu.' },
   comprar:     { n:'Comprar cartas', def:2, say: (n, item) => `compra ${n} ${n === 1 ? 'carta' : 'cartas'}`, text: n => `Compra ${n} ${n === 1 ? 'carta' : 'cartas'}.` },
   buscar:      { n:'Buscar personagem', say: (n, item) => 'busca 1 personagem no baralho', text: () => 'Coloca 1 personagem aleatório do seu baralho na sua mão.' },
   passe:       { n:'Buscar personagem Ouro ou Colorido', say: (n, item) => 'busca 1 personagem Ouro ou Colorido no baralho', text: () => 'Coloca 1 personagem Ouro ou Colorido aleatório do seu baralho na sua mão.' },
@@ -274,8 +274,8 @@ const ACTIONS = {
   vampiro:     { n:'Ganhar vida ao causar dano (todos os seus)', turns:2, say: (n, item) => 'todos recuperam metade do dano que causam', text: (n, t) => `Por ${turns(t)}, seus personagens curam metade do dano que causam com habilidades.` },
   buff:        { n:'Mais dano neste turno', def:6, say: (n, item) => `todos causam +${n} de dano neste turno`, text: n => `Durante este turno, os ataques dos seus personagens causam +${n} de dano.` },
   // ações dos Traços (cartas/matriz-habilidades.md). self = acontece em quem usa a habilidade
-  fileira:     { n:'Trocar de fileira (este personagem)', char:true, say: (n, item) => 'troca de fileira', text: () => 'Este personagem troca de fileira (se houver alguém no lugar, os dois trocam).' },
-  empurrar:    { n:'Empurrar para a outra fileira', on:'op', say: (n, item) => 'empurra o alvo', text: (n, t, a) => `Empurra ${a.s} para a outra fileira (se houver lugar).` },
+  fileira:     { n:'Recuar 1 casa (este personagem)', char:true, say: (n, item) => 'recua 1 casa', text: () => 'Este personagem recua 1 casa, se ela estiver livre.' },
+  empurrar:    { n:'Empurrar 1 casa', on:'op', say: (n, item) => 'empurra o alvo 1 casa', text: (n, t, a) => `Empurra ${a.s} 1 casa para longe ${a.item ? 'do seu lado' : 'de quem usou'}, se ela estiver livre.` },
   ferir:       { n:'Ferir a Vida máxima', on:'op', def:6, say: (n, item) => `reduz ${n} da Vida máxima`, text: (n, t, a) => `${cap1(a.s)} ${/^os /i.test(a.s) ? 'perdem' : 'perde'} ${n} de Vida máxima.` },
   absorver:    { n:'Puxar os estados negativos do aliado', on:'me', one:true, two:'me', say: (n, item) => item ? 'passa os estados negativos de um personagem seu para outro' : 'puxa os estados negativos do aliado', text: (n, t, a) => a.item ? 'Passa os estados negativos de um personagem seu para outro personagem seu.' : `Este personagem puxa para si os estados negativos ${a.de}.` },
   transferir:  { n:'Transferir estados negativos', on:'op', one:true, two:'op', say: (n, item) => item ? 'passa os estados negativos de um personagem seu para um do adversário' : 'passa os próprios estados negativos ao alvo', text: (n, t, a) => a.item ? 'Passa os estados negativos de um personagem seu para um personagem do adversário.' : `Passa os estados negativos deste personagem para ${a.s}.` },
@@ -286,10 +286,10 @@ const ACTIONS = {
   limparSi:    { n:'Tirar estados negativos (este personagem)', char:true, say: (n, item) => 'remove os próprios estados negativos', text: () => 'Tira os estados negativos deste personagem.' },
   energiaSi:   { n:'Mais uma habilidade (este personagem)', char:true, say: (n, item) => 'ganha uma ação extra', text: () => 'Este personagem pode usar mais uma habilidade neste turno.' },
   // ações que reorganizam o tabuleiro (feitas para os Contos, valem em qualquer item)
-  fileiras:    { n:'Trocar as suas fileiras', say: (n, item) => 'troca as suas fileiras', text: () => 'Sua fileira da frente troca de lugar com a de trás.' },
-  invocar:     { n:'Trazer personagem do baralho ao campo', only:true, say: (n, item) => 'traz 1 personagem do baralho ao campo', text: () => 'Coloca em campo 1 personagem aleatório do seu baralho.' },
-  reviver:     { n:'Trazer personagem do descarte ao campo', only:true, say: (n, item) => 'traz 1 personagem do descarte ao campo', text: () => 'Coloca em campo 1 personagem aleatório do seu descarte, com metade da Vida.' },
-  terreno:     { n:'Trocar o terreno', say: (n, item) => 'troca o terreno', text: () => 'Tira o terreno da mesa e joga um terreno do seu baralho, se houver.' },
+  fileiras:    { n:'Trocar a primeira fila com a segunda', say: (n, item) => 'troca a sua primeira fila com a segunda', text: () => 'Sua primeira fila troca de lugar com a segunda, coluna por coluna (menos onde houver adversário ou terreno).' },
+  invocar:     { n:'Trazer personagem do baralho ao campo', only:true, say: (n, item) => 'traz 1 personagem do baralho ao campo', text: () => 'Coloca 1 personagem aleatório do seu baralho numa casa livre da sua primeira fila, de costas.' },
+  reviver:     { n:'Trazer personagem do descarte ao campo', only:true, say: (n, item) => 'traz 1 personagem do descarte ao campo', text: () => 'Coloca 1 personagem aleatório do seu descarte numa casa livre da sua primeira fila, de costas, com metade da Vida.' },
+  terreno:     { n:'Trocar o terreno', say: (n, item) => 'troca o terreno', text: () => 'Tira um terreno da mesa (primeiro os do adversário) e põe um terreno do seu baralho num canto livre da sua primeira fila, se houver.' },
   sacrificio:  { n:'Sacrifício (perde Vida)', cost:true, def:5, say: (n, item) => `perde ${n} de Vida`, text: (n, t, a) => a && a.item ? `Em troca, ${a.one || /^um /i.test(a.s) ? 'ele perde' : 'eles perdem'} ${n} de Vida.` : `Este personagem perde ${n} de Vida.` },
 };
 /* Condição de dano: +N de dano só quando a condição vale. fx.cond = [condição, N]. user = depende de quem usa a
@@ -301,7 +301,7 @@ const COND = {
   debuff:     { n:'Alvo com estado negativo', say: (n, w) => `+${n} de dano contra alvo com estado negativo`, txt: n => `+${n} de dano se o alvo tiver algum estado negativo.` },
   escudo:     { n:'Alvo recebendo menos dano', say: (n, w) => `+${n} de dano contra alvo com defesa`, txt: n => `+${n} de dano se o alvo estiver com redução de dano.` },
   sozinho:    { n:'Alvo sem ninguém ao lado', say: (n, w) => `+${n} de dano contra alvo sozinho`, txt: n => `+${n} de dano se o alvo não tiver ninguém ao lado.` },
-  tras:       { n:'Alvo na fileira de trás', say: (n, w) => `+${n} de dano contra a fileira de trás`, txt: n => `+${n} de dano se o alvo estiver na fileira de trás.` },
+  tras:       { n:'Alvo na primeira fila dele', say: (n, w) => `+${n} de dano contra a primeira fila do adversário`, txt: n => `+${n} de dano se o alvo estiver na primeira fila do lado dele.` },
   vizinhos:   { user:true, n:'Por personagem seu ao lado', only:true, say: (n, w) => `+${n} de dano por aliado ao lado`, txt: (n, item, w) => `+${n} de dano por personagem seu ao lado deste${onlyText(w)}.` },
   aliados:    { n:'Por personagem seu em campo', only:true, say: (n, w) => `+${n} de dano por aliado em campo`, txt: (n, item, w) => `+${n} de dano por ${item ? '' : 'outro '}personagem seu em campo${onlyText(w)}.` },
   perdido:    { user:true, n:'A cada 10 de Vida perdida', say: (n, w) => `+${n} de dano a cada 10 de Vida perdida`, txt: n => `+${n} de dano a cada 10 de Vida que este personagem perdeu.` },
@@ -338,8 +338,9 @@ function whoText(area, support, item) {
   if (item) {
     if (support) return one ? { s: 'um personagem seu', de: 'de um personagem seu', a: 'a um personagem seu', item } : { s: 'seus personagens', de: 'dos seus personagens', a: 'aos seus personagens', item };
     if (one) return { s: 'um personagem do adversário', de: 'de um personagem do adversário', a: 'a um personagem do adversário', item };
-    const w = area === 'front' ? 'da linha de frente do adversário' : area === 'line' ? 'de uma fila do adversário' : 'do adversário';
-    return { s: `os personagens ${w}`, de: `dos personagens ${w}`, a: `aos personagens ${w}`, item };
+    if (area === 'front' || area === 'line') { const w = area === 'front' ? 'quem está ao lado dele' : 'quem está atrás dele';
+      return { s: `um personagem do adversário e ${w}`, de: `de um personagem do adversário e de ${w}`, a: `a um personagem do adversário e a ${w}`, item }; }
+    return { s: 'os personagens do adversário', de: 'dos personagens do adversário', a: 'aos personagens do adversário', item };
   }
   if (support) return one ? { s: 'o aliado', de: 'do aliado' } : { s: 'os aliados', de: 'dos aliados' };
   return one ? { s: 'o alvo', de: 'do alvo' } : { s: 'os atingidos', de: 'dos atingidos' };
@@ -444,10 +445,10 @@ const HIST_MIS = {
   semPerder: { n:'Turnos seguidos sem perder personagens', def:3, end:true, text: n => `Passe ${n} turnos seguidos sem perder personagens.` },
   campo:     { n:'Personagens em campo', def:5, text: n => `Tenha ${n} personagens em campo.` },
   elementos: { n:'Elementos diferentes em campo', def:3, text: n => `Tenha em campo personagens de ${n} Elementos diferentes.` },
-  frente:    { n:'Formação: só a fileira da frente', def:1, one:true, end:true, text: () => 'Termine o seu turno com a fileira da frente cheia e a de trás vazia.' },
+  frente:    { n:'Formação: segunda fila cheia', def:1, one:true, end:true, text: () => 'Termine o seu turno com a sua segunda fila inteira ocupada por personagens que lutam.' },
   levar:     { n:'Levar um personagem ao mapa', def:1, one:true, w:true, ter:true, card:true,
-               text: (n, m) => `Leve ${m.cn ? m.cn : `um personagem${grpText(m.w)}`} ao mapa ${m.tn || '…'}.` },
-  mapa:      { n:'Turnos no mapa', def:3, end:true, ter:true, text: (n, m) => `Passe ${n} ${n === 1 ? 'turno' : 'turnos'} no mapa ${m.tn || '…'}.` },
+               text: (n, m) => `Leve ${m.cn ? m.cn : `um personagem${grpText(m.w)}`} até uma casa vizinha do mapa ${m.tn || '…'}.` },
+  mapa:      { n:'Turnos no mapa', def:3, end:true, ter:true, text: (n, m) => `Passe ${n} ${n === 1 ? 'turno' : 'turnos'} com o mapa ${m.tn || '…'} no tabuleiro.` },
 };
 const misText = m => (HIST_MIS[m.k] || HIST_MIS.derrotar).text(+m.n || 1, m);
 /* recompensas: as passivas (para todos os seus personagens ou só os de um grupo) e os recursos */
@@ -727,3 +728,4 @@ function packFeat(pk) {
 }
 // baralho do oponente da Batalha de Progressão
 const oppDeck = o => (o.deck && o.deck.length ? o.deck.filter(id => typeof CARD === 'undefined' || CARD[id]) : buildDeck(o.type));
+

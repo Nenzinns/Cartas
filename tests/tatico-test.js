@@ -163,9 +163,18 @@ const ai = (g, w, sq, name) => (E.card(g[w].field[sq]).attacks || []).findIndex(
   E.attack(g, 'me', 17, 0, 13);
   ok('fila: o alvo e quem está atrás', d1.dmg === 10 && d2.dmg === 10 && d3.dmg === 0, [d1.dmg, d2.dmg, d3.dmg]); }
 { const { g, put } = setup();
-  put('me', '__linha', 17); const d1 = put('op', '__alvo', 8), d2 = put('op', '__alvo', 11), d3 = put('op', '__alvo', 5);
-  E.attack(g, 'me', 17, 0, 8);
-  ok('linha: a fila inteira do alvo', d1.dmg === 10 && d2.dmg === 10 && d3.dmg === 0, [d1.dmg, d2.dmg, d3.dmg]); }
+  put('me', '__linha', 17); const d1 = put('op', '__alvo', 9), d2 = put('op', '__alvo', 8), d3 = put('op', '__alvo', 10), d4 = put('op', '__alvo', 11), d5 = put('op', '__alvo', 5);
+  E.attack(g, 'me', 17, 0, 9);
+  ok('linha de frente: o alvo e quem está à esquerda e à direita', d1.dmg === 10 && d2.dmg === 10 && d3.dmg === 10 && d4.dmg === 0 && d5.dmg === 0, [d1.dmg, d2.dmg, d3.dmg, d4.dmg, d5.dmg]); }
+
+// item de linha de frente: escolhe o alvo e atinge também quem está à esquerda e à direita
+{ const { g, put, hand } = setup();
+  CARD.__bomba = customToCard(normalizeDef({ id: '__bomba', kind: 'item', use: { kind: 'attack', area: 'front', dmg: 8, fxs: [] }, look: { cardTitle: 'Bomba' }, abil: [] }));
+  put('me', '__perto', 17); const d1 = put('op', '__alvo', 5), d2 = put('op', '__alvo', 6), d3 = put('op', '__alvo', 9);
+  const hi = hand('me', '__bomba'), tt = E.itemTargets(g, 'me', E.card(g.me.hand[hi]));
+  const r = E.useItem(g, 'me', hi, 5);
+  ok('item de linha de frente: pede o alvo', Array.isArray(tt) && tt.includes(5), tt);
+  ok('item de linha de frente: o alvo e o vizinho', r.ok && d1.dmg > 0 && d2.dmg > 0 && d3.dmg === 0, [r.why, d1.dmg, d2.dmg, d3.dmg]); }
 
 // empurrar: 1 casa para longe de quem usou
 { const { g, put } = setup();

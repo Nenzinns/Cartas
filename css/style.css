@@ -691,7 +691,6 @@ button:disabled{cursor:default}
 .tacap i.off{background:#c9cfda;box-shadow:none}
 .tacap.o{top:36px;right:8px}
 .tacap.m{bottom:38px;left:6px}
-.chips.bmode{justify-content:center}
 @keyframes popIn2{from{transform:translateX(-50%) scale(.7);opacity:0}}
 .turnflag{position:absolute;left:10px;top:calc(50% - 15px);font-size:12px;font-weight:800;padding:4px 10px;border-radius:999px;z-index:4;background:rgba(255,255,255,.85);color:#556073}
 .turnflag.me{color:#1ea4b8}

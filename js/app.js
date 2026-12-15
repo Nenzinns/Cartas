@@ -907,25 +907,27 @@ function showNews() {
 }
 function showRules() {
   modal(`<div class="mod news"><h3>Regras de batalha</h3><div class="body">
-    <p>• Você começa com ${RULES.hand} cartas e compra 1 por turno. Cada lado tem <b>2 linhas de 3 espaços</b>: a <b>linha de frente</b> (perto do meio) e a <b>linha de trás</b>.</p>
-    <p>• Existem quatro tipos de carta: <b>Personagens</b>, <b>Itens</b>, <b>Terrenos</b> e <b>Histórias</b>. Colocar personagens em campo, usar Itens e jogar Terrenos e Contos é <b>grátis</b> e não passa a vez.</p>
+    <p>• Você começa com ${RULES.hand} cartas e compra 1 por turno. Os dois jogadores dividem um <b>tabuleiro de 4 colunas × 5 filas</b>: a sua primeira fila fica embaixo, a do adversário em cima e a <b>fila do meio</b> é neutra.</p>
+    <p>• Existem quatro tipos de carta: <b>Personagens</b>, <b>Itens</b>, <b>Terrenos</b> e <b>Histórias</b>. Colocar cartas, equipar, usar Consumíveis e jogar Terrenos e Contos é <b>grátis</b>: não gasta pontos de ação.</p>
     <p>• O baralho tem ${deckMin() === deckMax() ? deckMin() : `de ${deckMin()} a ${deckMax()}`} cartas, com até ${copiesMax()} cópias de cada.</p>
-    <p>• <b>Terrenos</b>: só um fica na mesa por vez. Enquanto está em jogo, dá o efeito dele a quem a carta diz. Ele tem Vida e pode ser atacado (por habilidades de alvo único ou que atingem todos); sem Vida, vai para o descarte de quem o jogou e o efeito acaba. Para jogar outro, o que está na mesa precisa sair antes.</p>
+    <p>• Personagens e Missões entram só numa casa vazia da <b>sua primeira fila</b>, e <b>de costas</b>: até desvirar, no seu próximo turno, nada deles conta (passivas e equipamentos) e eles não andam nem agem, mas podem ser atacados. O adversário não vê qual carta é.</p>
+    <p>• <b>Limite de personagens em campo:</b> a partida começa com o tabuleiro vazio, e o limite é o <b>número do turno da partida</b>, até ${RULES.fieldMax}. Quem começa joga os turnos 1, 3, 5… (1, 3, 5 personagens); o outro, os turnos 2, 4, 6… (2, 4, 6). Não dá para passar a vez sem nenhuma carta sua na mesa.</p>
+    <p>• A cada turno você tem <b>${E.TAC.ap} pontos de ação</b>. <b>Andar</b> 1 casa, usar uma habilidade de <b>ataque</b> e usar uma de <b>suporte</b> custam 1 ponto cada. Um personagem pode gastar todos os pontos sozinho, mas cada habilidade só uma vez por turno. Sem pontos, a vez passa sozinha; o botão <b>Passar</b> encerra antes.${RULES.turnSeconds ? ` Cada turno tem <b>${RULES.turnSeconds} segundos</b>: o anel em volta do botão vai sumindo e, quando acaba, a vez passa (deixar o tempo acabar ${RULES.strikesToLose} vezes seguidas é derrota).` : ''}</p>
+    <p>• <b>Andar:</b> 1 casa em qualquer uma das 8 direções, inclusive na diagonal. Não dá para entrar numa casa ocupada nem passar por cima de ninguém. Missões não andam.</p>
+    <p>• <b>Como jogar tocando:</b> toque num personagem seu: as bolinhas mostram para onde ele anda e a borda vermelha, quem ele alcança. Toque numa bolinha para andar, num alvo vermelho para escolher a habilidade, ou nele de novo para ver todas.</p>
+    <p>• <b>Terrenos</b> vão num canto vazio da sua primeira fila (até 2 por jogador). Dão o efeito deles a quem a carta diz, só nas casas vizinhas. Ocupam a casa, têm Vida e podem ser atacados (por habilidades de alvo único ou que atingem todos); sem Vida, vão para o descarte de quem os jogou.</p>
     <p>• <b>Itens são de dois tipos.</b> Os <b>Consumíveis</b> (poções, bombas, pergaminhos…) fazem efeito uma vez e vão para o descarte. Os <b>Equipamentos</b> (arma, escudo, capacete, armadura, botas) você põe num personagem seu: ficam nele até ele cair e dão as passivas da carta. Um por parte do corpo: outro na mesma parte troca o antigo.</p>
-    <p>• <b>Histórias</b> são de dois tipos. Os <b>Contos</b> fazem um efeito uma vez (mover, tirar ou trazer personagens, trocar o terreno, aplicar ou tirar estados) e vão para o descarte; só podem ser jogados com o <b>pré-requisito</b> cumprido. As <b>Missões</b> são personagens que não lutam: ocupam um espaço, têm Vida e podem ser atacadas. Concluída a missão, a <b>recompensa</b> vale até o fim do jogo e a Missão sai do campo; se ela cair antes, a missão se perde.</p>
-    <p>• <b>Limite de personagens em campo:</b> a partida começa com o campo vazio, e o limite é o <b>número do turno da partida</b>, até ${RULES.fieldMax}. Quem começa joga os turnos 1, 3, 5… (1, 3, 5 personagens); o outro, os turnos 2, 4, 6… (2, 4, 6). Não dá para passar a vez com o campo vazio.</p>
-    ${RULES.waitOnEnter ? '<p>• <b>Quem entra em campo espera um turno:</b> um personagem só usa habilidades no seu próximo turno depois de entrar em campo (as passivas valem na hora). Por isso ninguém ataca nos dois primeiros turnos da partida.</p>' : ''}
-    <p>• <b>Itens são lançados por você:</b> não precisam de nenhum personagem. Nos itens com alvo (dano, cura, defesa…), você escolhe em quem (ou em qual fila); os de área, como a Bomba, atingem todos sozinhos. Usar item não gasta a ação de ninguém.</p>
-    <p>• <b>Só 1 personagem ataca por turno</b>, usando <b>1 habilidade de ataque</b>, e <b>atacar encerra o turno</b>: primeiro coloque personagens, use Itens e habilidades de <b>cura, defesa e suporte</b> (essas não passam a vez), por último ataque. Para passar a vez sem atacar, toque em <b>Encerrar turno</b>.${RULES.turnSeconds ? ` Cada turno tem <b>${RULES.turnSeconds} segundos</b> (contra a IA e online): a linha no meio do campo vai encolhendo e, quando some, a vez passa para o outro jogador (deixar o tempo acabar ${RULES.strikesToLose} vezes seguidas é derrota).` : ''}</p>
+    <p>• <b>Histórias</b> são de dois tipos. Os <b>Contos</b> fazem um efeito uma vez (mover, tirar ou trazer personagens, trocar o terreno, aplicar ou tirar estados) e vão para o descarte; só podem ser jogados com o <b>pré-requisito</b> cumprido. As <b>Missões</b> são personagens que não lutam: ocupam uma casa, têm Vida e podem ser atacadas. Concluída a missão, a <b>recompensa</b> vale até o fim do jogo e a Missão sai do campo; se ela cair antes, a missão se perde.</p>
+    <p>• <b>Itens são lançados por você:</b> não precisam de nenhum personagem. Nos itens com alvo (dano, cura, defesa…), você escolhe em quem; os que atingem todos não pedem alvo.</p>
     <p>• O <b>nível</b> da habilidade (cor: ${Object.entries(LEVELS).map(([k, l]) => `<b style="color:${l.c}">${l.n}</b> ${k}`).join(', ')}) é a <b>recarga</b>: depois de usada, ela volta daqui a tantos turnos seus (nível 1 = todo turno).</p>
     <p>• Todo personagem tem <b>Elemento, Raça e Classe</b>. O dano escrito na habilidade é o dano que ela causa: não há bônus escondido contra outros Elementos, Raças ou Classes.</p>
     <p>• <b>Passivas</b> valem o tempo todo, sem gastar a ação: ${Object.values(PASSIVES).map(p => `<b>${p.n}</b> (${p.text('N').replace(/\.$/, '')})`).join('; ')}</p>
     <p>• O <b>símbolo da habilidade</b> mostra o grau pela cor, a área pelos pontos e o alcance pela forma: ${['melee', 'mid', 'ranged'].map(r => `<span style="display:inline-block;width:18px;height:18px;vertical-align:-4px">${scTargetSVG('alvo', INK_PALETTES.emerald.primary, RANGE_N[r])}</span> ${REACH_NAMES[r].toLowerCase()}`).join(', ')}. A estrela no rodapé é a raridade: bronze, prata, ouro ou colorida.</p>
-    <p>• <b>Alcance:</b> corpo a corpo acerta a fileira logo à frente, meia distância até duas e distância até três. Quem está na sua linha de trás conta 1 a mais, e uma linha de frente vazia faz a de trás virar a frente. Ao escolher o alvo, quem está fora do alcance fica escurecido.</p>
-    <p>• Área da habilidade (mapa ao lado do nome): <b>alvo único</b>, <b>fila</b> (o alvo e quem está na mesma fila, frente e trás), <b>linha de frente</b> inteira ou <b>todos</b>. Habilidades de <b>Ataque</b> miram o oponente; as de <b>Suporte</b> (cura e estados positivos) miram os seus personagens, com a mesma área.</p>
+    <p>• <b>Alcance em casas:</b> corpo a corpo acerta até 1 casa de distância, meia distância até 2 e distância até 3. A diagonal conta 1 casa.</p>
+    <p>• Área da habilidade (mapa ao lado do nome): <b>alvo único</b>; <b>fila</b> (o alvo e quem está na casa logo atrás dele, na direção do golpe); <b>linha de frente</b> (o alvo e quem está à esquerda e à direita dele); ou <b>todos</b>. Habilidades de <b>Ataque</b> miram o adversário; as de <b>Suporte</b> (cura e estados positivos) miram os seus personagens, com a mesma área.</p>
     <p>• Efeitos que duram: ${STATUS_KEYS.map(k => STATUS[k]).map(x => `${x.ic} <b>${x.n}</b>: ${x.d}`).join('; ')}. Duram ${STD_T} turnos, a não ser que a carta diga outro número. Os números acima são os padrões: quando a carta traz outro, vale o dela (“Fúria +8”).</p>
     <p>• Personagem com 0 PV é nocauteado e sai da mesa.</p>
-    <p>• <b>Perde quem ficar sem cartas na mesa.</b></p>
+    <p>• <b>Vence quem deixar o adversário sem cartas na mesa.</b> Se a partida chegar ao <b>turno ${E.TAC.lastTurn}</b>, termina empatada.</p>
     </div><div class="mod-foot"><button class="btn-next" data-act="closeModal" style="min-width:160px">Entendi</button></div></div>`);
 }
 
@@ -1065,7 +1067,6 @@ const ACT = {
   fight: d => { closeModal(); confirmBattle(OPPONENTS[d.i]); },
   versus: () => go('pvp'),   // Contra: partida online com um amigo (js/pvp.js)
   battleDeck: d => { S.deckSel = d.id; save(); confirmBattle(PENDING_OPP); },
-  battleMode: d => { S.tacMode = d.m === 'tatico'; save(); confirmBattle(PENDING_OPP); },
   startFight: () => {
     const why = deckProblem(deckIds()); if (why) { toast(why); return; }
     if (!oppDeck(PENDING_OPP).length) { toast('Este oponente ainda não tem cartas no baralho.'); return; }
@@ -1106,8 +1107,6 @@ function confirmBattle(o) {
   PENDING_OPP = o;
   modal(`<div class="mod"><button class="mod-close" data-act="closeModal" title="Voltar" aria-label="Fechar">${icon('close')}</button><h3>vs. ${esc(o.name)}</h3>
     <p style="text-align:center">${esc(o.diff || '')} · ${typeIcon(o.type)} ${(TYPES[o.type] || { n: '' }).n}</p>
-    <p style="text-align:center;color:#7d889a;margin:14px 0 6px">Modo:</p>
-    <div class="chips bmode"><button class="${S.tacMode ? '' : 'on'}" data-act="battleMode" data-m="classico">Clássico</button><button class="${S.tacMode ? 'on' : ''}" data-act="battleMode" data-m="tatico">Tático · tabuleiro</button></div>
     <p style="text-align:center;color:#7d889a;margin:14px 0 6px">Escolha o baralho:</p>
     <div class="list dk-pickb" style="padding:0">${S.decks.map(d => `<div class="li ${d.id === S.deckSel ? 'on' : ''}" data-act="battleDeck" data-id="${d.id}">${icon('box')}<div class="grow"><b>${esc(d.name)}</b><small>${d.ids.length} cartas · ${deckPersonagens(d)} personagens${deckProblem(d.ids) ? ` · <span style="color:#e2445c">${esc(deckProblem(d.ids))}</span>` : ''}</small></div>${d.id === S.deckSel ? '✓' : ''}</div>`).join('')}</div>
     <div class="mod-foot"><button class="pill" data-act="go" data-to="decks">Editar baralho</button><button class="btn-main" style="min-width:150px;padding:12px 28px;font-size:17px" data-act="startFight">Batalhar</button></div></div>`);

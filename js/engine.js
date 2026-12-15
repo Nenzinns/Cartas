@@ -136,12 +136,13 @@ const E = (() => {
   // quem é atingido de fato (no lado `o`, a partir do alvo t). reach = espaços ao alcance (sem reach = todos: itens)
   function hitsFor(atk, o, t, reach, from) {
     const ok = i => o.field[i] && (atk.support || (!hidden(o.field[i]) && !sheltered(atk, o.field[i]))) && (!reach || reach.includes(i));
-    if (tac(o)) {   // Tático: fila = o alvo e a casa logo atrás dele (na direção do golpe); linha = a fila inteira do alvo
+    if (tac(o)) {   // Tático: fila = o alvo e a casa logo atrás dele (na direção do golpe); linha de frente = o alvo e os vizinhos à esquerda e à direita
       if (atk.area === 'single') return t == null ? [] : [t];
       if (atk.area === 'line') { if (t == null) return [];
         const dr = from != null ? sgn(sqR(t) - sqR(from)) : -fwd(o.who), dc = from != null ? sgn(sqC(t) - sqC(from)) : 0;
         return [t, sqOf(sqR(t) + dr, sqC(t) + dc)].filter(i => i >= 0 && (i === t || ok(i))); }
-      if (atk.area === 'front') { const r = t != null ? sqR(t) : homeRow(o.who); return occupied(o).filter(i => sqR(i) === r && ok(i)); }
+      if (atk.area === 'front') { if (t == null) return [];   // linha de frente = o alvo e quem está à esquerda e à direita dele
+        return [t, sqOf(sqR(t), sqC(t) - 1), sqOf(sqR(t), sqC(t) + 1)].filter(i => i >= 0 && ok(i)); }
       if (atk.area === 'all') return occupied(o).filter(ok);
       return [];
     }
@@ -241,7 +242,7 @@ const E = (() => {
   function itemTargets(g, who, c) {
     const s = g[who], o = g[other(who)], u = useOf(c), mine = occupied(s), foes = visible(o), two = itemTwo(c), k2 = twoOf(u);
     if (isEquip(c)) return mine;   // equipamento: em qualquer personagem seu (na mesma parte, troca o que ele usa)
-    if (u.area !== 'single' && u.area !== 'line') return null;
+    if (u.area !== 'single' && u.area !== 'line' && !(isTac(g) && u.area === 'front')) return null;   // no Tático a linha de frente também pede o alvo
     const ill = i => negOf(s.field[i]).length > 0;
     if (two === 'op') return foes.length && min2Ok(g, who, u) ? (k2 === 'transferir' ? mine.filter(ill) : mine) : [];
     const pick = u.fx.notaunt ? foes : taunted(o, foes);

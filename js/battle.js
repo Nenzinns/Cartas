@@ -17,7 +17,7 @@ const isPvp = () => !!(B.st && B.st.pvp);
 
 /* ---------------- início ---------------- */
 function startBattle(opp) {
-  const g = E.create({ seed: E.newSeed(), mode: S.tacMode ? 'tatico' : undefined,
+  const g = E.create({ seed: E.newSeed(), mode: 'tatico',   // toda batalha contra o robô é no tabuleiro (as online passam na Etapa 5)
     me: { name: S.name, type: S.deck, ids: knownIds(deckIds()) },
     op: { name: 'Oponente', type: opp.type, ids: oppDeck(opp) } });
   openBattle({ g, lk: 'me', opp });
@@ -411,7 +411,7 @@ function onBattle(el) {
   if (k === 'play') {
     closeModal(); if (!myMain()) return;
     const hi = +el.dataset.i, h = g[myK()].hand[hi], c = C(h);
-    if (c.kind === 'criatura' || E.isMis(h)) return setSel({ kind: 'place', hi }, 'Escolha um espaço vazio');
+    if (c.kind === 'criatura' || E.isMis(h)) return setSel({ kind: 'place', hi }, E.isTac(g) ? 'Escolha uma casa vazia da sua primeira fila' : 'Escolha um espaço vazio');
     if (c.kind === 'terreno') { if (E.isTac(g)) return setSel({ kind: 'terrain', hi }, 'Escolha um canto vazio da sua primeira fila'); doMove('playTerrain', [hi], { chain: false }); return; }
     // itens são lançados por você: com alvo (dano, cura…), você sempre escolhe em quem (ou a fila); sem alvo, vale na hora
     const tt = E.itemTargets(g, myK(), c);
