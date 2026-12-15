@@ -288,6 +288,13 @@ function quickSave(l) {
 }
 const quickSet = (id, o) => quickSave(quickList().map(p => (p.id === id ? { ...p, ...o } : p)));
 const quickDrop = id => quickSave(quickList().filter(p => p.id !== id));
+// a sessão se renova sozinha (cerca de 1 vez por hora) e cada token só vale uma vez: o perfil lembrado acompanha a renovação.
+// Sem isso, ele guardaria um token já usado, que não entra mais (e usá-lo de novo derruba a sessão no servidor).
+if (SB) SB.auth.onAuthStateChange((ev, ses) => {
+  if (!ses || !ses.refresh_token || !['SIGNED_IN', 'TOKEN_REFRESHED'].includes(ev)) return;
+  const p = quickList().find(x => x.id === ses.user.id);
+  if (p && p.rt !== ses.refresh_token) quickSet(p.id, { rt: ses.refresh_token });
+});
 // encerra no servidor a sessão de um perfil esquecido (sem passar pelo login atual do jogo)
 async function quickRevoke(rt) {
   if (!rt) return;
