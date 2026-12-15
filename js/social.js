@@ -503,7 +503,7 @@ Object.assign(ACT, {
     try {
       const list = await tradePartners();
       modal(`<div class="mod"><button class="mod-close" data-act="closeModal" aria-label="Fechar">${icon('close')}</button><h3>Trocar com quem?</h3>
-        <div class="list" style="padding:0;max-height:55vh;overflow:auto">
+        <div class="list" style="padding:0;max-height:55cqh;overflow:auto">
           <div class="li soc-p mk-comm" data-act="mkNew"><span class="soc-av mk-ic">${icon('people')}</span><div class="grow"><b>Comunidade</b>
             <small>Anuncie uma carta repetida para qualquer jogador trocar ou comprar com moedas</small></div>${icon('chev')}</div>
           ${list.length ? `<h4 class="dev-h">Amigos e guilda</h4>${list.map(p => personHTML(p, icon('chev'), `data-act="socTradeWith" data-id="${p.id}"`)).join('')}` : ''}</div></div>`);
