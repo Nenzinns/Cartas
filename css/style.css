@@ -10,11 +10,18 @@ body{display:flex;justify-content:center;overflow:hidden;padding:env(safe-area-i
 button{font-family:inherit;color:inherit;border:0;background:none;cursor:pointer;padding:0}
 button:disabled{cursor:default}
 #app{position:relative;contain:layout;container-type:size;width:100%;max-width:440px;height:calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom));background:var(--bg);overflow:hidden;box-shadow:0 0 50px rgba(0,0,0,.25)}
-/* no computador (tela larga), o jogo fica sempre num formato de celular, centralizado: as medidas usam o tamanho do
-   #app (cqw/cqh), não o da janela, então nada se espalha nem cresce demais */
-@media (min-width:600px) and (min-aspect-ratio:3/4){
+/* o jogo fica sempre num formato de celular em pé. Em qualquer tela mais larga que um celular (computador, tablet,
+   janela de qualquer formato) ele aparece centralizado numa moldura de celular; as medidas usam o tamanho do #app
+   (cqw/cqh), não o da janela, então nada se espalha nem cresce demais */
+@media (min-width:480px){
   body{align-items:center}
   #app{height:min(calc(100dvh - 32px),920px);width:auto;aspect-ratio:9/19.5;max-width:440px;border-radius:28px;box-shadow:0 0 0 10px #26324a,0 20px 60px rgba(0,0,0,.35)}
+}
+/* celular deitado: o jogo não cabe; pede para girar o aparelho */
+@media (orientation:landscape) and (max-height:500px) and (pointer:coarse){
+  #app{display:none}
+  body{align-items:center;background:#26324a}
+  body::after{content:'📱  Gire o celular para jogar em pé';color:#fff;font:800 18px Nunito,sans-serif;text-align:center;padding:24px}
 }
 #screen{position:absolute;inset:0 0 64px 0;overflow-y:auto;overflow-x:hidden;scrollbar-width:none}
 #screen::-webkit-scrollbar{display:none}
