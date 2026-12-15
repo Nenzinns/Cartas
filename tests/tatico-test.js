@@ -1,0 +1,245 @@
+/* Teste do modo Tático em js/engine.js (tabuleiro 4 × 5, pontos de ação, cartas de costas, terrenos nos cantos).
+   Rode com:  node tests/tatico-test.js
+   Casas: número = fila × 4 + coluna. A primeira fila de 'me' é a de baixo (16 a 19); a de 'op', a de cima (0 a 3);
+   a fila do meio (8 a 11) é neutra. */
+const fs = require('fs'), path = require('path'), vm = require('vm');
+const ctx = { console, Math, JSON };
+vm.createContext(ctx);
+const load = f => vm.runInContext(fs.readFileSync(path.join(__dirname, '..', f), 'utf8'), ctx, { filename: f });
+load('js/data.js'); load('tests/test-cards.js'); load('js/cards-core.js');
+vm.runInContext('var CARD = Object.fromEntries(CARDS.map(c => [c.id, c]));', ctx);
+load('js/engine.js');
+const { E, CARD, buildDeck, normalizeDef, customToCard } = vm.runInContext('({ E, CARD, buildDeck, normalizeDef, customToCard })', ctx);
+E.setCards(id => CARD[id]);
+const fails = [];
+const ok = (name, cond, info) => { if (!cond) fails.push(name + (info !== undefined ? ' ' + JSON.stringify(info) : '')); };
+
+/* ---------------- cartas de teste ---------------- */
+const atk = (o = {}) => ({ name: 'Golpe', lvl: 1, pa: 1, dmg: 10, area: 'single', fx: {}, support: false, range: 'melee', ...o });
+const ch = (id, attacks, o = {}) => (CARD[id] = { id, kind: 'criatura', name: id, type: 'fogo', race: '', cls: '', hp: 60, passives: [], rarity: 1, attacks, ...o });
+ch('__perto', [atk({ name: 'Soco' }), atk({ name: 'Chute', dmg: 5 })]);                  // corpo a corpo, duas habilidades
+ch('__longe', [atk({ name: 'Flecha', range: 'ranged' })]);                                 // distância (3 casas)
+ch('__meio', [atk({ name: 'Lança', range: 'mid' })]);                                      // meia distância (2 casas)
+ch('__fila', [atk({ name: 'Rajada', area: 'line', range: 'ranged' })]);
+ch('__linha', [atk({ name: 'Onda', area: 'front', range: 'ranged' })]);
+ch('__empurra', [atk({ name: 'Empurrão', fx: { act: ['empurrar', 0, 1] } })]);
+ch('__cura', [atk({ name: 'Cura', support: true, dmg: 0, fx: { mend: 10 } })]);
+ch('__forte', [atk()], { passives: [{ k: 'couraca', n: 4 }] });                           // Couraça 4: recebe −4 de dano
+ch('__alvo', [atk({ dmg: 0, name: 'Nada' })], { hp: 30 });
+CARD.__mis = customToCard(normalizeDef({ id: '__mis', kind: 'historia', hist: { sub: 'missao', mis: { k: 'derrotar', n: 9 }, rew: [{ k: 'forca', n: 2 }] }, look: { cardTitle: 'Missão', hp: '20' }, abil: [] }));
+CARD.__ter = { id: '__ter', kind: 'terreno', name: 'Mapa', hp: 20, aura: { st: 'escudo', who: 'own', n: 6 }, text: '' };
+CARD.__pot = customToCard(normalizeDef({ id: '__pot', kind: 'item', effect: 'heal', effN: 20, look: { cardTitle: 'Poção' }, abil: [] }));
+
+/* ---------------- mesa montada à mão ---------------- */
+function setup(seed = 7) {
+  const g = E.create({ seed, mode: 'tatico', me: { ids: buildDeck('fogo') }, op: { ids: buildDeck('agua') } });
+  g.me.field.fill(null); g.op.field.fill(null); g.me.hand = []; g.op.hand = [];
+  g.cur = 'me'; g.phase = 'main'; g.turn = 6; g.me.ap = 3;
+  const put = (w, id, sq) => (g[w].field[sq] = { uid: g.uid++, id, dmg: 0, st: {}, sv: {}, cd: {}, used: [], played: 0 });
+  const hand = (w, id) => { g[w].hand.push({ uid: g.uid++, id, dmg: 0, st: {}, sv: {}, cd: {}, used: [] }); return g[w].hand.length - 1; };
+  return { g, put, hand };
+}
+const ai = (g, w, sq, name) => (E.card(g[w].field[sq]).attacks || []).findIndex(a => a.name === name);
+
+// a partida nova
+{ const g = E.create({ seed: 2, mode: 'tatico', me: { ids: buildDeck('fogo') }, op: { ids: buildDeck('agua') } });
+  ok('cria: tabuleiro de 20 casas', g.me.field.length === 20 && g.op.field.length === 20 && E.isTac(g));
+  ok('cria: 3 pontos para quem começa', g[g.first].ap === 3, g[g.first].ap);
+  const n = E.create({ seed: 2, me: { ids: buildDeck('fogo') }, op: { ids: buildDeck('agua') } });
+  ok('modo de hoje: 6 espaços', n.me.field.length === 6 && !E.isTac(n)); }
+
+// colocar: só na primeira fila, de costas, sem gastar pontos
+{ const { g, hand } = setup();
+  const i = hand('me', '__perto');
+  ok('colocar: fora da primeira fila não', !E.place(g, 'me', i, 12).ok);
+  ok('colocar: na fila do meio não', !E.place(g, 'me', i, 9).ok);
+  const r = E.place(g, 'me', i, 17); ok('colocar: na primeira fila', r.ok, r.why);
+  const x = g.me.field[17];
+  ok('colocar: entra de costas', x && x.down === true);
+  ok('colocar: não gasta pontos', g.me.ap === 3, g.me.ap);
+  ok('de costas: não anda', !E.move(g, 'me', 17, 13).ok && !E.moveTargets(g, 'me', 17).length);
+  ok('de costas: não age', !E.canAnyAttack(g, 'me', 17));
+  const j = hand('op', '__perto'); g.cur = 'op'; g.op.ap = 3;
+  ok('colocar (op): na primeira fila dele', E.place(g, 'op', j, 2).ok && g.op.field[2]);
+  ok('colocar: casa ocupada não', !E.place(g, 'me', hand('me', '__perto'), 17).ok); }
+
+// de costas: nada conta (passivas e equipamentos), mas pode ser atacada
+{ const { g, put } = setup();
+  const a = put('me', '__perto', 9), d = put('op', '__forte', 5); d.down = true;
+  const r = E.attack(g, 'me', 9, ai(g, 'me', 9, 'Soco'), 5);
+  ok('de costas: pode ser atacada', r.ok, r.why);
+  ok('de costas: a Couraça não conta', d.dmg === 10, d.dmg);
+  d.down = false; d.dmg = 0; g.me.ap = 3; a.used = []; a.cd = {};
+  E.attack(g, 'me', 9, ai(g, 'me', 9, 'Soco'), 5);
+  ok('desvirada: a Couraça conta', d.dmg === 6, d.dmg); }
+
+// desvira no próximo turno do dono
+{ const { g, put } = setup();
+  put('me', '__perto', 9).down = true; put('op', '__perto', 1);
+  E.endTurn(g, 'me');
+  ok('desvira: ainda de costas no turno do adversário', g.me.field[9].down === true);
+  E.endTurn(g, 'op');
+  ok('desvira: no seu turno seguinte', g.me.field[9].down === false && g.me.ap === 3, [g.me.field[9].down, g.me.ap]); }
+
+// andar: 8 direções, 1 ponto por casa, bloqueio e borda
+{ const { g, put } = setup();
+  put('me', '__perto', 13); put('op', '__perto', 0); put('me', '__perto', 12);
+  const tg = E.moveTargets(g, 'me', 13).sort((a, b) => a - b);
+  ok('andar: 8 vizinhas menos a ocupada', JSON.stringify(tg) === JSON.stringify([8, 9, 10, 14, 16, 17, 18]), tg);
+  ok('andar: diagonal', E.move(g, 'me', 13, 8).ok && g.me.field[8] && !g.me.field[13]);
+  ok('andar: gasta 1 ponto', g.me.ap === 2, g.me.ap);
+  ok('andar: 2 casas de uma vez não', !E.move(g, 'me', 8, 0 + 16).ok);
+  put('op', '__perto', 4);
+  ok('andar: não entra na casa de outro personagem', !E.move(g, 'me', 8, 4).ok);
+  ok('andar: fora do tabuleiro não', !E.move(g, 'me', 12, 11).ok);   // 12 é a coluna 0; 11 é a coluna 3 da fila de cima
+  E.move(g, 'me', 8, 9); E.move(g, 'me', 9, 10);
+  ok('andar: sem pontos, a vez passa', g.cur === 'op', g.cur); }
+
+// Missões não andam; terreno bloqueia
+{ const { g, put, hand } = setup();
+  put('me', '__mis', 17); put('me', '__perto', 12);
+  ok('Missão: não anda', !E.move(g, 'me', 17, 13).ok);
+  const r = E.playTerrain(g, 'me', hand('me', '__ter'), 16);
+  ok('terreno: no canto da primeira fila', r.ok, r.why);
+  ok('terreno: não gasta pontos', g.me.ap === 3);
+  ok('terreno: bloqueia a casa', !E.freeSq(g, 16) && !E.moveTargets(g, 'me', 12).includes(16), E.moveTargets(g, 'me', 12));
+  ok('terreno: fora do canto não', !E.playTerrain(g, 'me', hand('me', '__ter'), 18).ok);
+  ok('terreno: no canto do adversário não', !E.playTerrain(g, 'me', hand('me', '__ter'), 0).ok); }
+
+// efeito do terreno só nas casas vizinhas
+{ const { g, put, hand } = setup();
+  const perto = put('me', '__perto', 12), longe = put('me', '__perto', 14);
+  E.playTerrain(g, 'me', hand('me', '__ter'), 16);
+  ok('terreno: vale na casa vizinha', !!perto.st.escudo, perto.st);
+  ok('terreno: não vale longe', !longe.st.escudo, longe.st);
+  E.move(g, 'me', 12, 8);
+  ok('terreno: quem se afasta perde o efeito', !perto.st.escudo, perto.st); }
+
+// terreno pode ser atacado e, sem Vida, vai para o descarte de quem jogou
+{ const { g, put, hand } = setup();
+  g.cur = 'op'; g.op.ap = 3; E.playTerrain(g, 'op', hand('op', '__ter'), 3); g.cur = 'me';
+  put('me', '__longe', 15); put('op', '__alvo', 1);
+  const ter = E.terAt(g, 3);
+  ok('terreno: é alvo de alvo único', (E.clickTargets(g, 'me', 15, 0) || []).includes(3), E.clickTargets(g, 'me', 15, 0));
+  ter.dmg = 15; const r = E.attack(g, 'me', 15, 0, 3);
+  ok('terreno: sem Vida sai', r.ok && !E.terAt(g, 3) && g.op.discard.some(x => x.id === '__ter'), r.why); }
+
+// alcance em casas (a diagonal conta 1)
+{ const { g, put } = setup();
+  put('me', '__perto', 13); put('op', '__alvo', 8); put('op', '__alvo', 6);
+  const ct = E.clickTargets(g, 'me', 13, 0);
+  ok('alcance: corpo a corpo acerta a diagonal', ct.includes(8), ct);
+  ok('alcance: corpo a corpo não acerta a 2 casas', !ct.includes(6), ct);
+  put('me', '__meio', 17); put('me', '__longe', 19);
+  // de 17 (fila 4, coluna 1): a casa 8 (fila 2, coluna 0) fica a 2 casas; a 6 (fila 1, coluna 2), a 3
+  ok('alcance: meia distância acerta a 2 casas', E.clickTargets(g, 'me', 17, 0).includes(8), E.clickTargets(g, 'me', 17, 0));
+  ok('alcance: meia distância não acerta a 3', !E.clickTargets(g, 'me', 17, 0).includes(6), E.clickTargets(g, 'me', 17, 0));
+  put('op', '__alvo', 1);   // de 19 (fila 4, coluna 3): a 6 fica a 3 casas; a 1 (fila 0, coluna 1), a 4
+  ok('alcance: distância acerta a 3 casas', E.clickTargets(g, 'me', 19, 0).includes(6), E.clickTargets(g, 'me', 19, 0));
+  ok('alcance: distância não acerta a 4', !E.clickTargets(g, 'me', 19, 0).includes(1), E.clickTargets(g, 'me', 19, 0)); }
+
+// pontos de ação: 1 por habilidade, cada habilidade 1 vez por turno, a vez passa sem pontos
+{ const { g, put } = setup();
+  put('me', '__perto', 13); put('op', '__alvo', 9);
+  const r1 = E.attack(g, 'me', 13, ai(g, 'me', 13, 'Soco'), 9);
+  ok('atacar: gasta 1 ponto e não passa a vez', r1.ok && g.me.ap === 2 && g.cur === 'me', [r1.why, g.me.ap, g.cur]);
+  ok('atacar: a mesma habilidade de novo não', !E.attack(g, 'me', 13, ai(g, 'me', 13, 'Soco'), 9).ok);
+  const r2 = E.attack(g, 'me', 13, ai(g, 'me', 13, 'Chute'), 9);
+  ok('atacar: outra habilidade do mesmo personagem', r2.ok && g.me.ap === 1, [r2.why, g.me.ap]);
+  E.move(g, 'me', 13, 14);
+  ok('3 pontos: andar depois de atacar e a vez passa', g.cur === 'op', g.cur); }
+
+// suporte também gasta 1 ponto; itens não
+{ const { g, put, hand } = setup();
+  const x = put('me', '__cura', 13); x.dmg = 20;
+  const r = E.attack(g, 'me', 13, 0, 13);
+  ok('suporte: gasta 1 ponto', r.ok && g.me.ap === 2 && x.dmg === 10, [r.why, g.me.ap, x.dmg]);
+  const ri = E.useItem(g, 'me', hand('me', '__pot'), 13);
+  ok('item: não gasta pontos', ri.ok && g.me.ap === 2 && x.dmg === 0, [ri.why, g.me.ap, x.dmg]); }
+
+// áreas: fila (o alvo e a casa atrás dele) e linha (a fila inteira do alvo)
+{ const { g, put } = setup();
+  put('me', '__fila', 17); const d1 = put('op', '__alvo', 13), d2 = put('op', '__alvo', 9), d3 = put('op', '__alvo', 5);
+  E.attack(g, 'me', 17, 0, 13);
+  ok('fila: o alvo e quem está atrás', d1.dmg === 10 && d2.dmg === 10 && d3.dmg === 0, [d1.dmg, d2.dmg, d3.dmg]); }
+{ const { g, put } = setup();
+  put('me', '__linha', 17); const d1 = put('op', '__alvo', 8), d2 = put('op', '__alvo', 11), d3 = put('op', '__alvo', 5);
+  E.attack(g, 'me', 17, 0, 8);
+  ok('linha: a fila inteira do alvo', d1.dmg === 10 && d2.dmg === 10 && d3.dmg === 0, [d1.dmg, d2.dmg, d3.dmg]); }
+
+// empurrar: 1 casa para longe de quem usou
+{ const { g, put } = setup();
+  put('me', '__empurra', 13); const d = put('op', '__alvo', 9);
+  E.attack(g, 'me', 13, 0, 9);
+  ok('empurrar: 1 casa para longe', g.op.field[5] === d && !g.op.field[9], g.op.field.map((x, i) => x ? i : -1).filter(i => i >= 0));
+  // com a casa de trás ocupada, o empurrado não sai do lugar
+  g.me.ap = 3; g.me.field[13].used = []; g.me.field[13].cd = {}; const d2 = put('op', '__alvo', 9);
+  E.attack(g, 'me', 13, 0, 9);
+  ok('empurrar: casa ocupada, não sai do lugar', g.op.field[9] === d2); }
+
+// vitória: o adversário sem cartas na mesa
+{ const { g, put } = setup();
+  put('me', '__perto', 13); const d = put('op', '__alvo', 9); d.dmg = 25;
+  E.attack(g, 'me', 13, 0, 9);
+  ok('vitória: sem cartas na mesa', g.phase === 'over' && g.winner === 'me', [g.phase, g.winner]); }
+
+// turno 99: empate
+{ const { g, put } = setup();
+  put('me', '__perto', 17); put('op', '__perto', 1);
+  g.turn = 98; E.endTurn(g, 'me');
+  ok('turno 99: empate', g.phase === 'over' && g.winner === null, [g.phase, g.winner, g.turn]); }
+
+// limite de personagens em campo continua: o número do turno
+{ const { g, hand } = setup();
+  g.turn = 1; E.place(g, 'me', hand('me', '__perto'), 16);
+  ok('limite: 1 no turno 1', !E.place(g, 'me', hand('me', '__perto'), 17).ok); }
+
+// Conto "trocar as fileiras": a primeira com a segunda
+{ const { g, put } = setup();
+  const a = put('me', '__perto', 17), b = put('me', '__perto', 14);
+  CARD.__fil = customToCard(normalizeDef({ id: '__fil', kind: 'historia', hist: { sub: 'conto', req: { k: 'meus', n: 1 } }, use: { kind: 'support', area: 'none', fxs: [{ k: 'act:fileiras', t: 1, n: 0, c: 0 }] }, look: { cardTitle: 'F' }, abil: [] }));
+  g.me.hand.push({ uid: g.uid++, id: '__fil', dmg: 0, st: {}, sv: {} });
+  const r = E.useItem(g, 'me', g.me.hand.length - 1, null);
+  ok('fileiras: troca a primeira com a segunda', r.ok && g.me.field[13] === a && g.me.field[18] === b, [r.why, g.me.field.map((x, i) => x ? i : -1).filter(i => i >= 0)]); }
+
+/* ---------------- robô contra robô: só jogadas válidas, o estado sobrevive a JSON e as partidas terminam ---------------- */
+{ let done = 0, wins = 0, bad = 0, why = '', turns = 0;
+  for (let k = 0; k < 40; k++) {
+    const g = E.create({ seed: 900 + k, mode: 'tatico', me: { ids: buildDeck('fogo') }, op: { ids: buildDeck('agua') } });
+    for (let t = 0; t < 2000 && g.phase === 'main'; t++) {
+      const w = g.cur, s = g[w], o = g[E.other(w)];
+      // coloca o que der na primeira fila
+      for (let i = s.hand.length - 1; i >= 0; i--) if (E.isChar(s.hand[i]) && E.canPlaceMore(g, w)) {
+        const sq = E.homeSq(w).find(q => E.freeSq(g, q)); const r = E.place(g, w, i, sq); if (!r.ok) { bad++; why = 'place ' + r.why; } }
+      // ataca se der; senão anda em direção ao adversário mais perto
+      let acted = false;
+      for (const idx of E.occupied(s)) {
+        const atks = E.card(s.field[idx]).attacks || [];
+        for (let a = 0; a < atks.length && !acted; a++) {
+          if (!E.canAttack(g, w, idx, a)) continue;
+          const ct = E.clickTargets(g, w, idx, a), r = E.attack(g, w, idx, a, ct ? ct[(k + t) % ct.length] : null);
+          if (!r.ok) { bad++; why = 'attack ' + r.why; } acted = true;
+        }
+        if (acted) break;
+      }
+      if (acted || g.phase !== 'main' || g.cur !== w) continue;
+      const foes = E.occupied(o); let moved = false;
+      for (const idx of E.occupied(s)) {
+        const mt = E.moveTargets(g, w, idx); if (!mt.length || !foes.length) continue;
+        const best = mt.sort((p, q) => Math.min(...foes.map(f => E.sqDist(p, f))) - Math.min(...foes.map(f => E.sqDist(q, f))))[0];
+        if (Math.min(...foes.map(f => E.sqDist(best, f))) >= Math.min(...foes.map(f => E.sqDist(idx, f)))) continue;
+        const r = E.move(g, w, idx, best); if (!r.ok) { bad++; why = 'move ' + r.why; } moved = true; break;
+      }
+      if (!moved && g.phase === 'main' && g.cur === w) { const r = E.endTurn(g, w); if (!r.ok) {
+        const ci = s.hand.findIndex(E.isChar); if (ci >= 0) E.place(g, w, ci, E.homeSq(w).find(q => E.freeSq(g, q))); if (!E.endTurn(g, w).ok) { bad++; why = 'end ' + r.why; break; } } }
+    }
+    JSON.parse(JSON.stringify(g));
+    if (g.phase === 'over') { done++; if (g.winner) wins++; turns += g.turn; }
+  }
+  ok('robô: só jogadas válidas', !bad, [bad, why]);
+  ok('robô: as partidas terminam', done === 40, done);
+  ok('robô: alguém ganha (não só empates)', wins >= 30, wins);
+  var stats = `${done} partidas · ${wins} com vencedor · ${done - wins} empates · ${Math.round(turns / Math.max(1, done))} turnos em média`; }
+
+if (fails.length) { console.log('FALHOU:\n- ' + fails.join('\n- ')); process.exit(1); }
+console.log(`Tático: tudo certo (robô contra robô: ${stats})`);
