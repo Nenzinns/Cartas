@@ -17,7 +17,7 @@ const isPvp = () => !!(B.st && B.st.pvp);
 
 /* ---------------- início ---------------- */
 function startBattle(opp) {
-  const g = E.create({ seed: E.newSeed(),
+  const g = E.create({ seed: E.newSeed(), mode: S.tacMode ? 'tatico' : undefined,
     me: { name: S.name, type: S.deck, ids: knownIds(deckIds()) },
     op: { name: 'Oponente', type: opp.type, ids: oppDeck(opp) } });
   openBattle({ g, lk: 'me', opp });
@@ -84,6 +84,7 @@ async function play(events) {
     const mine = e.who === myK();
     switch (e.t) {
       case 'place': st.fx = { [e.uid]: 'evo' }; renderBattle(); break;
+      case 'move': await tacMoveAnim(e); break;
       case 'terrain': st.fx = { [e.uid]: 'evo' }; showBanner(`${mine ? 'Você jogou' : `${oppName()} jogou`} ${e.name}`, 1300); renderBattle(); await sleep(900); st.fx = {}; break;
       case 'hist': showBanner(`${mine ? 'Missão concluída' : `${oppName()} concluiu a missão`}: ${e.name}! A recompensa vale até o fim do jogo.`, 1800); renderBattle(); await sleep(1300); break;
       case 'terko':
@@ -148,7 +149,7 @@ async function autoEndCheck(st) {
 function finish(winnerSide) {
   const st = B.st; if (st.ended) return;
   st.ended = true; st.busy = false; st.sel = null;
-  const win = winnerSide === myK();
+  const win = winnerSide === myK(), draw = winnerSide == null;   // modo Tático: no turno 99 é empate
   if (isPvp()) { // partida online: o servidor confere o fim e dá a EXP (vencer +25, perder +10; moedas só nas missões)
     pvpFinish();
     showBanner(win ? 'Vitória!' : 'Derrota…', 3000); renderBattle();
@@ -157,8 +158,8 @@ function finish(winnerSide) {
     return;
   }
   if (online()) { // com conta, quem dá a EXP é o servidor
-    showBanner(win ? 'Vitória!' : 'Derrota…', 3000); renderBattle();
-    const t0 = Date.now(), toResult = (exp, first, gold) => setTimeout(() => go('result', { win, opp: st.opp, exp, first, gold }), Math.max(0, 1900 - (Date.now() - t0)));
+    showBanner(win ? 'Vitória!' : draw ? 'Empate' : 'Derrota…', 3000); renderBattle();
+    const t0 = Date.now(), toResult = (exp, first, gold) => setTimeout(() => go('result', { win, draw, opp: st.opp, exp, first, gold }), Math.max(0, 1900 - (Date.now() - t0)));
     econ('battle_finish', { p_opp: st.opp.id, p_win: win }).then(r => toResult(r.exp, r.first, r.gold)).catch(e => { toast(econErr(e)); toResult(0, false); });
     return;
   }
@@ -168,8 +169,8 @@ function finish(winnerSide) {
   if (win && st.opp.id !== 'rand') S.progress[st.opp.id] = true;
   const o = st.opp || {}, exp = win ? (o.expWin ?? ECONOMY.winExp) : (o.expLose ?? ECONOMY.loseExp); gainExp(exp);
   const gold = first ? (o.firstGold || 0) : 0; S.gold += gold; save();   // EXP; moedas só se o oponente der na 1ª vitória
-  showBanner(win ? 'Vitória!' : 'Derrota…', 3000); renderBattle();
-  setTimeout(() => go('result', { win, opp: st.opp, exp, first, gold }), 1900);
+  showBanner(win ? 'Vitória!' : draw ? 'Empate' : 'Derrota…', 3000); renderBattle();
+  setTimeout(() => go('result', { win, draw, opp: st.opp, exp, first, gold }), 1900);
 }
 
 /* ---------------- IA ---------------- */
@@ -209,7 +210,7 @@ function scoreAttack(g, who, idx, ai, t) {
   const p = atk.fx.coin ? .5 : 1;
   const acts = E.actsOf(atk).map(x => x[0]), has = k => acts.includes(k), newSt = (x, l) => E.fitFx(l, x).filter(e => !E.hasSt(x, e[0])).length;
   if (atk.support) {
-    E.hitsFor(atk, s, t, reach).forEach(i => { const x = s.field[i]; if (!x) return;
+    E.hitsFor(atk, s, t, reach, idx).forEach(i => { const x = s.field[i]; if (!x) return;
       if (atk.fx.mend) v += Math.min(x.dmg, atk.fx.mend) * p;
       v += newSt(x, atk.fx.aid) * 1.5 * p;
       if (has('limpar')) v += E.negOf(x).length * 1.5 * p;
@@ -219,7 +220,7 @@ function scoreAttack(g, who, idx, ai, t) {
     if (atk.fx.healAll) s.field.forEach(x => { if (x && E.fits(x, atk.fx.healAllW)) v += Math.min(x.dmg, atk.fx.healAll) * p; });
     return v;
   }
-  const hits = atk.area === 'none' ? [] : E.hitsFor(atk, o, t, reach);
+  const hits = atk.area === 'none' ? [] : E.hitsFor(atk, o, t, reach, idx);
   hits.forEach(i => {
     const d = o.field[i]; if (!d) return;
     const dmg = E.calcDmg(g, who, a, atk, d), left = E.hpLeft(d);
@@ -316,6 +317,7 @@ async function aiTurn(who) {
   try { await aiPlay(st, g, who); } finally { if (st.aiOn === tok) st.aiOn = null; }
 }
 async function aiPlay(st, g, who) {
+  if (E.isTac(g)) return aiPlayTac(st, g, who);
   const s = g[who], mine = who === myK();
   // com o "Auto" deste jogador numa partida online, as jogadas também vão para o outro aparelho
   const act = (a, args, opts) => (mine ? doMove(a, args, opts) : run(E[a](g, who, ...args), opts));
@@ -388,12 +390,19 @@ function onBattle(el) {
   if (k === 'cancel') { clearSel(); renderBattle(); return; }
   if (k === 'hand') return onHand(+el.dataset.i);
   if (k === 'slot') return onSlot(el.dataset.side, +el.dataset.pos);
+  if (k === 'sq') return onSq(+el.dataset.sq);
   if (k === 'ter') return onTerrain();
   if (k === 'end') { if (myMain()) { clearSel(); doMove('endTurn', []); } return; }
   if (k === 'atk') {
     closeModal(); if (!myMain()) return;
     const idx = +el.dataset.idx, ai = +el.dataset.ai, atk = E.atkOf(g[myK()].field[idx], ai);
     const ct = E.clickTargets(g, myK(), idx, ai);
+    if (E.isTac(g)) {   // Tático: alvo já escolhido no tabuleiro, ou escolher agora
+      const uid = g[myK()].field[idx].uid; clearSel();
+      if (el.dataset.t != null) return doMove('attack', [idx, ai, el.dataset.t === '' ? null : +el.dataset.t]).then(() => tacKeep(uid));
+      if (ct) return setSel({ kind: 'attack', idx, ai }, atk.support ? 'Escolha o aliado' : 'Escolha o alvo');
+      return doMove('attack', [idx, ai, null]).then(() => tacKeep(uid));
+    }
     // com um alvo só, ataca direto; se há inimigos fora do alcance, o jogador confirma e vê por quê
     if (ct && (ct.length > 1 || outOfReach({ kind: 'attack', idx, ai }).length)) return setSel({ kind: 'attack', idx, ai }, atk.support ? (atk.area === 'line' ? 'Escolha a fila (toque num aliado)' : 'Escolha o aliado')
       : atk.area === 'line' ? 'Escolha a fila (toque num alvo)' : 'Escolha o alvo');
@@ -403,7 +412,7 @@ function onBattle(el) {
     closeModal(); if (!myMain()) return;
     const hi = +el.dataset.i, h = g[myK()].hand[hi], c = C(h);
     if (c.kind === 'criatura' || E.isMis(h)) return setSel({ kind: 'place', hi }, 'Escolha um espaço vazio');
-    if (c.kind === 'terreno') { doMove('playTerrain', [hi], { chain: false }); return; }
+    if (c.kind === 'terreno') { if (E.isTac(g)) return setSel({ kind: 'terrain', hi }, 'Escolha um canto vazio da sua primeira fila'); doMove('playTerrain', [hi], { chain: false }); return; }
     // itens são lançados por você: com alvo (dano, cura…), você sempre escolhe em quem (ou a fila); sem alvo, vale na hora
     const tt = E.itemTargets(g, myK(), c);
     if (tt) return setSel({ kind: 'item', hi }, E.itemSide(c) === 'op' ? `Escolha o alvo de ${c.name}` : (TWO_ASK[E.twoOf(E.useOf(c))] || [`Escolha quem recebe ${c.name}`])[0]);
@@ -422,8 +431,9 @@ function onHand(i) {
   const label = c.kind === 'criatura' || mis ? 'Colocar em campo' : c.kind === 'terreno' ? 'Jogar terreno' : conto ? 'Jogar Conto' : 'Usar';
   const swap = mis ? 'A Missão ocupa um espaço e não luta. Concluída, a recompensa vale até o fim do jogo e ela sai do campo.' : '';
   let why = '';
-  if (myMain() && !ok) why = c.kind === 'criatura' || mis ? (me.field.includes(null) ? limitMsg() : 'Todos os espaços estão ocupados.')
-    : c.kind === 'terreno' ? 'Já há um terreno em jogo: ele precisa ser destruído antes.'
+  const tac = E.isTac(g);
+  if (myMain() && !ok) why = c.kind === 'criatura' || mis ? ((tac ? E.homeSq(myK()).some(q => E.freeSq(g, q)) : me.field.includes(null)) ? limitMsg() : tac ? 'A sua primeira fila está cheia.' : 'Todos os espaços estão ocupados.')
+    : c.kind === 'terreno' ? (tac ? 'Os dois cantos da sua primeira fila estão ocupados.' : 'Já há um terreno em jogo: ele precisa ser destruído antes.')
     : conto && !E.reqOk(g, myK(), c) ? `Falta o pré-requisito: ${reqText(c.req)}` : 'Não há efeito para usar agora.';
   modal(`<div style="width:78%;margin:0 auto">${cardHTML(c)}</div>
     ${why || swap ? `<div class="prev-stat">${why || swap}</div>` : ''}
@@ -497,14 +507,19 @@ function statusLine(x) {
   const cds = atksOf(C(x)).map((a, ai) => [a, E.cdOf(x, ai)]).filter(([, n]) => n > 0).map(([a, n]) => `${esc(a.name)} volta em ${n === 1 ? '1 turno' : n + ' turnos'}`).join(' · ');
   return `<div class="prev-stat">PV ${Math.max(0, E.hpLeft(x))}/${E.hpMax(x)}${cds ? ' · ' + cds : ''}${sts ? ' · ' + sts : ''}</div>${eqLine(x)}`;
 }
-function attackMenu(idx) {
-  const g = G(), me = g[myK()], a = me.field[idx], c = C(a);
+// t = alvo já tocado no tabuleiro (modo Tático): só as habilidades que o acertam ficam liberadas
+function attackMenu(idx, t) {
+  const g = G(), me = g[myK()], a = me.field[idx], c = C(a), picked = t !== undefined;
   const bonus = me.buff + E.modOf(a, 'out');
   const all = atksOf(c);
   const atks = all.map((x, ai) => {
-    const why = E.whyNot(g, myK(), idx, ai);
+    let why = E.whyNot(g, myK(), idx, ai), tt = '';
+    if (picked && !why) { const ct = E.clickTargets(g, myK(), idx, ai);
+      if (x.support) why = 'É de suporte: toque no personagem para usar';
+      else if (ct ? !ct.includes(t) : !E.hitsFor(x, g[opK()], null, E.inReach(g, myK(), idx, x), idx).includes(t)) why = 'Não acerta este alvo';
+      else tt = ` data-t="${ct ? t : ''}"`; }
     const dmg = x.support ? (x.fx.mend ? '+' + x.fx.mend : '') : x.dmg ? Math.max(0, x.dmg + bonus) : '';
-    return `<button class="atk-btn" data-b="atk" data-idx="${idx}" data-ai="${ai}" ${why ? 'disabled' : ''}>${paHTML(E.lvlOf(x), E.lvlOf(x))}<b>${esc(x.name)}</b>${areaHTML(x.area, x.lvl, x.range)}<span class="d">${dmg}</span><small>${x.support ? 'Suporte · ' : ''}${AREAS[x.area].n} · ${REACH_NAMES[x.range] || 'Distância'}${x.text ? ' · ' + esc(x.text) : ''}${why ? ` <em>(${why})</em>` : ''}</small></button>`;
+    return `<button class="atk-btn" data-b="atk" data-idx="${idx}" data-ai="${ai}"${tt} ${why ? 'disabled' : ''}>${paHTML(E.lvlOf(x), E.lvlOf(x))}<b>${esc(x.name)}</b>${areaHTML(x.area, x.lvl, x.range)}<span class="d">${dmg}</span><small>${x.support ? 'Suporte · ' : ''}${AREAS[x.area].n} · ${REACH_NAMES[x.range] || 'Distância'}${x.text ? ' · ' + esc(x.text) : ''}${why ? ` <em>(${why})</em>` : ''}</small></button>`;
   }).join('');
   modal(`<div class="atk-menu">${cardHTML(c)}<div class="atk-list">${atks}</div>${eqLine(a)}${termsHTML(c)}</div>`, 'clear');
 }
@@ -532,6 +547,7 @@ function timeBarHTML() {
 }
 // chamado a cada instante pelo relógio de js/pvp.js
 function tickTimeBar() {
+  const eb = $('#btend'); if (eb) { const f = turnFrac(); eb.style.setProperty('--p', f); eb.classList.toggle('low', f <= .3); }
   const el = $('#bttime'); if (!el) return;
   const f = turnFrac(); el.style.transform = `scaleX(${f})`; el.classList.toggle('low', f <= .3);
 }
@@ -707,6 +723,8 @@ function renderBattle() {
   // o cenário fica numa camada à parte (#btscene): só é desenhado de novo quando muda, para as animações seguirem
   const host = $('#btscene'), ar = battleArena(st), key = JSON.stringify(ar);
   if (host && host.dataset.k !== key) { host.dataset.k = key; host.innerHTML = sceneHTML(ar); }
+  root.classList.toggle('tac', E.isTac(st.g));
+  if (E.isTac(st.g)) return renderTac(root);
   const g = st.g, me = g[myK()], op = g[opK()], tg = selTargets();
   const n = me.hand.length, ov = n <= 5 ? -4 : -Math.min(30, 4 + (n - 5) * 5);
   let mid = '';

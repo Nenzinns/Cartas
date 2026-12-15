@@ -286,7 +286,7 @@ const E = (() => {
   }
   // ainda dá para fazer alguma coisa no turno? (colocar personagem, usar item ou alguma habilidade)
   const canDoAnything = (g, who) => g.phase === 'main' && g.cur === who &&
-    (g[who].hand.some((_, hi) => canPlay(g, who, hi)) || occupied(g[who]).some(idx => canAnyAttack(g, who, idx)));
+    (g[who].hand.some((_, hi) => canPlay(g, who, hi)) || occupied(g[who]).some(idx => canAnyAttack(g, who, idx) || moveTargets(g, who, idx).length > 0));
   function canPlay(g, who, hi) {
     const s = g[who], h = s.hand[hi]; if (!h) return false;
     if (g.phase !== 'main' || g.cur !== who) return false;

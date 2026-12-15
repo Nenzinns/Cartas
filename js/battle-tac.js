@@ -1,0 +1,209 @@
+/* Tela do modo Tático (js/engine.js com g.mode === 'tatico'): tabuleiro de 4 colunas × 5 filas que os dois dividem.
+   A sua primeira fila fica sempre embaixo (quem joga pelo lado 'op' vê o tabuleiro girado, como no xadrez).
+   Controles numa coluna à esquerda (baralho do adversário, Auto, Passar com o tempo num anel, menu, seu baralho);
+   os pontos de ação ficam junto do nome de cada jogador.
+   Tocar num personagem seu: bolinhas = casas para onde ele anda; borda vermelha = alvos ao alcance.
+   Tocar numa bolinha anda; tocar num alvo abre as habilidades que o acertam; tocar nele de novo abre todas. */
+const tacN = () => E.TAC.cols * E.TAC.rows;
+const tacOrder = () => { const l = [...Array(tacN()).keys()]; return myK() === 'op' ? l.reverse() : l; };
+// o que está na casa: { k: lado do motor, x: carta, ter: terreno? } (personagem, Missão, terreno ou quem acabou de cair)
+function tacAt(sq) {
+  const st = B.st, g = st.g;
+  for (const k of ['me', 'op']) { const x = g[k].field[sq] || (st.ghosts[k] || {})[sq]; if (x) return { k, x }; }
+  const t = E.terAt(g, sq) || (st.terGhost && st.terGhost.sq === sq ? st.terGhost : null);
+  return t ? { k: t.own, x: t, ter: true } : null;
+}
+// casas marcadas na seleção atual: move = bolinhas; atk = alvos em vermelho; tgt = casas para tocar (colocar, item, habilidade)
+function tacMarks() {
+  const st = B.st, g = st.g, sel = st.sel, me = g[myK()], M = { move: [], atk: [], tgt: [] };
+  if (!sel || !myMain()) return M;
+  if (sel.kind === 'piece') {
+    M.move = E.moveTargets(g, myK(), sel.idx);
+    const a = me.field[sel.idx], o = g[opK()];
+    if (a) atksOf(C(a)).forEach((atk, ai) => {
+      if (atk.support || !E.canAttack(g, myK(), sel.idx, ai)) return;
+      const ct = E.clickTargets(g, myK(), sel.idx, ai);
+      (ct || E.hitsFor(atk, o, null, E.inReach(g, myK(), sel.idx, atk), sel.idx)).forEach(i => { if (!M.atk.includes(i)) M.atk.push(i); });
+    });
+    return M;
+  }
+  if (sel.kind === 'place') M.tgt = E.canPlaceMore(g, myK()) ? E.homeSq(myK()).filter(i => E.freeSq(g, i)) : [];
+  else if (sel.kind === 'terrain') M.tgt = E.cornerSq(myK()).filter(i => E.freeSq(g, i));
+  else if (sel.kind === 'item') { const c = C(me.hand[sel.hi]);
+    M.tgt = (sel.first != null ? E.itemTargets2(g, myK(), c, sel.first) : E.itemTargets(g, myK(), c)) || []; }
+  else if (sel.kind === 'attack') M.tgt = E.clickTargets(g, myK(), sel.idx, sel.ai) || [];
+  return M;
+}
+// escolhe um personagem seu: mostra para onde anda e quem ele alcança
+function tacPick(idx) {
+  const g = G(), x = g[myK()].field[idx];
+  if (!x || !myMain() || x.down || !E.fighter(x)) return false;
+  if (!E.moveTargets(g, myK(), idx).length && !E.canAnyAttack(g, myK(), idx)) { clearSel(); renderBattle(); attackMenu(idx); return true; }
+  setSel({ kind: 'piece', idx }, 'Bolinha: andar · vermelho: atacar · nele de novo: habilidades');
+  return true;
+}
+// depois de andar ou agir, o mesmo personagem continua escolhido enquanto ainda puder fazer algo
+function tacKeep(uid) {
+  const g = G(), s = g[myK()], idx = s.field.findIndex(x => x && x.uid === uid);
+  if (idx >= 0 && myMain() && (E.moveTargets(g, myK(), idx).length || E.canAnyAttack(g, myK(), idx))) tacPick(idx);
+}
+const tacInfo = (x, extra = '') => modal(`<div style="width:78%;margin:0 auto">${cardHTML(C(x))}</div>${extra}
+  <div class="prev-act"><button class="pill" data-b="close">Fechar</button></div>`, 'clear');
+function onSq(sq) {
+  const st = B.st, g = st.g, at = tacAt(sq), sel = st.sel, me = g[myK()];
+  const mine = !!at && !at.ter && at.k === myK();
+  if (sel && sel.kind !== 'piece') {
+    if (!tacMarks().tgt.includes(sq)) {
+      if (sel.kind === 'attack' && at && at.k !== myK()) toast('Fora do alcance desta habilidade');
+      else if (sel.kind === 'place') toast('Coloque numa casa vazia da sua primeira fila');
+      else if (sel.kind === 'terrain') toast('O terreno vai num canto vazio da sua primeira fila');
+      return;
+    }
+    clearSel();
+    if (sel.kind === 'place') return doMove('place', [sel.hi, sq], { chain: false });
+    if (sel.kind === 'terrain') return doMove('playTerrain', [sel.hi, sq], { chain: false });
+    if (sel.kind === 'item') {
+      const c = C(me.hand[sel.hi]), two = E.itemTwo(c);
+      if (two && sel.first == null) return setSel({ ...sel, first: sq }, (TWO_ASK[E.twoOf(E.useOf(c))] || [])[1] || 'Escolha o segundo alvo');
+      return doMove('useItem', sel.first != null ? [sel.hi, sel.first, sq] : [sel.hi, sq], { chain: false });
+    }
+    if (sel.kind === 'attack') { const uid = me.field[sel.idx].uid; return doMove('attack', [sel.idx, sel.ai, sq]).then(() => tacKeep(uid)); }
+    return;
+  }
+  if (sel && sel.kind === 'piece') {
+    const M = tacMarks(), uid = me.field[sel.idx] && me.field[sel.idx].uid;
+    if (sq === sel.idx) return attackMenu(sq);
+    if (M.move.includes(sq)) { clearSel(); return doMove('move', [sel.idx, sq]).then(() => tacKeep(uid)); }
+    if (M.atk.includes(sq)) return attackMenu(sel.idx, sq);
+    if (mine && tacPick(sq)) return;
+    clearSel(); renderBattle();
+    if (!at) return;
+  }
+  if (!at) return;
+  if (at.ter) { const c = C(at.x);
+    return tacInfo(at.x, `<div class="prev-stat">PV ${Math.max(0, E.hpLeft(at.x))}/${c.hp} · ${at.k === myK() ? 'Seu terreno' : `Terreno de ${esc(oppName())}`} · vale nas casas vizinhas · ${esc(c.text || '')}</div>`); }
+  if (!mine && at.x.down) return toast('Carta de costas: só aparece quando desvirar');
+  if (mine && myMain() && tacPick(sq)) return;
+  if (E.isMis(at.x)) return tacInfo(at.x, misLine(at.x) + statusLine(at.x));
+  tacInfo(at.x, (mine && at.x.down ? '<div class="prev-stat">De costas: nada dela conta até desvirar, no seu próximo turno.</div>' : '') + termsHTML(C(at.x)) + statusLine(at.x));
+}
+// uma casa do tabuleiro
+function tacSq(sq, M) {
+  const st = B.st, g = st.g, at = tacAt(sq), R = E.TAC.rows;
+  const row = E.sqR(sq), mineRow = row === E.sqR(E.homeSq(myK())[0]), opRow = row === E.sqR(E.homeSq(opK())[0]);
+  const aura = g.ters.find(t => t.sq !== sq && E.sqDist(t.sq, sq) <= 1);
+  const cls = ['tq', mineRow ? 'home-me' : opRow ? 'home-op' : row === Math.floor(R / 2) ? 'midrow' : '',
+    aura ? (aura.own === myK() ? 'aura-me' : 'aura-op') : '', M.move.includes(sq) ? 'move' : '', M.atk.includes(sq) ? 'atk' : '',
+    M.tgt.includes(sq) ? (at ? 'tgt' : 'tgt empty') : ''].join(' ');
+  let inner = '';
+  if (at) {
+    const x = at.x, c = C(x), fx = st.fx[x.uid] || '', theirs = at.k !== myK();
+    if (at.ter) {
+      const hp = Math.max(0, E.hpLeft(x)), pct = hp / c.hp * 100, pop = st.pops && st.pops[x.uid];
+      inner = `<div class="sl ter ${fx}" data-uid="${x.uid}"><div class="hp">${hp}<span class="bar ${pct <= 25 ? 'low' : pct <= 50 ? 'mid' : ''}"><i style="width:${pct}%"></i></span></div>
+        <div class="mk ${theirs ? 'op' : 'me'}">MAPA</div>${cardHTML(c)}${pop ? `<div class="pop" ${pop.heal ? 'style="color:#2fd08a"' : ''}>${pop.txt}</div>` : ''}</div>`;
+    } else if (theirs && x.down) {
+      const pop = st.pops && st.pops[x.uid];
+      inner = `<div class="sl ${fx}" data-uid="${x.uid}"><div class="mk op">NOVA</div><div class="cback"></div>${pop ? `<div class="pop">${pop.txt}</div>` : ''}</div>`;
+    } else {
+      const hp = Math.max(0, E.hpLeft(x)), pct = hp / E.hpMax(x) * 100, pop = st.pops && st.pops[x.uid];
+      const can = !theirs && myMain() && !st.sel && (E.canAnyAttack(g, myK(), sq) || E.moveTargets(g, myK(), sq).length > 0);
+      const picked = st.sel && st.sel.kind === 'piece' && st.sel.idx === sq;
+      inner = `<div class="sl ${theirs ? 'foe' : ''} ${x.down ? 'wait' : ''} ${can ? 'can' : ''} ${picked ? 'picked' : ''} ${fx}" data-uid="${x.uid}">
+        <div class="hp">${hp}<span class="bar ${pct <= 25 ? 'low' : pct <= 50 ? 'mid' : ''}"><i style="width:${pct}%"></i></span></div>
+        ${theirs ? '<div class="mk op">ADV</div>' : ''}${cardHTML(c)}
+        ${E.isMis(x) ? `<div class="misp" title="Missão">📜 ${misProg(x).join('/')}</div>` : ''}
+        ${E.eqOf(x).length ? `<div class="eqs">${Object.keys(x.eq).map(k2 => `<i title="${esc(C(x.eq[k2]).name)}">${EQUIP_IC[k2]}</i>`).join('')}</div>` : ''}
+        <div class="sts">${Object.keys(x.st).map(k2 => `<i class="${STATUS[k2].neg ? 'neg' : 'pos'}" title="${stText([k2, x.st[k2], E.stPow(x, k2), x.sv[k2] && x.sv[k2].c])}">${STATUS[k2].ic}<b>${x.st[k2]}</b></i>`).join('')}</div>
+        ${pop ? `<div class="pop" ${pop.heal ? 'style="color:#2fd08a"' : ''}>${pop.txt}</div>` : ''}
+        ${x.down ? '<div class="zz" title="De costas: desvira no seu próximo turno">↻</div>' : ''}
+      </div>`;
+    }
+  }
+  return `<div class="${cls}" data-b="sq" data-sq="${sq}">${inner}</div>`;
+}
+// pontos de ação: acesos só para quem está jogando
+const tacAP = k => { const g = G(), n = g.cur === k && g.phase === 'main' ? g[k].ap || 0 : 0;
+  return [...Array(E.TAC.ap).keys()].map(i => `<i class="${i < n ? '' : 'off'}"></i>`).join(''); };
+function renderTac(root) {
+  const st = B.st, g = st.g, me = g[myK()], op = g[opK()], M = tacMarks();
+  const n = me.hand.length, ov = n <= 5 ? -4 : -Math.min(30, 4 + (n - 5) * 5), f = turnFrac();
+  let end = '';
+  if (g.phase === 'main' && g.cur === myK()) end = `<button class="endb ${f <= .3 ? 'low' : ''}" id="btend" data-b="end" style="--p:${f}" ${myMain() ? '' : 'disabled'}>Passar</button>`;
+  else if (g.phase === 'main') end = `<div class="endb op" id="btend" style="--p:${f}">Aguarde</div>`;
+  root.innerHTML = `
+    <div class="bt-ohand">${op.hand.map((_, i) => `<div class="cback" style="--r:${(i - (op.hand.length - 1) / 2) * 7}deg"></div>`).join('')}</div>
+    <div class="bt-oppbar"><span>${esc(isPvp() ? op.name || 'Adversário' : 'Oponente')}</span></div>
+    <div class="tacap o">${tacAP(opK())}</div>
+    <div class="tboard">${tacOrder().map(sq => tacSq(sq, M)).join('')}</div>
+    <div class="pile o"><div class="cback"></div><span>${op.deck.length}</span></div>
+    <div class="auto" data-b="auto"><span class="sw ${st.auto ? 'on' : ''}"></span>Auto</div>
+    ${end}
+    <button class="bt-menu" data-b="menu">${icon('menu')}</button>
+    <div class="pile m"><div class="cback"></div><span>${me.deck.length}</span></div>
+    <div class="bt-hand" style="--ov:${ov}px">${me.hand.map((h, i) => {
+      const off = i - (n - 1) / 2, playable = myMain() && E.canPlay(g, myK(), i);
+      const picked = st.sel && st.sel.hi === i && st.sel.kind !== 'attack' && st.sel.kind !== 'piece';
+      return `<div class="hc ${playable ? 'playable' : ''} ${picked ? 'picked' : ''}" data-b="hand" data-i="${i}" style="--r:${off * 3}deg;--y:${Math.abs(off) * 3}px">${cardHTML(C(h))}</div>`; }).join('')}</div>
+    <div class="tacap m">${tacAP(myK())}</div>
+    <div class="bt-mybar"><span>${esc(S.name)}</span></div>
+    ${st.banner ? `<div class="bt-banner ${st.bannerPersist ? 'persist' : ''}">${esc(st.banner)}${st.sel ? '<button data-b="cancel">✕</button>' : ''}</div>` : ''}`;
+}
+// andar: a carta desliza da casa antiga para a nova
+async function tacMoveAnim(e) {
+  const old = $(`#bt [data-uid="${e.uid}"]`), r0 = old && old.getBoundingClientRect();
+  renderBattle();
+  const el = $(`#bt [data-uid="${e.uid}"]`);
+  if (r0 && el && el.animate) { const r1 = el.getBoundingClientRect();
+    el.animate([{ transform: `translate(${r0.left - r1.left}px,${r0.top - r1.top}px)` }, { transform: 'none' }], { duration: 260, easing: 'ease-out' }); }
+  await sleep(300);
+}
+
+/* ---------------- robô do Tático (simples; o robô melhor é a Etapa 3) ----------------
+   Coloca quem luta no meio da primeira fila e as Missões nos cantos; joga terreno num canto livre; usa itens;
+   com os pontos de ação: usa a melhor habilidade (como no modo de hoje) e, sem nenhuma, anda para perto do inimigo. */
+function aiStepTac(g, who) {
+  const s = g[who], foes = [...E.occupied(g[E.other(who)]), ...g.ters.filter(t => t.own !== who).map(t => t.sq)];
+  if (!foes.length) return null;
+  const near = q => Math.min(...foes.map(f => E.sqDist(q, f)));
+  let best = null;
+  E.occupied(s).forEach(idx => {
+    const d0 = near(idx); if (d0 <= 1) return;
+    E.moveTargets(g, who, idx).forEach(q => { const gain = d0 - near(q); if (gain > 0 && (!best || gain > best.gain)) best = { gain, args: [idx, q] }; });
+  });
+  return best && best.args;
+}
+async function aiPlayTac(st, g, who) {
+  const s = g[who], mine = who === myK();
+  const act = (a, args, opts) => (mine ? doMove(a, args, opts) : run(E[a](g, who, ...args), opts));
+  const live = () => B.st === st && g.phase === 'main' && g.cur === who && (!mine || st.auto);
+  const placeAll = () => {
+    for (const mis of [false, true]) for (let i = s.hand.length - 1; i >= 0; i--) {
+      const h = s.hand[i]; if (!E.isChar(h) || E.isMis(h) !== mis || !E.canPlaceMore(g, who)) continue;
+      if (mis && !s.field.some(x => x && E.fighter(x))) continue;
+      const home = E.homeSq(who), cor = E.cornerSq(who), pref = mis ? [...cor, ...home] : [...home.filter(q => !cor.includes(q)), ...cor];
+      const sq = pref.find(q => E.freeSq(g, q)); if (sq == null) continue;
+      const r = E.place(g, who, i, sq); if (r.ok && mine && isPvp()) pvpSend({ who, a: 'place', args: [i, sq] });
+    }
+  };
+  st.busy = true;
+  if (live() && s.hand.some(E.isChar) && E.canPlaceMore(g, who)) { placeAll(); renderBattle(); await sleep(500); }
+  const ti = s.hand.findIndex(h => E.isTer(h) && aiTerrainOk(g, who, C(h))), tsq = E.cornerSq(who).find(q => E.freeSq(g, q));
+  if (live() && ti >= 0 && tsq != null && E.canPlay(g, who, ti)) { await act('playTerrain', [ti, tsq], { chain: false }); st.busy = true; await sleep(300); }
+  for (let i = s.hand.length - 1; i >= 0 && live(); i--) {
+    const h = s.hand[i]; if (!h || E.isChar(h) || E.isTer(h) || !E.canPlay(g, who, i)) continue;
+    const pick = aiItem(g, who, C(h)); if (!pick) continue;
+    await act('useItem', [i, ...pick], { chain: false }); st.busy = true; await sleep(300);
+    i = s.hand.length;
+  }
+  for (let guard = 0; guard < 10 && live() && s.ap > 0; guard++) {
+    const m = bestMove(g, who, false) || bestMove(g, who, true);
+    if (m) { await act('attack', [m.idx, m.ai, m.t]); if (!live()) return; st.busy = true; await sleep(250); continue; }
+    const mv = aiStepTac(g, who); if (!mv) break;
+    await act('move', mv); if (!live()) return; st.busy = true; await sleep(150);
+  }
+  if (!live()) return;
+  if (mine && !st.auto) { st.busy = false; renderBattle(); return; }
+  await sleep(400);
+  await act('endTurn', []);
+}

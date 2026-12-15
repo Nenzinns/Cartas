@@ -650,6 +650,48 @@ button:disabled{cursor:default}
 .bt-banner{position:absolute;left:50%;top:calc(50% - 20px);transform:translateX(-50%);background:linear-gradient(90deg,#ff5f7a,#ef3e66);color:#fff;font-weight:800;padding:9px 20px;border-radius:999px;z-index:8;white-space:nowrap;box-shadow:0 4px 14px rgba(239,62,102,.4);display:flex;align-items:center;gap:10px;animation:popIn2 .25s;max-width:92%;font-size:14px}
 .bt-banner.persist{background:linear-gradient(90deg,#3fb6f0,#2b8fe6);box-shadow:0 4px 14px rgba(43,143,230,.4);top:calc(50% - 20px)}
 .bt-banner button{width:22px;height:22px;border-radius:50%;background:rgba(255,255,255,.3);color:#fff;font-weight:900}
+/* ---------- modo Tático (js/battle-tac.js): tabuleiro 4 × 5 à direita e os controles numa coluna à esquerda ---------- */
+.bt.tac{--rail:23cqw;--gap:min(2cqw,8px);--bw:min(calc((100cqw - var(--rail) - 12px - 3 * var(--gap)) / 4),calc((100cqh - 262px) / 7.4),84px)}
+.tboard{position:absolute;left:var(--rail);right:6px;top:46px;bottom:136px;display:grid;grid-template-columns:repeat(4,var(--bw));grid-auto-rows:min-content;justify-content:center;align-content:center;column-gap:var(--gap);row-gap:17px;z-index:2}
+.tq{position:relative;width:var(--bw);aspect-ratio:63/88;border-radius:8px;background:rgba(40,26,12,.22);box-shadow:inset 0 0 0 2px rgba(255,232,190,.5);cursor:pointer}
+.tq.midrow{background:rgba(255,255,255,.12)}
+.tq.home-me{box-shadow:inset 0 0 0 2px rgba(140,220,255,.9)}
+.tq.home-op{box-shadow:inset 0 0 0 2px rgba(255,170,120,.85)}
+.tq.aura-me{background:rgba(79,184,255,.25)}
+.tq.aura-op{background:rgba(255,154,60,.25)}
+.tq .sl{position:absolute;left:0;top:0;width:100%}
+.tq .sl .cback{width:100%;box-sizing:border-box}
+.bt.tac .sl .hp{font-size:13px}
+.bt.tac .sl .bar{height:4px}
+.tq .mk{position:absolute;top:-13px;left:0;z-index:3;font-size:9px;font-weight:900;line-height:12px;color:#fff;border-radius:6px;padding:0 4px;background:#d9642c}
+.tq .mk.me{background:#2c7bd9}
+.tq .sl.foe .card{box-shadow:0 0 0 2px #ff9a3c}
+.tq .sl.picked .card{box-shadow:0 0 0 3px #6ff5ff,0 0 16px #39d9ff;transform:translateY(-3px)}
+.tq.move::after{content:'';position:absolute;left:50%;top:50%;width:30%;aspect-ratio:1;transform:translate(-50%,-50%);border-radius:50%;background:#6ff5ff;box-shadow:0 0 10px #39d9ff;opacity:.95;pointer-events:none}
+.tq.atk .sl .card,.tq.atk .sl .cback{box-shadow:0 0 0 3px #ff5a7a,0 0 14px #ff5a7a}
+.tq.tgt .sl .card,.tq.tgt .sl .cback{box-shadow:0 0 0 3px #4fe3ff,0 0 18px #4fe3ff;animation:glow 1s ease-in-out infinite alternate}
+.tq.tgt.empty{box-shadow:inset 0 0 0 3px #4fe3ff,0 0 14px #4fe3ff;animation:glow 1s ease-in-out infinite alternate}
+.bt.tac .pile{width:min(11cqw,46px)}
+.bt.tac .pile.o{left:8px;right:auto;top:11%}
+.bt.tac .pile.m{left:8px;right:auto;top:auto;bottom:25%}
+.bt.tac .auto{left:4px;right:auto;top:36%}
+.bt.tac .bt-menu{left:12px;bottom:auto;top:calc(36% + 92px)}
+.bt.tac .bt-ohand{left:10px;transform:none;top:4px}
+.bt.tac .bt-ohand .cback{width:28px;margin:0 -5px}
+.bt.tac .bt-banner,.bt.tac .bt-banner.persist{top:auto;bottom:100px;white-space:normal;max-width:88%;width:max-content;text-align:center;font-size:13px;padding:7px 14px;display:flex;align-items:center;gap:8px}
+/* Passar: pílula curta com o tempo num anel em volta; a parte colorida (azul na sua vez, laranja na do adversário)
+   some no sentido horário. --p = parte do tempo que falta (1 = cheio, 0 = acabou), atualizada pelo relógio da batalha */
+.endb{position:absolute;left:6px;top:calc(36% + 42px);z-index:6;--c:#2fc3ef;--p:1;color:#1f3b52;border:3.5px solid transparent;border-radius:999px;padding:6px 16px;white-space:nowrap;font:900 13px Nunito,sans-serif;
+  background:linear-gradient(#fff,#fff) padding-box,conic-gradient(from 0deg,rgba(255,255,255,.45) 0 calc((1 - var(--p)) * 360deg),var(--c) calc((1 - var(--p)) * 360deg) 360deg) border-box;box-shadow:0 3px 10px rgba(0,0,0,.25)}
+.endb.low{--c:#ff5a7a}
+.endb.op{--c:#ff9a3c;color:#8a4a12;cursor:default}
+.endb:disabled{opacity:.6}
+.tacap{position:absolute;display:flex;gap:3px;background:rgba(255,255,255,.92);border-radius:999px;padding:4px 7px;z-index:6}
+.tacap i{width:10px;height:10px;border-radius:50%;background:#ffb02e;box-shadow:inset 0 -2px 0 rgba(0,0,0,.2)}
+.tacap i.off{background:#c9cfda;box-shadow:none}
+.tacap.o{top:36px;right:8px}
+.tacap.m{bottom:38px;left:6px}
+.chips.bmode{justify-content:center}
 @keyframes popIn2{from{transform:translateX(-50%) scale(.7);opacity:0}}
 .turnflag{position:absolute;left:10px;top:calc(50% - 15px);font-size:12px;font-weight:800;padding:4px 10px;border-radius:999px;z-index:4;background:rgba(255,255,255,.85);color:#556073}
 .turnflag.me{color:#1ea4b8}

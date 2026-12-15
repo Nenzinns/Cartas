@@ -852,7 +852,7 @@ const SCREENS = {
 
   result: { nonav: true, render(p) {
     return `<div class="res"><div class="res-top"><div class="avatar"><div class="av-ring" style="--p:${S.exp}"></div><div class="av-img">${avatarHTML()}</div></div>
-      <small>vs. ${esc(p.opp.name)}</small><h1>${p.win ? 'Vitória!' : 'Derrota'}</h1></div>
+      <small>vs. ${esc(p.opp.name)}</small><h1>${p.win ? 'Vitória!' : p.draw ? 'Empate' : 'Derrota'}</h1></div>
       <div class="res-box"><div class="lbl">${p.pvp ? 'Partida online · EXP' : 'EXP de jogador'}</div><div class="res-item"><div class="orbx">EXP</div><b>${p.exp}</b></div>${p.gold ? `<div class="res-item"><div class="orbx">${icon('coin', 'gold')}</div><b>+${p.gold}</b></div>` : ''}</div>
       <div style="margin-top:auto;padding:24px 0 34px"><button class="btn-next" data-act="go" data-to="${p.pvp ? (p.ranked ? 'fila' : 'pvp') : 'prog'}">Próximo</button></div></div>`;
   }},
@@ -1065,6 +1065,7 @@ const ACT = {
   fight: d => { closeModal(); confirmBattle(OPPONENTS[d.i]); },
   versus: () => go('pvp'),   // Contra: partida online com um amigo (js/pvp.js)
   battleDeck: d => { S.deckSel = d.id; save(); confirmBattle(PENDING_OPP); },
+  battleMode: d => { S.tacMode = d.m === 'tatico'; save(); confirmBattle(PENDING_OPP); },
   startFight: () => {
     const why = deckProblem(deckIds()); if (why) { toast(why); return; }
     if (!oppDeck(PENDING_OPP).length) { toast('Este oponente ainda não tem cartas no baralho.'); return; }
@@ -1105,6 +1106,8 @@ function confirmBattle(o) {
   PENDING_OPP = o;
   modal(`<div class="mod"><button class="mod-close" data-act="closeModal" title="Voltar" aria-label="Fechar">${icon('close')}</button><h3>vs. ${esc(o.name)}</h3>
     <p style="text-align:center">${esc(o.diff || '')} · ${typeIcon(o.type)} ${(TYPES[o.type] || { n: '' }).n}</p>
+    <p style="text-align:center;color:#7d889a;margin:14px 0 6px">Modo:</p>
+    <div class="chips bmode"><button class="${S.tacMode ? '' : 'on'}" data-act="battleMode" data-m="classico">Clássico</button><button class="${S.tacMode ? 'on' : ''}" data-act="battleMode" data-m="tatico">Tático · tabuleiro</button></div>
     <p style="text-align:center;color:#7d889a;margin:14px 0 6px">Escolha o baralho:</p>
     <div class="list dk-pickb" style="padding:0">${S.decks.map(d => `<div class="li ${d.id === S.deckSel ? 'on' : ''}" data-act="battleDeck" data-id="${d.id}">${icon('box')}<div class="grow"><b>${esc(d.name)}</b><small>${d.ids.length} cartas · ${deckPersonagens(d)} personagens${deckProblem(d.ids) ? ` · <span style="color:#e2445c">${esc(deckProblem(d.ids))}</span>` : ''}</small></div>${d.id === S.deckSel ? '✓' : ''}</div>`).join('')}</div>
     <div class="mod-foot"><button class="pill" data-act="go" data-to="decks">Editar baralho</button><button class="btn-main" style="min-width:150px;padding:12px 28px;font-size:17px" data-act="startFight">Batalhar</button></div></div>`);
