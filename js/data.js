@@ -414,7 +414,12 @@ const PASSIVES = {
   espinhos: { n:'Espinhos', def:4, text: n => `Quem o ataca recebe ${n} de dano.` },
   vigor:    { n:'Vigor', def:4, text: n => `Recupera ${n} de Vida por turno.` },
   lider:    { n:'Liderança', def:3, only:true, text: (n, w) => `Seus outros personagens${onlyText(w)} causam +${n} de dano.` },
+  forca:    { n:'Força', def:3, text: n => `Causa +${n} de dano.` },
+  fragil:   { n:'Frágil', def:2, text: n => `Recebe +${n} de dano.` },
 };
+/* Equipamentos: itens que ficam num personagem até ele cair e dão as passivas da carta enquanto estiverem nele.
+   Um por parte: um novo na mesma parte troca o antigo (que vai para o descarte). Os outros itens são Consumíveis. */
+const EQUIP_SLOTS = { arma: 'Arma', escudo: 'Escudo', cabeca: 'Cabeça', corpo: 'Corpo', pes: 'Pés' };
 const passiveText = p => (PASSIVES[p.k] || PASSIVES.couraca).text(+p.n || 0, p.w);
 /* Itens (cartas utilizáveis): efeito + quantidade. O texto da carta sai do efeito.
    aim = em quem se usa ('me' = um personagem seu, 'op' = um do adversário, sem aim = sem escolher alvo);

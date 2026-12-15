@@ -41,6 +41,10 @@ const LISTA = [
   ['Passe de Batalha', 'cartas', 'seek', 0, 0, 3],   // busca um personagem qualquer (pedido: não só Ouro ou Colorido)
 ];
 
+// equipamentos: ficam no personagem e dão estas passivas ([parte, [[passiva, valor], ...]]); os outros são Consumíveis
+const EQUIP = { 'Espada Curta': ['arma', [['forca', 3]]], 'Adaga Enferrujada': ['arma', [['forca', 2]]], 'Arco Élfico': ['arma', [['forca', 3]]],
+  'Machado de Guerra': ['arma', [['forca', 5], ['fragil', 2]]], 'Escudo de Torre': ['escudo', [['couraca', 3]]], 'Capacete de Ferro': ['cabeca', [['couraca', 2]]],
+  'Armadura de Placas': ['corpo', [['couraca', 4]]], 'Botas Ligeiras': ['pes', [['vigor', 2]]] };
 // código aceito pelo servidor: "u_" + 4 a 40 letras minúsculas ou números, sem "_" (igual ao cleanCardId de js/custom.js)
 const slug = s => { let x = s.toLowerCase().normalize('NFD').replace(/[^a-z0-9]/g, '').slice(0, 40); while (x.length < 4) x += '0'; return x; };
 const now = new Date().toISOString();
@@ -48,7 +52,8 @@ const cards = LISTA.map(([nome, grupo, effect, n, t, rarity]) => {
   if (!ITEM_FX[effect]) throw new Error(`${nome}: efeito ${effect} não existe`);
   const d = normalizeDef({
     id: 'u_' + slug(nome), kind: 'item', collection: COL, num: 0, range: 'ranged', rarity, pack: 'todos',
-    effect, effN: n, effT: t || undefined, review: true, updatedAt: now, abil: [], pass: [],
+    effect, effN: n, effT: t || undefined, review: true, updatedAt: now, abil: [],
+    ...(EQUIP[nome] ? { slot: EQUIP[nome][0], pass: EQUIP[nome][1].map(([k, v]) => ({ k, n: v, name: '' })) } : { pass: [] }),
     look: { activeInks: [GRUPO[grupo]], cardTitle: nome, cardSubtitle: 'Item', cardClass: '', flavorText: '', chkFlavor: false, artistName: '', chkArtist: false },
   });
   customToCard(d);   // confere se o jogo entende a carta

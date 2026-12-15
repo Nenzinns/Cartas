@@ -206,9 +206,10 @@ function atkValue(a) {
   const dmg = (a.dmg || 0) * m * (f.pierce ? 1.2 : 1);
   return ((dmg + 2 * stValue(f.hit) * m + actValue(f, m)) * c + stValue(f.self) + 2 * stValue(f.allies) + (f.heal || 0) / 5 + (f.healAll || 0) * 2 / 5) / cd;
 }
-const PAS_VALUE = { couraca: 1, espinhos: .6, vigor: .4, lider: 1 };
+const PAS_VALUE = { couraca: 1, espinhos: .6, vigor: .4, lider: 1, forca: 1, fragil: -1 };
 // estimativa simples para comparar cartas (não é regra do jogo). Item: o efeito de um uso, na mesma escala.
-const cardPower = c => c.kind !== 'criatura' ? Math.round(4 * atkValue({ ...E.useOf(c), lvl: 1 }))
+const cardPower = c => c.equip ? Math.round(4 * c.equip.pass.reduce((s, p) => s + (PAS_VALUE[p.k] || 1) * (+p.n || 0), 0))   // equipamento: as passivas, que valem o jogo todo
+  : c.kind !== 'criatura' ? Math.round(4 * atkValue({ ...E.useOf(c), lvl: 1 }))
   : Math.round(c.hp / 5 + 2 * c.attacks.reduce((s, a) => s + atkValue(a), 0) + (c.passives || []).reduce((s, p) => s + (PAS_VALUE[p.k] || 1) * (+p.n || 0), 0));
 /* Regra da Vida (cartas/regras-de-balanceamento.md): o personagem começa com a Vida base da raridade e a habilidade
    mais cara desconta Vida pelo que ela faz; as outras não custam nada. As passivas também descontam.
@@ -257,7 +258,7 @@ const HP_HEAL = 2, HP_HEALALL = 6;                                      // cura 
 const HP_ONLY = .5;                                                     // efeito só para uma Raça, Classe ou Elemento: metade
 const HP_PIERCE = 3, HP_NOTAUNT = 1;
 const ABIL_BY_RARITY = { 1: [1, 1], 2: [1, 2], 3: [2, 3], 4: [3, 3] };   // Bronze 1 · Prata 1 ou 2 · Ouro 2 ou 3 · Colorido 3
-const HP_PAS = { couraca: 3, espinhos: 4, vigor: 4, lider: 12 };        // passiva: por ponto (vale o tempo todo)
+const HP_PAS = { couraca: 3, espinhos: 4, vigor: 4, lider: 12, forca: 4, fragil: -3 };        // passiva: por ponto (vale o tempo todo)
 const HP_MIN = 9;                                                       // cura sugerida no menu
 const TER_HP = r => 15 + 5 * (+r || 1);                                 // Vida do terreno: Bronze 20, Prata 25, Ouro 30, Colorido 35
 const hpFx = (l, place, m) => fxL(l).reduce((v, e) => { const S2 = STATUS[e[0]] || {};
@@ -328,6 +329,7 @@ function warningsOf(d, c) {
   // problemas e dicas dos efeitos em lista (habilidades e itens): partes que se anulam ou que não adiantam
   const fxNotes = (J, n) => { J.err.forEach(e => w.push(`${n}: ${e}`)); J.tip.forEach(e => w.push(`${n} (dica): ${e}`)); };
   if (d.kind === 'terreno') { const R = TER_HP(d.rarity); if (I.hp !== R) w.push(`Vida ${I.hp}: pela regra de balanceamento um terreno ${RARITY_NAMES[d.rarity]} tem ${R}.`); return w; }
+  if (d.kind !== 'criatura' && d.slot) return w;   // equipamento: só passivas
   if (d.kind !== 'criatura') { const u0 = itemUseOf(d), u = cardUse(u0); if (u0.fxs) fxNotes(joinRows(u0, true), 'O item'); txtMissing(u0, true).forEach(t => w.push(`O texto do item não fala de: ${t}.`)); readSkill(u0, skillText(u0, true), true).bad.forEach(b => w.push(`O item: “${b.t}” ${b.why}.`)); if (!u.dmg && !Object.keys(u.fx).filter(k => k !== 'coin').length) w.push('O item não faz nada: dê dano, um estado ou uma ação.');
     if (u.dmg || fxL(u.fx.act).length > 1) minNote(u.fx, 'O item'); return w; }
   if (!I.race) w.push('Escolha a Raça.');
@@ -599,7 +601,7 @@ function editorFormHTML() {
   const chips = [['Raça', 0, Object.values(RACES), RACES[I.race]], ['Classe', 1, Object.values(CLASSES), CLASSES[I.cls]], ['Elemento', 2, ELEMENTS.map(k => TYPES[k].n), TYPES[I.type] && ELEMENTS.includes(I.type) ? TYPES[I.type].n : '']];
   return `
   ${BASE_CARDS[d.id] ? '' : `<div class="ff-sec"><h4>Tipo de carta</h4>
-    <div class="ff-seg ff-kind">${[['criatura', 'Personagem'], ['item', 'Item (utilizável)'], ['terreno', 'Terreno']].map(([k, n]) => `<button type="button" class="${d.kind === k ? 'on' : ''}" data-act="edKind" data-k="${k}">${n}</button>`).join('')}</div>
+    <div class="ff-seg ff-kind">${[['criatura', 'Personagem'], ['item', 'Item'], ['terreno', 'Terreno']].map(([k, n]) => `<button type="button" class="${d.kind === k ? 'on' : ''}" data-act="edKind" data-k="${k}">${n}</button>`).join('')}</div>
   </div>`}
 
   <div class="ff-sec"><h4>Carta</h4>
@@ -639,10 +641,20 @@ function editorFormHTML() {
   ${flavor}
 
   <div class="ff-sec"><h4>Teste em batalha</h4><div id="edtest">${testHTML()}</div></div>`
-  : d.kind === 'terreno' ? terrainFormHTML(d, flavor) : `<div class="ff-sec"><h4>Efeito do item</h4>
+  : d.kind === 'terreno' ? terrainFormHTML(d, flavor) : `<div class="ff-sec"><h4>Tipo de item</h4>
+    <div class="ff-seg">${[['', 'Consumível', 'usado uma vez'], ['eq', 'Equipamento', 'fica no personagem']].map(([k, n, h]) => `<button type="button" class="${(d.slot ? 'eq' : '') === k ? 'on' : ''}" data-act="edSlot" data-k="${k}">${n}<small>${h}</small></button>`).join('')}</div>
+    ${d.slot ? `<small class="ff-lbl">Parte do corpo</small>
+    <div class="ff-seg">${Object.entries(EQUIP_SLOTS).map(([k, n]) => `<button type="button" class="${d.slot === k ? 'on' : ''}" data-act="edSlot" data-k="${k}">${n}</button>`).join('')}</div>` : ''}
+  </div>
+  ${d.slot ? `<div class="ff-sec"><h4>O que o equipamento dá</h4>
+    ${(d.pass || []).map((p, i, L) => passiveHTML(p, i, L.length)).join('')}
+    <div class="ff-row"><button type="button" class="pill ff-add" data-act="edPasAdd">＋ Passiva</button></div>
+    <p class="ff-hint">Você equipa um personagem seu; o equipamento fica nele até ele cair (e vai para o descarte junto). Um por parte do corpo: outro na mesma parte troca o antigo.
+      Passivas: ${Object.values(PASSIVES).map(p => `<b>${p.n}</b> (${esc(p.text('N').replace(/\.$/, ''))})`).join(' · ')}</p>
+  </div>` : `<div class="ff-sec"><h4>Efeito do item</h4>
     ${abilityHTML(itemUseOf(d), 'u')}
     <p class="ff-hint" id="edfxhint">${esc(fxHint(d))}</p>
-  </div>
+  </div>`}
 
   ${flavor}
 
@@ -721,7 +733,7 @@ function devLockedHTML() {
 // cartas originais: compara com a versão que está no jogo, sem depender da ordem dos campos (o servidor reordena)
 const stable = v => Array.isArray(v) ? v.map(stable) : v && typeof v === 'object' ? Object.fromEntries(Object.keys(v).sort().map(k => [k, stable(v[k])])) : v;
 const baseKey = d => { const { setInfo, ...look } = d.look;
-  return JSON.stringify(stable({ kind: d.kind, look, abil: d.abil, pass: d.pass || [], effect: d.effect, effN: +d.effN || 0, effT: +d.effT || 0, ...(d.use ? { use: d.use } : {}), ...(d.ter ? { ter: d.ter } : {}), rarity: +d.rarity, pack: d.pack, collection: colOf(d), num: +d.num || 0 })); };
+  return JSON.stringify(stable({ kind: d.kind, look, abil: d.abil, pass: d.pass || [], effect: d.effect, effN: +d.effN || 0, effT: +d.effT || 0, ...(d.use ? { use: d.use } : {}), ...(d.slot ? { slot: d.slot } : {}), ...(d.ter ? { ter: d.ter } : {}), rarity: +d.rarity, pack: d.pack, collection: colOf(d), num: +d.num || 0 })); };
 const baseChanged = d => baseKey(d) !== baseKey(baseDef(d.id));
 function pubStatus(d) {
   const o = typeof OFFICIAL !== 'undefined' && OFFICIAL.get(d.id);
@@ -1243,6 +1255,10 @@ Object.assign(ACT, {
     rerender(); toast(isNew ? 'Rascunho descartado' : 'Mudanças descartadas'); },
   edKind: d => { if (ED.def.kind === d.k) return; edSnap('kind', false); ED.def.kind = d.k;
     if (d.k === 'terreno') { ED.def.ter = normalizeTer(ED.def.ter); ED.def.look.hp = String(TER_HP(ED.def.rarity)); }
+    edChanged(true); },
+  // item: Consumível (k = '') ou Equipamento ('eq' = a primeira parte, ou a parte escolhida)
+  edSlot: d => { const D = ED.def, k = d.k === 'eq' ? D.slot || Object.keys(EQUIP_SLOTS)[0] : d.k; if ((D.slot || '') === k) return;
+    edSnap('slot', false); if (k) { D.slot = k; if (!(D.pass || []).length) D.pass = [newPassive()]; } else { delete D.slot; D.pass = []; }
     edChanged(true); },
   edTerHp: () => { edSnap('l:hp', false); ED.def.look.hp = String(TER_HP(ED.def.rarity)); edChanged(true); },
   edInk: d => {

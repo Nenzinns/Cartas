@@ -1,6 +1,6 @@
 // @ts-nocheck
 // GERADO por supabase/build-function.js a partir de js/data.js, js/cards-core.js, js/engine.js e supabase/function-handler.js.
-// Não edite à mão: mude os arquivos do jogo e gere de novo. (tamanho das regras: 151057)
+// Não edite à mão: mude os arquivos do jogo e gere de novo. (tamanho das regras: 154884)
 import { createClient } from 'npm:@supabase/supabase-js@2.45.4';
 
 // ===== js/data.js =====
@@ -420,7 +420,12 @@ const PASSIVES = {
   espinhos: { n:'Espinhos', def:4, text: n => `Quem o ataca recebe ${n} de dano.` },
   vigor:    { n:'Vigor', def:4, text: n => `Recupera ${n} de Vida por turno.` },
   lider:    { n:'Liderança', def:3, only:true, text: (n, w) => `Seus outros personagens${onlyText(w)} causam +${n} de dano.` },
+  forca:    { n:'Força', def:3, text: n => `Causa +${n} de dano.` },
+  fragil:   { n:'Frágil', def:2, text: n => `Recebe +${n} de dano.` },
 };
+/* Equipamentos: itens que ficam num personagem até ele cair e dão as passivas da carta enquanto estiverem nele.
+   Um por parte: um novo na mesma parte troca o antigo (que vai para o descarte). Os outros itens são Consumíveis. */
+const EQUIP_SLOTS = { arma: 'Arma', escudo: 'Escudo', cabeca: 'Cabeça', corpo: 'Corpo', pes: 'Pés' };
 const passiveText = p => (PASSIVES[p.k] || PASSIVES.couraca).text(+p.n || 0, p.w);
 /* Itens (cartas utilizáveis): efeito + quantidade. O texto da carta sai do efeito.
    aim = em quem se usa ('me' = um personagem seu, 'op' = um do adversário, sem aim = sem escolher alvo);
@@ -1181,6 +1186,8 @@ function normalizeDef(d) {
   d.abil.forEach(a => delete a.plus);
   ['acts', 'act', 'react'].forEach(k => delete d.look[k]);
   d.pass = (Array.isArray(d.pass) ? d.pass : []).map(normalizePassive);
+  // item: Equipamento (slot = a parte do corpo; as passivas em d.pass) ou Consumível (sem slot)
+  if (d.kind === 'item' && EQUIP_SLOTS[d.slot]) { if (!d.pass.length) d.pass = [newPassive()]; } else { delete d.slot; if (d.kind === 'item') d.pass = []; }
   delete d.ex;
   if (d.use) d.use = normalizeUse(d.use); else delete d.use;
   const old = ITEM_LEGACY[d.effect]; if (old) { d.effect = old[0]; d.effN = old[1]; }
@@ -1203,10 +1210,14 @@ function syncLook(d) {
   // a classe Elementais virou Canalizadores: cartas do Editor feitas antes trocam o texto sozinhas
   L.cardClass = String(L.cardClass || '').replace(/^([^•]*•\s*)elementa(?:is|l)(?=\s*(?:•|$))/i, '$1Canalizadores');
   const I = cr ? cardInfo(d) : null;
-  L.rulesText = ter ? terText(d.ter) : cr ? [...(d.pass || []).map(passiveLine), ...d.abil.map(a => abilityLine(withTraits(a, I)))].join('\n') : d.use ? useText(d.use) : itemText(d.effect, d.effN, d.effT);
+  L.rulesText = ter ? terText(d.ter) : cr ? [...(d.pass || []).map(passiveLine), ...d.abil.map(a => abilityLine(withTraits(a, I)))].join('\n') : d.slot ? equipText(d.pass) : d.use ? useText(d.use) : itemText(d.effect, d.effN, d.effT);
   L.rarityType = RARITY_LOOK[d.rarity] || RARITY_LOOK[1];
   return d;
 }
+// texto de um equipamento: o que ele dá a quem o usa
+const equipText = pass => (pass || []).map(p => `[{passiva}${p.name || (PASSIVES[p.k] || PASSIVES.couraca).n}] ${passiveText(p)}`).join('\n');
+// a faixa do item: "Equipamento • Arma" ou "Consumível"
+const itemClass = slot => (EQUIP_SLOTS[slot] ? `Equipamento • ${EQUIP_SLOTS[slot]}` : 'Consumível');
 // numeração automática dentro da coleção: "003/012 • PT • A1"
 // tudo o que o jogo precisa saber de uma carta
 function cardInfo(d) {
@@ -1222,9 +1233,11 @@ function cardInfo(d) {
 function customToCard(d) {
   const I = cardInfo(d), cr = d.kind === 'criatura';
   // numeração: no navegador vem da posição na coleção (setInfoOf em js/custom.js); no servidor, a gravada na carta
-  const studio = { ...d.look, cardClass: cr || d.kind === 'terreno' ? d.look.cardClass : 'Utilizável', setInfo: typeof setInfoOf === 'function' ? setInfoOf(d) : (d.look.setInfo || '') };
+  const studio = { ...d.look, cardClass: cr || d.kind === 'terreno' ? d.look.cardClass : itemClass(d.slot), setInfo: typeof setInfoOf === 'function' ? setInfoOf(d) : (d.look.setInfo || '') };
   const base = { id: d.id, name: I.name, rarity: +d.rarity || 1, pack: d.pack || 'todos', img: null, custom: !BASE_CARDS[d.id], studio, studioOv: null };
   if (d.kind === 'terreno') return { ...base, kind: 'terreno', hp: I.hp, aura: terAura(d.ter), text: terText(d.ter) };
+  if (!cr && d.slot) return { ...base, kind: 'item', effect: '', n: 0, t: 0, use: null, text: equipText(d.pass),
+    equip: { slot: d.slot, pass: d.pass.map(p => ({ k: p.k, n: +p.n || 0, name: p.name || '', ...(p.w ? { w: p.w } : {}) })) } };
   if (!cr) return { ...base, kind: 'item', effect: d.use ? '' : d.effect, n: +d.effN || 0, t: +d.effT || 0,
     use: d.use ? cardUse(normalizeUse(d.use)) : itemUse(d.effect, d.effN, d.effT), text: d.use ? useText(d.use) : itemText(d.effect, d.effN, d.effT) };
   // habilidades feitas de Traços: Raça, Classe e Elemento da carta montam a habilidade (traitAbil)
@@ -1249,7 +1262,7 @@ function lookFromCard(c, num, total) {
   return { ...defaultLook(),
     activeInks: [cr ? INK_OF_TYPE[c.type] || 'steel' : 'steel'], borderStyle: 'default',
     cardTitle: c.name, cardSubtitle: cr ? 'Personagem' : 'Item',
-    cardClass: cr ? [RACES[c.race], CLASSES[c.cls], TYPES[c.type].n].join(' • ') : 'Utilizável',
+    cardClass: cr ? [RACES[c.race], CLASSES[c.cls], TYPES[c.type].n].join(' • ') : itemClass(c.equip && c.equip.slot),
     char: cr, hp: String(c.hp || ''),
     rulesText: cr ? [...(c.passives || []).map(passiveLine), ...c.attacks.map(a => abilityLine(abilFromAtk(a)))].join('\n') : c.text,
     setInfo: `${String(num).padStart(3, '0')}/${String(total).padStart(3, '0')} • PT • ${packCode(c.pack)}`,
@@ -1264,7 +1277,7 @@ const BASE_CARDS = Object.fromEntries(CARDS.map(c => [c.id, c]));
 /* Legenda de uma carta: o que fazem os estados que ela cita, com a força que ela usa (ao ampliar a carta e no menu de
    habilidades da batalha). [{ ic, n, d }] */
 function cardTerms(c) {
-  const out = new Map(), add = (k, n) => { const s = STATUS[k]; if (s) out.set(s.n + (n || s.pow || ''), { ic: s.ic, n: s.n, d: s.say(n || s.pow) }); };
+  const out = new Map(), add = (k, n) => { const s = STATUS[k]; if (s) out.set(s.n + (n || s.pow || ''), { k, ic: s.ic, n: s.n, d: s.say(n || s.pow) }); };
   [...(c.attacks || []), ...(c.use ? [c.use] : [])].forEach(a => Object.keys(FX_PLACES).forEach(f => fxL((a.fx || {})[f]).forEach(e => add(e[0], e[2]))));
   if (c.aura) add(c.aura.st, c.aura.n);
   return [...out.values()];
@@ -1329,7 +1342,10 @@ const E = (() => {
   const immune = (x, k) => Object.keys(x.st).some(j => hasSt(x, j) && STATUS[j].blocks === k);
   // soma das passivas k da carta de x (Couraça, Espinhos, Vigor, Liderança)
   const stFlag = (x, f) => Object.keys(x.st).find(k => hasSt(x, k) && STATUS[k] && STATUS[k][f]);
-  const pasOf = (x, k, to) => (stFlag(x, 'nopas') ? 0 : ((C(x) && C(x).passives) || []).reduce((v, p) => v + (p.k === k && (!p.w || !to || isOf(C(to), p.w)) ? +p.n || 0 : 0), 0));
+  // os equipamentos que x usa (x.eq = { parte: carta }) e as passivas deles somadas às da carta
+  const eqOf = x => Object.values((x && x.eq) || {}).filter(e => C(e));
+  const pasList = x => [...((C(x) && C(x).passives) || []), ...eqOf(x).flatMap(e => C(e).equip.pass || [])];
+  const pasOf = (x, k, to) => (stFlag(x, 'nopas') ? 0 : pasList(x).reduce((v, p) => v + (p.k === k && (!p.w || !to || isOf(C(to), p.w)) ? +p.n || 0 : 0), 0));
   // Manto: o adversário não consegue mirar nele
   const fits = (x, w) => !w || isOf(C(x), w);   // o efeito "só para" uma Raça, Classe ou Elemento vale em x?
   const fitFx = (l, x) => fxL(l).filter(e => fits(x, e[4]));
@@ -1411,7 +1427,8 @@ const E = (() => {
     if (!atk.dmg) return 0;
     const pierce = !!(atk.fx && atk.fx.pierce) || !!(a && stFlag(a, 'sharp')), inc = modOf(d, 'inc');   // Afiado: ignora defesa
     let v = atk.dmg + (pierce ? Math.max(0, inc) : inc);
-    if (a) v += g[who].buff + modOf(a, 'out') + leadOf(g[who], a);
+    if (a) v += g[who].buff + modOf(a, 'out') + leadOf(g[who], a) + pasOf(a, 'forca', d);   // passiva Força (armas)
+    v += pasOf(d, 'fragil');   // passiva Frágil
     v += condBonus(g, who, a, atk, d);
     if (!pierce) v -= pasOf(d, 'couraca');   // passiva Couraça
     v = Math.max(0, v);
@@ -1451,8 +1468,9 @@ const E = (() => {
      Em quem dá para usar: itemTargets (null = não escolhe alvo). Ações com dois alvos (Mudar de lugar, Trocar a vida):
      primeiro um personagem seu (itemTargets), depois itemTargets2 no lado itemTwo. */
   const useOf = c => (c && c.use) || { support: false, area: 'none', dmg: 0, fx: {} };
+  const isEquip = c => !!(c && c.kind === 'item' && c.equip && EQUIP_SLOTS[c.equip.slot]);
   const itemTwo = c => { const k = twoOf(useOf(c)); return k ? ACTIONS[k].two : null; };
-  const itemSide = c => { const u = useOf(c); return u.area === 'none' ? null : itemTwo(c) || u.support ? 'me' : 'op'; };
+  const itemSide = c => { if (isEquip(c)) return 'me'; const u = useOf(c); return u.area === 'none' ? null : itemTwo(c) || u.support ? 'me' : 'op'; };
   const isHealItem = x => { const c = C(x); return !!c && c.kind === 'item' && ((useOf(c).support && !!useOf(c).fx.mend) || !!useOf(c).fx.healAll); };
   const isRefill = x => { const c = C(x), u = c && c.kind === 'item' && useOf(c); return !!u && actsOf(u).some(x => x[0] === 'reabastecer'); };
   // vale usar o suporte neste aliado? (cura só em quem perdeu vida, tirar efeitos só em quem tem…; com várias peças, basta uma)
@@ -1468,6 +1486,7 @@ const E = (() => {
   }
   function itemTargets(g, who, c) {
     const s = g[who], o = g[other(who)], u = useOf(c), mine = occupied(s), foes = visible(o), two = itemTwo(c), k2 = twoOf(u);
+    if (isEquip(c)) return mine;   // equipamento: em qualquer personagem seu (na mesma parte, troca o que ele usa)
     if (u.area !== 'single' && u.area !== 'line') return null;
     const ill = i => negOf(s.field[i]).length > 0;
     if (two === 'op') return foes.length && min2Ok(g, who, u) ? (k2 === 'transferir' ? mine.filter(ill) : mine) : [];
@@ -1630,6 +1649,8 @@ const E = (() => {
     }
     return ok(ev);
   }
+  // o personagem sai do campo: os equipamentos dele vão para o descarte
+  const dropEq = (s, x) => { eqOf(x).forEach(e => s.discard.push(e)); delete x.eq; };
   const fresh = x => Object.assign(x, { dmg: 0, st: {}, sv: {}, cd: {}, used: [], cut: 0, fd: 0 });
   /* aplica uma habilidade ou um item — as mesmas regras para os dois.
      a = personagem que usa (null = item) · u = { support, area, dmg, fx } · t = alvo · t2 = 2º alvo (itens com dois alvos)
@@ -1707,6 +1728,7 @@ const E = (() => {
     // banir e devolver: depois do dano (só se o personagem ainda está no campo)
     gone.forEach(([i, d, k]) => { if (o.field[i] !== d || hpLeft(d) <= 0 || occupied(o).length < 2) return;   // nunca esvazia o campo
       o.field[i] = null;
+      dropEq(o, d);
       if (k === 'banir') { o.discard.push(d); pops[d.uid] = { txt: 'Descarte' }; } else { o.hand.push(fresh(d)); pops[d.uid] = { txt: 'Mão' }; } });
     // empurrar: vai para a outra fileira, na mesma coluna, se o lugar estiver livre (Firme não sai do lugar)
     pushed.forEach(([i, d]) => { const j = i < 3 ? i + 3 : i - 3;
@@ -1782,6 +1804,12 @@ const E = (() => {
     const t2 = tt && itemTargets2(g, who, c, slot);
     if (t2 && !t2.includes(slot2)) return fail('Alvo inválido');
     s.hand.splice(hi, 1);
+    if (isEquip(c)) {   // fica no personagem; o que ele usava na mesma parte vai para o descarte
+      const x = s.field[slot], k = c.equip.slot, old = (x.eq = x.eq || {})[k];
+      if (old) s.discard.push(old);
+      x.eq[k] = h;
+      return ok([{ t: 'item', who, name: c.name, pops: { [x.uid]: { txt: EQUIP_SLOTS[k] } } }]);
+    }
     const u = useOf(c);
     // área sem escolha (linha de frente, todos): o jogo acha os alvos
     const ev = resolve(g, who, null, u, tt ? slot : null, slot2, null);
@@ -1814,7 +1842,7 @@ const E = (() => {
     // ghosts: cópia de quem caiu, para a tela mostrar o nocaute antes de tirar do campo
     const ev = [{ t: 'ko', side: w, uids: dead.map(i => s.field[i].uid), names: dead.map(i => C(s.field[i]).name),
       ghosts: dead.map(i => [i, JSON.parse(JSON.stringify(s.field[i]))]) }];
-    dead.forEach(i => { s.discard.push(s.field[i]); s.field[i] = null; });
+    dead.forEach(i => { dropEq(s, s.field[i]); s.discard.push(s.field[i]); s.field[i] = null; });
     if (!occupied(s).length) { g.phase = 'over'; g.winner = killer; ev.push({ t: 'empty', side: w }, { t: 'over', winner: killer }); }
     return ev;
   }
@@ -1891,7 +1919,7 @@ const E = (() => {
     setCards, card: C, rand, shuffle, newSeed,
     other, side, isOffense, occupied, frontRow, rowDist, allyDist, reachOf, inReach, hpLeft, hpMax, actsOf, condBonus, stPow, modOf, immune, pasOf, fits, fitFx, cdOf, lvlOf, hasSt, negOf, isChar, atkOf, aimSide, fieldLimit, canPlaceMore, justIn,
     TER, isTer, terHit, auraOn, clickTargets, hitsFor, calcDmg, previewDmg, whyNot, canAttack, canAnyAttack, canDoAnything, itemTargets, itemTargets2, itemSide, itemTwo, itemOk, useOf, actOf, twoOf, canPlay, hidden, actLimit,
-    create, place, playTerrain, useItem, attack, endTurn, timeout, concede, waitingFor,
+    create, place, playTerrain, useItem, isEquip, eqOf, pasList, attack, endTurn, timeout, concede, waitingFor,
   };
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = E;

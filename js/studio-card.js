@@ -132,7 +132,8 @@ const FX_ALL = STATUS_KEYS.map(k => STATUS[k].n).join('|');
 const FX_ONE = `(?:${FX_ALL})(?!\\p{L})(?:\\s*[+−–-]\\d+)?(?:\\s+por\\s+\\d+\\s+turnos?)?(?:\\s*\\([^)]*\\))?`;
 const FX_ON = new RegExp(`(?<!\\p{L})(?:[Aa]plica|[Cc]oncede|[Gg]anham?)\\s+${FX_ONE}(?:(?:, e |, | e )${FX_ONE})*`, 'gu');
 // os estados que viram ícone (os outros ficam com o nome na etiqueta). A legenda, ao ampliar a carta, mostra o ícone e o nome
-const FX_ST = { veneno: 'vida', fraco: 'dano', desorientado: 'cego', escudo: 'escudo', exposto: 'exposto', furia: 'furia', enlameado: 'travado', oculto: 'oculto', protegido: 'muro', regen: 'regen', atordoado: 'silenciado', isolado: 'isolado', provocando: 'chifre',
+// ícone de cada estado na legenda (o Envenenado fica com o seu emoji: o ícone da Vida agora é a cruz da cura)
+const FX_ST = { fraco: 'dano', desorientado: 'cego', escudo: 'escudo', exposto: 'exposto', furia: 'furia', enlameado: 'travado', oculto: 'oculto', protegido: 'muro', regen: 'regen', atordoado: 'silenciado', isolado: 'isolado', provocando: 'chifre',
   sangrando: 'sangue', congelado: 'ampulheta', amaldicoado: 'caveira', rastreado: 'mira', vampirismo: 'presas', abrigado: 'chuva', inabalavel: 'infinito', firme: 'montanha',
   espinhos: 'galho', abencoado: 'brilho', afiado: 'broca', ampliado: 'leque',
   absorcao: 'esponja', esquivo: 'copias', adaptado: 'terrenos' };
@@ -141,7 +142,7 @@ const FX_EL = ['fogo', 'ar', 'eletricidade', 'agua', 'planta', 'terra', 'vazio']
 const FX_ELN = FX_EL.map(k => TYPES[k].n).join('|'), elKey = n => FX_EL.find(k => TYPES[k].n === n);
 const FX_TAGS = [
   // o dano e o elemento dele: o elemento entra na etiqueta, como os turnos. "3 de dano de Fogo" -> [3 ✹ | 🔥] · "+6 de dano contra Fogo" -> [+6 ✹ | VS 🔥]
-  ['dano', 'de dano', new RegExp(`(?<n>[+−–-]?\\d+)(?:\\s+pontos)?\\s+de\\s+dano(?!\\p{L})(?:\\s+(?<ct>de|contra)\\s+(?<el>${FX_ELN})(?!\\p{L}))?`, 'giu')],
+  ['dano', 'de dano', new RegExp(`(?<n>[+−–-]?\\d+)(?:\\s+pontos)?\\s+de\\s+dano(?!\\p{L})(?:\\s+(?<ct>de|contra)\\s+(?<el>(?:${FX_ELN})(?:(?:,\\s*|\\s+(?:e|ou)\\s+)(?:${FX_ELN}))*)(?!\\p{L}))?`, 'giu')],
   ['vida', 'de Vida', /(?<pre>(?<!\p{L})(?:cura|recupera|restaura|perde)\s+)(?<n>\d+)(?!\d|\s*%)(?:\s+de\s+vida(?!\p{L}))?/giu],
   ...FX_EL.map(k => [k, TYPES[k].n, new RegExp(`(?<pre>(?<!\\p{L})(?:contra|só|de)\\s+)${TYPES[k].n}(?!\\p{L})`, 'gu')]),
   ['', '', fxName(FX_ALL)],   // os estados: o nome fica escrito no texto e só os turnos viram etiqueta (os ícones deles ficam na legenda)
@@ -149,10 +150,10 @@ const FX_TAGS = [
 ];
 const fxIcon = k => `<svg class="fx-ic ic-${k}" viewBox="0 0 100 100" aria-hidden="true">${FX_ICON[k][0] === '<' ? FX_ICON[k] : `<path fill-rule="evenodd" d="${FX_ICON[k]}"/>`}</svg>`;
 // nm = o nome escrito (estados sem ícone) · n = o número · k = o ícone · t = os turnos, dentro das setas
-// el = o elemento do dano e ct = 'de' ou 'contra' (escrito VS)
+// el = o elemento do dano (ou a lista: "contra Planta e Vazio" -> [+4 ✹ | VS 🌱🌙]) e ct = 'de' ou 'contra' (escrito VS)
 function fxTag(k, name, { n = '', nm = '', t = '', el = '', ct = '' }) {
   const say = [n && k ? n : '', name || nm, n && !k ? n : '', el ? ct + ' ' + el : '', t ? 'por ' + turns(+t) : ''].filter(Boolean).join(' ');
-  return `<span class="fx-tag ${n || t || !k ? '' : 'solo'}${t && !n && !k && !nm ? ' only-t' : ''}" role="img" title="${say}" aria-label="${say}">${!k && nm ? `<em>${nm}</em>` : ''}${n ? `<b>${n}</b>` : ''}${k ? fxIcon(k) : ''}${el ? `<span class="fx-el">${ct === 'contra' ? '<em>VS</em>' : ''}${fxIcon(elKey(el))}</span>` : ''}${t ? `<span class="fx-t">${fxIcon('turno')}<b>${t}</b></span>` : ''}</span>`;
+  return `<span class="fx-tag ${n || t || !k ? '' : 'solo'}${t && !n && !k && !nm ? ' only-t' : ''}" role="img" title="${say}" aria-label="${say}">${!k && nm ? `<em>${nm}</em>` : ''}${n ? `<b>${n}</b>` : ''}${k ? fxIcon(k) : ''}${el ? `<span class="fx-el">${ct === 'contra' ? '<em>VS</em>' : ''}${el.split(/,\s*|\s+(?:e|ou)\s+/).map(e => fxIcon(elKey(e))).join('')}</span>` : ''}${t ? `<span class="fx-t">${fxIcon('turno')}<b>${t}</b></span>` : ''}</span>`;
 }
 function scTags(t) {
   const out = [];   // as etiquetas entram só no fim: o nome dentro de uma não pode virar outra

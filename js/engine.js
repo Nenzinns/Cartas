@@ -55,7 +55,10 @@ const E = (() => {
   const immune = (x, k) => Object.keys(x.st).some(j => hasSt(x, j) && STATUS[j].blocks === k);
   // soma das passivas k da carta de x (Couraça, Espinhos, Vigor, Liderança)
   const stFlag = (x, f) => Object.keys(x.st).find(k => hasSt(x, k) && STATUS[k] && STATUS[k][f]);
-  const pasOf = (x, k, to) => (stFlag(x, 'nopas') ? 0 : ((C(x) && C(x).passives) || []).reduce((v, p) => v + (p.k === k && (!p.w || !to || isOf(C(to), p.w)) ? +p.n || 0 : 0), 0));
+  // os equipamentos que x usa (x.eq = { parte: carta }) e as passivas deles somadas às da carta
+  const eqOf = x => Object.values((x && x.eq) || {}).filter(e => C(e));
+  const pasList = x => [...((C(x) && C(x).passives) || []), ...eqOf(x).flatMap(e => C(e).equip.pass || [])];
+  const pasOf = (x, k, to) => (stFlag(x, 'nopas') ? 0 : pasList(x).reduce((v, p) => v + (p.k === k && (!p.w || !to || isOf(C(to), p.w)) ? +p.n || 0 : 0), 0));
   // Manto: o adversário não consegue mirar nele
   const fits = (x, w) => !w || isOf(C(x), w);   // o efeito "só para" uma Raça, Classe ou Elemento vale em x?
   const fitFx = (l, x) => fxL(l).filter(e => fits(x, e[4]));
@@ -137,7 +140,8 @@ const E = (() => {
     if (!atk.dmg) return 0;
     const pierce = !!(atk.fx && atk.fx.pierce) || !!(a && stFlag(a, 'sharp')), inc = modOf(d, 'inc');   // Afiado: ignora defesa
     let v = atk.dmg + (pierce ? Math.max(0, inc) : inc);
-    if (a) v += g[who].buff + modOf(a, 'out') + leadOf(g[who], a);
+    if (a) v += g[who].buff + modOf(a, 'out') + leadOf(g[who], a) + pasOf(a, 'forca', d);   // passiva Força (armas)
+    v += pasOf(d, 'fragil');   // passiva Frágil
     v += condBonus(g, who, a, atk, d);
     if (!pierce) v -= pasOf(d, 'couraca');   // passiva Couraça
     v = Math.max(0, v);
@@ -177,8 +181,9 @@ const E = (() => {
      Em quem dá para usar: itemTargets (null = não escolhe alvo). Ações com dois alvos (Mudar de lugar, Trocar a vida):
      primeiro um personagem seu (itemTargets), depois itemTargets2 no lado itemTwo. */
   const useOf = c => (c && c.use) || { support: false, area: 'none', dmg: 0, fx: {} };
+  const isEquip = c => !!(c && c.kind === 'item' && c.equip && EQUIP_SLOTS[c.equip.slot]);
   const itemTwo = c => { const k = twoOf(useOf(c)); return k ? ACTIONS[k].two : null; };
-  const itemSide = c => { const u = useOf(c); return u.area === 'none' ? null : itemTwo(c) || u.support ? 'me' : 'op'; };
+  const itemSide = c => { if (isEquip(c)) return 'me'; const u = useOf(c); return u.area === 'none' ? null : itemTwo(c) || u.support ? 'me' : 'op'; };
   const isHealItem = x => { const c = C(x); return !!c && c.kind === 'item' && ((useOf(c).support && !!useOf(c).fx.mend) || !!useOf(c).fx.healAll); };
   const isRefill = x => { const c = C(x), u = c && c.kind === 'item' && useOf(c); return !!u && actsOf(u).some(x => x[0] === 'reabastecer'); };
   // vale usar o suporte neste aliado? (cura só em quem perdeu vida, tirar efeitos só em quem tem…; com várias peças, basta uma)
@@ -194,6 +199,7 @@ const E = (() => {
   }
   function itemTargets(g, who, c) {
     const s = g[who], o = g[other(who)], u = useOf(c), mine = occupied(s), foes = visible(o), two = itemTwo(c), k2 = twoOf(u);
+    if (isEquip(c)) return mine;   // equipamento: em qualquer personagem seu (na mesma parte, troca o que ele usa)
     if (u.area !== 'single' && u.area !== 'line') return null;
     const ill = i => negOf(s.field[i]).length > 0;
     if (two === 'op') return foes.length && min2Ok(g, who, u) ? (k2 === 'transferir' ? mine.filter(ill) : mine) : [];
@@ -356,6 +362,8 @@ const E = (() => {
     }
     return ok(ev);
   }
+  // o personagem sai do campo: os equipamentos dele vão para o descarte
+  const dropEq = (s, x) => { eqOf(x).forEach(e => s.discard.push(e)); delete x.eq; };
   const fresh = x => Object.assign(x, { dmg: 0, st: {}, sv: {}, cd: {}, used: [], cut: 0, fd: 0 });
   /* aplica uma habilidade ou um item — as mesmas regras para os dois.
      a = personagem que usa (null = item) · u = { support, area, dmg, fx } · t = alvo · t2 = 2º alvo (itens com dois alvos)
@@ -433,6 +441,7 @@ const E = (() => {
     // banir e devolver: depois do dano (só se o personagem ainda está no campo)
     gone.forEach(([i, d, k]) => { if (o.field[i] !== d || hpLeft(d) <= 0 || occupied(o).length < 2) return;   // nunca esvazia o campo
       o.field[i] = null;
+      dropEq(o, d);
       if (k === 'banir') { o.discard.push(d); pops[d.uid] = { txt: 'Descarte' }; } else { o.hand.push(fresh(d)); pops[d.uid] = { txt: 'Mão' }; } });
     // empurrar: vai para a outra fileira, na mesma coluna, se o lugar estiver livre (Firme não sai do lugar)
     pushed.forEach(([i, d]) => { const j = i < 3 ? i + 3 : i - 3;
@@ -508,6 +517,12 @@ const E = (() => {
     const t2 = tt && itemTargets2(g, who, c, slot);
     if (t2 && !t2.includes(slot2)) return fail('Alvo inválido');
     s.hand.splice(hi, 1);
+    if (isEquip(c)) {   // fica no personagem; o que ele usava na mesma parte vai para o descarte
+      const x = s.field[slot], k = c.equip.slot, old = (x.eq = x.eq || {})[k];
+      if (old) s.discard.push(old);
+      x.eq[k] = h;
+      return ok([{ t: 'item', who, name: c.name, pops: { [x.uid]: { txt: EQUIP_SLOTS[k] } } }]);
+    }
     const u = useOf(c);
     // área sem escolha (linha de frente, todos): o jogo acha os alvos
     const ev = resolve(g, who, null, u, tt ? slot : null, slot2, null);
@@ -540,7 +555,7 @@ const E = (() => {
     // ghosts: cópia de quem caiu, para a tela mostrar o nocaute antes de tirar do campo
     const ev = [{ t: 'ko', side: w, uids: dead.map(i => s.field[i].uid), names: dead.map(i => C(s.field[i]).name),
       ghosts: dead.map(i => [i, JSON.parse(JSON.stringify(s.field[i]))]) }];
-    dead.forEach(i => { s.discard.push(s.field[i]); s.field[i] = null; });
+    dead.forEach(i => { dropEq(s, s.field[i]); s.discard.push(s.field[i]); s.field[i] = null; });
     if (!occupied(s).length) { g.phase = 'over'; g.winner = killer; ev.push({ t: 'empty', side: w }, { t: 'over', winner: killer }); }
     return ev;
   }
@@ -617,7 +632,7 @@ const E = (() => {
     setCards, card: C, rand, shuffle, newSeed,
     other, side, isOffense, occupied, frontRow, rowDist, allyDist, reachOf, inReach, hpLeft, hpMax, actsOf, condBonus, stPow, modOf, immune, pasOf, fits, fitFx, cdOf, lvlOf, hasSt, negOf, isChar, atkOf, aimSide, fieldLimit, canPlaceMore, justIn,
     TER, isTer, terHit, auraOn, clickTargets, hitsFor, calcDmg, previewDmg, whyNot, canAttack, canAnyAttack, canDoAnything, itemTargets, itemTargets2, itemSide, itemTwo, itemOk, useOf, actOf, twoOf, canPlay, hidden, actLimit,
-    create, place, playTerrain, useItem, attack, endTurn, timeout, concede, waitingFor,
+    create, place, playTerrain, useItem, isEquip, eqOf, pasList, attack, endTurn, timeout, concede, waitingFor,
   };
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = E;

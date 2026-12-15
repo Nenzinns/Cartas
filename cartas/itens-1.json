@@ -15,7 +15,13 @@
       "review": true,
       "updatedAt": "2026-12-07T02:49:38.166Z",
       "abil": [],
-      "pass": [],
+      "pass": [
+        {
+          "k": "forca",
+          "n": 2,
+          "name": ""
+        }
+      ],
       "look": {
         "activeInks": [
           "ruby"
@@ -40,7 +46,8 @@
         "chkArtist": false,
         "chkArt": true
       },
-      "v": 5
+      "v": 5,
+      "slot": "arma"
     },
     {
       "id": "u_arcoelfico",
@@ -54,7 +61,13 @@
       "review": true,
       "updatedAt": "2026-12-07T02:49:38.166Z",
       "abil": [],
-      "pass": [],
+      "pass": [
+        {
+          "k": "forca",
+          "n": 3,
+          "name": ""
+        }
+      ],
       "look": {
         "activeInks": [
           "ruby"
@@ -79,7 +92,8 @@
         "chkArtist": false,
         "chkArt": true
       },
-      "v": 5
+      "v": 5,
+      "slot": "arma"
     },
     {
       "id": "u_bombadepolvora",
@@ -133,7 +147,13 @@
       "review": true,
       "updatedAt": "2026-12-07T02:49:38.166Z",
       "abil": [],
-      "pass": [],
+      "pass": [
+        {
+          "k": "forca",
+          "n": 3,
+          "name": ""
+        }
+      ],
       "look": {
         "activeInks": [
           "amber"
@@ -158,7 +178,8 @@
         "chkArtist": false,
         "chkArt": true
       },
-      "v": 5
+      "v": 5,
+      "slot": "arma"
     },
     {
       "id": "u_machadodeguerra",
@@ -173,7 +194,18 @@
       "review": true,
       "updatedAt": "2026-12-07T02:49:38.166Z",
       "abil": [],
-      "pass": [],
+      "pass": [
+        {
+          "k": "forca",
+          "n": 5,
+          "name": ""
+        },
+        {
+          "k": "fragil",
+          "n": 2,
+          "name": ""
+        }
+      ],
       "look": {
         "activeInks": [
           "amber"
@@ -198,7 +230,8 @@
         "chkArtist": false,
         "chkArt": true
       },
-      "v": 5
+      "v": 5,
+      "slot": "arma"
     },
     {
       "id": "u_tambordeguerra",
@@ -252,7 +285,13 @@
       "review": true,
       "updatedAt": "2026-12-07T02:49:38.166Z",
       "abil": [],
-      "pass": [],
+      "pass": [
+        {
+          "k": "couraca",
+          "n": 2,
+          "name": ""
+        }
+      ],
       "look": {
         "activeInks": [
           "steel"
@@ -277,7 +316,8 @@
         "chkArtist": false,
         "chkArt": true
       },
-      "v": 5
+      "v": 5,
+      "slot": "cabeca"
     },
     {
       "id": "u_armaduradeplacas",
@@ -292,7 +332,13 @@
       "review": true,
       "updatedAt": "2026-12-07T02:49:38.166Z",
       "abil": [],
-      "pass": [],
+      "pass": [
+        {
+          "k": "couraca",
+          "n": 4,
+          "name": ""
+        }
+      ],
       "look": {
         "activeInks": [
           "steel"
@@ -317,7 +363,8 @@
         "chkArtist": false,
         "chkArt": true
       },
-      "v": 5
+      "v": 5,
+      "slot": "corpo"
     },
     {
       "id": "u_escudodetorre",
@@ -332,7 +379,13 @@
       "review": true,
       "updatedAt": "2026-12-07T02:49:38.166Z",
       "abil": [],
-      "pass": [],
+      "pass": [
+        {
+          "k": "couraca",
+          "n": 3,
+          "name": ""
+        }
+      ],
       "look": {
         "activeInks": [
           "steel"
@@ -357,7 +410,8 @@
         "chkArtist": false,
         "chkArt": true
       },
-      "v": 5
+      "v": 5,
+      "slot": "escudo"
     },
     {
       "id": "u_mantodassombras",
@@ -568,7 +622,13 @@
       "review": true,
       "updatedAt": "2026-12-07T02:49:38.166Z",
       "abil": [],
-      "pass": [],
+      "pass": [
+        {
+          "k": "vigor",
+          "n": 2,
+          "name": ""
+        }
+      ],
       "look": {
         "activeInks": [
           "amethyst"
@@ -593,7 +653,8 @@
         "chkArtist": false,
         "chkArt": true
       },
-      "v": 5
+      "v": 5,
+      "slot": "pes"
     },
     {
       "id": "u_correntesdosilencio",
