@@ -241,5 +241,40 @@ const ai = (g, w, sq, name) => (E.card(g[w].field[sq]).attacks || []).findIndex(
   ok('robô: alguém ganha (não só empates)', wins >= 30, wins);
   var stats = `${done} partidas · ${wins} com vencedor · ${done - wins} empates · ${Math.round(turns / Math.max(1, done))} turnos em média`; }
 
+/* ---------------- o robô do Tático (js/battle-tac.js) ganha de um robô que joga ao acaso ---------------- */
+{ const rd = f => fs.readFileSync(path.join(__dirname, '..', 'js', f), 'utf8'), part = (t, x, y) => t.slice(t.indexOf(x), t.indexOf(y));
+  vm.runInContext('const C = x => E.card(x);\n' + part(rd('battle.js'), 'function aiSlotFor', '// a IA joga pelo lado'), ctx, { filename: 'battle.js' });
+  vm.runInContext(part(rd('battle-tac.js'), '/* ---------------- robô do Tático: decisões', '// fim das decisões do robô'), ctx, { filename: 'battle-tac.js' });
+  const R = vm.runInContext('({ tacNextAct, tacPlaceSq, tacTerSq, aiItem, aiTerrainOk })', ctx);
+  let seedR = 1; const rnd = () => (seedR = (seedR * 16807) % 2147483647) / 2147483647, pick = l => l[Math.floor(rnd() * l.length)];
+  const smart = (g, w) => { const s = g[w];
+    for (const mis of [false, true]) for (let i = s.hand.length - 1; i >= 0; i--) { const h = s.hand[i];
+      if (!E.isChar(h) || E.isMis(h) !== mis || !E.canPlaceMore(g, w)) continue; const q = R.tacPlaceSq(g, w, h); if (q != null) E.place(g, w, i, q); }
+    const ti = s.hand.findIndex(h => E.isTer(h) && R.aiTerrainOk(g, w, E.card(h))), tq = ti >= 0 ? R.tacTerSq(g, w, E.card(s.hand[ti])) : null;
+    if (tq != null) E.playTerrain(g, w, ti, tq);
+    for (let i = s.hand.length - 1; i >= 0; i--) { const h = s.hand[i]; if (!h || E.isChar(h) || E.isTer(h) || !E.canPlay(g, w, i)) continue;
+      const pk = R.aiItem(g, w, E.card(h)); if (pk && E.useItem(g, w, i, ...pk).ok) i = s.hand.length; }
+    for (let k = 0; k < 10 && g.phase === 'main' && g.cur === w; k++) { const m = R.tacNextAct(g, w); if (!m || !E[m.a](g, w, ...m.args).ok) break; } };
+  const dumb = (g, w) => { const s = g[w];
+    for (let i = s.hand.length - 1; i >= 0; i--) if (E.isChar(s.hand[i]) && E.canPlaceMore(g, w)) E.place(g, w, i, pick(E.homeSq(w).filter(q => E.freeSq(g, q))));
+    for (let k = 0; k < 10 && g.phase === 'main' && g.cur === w; k++) {
+      const opts = [];
+      E.occupied(s).forEach(idx => { (E.card(s.field[idx]).attacks || []).forEach((_, ai) => { if (!E.canAttack(g, w, idx, ai)) return;
+        (E.clickTargets(g, w, idx, ai) || [null]).forEach(t => opts.push(['attack', [idx, ai, t]])); });
+        E.moveTargets(g, w, idx).forEach(q => opts.push(['move', [idx, q]])); });
+      if (!opts.length) break; const [a, args] = pick(opts); if (!E[a](g, w, ...args).ok) break; } };
+  let won = 0, lost = 0, draw = 0, bad = 0; const N = 30, TY = ['fogo', 'agua', 'planta', 'terra', 'ar'].filter(t => buildDeck(t).length);
+  for (let k = 0; k < N; k++) {
+    const sm = k % 2 ? 'op' : 'me', g = E.create({ seed: 700 + k, mode: 'tatico', me: { ids: buildDeck(TY[k % 2 ? (k - 1) / 2 % TY.length : k / 2 % TY.length]) }, op: { ids: buildDeck(TY[k % 2 ? (k - 1) / 2 % TY.length : k / 2 % TY.length]) } });   // o mesmo baralho dos dois lados
+    for (let t = 0; t < 400 && g.phase === 'main'; t++) { const w = g.cur;
+      (w === sm ? smart : dumb)(g, w);
+      if (g.phase === 'main' && g.cur === w && !E.endTurn(g, w).ok) { const ci = g[w].hand.findIndex(E.isChar); const q = E.homeSq(w).find(x => E.freeSq(g, x));
+        if (ci >= 0 && q != null) E.place(g, w, ci, q); if (!E.endTurn(g, w).ok) { bad++; break; } } }
+    if (g.winner === sm) won++; else if (g.winner) lost++; else draw++;
+  }
+  ok('robô do Tático ganha do robô ao acaso na maioria', won >= N * .7, { won, lost, draw });
+  ok('robô do Tático: sem travar', !bad, bad);
+  var robo = `robô do Tático contra robô ao acaso: ${won} vitórias, ${lost} derrotas, ${draw} empates em ${N}`; }
+
 if (fails.length) { console.log('FALHOU:\n- ' + fails.join('\n- ')); process.exit(1); }
-console.log(`Tático: tudo certo (robô contra robô: ${stats})`);
+console.log(`Tático: tudo certo (robô contra robô: ${stats})\n${robo}`);

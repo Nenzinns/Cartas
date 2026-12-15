@@ -159,20 +159,69 @@ async function tacMoveAnim(e) {
   await sleep(300);
 }
 
-/* ---------------- robô do Tático (simples; o robô melhor é a Etapa 3) ----------------
-   Coloca quem luta no meio da primeira fila e as Missões nos cantos; joga terreno num canto livre; usa itens;
-   com os pontos de ação: usa a melhor habilidade (como no modo de hoje) e, sem nenhuma, anda para perto do inimigo. */
-function aiStepTac(g, who) {
-  const s = g[who], foes = [...E.occupied(g[E.other(who)]), ...g.ters.filter(t => t.own !== who).map(t => t.sq)];
-  if (!foes.length) return null;
-  const near = q => Math.min(...foes.map(f => E.sqDist(q, f)));
-  let best = null;
-  E.occupied(s).forEach(idx => {
-    const d0 = near(idx); if (d0 <= 1) return;
-    E.moveTargets(g, who, idx).forEach(q => { const gain = d0 - near(q); if (gain > 0 && (!best || gain > best.gain)) best = { gain, args: [idx, q] }; });
-  });
-  return best && best.args;
+/* ---------------- robô do Tático: decisões (não desenham nada; tests/tatico-test.js joga com elas) ----------------
+   A cada ponto de ação: usa a habilidade que mais rende (a pontuação do modo de hoje: dano, quem cai, cura, estados)
+   ou anda 1 casa, se a casa nova for melhor: mais alvos bons ao alcance, menos perigo dos ataques do adversário
+   e mais perto da luta. Quem cairia na casa nova só vai lá se não houver coisa melhor. */
+const tacReach = { melee: 1, mid: 2, ranged: 3 };
+// pesos: perigo, distância da luta, ganho mínimo para andar (o robô fica mais ousado com o passar dos turnos)
+const TAC_AI = { threat: .45, near: .8, min: .5, late: 30 };
+const tacOff = x => atksOf(C(x)).map((atk, ai) => [atk, ai]).filter(([atk]) => !atk.support && atk.dmg > 0);
+// quanto `x` (do lado who) consegue bater a partir da casa sq: o melhor golpe num inimigo ao alcance (cair vale mais)
+function tacHitValue(g, who, x, sq) {
+  const o = g[E.other(who)]; let best = 0;
+  tacOff(x).forEach(([atk]) => { const r = tacReach[atk.range] || 3;
+    E.occupied(o).forEach(i => { if (E.sqDist(sq, i) > r) return; const d = o.field[i], dmg = E.calcDmg(g, who, x, atk, d), left = E.hpLeft(d);
+      best = Math.max(best, Math.min(dmg, left) + (dmg >= left ? 6 : 0) + (E.isMis(d) ? 2 : 0)); }); });
+  return best;
 }
+// perigo na casa sq para `x`: o dano que os inimigos dariam nele no próximo turno (andando 1 casa e atacando)
+function tacThreat(g, who, x, sq) {
+  const ow = E.other(who), o = g[ow]; let sum = 0;
+  E.occupied(o).forEach(i => { const e = o.field[i]; if (!E.fighter(e)) return; let m = 0;
+    tacOff(e).forEach(([atk]) => { if (E.sqDist(i, sq) <= (tacReach[atk.range] || 3) + 1) m = Math.max(m, E.calcDmg(g, ow, e, atk, x)); });
+    sum += m; });
+  return sum;
+}
+// quanto vale `x` estar na casa sq
+function tacSpot(g, who, x, sq) {
+  const o = g[E.other(who)], foes = E.occupied(o), left = E.hpLeft(x);
+  const th = tacThreat(g, who, x, sq), near = foes.length ? Math.min(...foes.map(i => E.sqDist(sq, i))) : 0;
+  const bold = Math.min(1, g.turn / TAC_AI.late), dies = th >= left;   // quem cairia ali só vai se não houver jeito
+  return tacHitValue(g, who, x, sq) - th * TAC_AI.threat * (1 - .5 * bold) - (dies ? 8 : 0) - near * TAC_AI.near * (1 + bold);
+}
+// a próxima jogada com 1 ponto de ação: { a: 'attack' | 'move', args } ou null (passar)
+function tacNextAct(g, who) {
+  const s = g[who], cands = [];
+  ['off', 'sup'].forEach(k => { const m = bestMove(g, who, k === 'off'); if (m) cands.push({ v: scoreAttack(g, who, m.idx, m.ai, m.t), a: 'attack', args: [m.idx, m.ai, m.t] }); });
+  const homeBusy = s.hand.some(h => E.isChar(h) && !E.isMis(h)) && !E.homeSq(who).some(q => E.freeSq(g, q));
+  E.occupied(s).forEach(idx => { const x = s.field[idx], mt = E.moveTargets(g, who, idx); if (!mt.length) return;
+    const here = tacSpot(g, who, x, idx);
+    mt.forEach(q => { let v = tacSpot(g, who, x, q) - here;
+      if (homeBusy && E.homeSq(who).includes(idx) && !E.homeSq(who).includes(q)) v += 1.5;   // abre lugar para quem está na mão
+      if (v > TAC_AI.min) cands.push({ v: v * .8, a: 'move', args: [idx, q] }); }); });
+  cands.sort((p, q) => q.v - p.v);
+  return cands.length && cands[0].v > 0 ? cands[0] : null;
+}
+// onde colocar: quem luta no meio da primeira fila; Missões nas pontas (deixando um canto livre se há terreno na mão)
+function tacPlaceSq(g, who, h) {
+  const home = E.homeSq(who), cor = E.cornerSq(who), free = home.filter(q => E.freeSq(g, q));
+  if (!free.length) return null;
+  if (E.isMis(h)) { const ter = g[who].hand.some(E.isTer), fc = cor.filter(q => E.freeSq(g, q));
+    if (free.length < 2 || (ter && fc.length < 2)) return null;
+    return fc.length ? fc[0] : null; }
+  const mid = free.filter(q => !cor.includes(q));
+  return (mid.length ? mid : free)[0];
+}
+// em qual canto pôr o terreno: onde o efeito pega mais gente que ele ajuda (e menos gente que ele atrapalha)
+function tacTerSq(g, who, c) {
+  const A = c.aura || {}, good = STATUS[A.st] && !STATUS[A.st].neg ? 1 : -1;
+  const score = q => ['me', 'op'].reduce((v, w) => v + E.occupied(g[w]).filter(i => E.sqDist(i, q) <= 1 && E.fighter(g[w].field[i])
+    && !(A.who === 'own' && w !== who) && !(A.who === 'opp' && w === who)).length * (w === who ? good : -good), 0);
+  const fc = E.cornerSq(who).filter(q => E.freeSq(g, q)); if (!fc.length) return null;
+  return fc.sort((p, q) => score(q) - score(p))[0];
+}
+// fim das decisões do robô
 async function aiPlayTac(st, g, who) {
   const s = g[who], mine = who === myK();
   const act = (a, args, opts) => (mine ? doMove(a, args, opts) : run(E[a](g, who, ...args), opts));
@@ -181,14 +230,13 @@ async function aiPlayTac(st, g, who) {
     for (const mis of [false, true]) for (let i = s.hand.length - 1; i >= 0; i--) {
       const h = s.hand[i]; if (!E.isChar(h) || E.isMis(h) !== mis || !E.canPlaceMore(g, who)) continue;
       if (mis && !s.field.some(x => x && E.fighter(x))) continue;
-      const home = E.homeSq(who), cor = E.cornerSq(who), pref = mis ? [...cor, ...home] : [...home.filter(q => !cor.includes(q)), ...cor];
-      const sq = pref.find(q => E.freeSq(g, q)); if (sq == null) continue;
+      const sq = tacPlaceSq(g, who, h); if (sq == null) continue;
       const r = E.place(g, who, i, sq); if (r.ok && mine && isPvp()) pvpSend({ who, a: 'place', args: [i, sq] });
     }
   };
   st.busy = true;
   if (live() && s.hand.some(E.isChar) && E.canPlaceMore(g, who)) { placeAll(); renderBattle(); await sleep(500); }
-  const ti = s.hand.findIndex(h => E.isTer(h) && aiTerrainOk(g, who, C(h))), tsq = E.cornerSq(who).find(q => E.freeSq(g, q));
+  const ti = s.hand.findIndex(h => E.isTer(h) && aiTerrainOk(g, who, C(h))), tsq = ti >= 0 ? tacTerSq(g, who, C(s.hand[ti])) : null;
   if (live() && ti >= 0 && tsq != null && E.canPlay(g, who, ti)) { await act('playTerrain', [ti, tsq], { chain: false }); st.busy = true; await sleep(300); }
   for (let i = s.hand.length - 1; i >= 0 && live(); i--) {
     const h = s.hand[i]; if (!h || E.isChar(h) || E.isTer(h) || !E.canPlay(g, who, i)) continue;
@@ -197,10 +245,8 @@ async function aiPlayTac(st, g, who) {
     i = s.hand.length;
   }
   for (let guard = 0; guard < 10 && live() && s.ap > 0; guard++) {
-    const m = bestMove(g, who, false) || bestMove(g, who, true);
-    if (m) { await act('attack', [m.idx, m.ai, m.t]); if (!live()) return; st.busy = true; await sleep(250); continue; }
-    const mv = aiStepTac(g, who); if (!mv) break;
-    await act('move', mv); if (!live()) return; st.busy = true; await sleep(150);
+    const m = tacNextAct(g, who); if (!m) break;
+    await act(m.a, m.args); if (!live()) return; st.busy = true; await sleep(m.a === 'move' ? 150 : 250);
   }
   if (!live()) return;
   if (mine && !st.auto) { st.busy = false; renderBattle(); return; }
