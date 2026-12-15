@@ -1349,7 +1349,7 @@ select.fi{padding:8px 6px}
 .ff-fxt tr.off{opacity:.4}
 /* legenda dos estados que a carta cita (ao ampliar a carta e na batalha) */
 .terms{list-style:none;margin:12px auto 0;padding:8px 12px;max-width:360px;border-radius:12px;background:rgba(12,18,30,.72);color:#e8edf5;font-size:12.5px;line-height:1.45;text-align:left}
-.terms b{color:#fff}.terms .fx-ic{width:1.1em;height:1.1em;vertical-align:-.18em;fill:currentColor}.terms .fx-ic:is(.cego,.escudo){stroke:currentColor;stroke-width:4}
+.terms b{color:#fff}.terms .fx-ic{width:1.1em;height:1.1em;vertical-align:-.18em;fill:currentColor}.terms .fx-ic:is(.ic-cego,.ic-escudo){stroke:currentColor;stroke-width:4}
 /* login rápido: perfis lembrados neste aparelho */
 .qk-list{display:flex;flex-direction:column;gap:8px;margin:12px 0}
 .qk{display:flex;align-items:center;background:#f1f4f9;border-radius:16px}

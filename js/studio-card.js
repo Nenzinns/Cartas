@@ -101,6 +101,27 @@ const FX_ICON = {
   silenciado: '<g fill="none" stroke="currentColor" stroke-width="15"><circle cx="50" cy="50" r="41"/><path d="M22,22L78,78"/></g>',
   isolado: 'M32,22a18,18 0 1 0 36,0a18,18 0 1 0 -36,0ZM14,98V80Q14,46 50,46Q86,46 86,80V98Z',
   chifre: 'M2,34Q0,24 10,22L22,22Q30,58 58,62Q72,64 84,30L100,40Q94,98 52,92Q8,86 2,34ZM38,58L44,58L38,86L32,86ZM64,64L70,64L74,87L68,87Z',
+  sangue: 'M50,4C50,4 16,46 16,66A34,32 0 0 0 84,66C84,46 50,4 50,4Z',
+  ampulheta: 'M16,2H84V13H77Q77,40 57,50Q77,60 77,87H84V98H16V87H23Q23,60 43,50Q23,40 23,13H16ZM35,82H65Q65,68 50,62Q35,68 35,82Z',
+  caveira: 'M50,4C24,4 8,22 8,44C8,58 16,68 24,72V92H76V72C84,68 92,58 92,44C92,22 76,4 50,4ZM21,46a11,11 0 1 0 22,0a11,11 0 1 0 -22,0ZM57,46a11,11 0 1 0 22,0a11,11 0 1 0 -22,0ZM45,66L50,56L55,66ZM39,78H45V92H39ZM55,78H61V92H55Z',
+  mira: '<g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="10"><path d="M16,50a34,34 0 1 0 68,0a34,34 0 1 0 -68,0Z"/><path d="M50,2V26M50,74V98M2,50H26M74,50H98"/></g><path d="M41,50a9,9 0 1 0 18,0a9,9 0 1 0 -18,0Z"/>',
+  presas: 'M6,16Q50,32 94,16V36Q50,50 6,36ZM20,40L30,86L40,44ZM60,44L70,86L80,40Z',
+  chuva: '<path d="M2,52A48,46 0 0 1 98,52Q86,44 74,52Q62,44 50,52Q38,44 26,52Q14,44 2,52Z"/><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="9" d="M50,50V84Q50,94 40,94Q32,94 32,86"/>',
+  infinito: '<path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="12" d="M50,50C38,28 8,28 8,50C8,72 38,72 50,50C62,28 92,28 92,50C92,72 62,72 50,50Z"/>',
+  montanha: 'M2,94L36,26L50,50L64,18L98,94Z',
+  galho: '<path d="M6,94Q50,60 94,6" fill="none" stroke="currentColor" stroke-width="9" stroke-linecap="round"/><path d="M24,78L12,60L34,70ZM46,60L40,40L56,54ZM66,42L64,22L78,36ZM38,76L52,88L30,84ZM58,58L74,66L52,68ZM78,38L92,46L72,48Z"/>',
+  brilho: 'M50,2Q56,44 98,50Q56,56 50,98Q44,56 2,50Q44,44 50,2Z',
+  broca: 'M30,2H70V18H30ZM28,22H72L50,98ZM36,34L64,28L62,37L38,43ZM42,54L58,50L57,57L44,61Z',
+  leque: 'M50,96L2,34A66,66 0 0 1 98,34ZM44,86a6,6 0 1 0 12,0a6,6 0 1 0 -12,0Z',
+  esponja: 'M10,22Q10,12 20,12H80Q90,12 90,22V80Q90,90 80,90H20Q10,90 10,80ZM23,34a7,7 0 1 0 14,0a7,7 0 1 0 -14,0ZM57,30a5,5 0 1 0 10,0a5,5 0 1 0 -10,0ZM39,56a9,9 0 1 0 18,0a9,9 0 1 0 -18,0ZM68,62a6,6 0 1 0 12,0a6,6 0 1 0 -12,0ZM21,70a5,5 0 1 0 10,0a5,5 0 1 0 -10,0Z',
+  copias: '<g transform="translate(24 52) scale(1.05)" opacity=".4"><circle cx="0" cy="-30" r="11"/><path d="M-14,-14H14L18,22H8L4,50H-6L-8,22H-18Z"/></g><g transform="translate(48 52) scale(1.05)" opacity=".7"><circle cx="0" cy="-30" r="11"/><path d="M-14,-14H14L18,22H8L4,50H-6L-8,22H-18Z"/></g><g transform="translate(74 52) scale(1.05)" opacity="1"><circle cx="0" cy="-30" r="11"/><path d="M-14,-14H14L18,22H8L4,50H-6L-8,22H-18Z"/></g>',
+  terrenos: '<g transform="translate(0 4) scale(.46)"><path d="M94,4Q100,78 48,84Q34,86 24,78L12,98L2,92L16,68Q4,18 94,4Z"/></g><path transform="translate(50 0) scale(.46)" d="M50,4C50,4 16,46 16,66A34,32 0 0 0 84,66C84,46 50,4 50,4Z"/><g transform="translate(26 50) scale(.48)"><path fill-rule="evenodd" d="M48.5,0.1 51,0 53.5,0.9 59.7,4.1 65.7,7.9 71.7,12.6 79.9,21.3 85.3,29.2 89.1,37.5 91.9,47.5 92.9,57.8 92.5,65.7 90.8,72.3 87.4,79.4 83.1,85.1 77.5,90.6 70.8,95.1 63.8,98.3 57.2,100 62.3,96.6 67.1,91.1 69.2,87.3 70.5,83.7 70.9,81.5 70.9,77 69.7,72.3 67.9,68.7 62.2,60.6 52.7,51.3 50.7,50.4 48.8,50.6 46.3,52.1 39.5,58.9 35,64.4 31,71.3 29.1,77.5 29.1,81.5 29.5,83.7 30.8,87.3 32.9,91.1 37.7,96.6 42.8,100 35.1,97.9 28.1,94.4 22.5,90.6 16.9,85.1 12.6,79.4 9.8,74 7.7,67.2 7.1,62.1 7.7,53.3 9.6,44.8 12.4,37.5 17.3,29.2 19.6,27.1 22.5,26.9 24.3,27.8 26.4,29.9 28.4,21.5 30.1,17.6 32.5,13.8 36.5,8.9 39.6,6 45.8,1.5ZM50,61.4 54.7,66.1 58.3,70.8 60.9,75.5 61.8,78.3 61.8,80.4 60.9,83.2 57.9,87.9 54,91.2 52,92.1 50.1,92.3 46.9,91.7 43.9,89.7 40.2,85.4 38.2,80.7 38.5,77.5 40.8,72.3 44.9,66.8Z"/></g>',
+  ar: '<path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="10" d="M6,40H60Q76,40 76,26Q76,14 64,14Q54,14 54,24M6,60H80Q94,60 94,74Q94,88 80,88"/>',
+  eletricidade: 'M62,0L16,56H44L34,100L84,40H54Z',
+  planta: '<path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="9" d="M50,96V46"/><path d="M50,52Q46,18 8,14Q8,50 50,52ZM52,40Q56,10 92,6Q92,40 52,40Z"/>',
+  vazio: 'M60,4A46,46 0 1 0 96,64A38,38 0 1 1 60,4Z',
+  agua: '<path transform="translate(-6 18) scale(.7)" d="M50,4C50,4 16,46 16,66A34,32 0 0 0 84,66C84,46 50,4 50,4Z"/><path transform="translate(42 -4) scale(.6)" d="M50,4C50,4 16,46 16,66A34,32 0 0 0 84,66C84,46 50,4 50,4Z"/>',
+  terra: 'M38,98L28,40L44,8L58,40L50,98ZM56,98L60,52L76,28L88,56L76,98ZM8,98L10,64L22,50L32,70L26,98Z',
   regen: 'M34,4H66V34H96V66H66V96H34V66H4V34H34Z',
   turno: 'M82.8,1.5 84.7,1.6 86.2,2.5 99.2,16.3 100,18.3 99.8,20 99.2,21.2 85.4,35.5 83.7,36.1 82.1,35.9 81,35.4 79.5,33.7 79.2,25 33.1,25 27.8,26.2 24.7,27.5 21.4,29.7 16.6,34.7 15,37.2 14.1,39.7 12.9,43.1 12.1,50.1 10.3,52.7 7.3,54.1 3.8,53.7 2.2,52.7 1,51.3 0,48.7 0.4,42.3 2.5,34.7 4.3,31 6.6,27.2 11.8,21.5 18.5,16.8 24.9,14.1 29.8,12.9 33.5,12.5 79.2,12.5 79.3,4.4 81,2.1ZM92.6,46 94.8,45.9 97,46.7 98.6,48.1 99.8,50.5 99.8,56.2 97.9,64.4 94.9,70.4 91,75.7 85.3,80.9 78.8,84.6 72.2,86.7 66.5,87.5 20.8,87.5 20.7,95.6 19,97.9 17.1,98.6 15.3,98.4 13.8,97.5 6,89.1 0.4,83.1 0,81.9 0.4,79.4 13.5,65.3 15.3,64.1 17.1,63.9 18.5,64.3 20.5,66.3 20.8,75 66.9,75 69.4,74.6 74.1,73 76.7,71.7 79.8,69.3 82.8,66.1 85,62.8 86.5,59.1 87.3,55.8 87.9,49.9 89.7,47.3Z',
 };
@@ -111,20 +132,28 @@ const FX_ALL = STATUS_KEYS.map(k => STATUS[k].n).join('|');
 const FX_ONE = `(?:${FX_ALL})(?!\\p{L})(?:\\s*[+−–-]\\d+)?(?:\\s+por\\s+\\d+\\s+turnos?)?(?:\\s*\\([^)]*\\))?`;
 const FX_ON = new RegExp(`(?<!\\p{L})(?:[Aa]plica|[Cc]oncede|[Gg]anham?)\\s+${FX_ONE}(?:(?:, e |, | e )${FX_ONE})*`, 'gu');
 // os estados que viram ícone (os outros ficam com o nome na etiqueta). A legenda, ao ampliar a carta, mostra o ícone e o nome
-const FX_ST = { veneno: 'vida', fraco: 'dano', desorientado: 'cego', escudo: 'escudo', exposto: 'exposto', furia: 'furia', enlameado: 'travado', oculto: 'oculto', protegido: 'muro', regen: 'regen', atordoado: 'silenciado', isolado: 'isolado', provocando: 'chifre' };
+const FX_ST = { veneno: 'vida', fraco: 'dano', desorientado: 'cego', escudo: 'escudo', exposto: 'exposto', furia: 'furia', enlameado: 'travado', oculto: 'oculto', protegido: 'muro', regen: 'regen', atordoado: 'silenciado', isolado: 'isolado', provocando: 'chifre',
+  sangrando: 'sangue', congelado: 'ampulheta', amaldicoado: 'caveira', rastreado: 'mira', vampirismo: 'presas', abrigado: 'chuva', inabalavel: 'infinito', firme: 'montanha',
+  espinhos: 'galho', abencoado: 'brilho', afiado: 'broca', ampliado: 'leque',
+  absorcao: 'esponja', esquivo: 'copias', adaptado: 'terrenos' };
+// elementos citados no texto ("contra Fogo", "de Água"): o ícone de cada um. Sem ícone aqui, o nome fica escrito
+const FX_EL = ['fogo', 'ar', 'eletricidade', 'agua', 'planta', 'terra', 'vazio'].filter(k => TYPES[k]);
+const FX_ELN = FX_EL.map(k => TYPES[k].n).join('|'), elKey = n => FX_EL.find(k => TYPES[k].n === n);
 const FX_TAGS = [
-  ['dano', 'de dano', /(?<n>[+−–-]?\d+)(?:\s+pontos)?\s+de\s+dano(?!\p{L})/giu],
+  // o dano e o elemento dele: o elemento entra na etiqueta, como os turnos. "3 de dano de Fogo" -> [3 ✹ | 🔥] · "+6 de dano contra Fogo" -> [+6 ✹ | VS 🔥]
+  ['dano', 'de dano', new RegExp(`(?<n>[+−–-]?\\d+)(?:\\s+pontos)?\\s+de\\s+dano(?!\\p{L})(?:\\s+(?<ct>de|contra)\\s+(?<el>${FX_ELN})(?!\\p{L}))?`, 'giu')],
   ['vida', 'de Vida', /(?<pre>(?<!\p{L})(?:cura|recupera|restaura|perde)\s+)(?<n>\d+)(?!\d|\s*%)(?:\s+de\s+vida(?!\p{L}))?/giu],
   ...Object.keys(FX_ST).map(k => [FX_ST[k], STATUS[k].n, fxName(STATUS[k].n), STATUS[k].pow ? STATUS[k].sg + STATUS[k].pow : '']),
-  ['fogo', 'Fogo', /(?<pre>(?<!\p{L})(?:contra|só|de)\s+)Fogo(?!\p{L})/gu],
+  ...FX_EL.map(k => [k, TYPES[k].n, new RegExp(`(?<pre>(?<!\\p{L})(?:contra|só|de)\\s+)${TYPES[k].n}(?!\\p{L})`, 'gu')]),
   ['', '', fxName(FX_ALL)],   // os outros estados: o nome, com os turnos dentro da etiqueta
   ['', '', /(?<!\p{L})por\s+(?<t>\d+)\s+turnos?(?!\p{L})/giu],             // turnos que não são de um estado
 ];
-const fxIcon = k => `<svg class="fx-ic ${k}" viewBox="0 0 100 100" aria-hidden="true">${FX_ICON[k][0] === '<' ? FX_ICON[k] : `<path fill-rule="evenodd" d="${FX_ICON[k]}"/>`}</svg>`;
+const fxIcon = k => `<svg class="fx-ic ic-${k}" viewBox="0 0 100 100" aria-hidden="true">${FX_ICON[k][0] === '<' ? FX_ICON[k] : `<path fill-rule="evenodd" d="${FX_ICON[k]}"/>`}</svg>`;
 // nm = o nome escrito (estados sem ícone) · n = o número · k = o ícone · t = os turnos, dentro das setas
-function fxTag(k, name, { n = '', nm = '', t = '' }) {
-  const say = [n && k ? n : '', name || nm, n && !k ? n : '', t ? 'por ' + turns(+t) : ''].filter(Boolean).join(' ');
-  return `<span class="fx-tag ${n || t || !k ? '' : 'solo'}" role="img" title="${say}" aria-label="${say}">${!k && nm ? `<em>${nm}</em>` : ''}${n ? `<b>${n}</b>` : ''}${k ? fxIcon(k) : ''}${t ? `<span class="fx-t">${fxIcon('turno')}<b>${t}</b></span>` : ''}</span>`;
+// el = o elemento do dano e ct = 'de' ou 'contra' (escrito VS)
+function fxTag(k, name, { n = '', nm = '', t = '', el = '', ct = '' }) {
+  const say = [n && k ? n : '', name || nm, n && !k ? n : '', el ? ct + ' ' + el : '', t ? 'por ' + turns(+t) : ''].filter(Boolean).join(' ');
+  return `<span class="fx-tag ${n || t || !k ? '' : 'solo'}" role="img" title="${say}" aria-label="${say}">${!k && nm ? `<em>${nm}</em>` : ''}${n ? `<b>${n}</b>` : ''}${k ? fxIcon(k) : ''}${el ? `<span class="fx-el">${ct === 'contra' ? '<em>VS</em>' : ''}${fxIcon(elKey(el))}</span>` : ''}${t ? `<span class="fx-t">${fxIcon('turno')}<b>${t}</b></span>` : ''}</span>`;
 }
 function scTags(t) {
   const out = [];   // as etiquetas entram só no fim: o nome dentro de uma não pode virar outra
