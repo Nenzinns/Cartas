@@ -100,7 +100,7 @@ function gainExp(n) { S.exp += n; while (S.exp >= 100) { S.exp -= 100; S.level++
 
 const PACK_CD = 12 * 3600e3;
 const WONDER_MAX = 5;   // Escolhas Misteriosas guardadas (recarregam no mesmo ritmo)
-// recarrega a energia de pacotes e a da Escolha Misteriosa com o tempo. Só salva quando a energia muda de verdade
+// recarrega a energia de pacotes e a da Escolha do dia com o tempo. Só salva quando a energia muda de verdade
 // (salvar a cada tela fazia um aparelho parado mandar progresso velho para a nuvem).
 function tickStamina() {
   let changed = false;
@@ -856,7 +856,7 @@ const SCREENS = {
   }},
 
   wonder: { nonav: true, render() {
-    return `<div class="wp"><h2>Escolha Misteriosa</h2><div class="wp-sub" id="wps">Memorize as cartas…</div><div class="wp-board" id="wpb"></div><div class="wp-foot" id="wpf"></div>
+    return `<div class="wp"><h2>Escolha do dia</h2><div class="wp-sub" id="wps">Memorize as cartas…</div><div class="wp-board" id="wpb"></div><div class="wp-foot" id="wpf"></div>
       <div class="top-back"><button class="round" data-act="go" data-to="shop">${icon('back')}</button></div></div>`;
   }, bind(el) { wonderStart(el); }},
 
@@ -871,7 +871,7 @@ const SCREENS = {
           <div class="stam">${stamHTML()}<div class="hg">${icon('coin', 'gold')} ${S.gold}</div></div>
         </div>
         <div class="tiles">
-          <div class="tile twp" data-act="wonderGo">${icon('grid')}Escolha Misteriosa${pipsHTML()}<small>${wonderTxt()}</small></div>
+          <div class="tile twp" data-act="wonderGo">${icon('grid')}<b class="tile-name">Escolha do dia</b>${pipsHTML()}<small>${wonderTxt()}</small></div>
           <div class="tile shop ${got ? 'done' : ''}" data-act="gift">${got ? '' : '<span class="red-dot" style="top:10px;right:10px"></span>'}${icon('gift')}Presente diário<small>${got ? 'Já resgatado hoje' : `+${ECONOMY.giftGold} moedas de ouro`}</small></div>
         </div>
       </div></div>`;
@@ -900,7 +900,7 @@ function showNews() {
     <h4>Bem-vindo ao protótipo do Open TCG</h4>
     <p>Este é um protótipo local de jogo de cartas colecionáveis. As cartas aparecem como retângulos pretos — substitua pela sua arte preenchendo o campo <b>img</b> em <code>js/data.js</code>.</p>
     <h4>Como jogar</h4>
-    <p>• <b>Abra pacotes</b> na Loja e siga a linha para rasgar o pacote.<br>• Na Loja, faça uma <b>Escolha Misteriosa</b> para tentar a sorte.<br>• Complete <b>Missões</b> para ganhar Moedas de ouro.<br>• Em <b>Batalha → Progressão</b>, enfrente baralhos controlados pela IA. Perde quem ficar sem cartas na mesa.</p>
+    <p>• <b>Abra pacotes</b> na Loja e siga a linha para rasgar o pacote.<br>• Na Loja, faça uma <b>Escolha do dia</b> para tentar a sorte.<br>• Complete <b>Missões</b> para ganhar Moedas de ouro.<br>• Em <b>Batalha → Progressão</b>, enfrente baralhos controlados pela IA. Perde quem ficar sem cartas na mesa.</p>
     </div><button class="mod-x" data-act="closeModal">${icon('close')}</button><div style="height:14px"></div></div>`);
 }
 function showRules() {

@@ -332,7 +332,7 @@ Object.assign(SCREENS, {
         são definidos nas abas deles; estes valem quando não há um valor próprio.</p><div id="devpub">${devPubHTML('economy')}</div></div>
       <div class="ff-form"><div class="ff-sec"><h4>Economia</h4>
         ${ECON_FIELDS.map(([f, n]) => row(dFld(n, dNum('economy', null, f, e[f])))).join('')}
-        <p class="dev-note">Cada 100 EXP sobe 1 nível. A energia de pacote (2) e a da Escolha Misteriosa (5) são fixas: cada uma recarrega 1 a cada 12 h.</p></div>${devEventHTML(e)}</div></div>`;
+        <p class="dev-note">Cada 100 EXP sobe 1 nível. A energia de pacote (2) e a da Escolha do dia (5) são fixas: cada uma recarrega 1 a cada 12 h.</p></div>${devEventHTML(e)}</div></div>`;
   }, bind(el) { devBind(el); }},
 });
 

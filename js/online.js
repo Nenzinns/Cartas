@@ -206,7 +206,7 @@ function econErr(e) {
   if (/ja_resgatada/.test(m)) return 'Esta missão já foi resgatada.';
   if (/missao_incompleta/.test(m)) return 'Esta missão ainda não está completa.';
   if (/batalha_invalida/.test(m)) return 'Batalha curta demais: sem recompensa.';
-  if (/sem_escolha/.test(m)) return 'Esta Escolha Misteriosa expirou. Tente de novo.';
+  if (/sem_escolha/.test(m)) return 'Esta Escolha do dia expirou. Tente de novo.';
   return errText(e);
 }
 
