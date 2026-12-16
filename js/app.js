@@ -895,8 +895,9 @@ const SCREENS = {
 
   prog: { tab: 'battle', render() {
     const left = OPPONENTS.filter(o => !S.progress[o.id]).length;
-    return `<div class="prog"><div class="prog-top"><h2>Progressão</h2>
-      <div class="prog-badge">${left ? `${OPPONENTS.length - left} de ${OPPONENTS.length} vencidos` : 'Todos vencidos!'}</div></div>
+    return `<div class="prog"><div class="top-back"><button class="round" data-act="go" data-to="battle" aria-label="Voltar">${icon('back')}</button></div>
+      ${pageHead('Progressão')}
+      <div class="prog-sub"><span class="prog-badge">${left ? `${OPPONENTS.length - left} de ${OPPONENTS.length} vencidos` : 'Todos vencidos!'}</span></div>
       ${mapHTML(OPPONENTS, MAP, { beaten: S.progress, level: S.level })}
       <p class="cmap-tip">Toque num ponto do mapa para ver o oponente. Vencer um oponente abre os caminhos que saem dele.</p>
       <div class="bar-bottom" style="position:sticky;bottom:10px;justify-content:center;gap:14px">
