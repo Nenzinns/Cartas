@@ -1,6 +1,6 @@
 // @ts-nocheck
 // GERADO por supabase/build-function.js a partir de js/data.js, js/cards-core.js, js/engine.js e supabase/function-handler.js.
-// Não edite à mão: mude os arquivos do jogo e gere de novo. (tamanho das regras: 184166)
+// Não edite à mão: mude os arquivos do jogo e gere de novo. (tamanho das regras: 185535)
 import { createClient } from 'npm:@supabase/supabase-js@2.45.4';
 
 // ===== js/data.js =====
@@ -45,9 +45,23 @@ const CLASSES = {
 const AFFINITY = [0, 3, 2, 1, -1, -2, -3]; // afinidade pela distância no ciclo: [mesmo valor, 1 posição depois, 2, …, 6]
 const AXES = [
   { k:'type', n:'Elemento', list: ELEMENTS,             name: k => TYPES[k].n },
-  { k:'race', n:'Raça',     list: Object.keys(RACES),   name: k => RACES[k] },
-  { k:'cls',  n:'Classe',   list: Object.keys(CLASSES), name: k => CLASSES[k] },
+  { k:'race', n:'Raça',     get list() { return Object.keys(RACES); },   name: k => RACES[k] || axisPretty(k) },
+  { k:'cls',  n:'Classe',   get list() { return Object.keys(CLASSES); }, name: k => CLASSES[k] || axisPretty(k) },
 ];
+/* RAÇAS E CLASSES NOVAS: além das 7 de cada lista acima, a carta pode ter uma Raça ou Classe criada no Editor ("+ Nova").
+   Não há lista guardada à parte: o jogo aprende os nomes com as próprias cartas de personagem (learnClass, chamado por
+   customToCard), no navegador e no servidor. A chave é o nome sem acento e sem espaço ("Dragões" = dragoes). */
+const axisSlug = t => String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '');
+const axisPretty = k => String(k || '').replace(/^./, c => c.toUpperCase());
+function learnAxis(map, txt) {
+  const n = String(txt || '').replace(/\s+/g, ' ').trim(); if (!n) return '';
+  const k = axisKey(map, n); if (k) return k;
+  const s = axisSlug(n); if (s) map[s] = n; return s;
+}
+function learnClass(cls) {
+  const [r = '', c = ''] = String(cls || '').replace(/\{[^}]*\}/g, '').split(/\s*[•·|\/]\s*/);
+  learnAxis(RACES, r); learnAxis(CLASSES, c);
+}
 // +3..−3: quanto `a` ganha (ou perde) contra `b` numa lista em ciclo (0 quando um dos dois não está na lista)
 function affinity(list, a, b) {
   const i = list.indexOf(a), j = list.indexOf(b), n = list.length;
@@ -65,6 +79,7 @@ function axisKey(map, txt) {
   const t = String(txt || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').trim();
   if (!t) return '';
   if (map[t]) return t;
+  const sl = axisSlug(t); if (map[sl]) return sl;   // nome com espaço: "Povo do Mar" = povodomar
   const stem = w => w.replace(/ais$/, 'al').replace(/(es|s)$/, '').replace(/e$/, ''); // Canalizadores = Canalizador
   return Object.keys(map).find(k => stem(k) === stem(t)) || '';
 }
@@ -246,7 +261,9 @@ const LEVELS = { 1:{ n:'Emerald', c:'#2fbf71' }, 2:{ n:'Amber', c:'#f2b51c' }, 3
 const turns = n => n === 1 ? '1 turno' : n + ' turnos';
 /* "Só para": um efeito pode valer só para uma Raça, Classe ou Elemento. w = 'race:bestiais', 'cls:furtivos' ou 'type:fogo'
    ('' = todos). isOf: a carta c é desse grupo? */
-const groupOf = w => { const [x, k] = String(w || '').split(':'), A2 = AXES.find(a => a.k === x); return A2 && A2.list.includes(k) ? { x, k, axis: A2.n, n: A2.name(k) } : null; };
+// Raça e Classe aceitam qualquer chave (as novas podem ainda não ter sido aprendidas quando a carta que as cita é lida)
+const groupOf = w => { const [x, k] = String(w || '').split(':'), A2 = AXES.find(a => a.k === x);
+  return A2 && (A2.list.includes(k) || (x !== 'type' && /^[a-z0-9]+$/.test(k || ''))) ? { x, k, axis: A2.n, n: A2.name(k) } : null; };
 const isOf = (c, w) => { const G = groupOf(w); return !G || (!!c && c[G.x] === G.k); };
 const onlyText = w => { const G = groupOf(w); return G ? ` (só ${G.n})` : ''; };
 // um estado explicado: "Envenenado: perde 4 de Vida no começo de cada turno, por 2 turnos (só Bestiais)"
@@ -411,8 +428,6 @@ const Sp = (name, pa, area, fx) => A(name, pa, 0, area, fx, true);
    cr(id, nome, 'elemento/raça/classe', PV, alcance 'melee'|'mid'|'ranged', habilidades, raridade, pacote, passivas)
    O alcance é de cada habilidade: o de cr vale para as habilidades que não dizem o seu (a.range).
    Não há mais ataque básico nem defesa própria: o personagem age só pelas habilidades. */
-/* alcance sugerido pela classe (usado no Editor) */
-const CLASS_RANGE = { vanguarda:'melee', furtivos:'melee', atiradores:'ranged', conjuradores:'ranged', canalizadores:'ranged', suporte:'ranged', artifices:'melee' };
 const cr = (id, name, erc, hp, range, attacks, rarity, pack, passives) => {
   const [type, race, cls] = erc.split('/');
   attacks = attacks.map(a => ({ ...a, range: a.range || range }));
@@ -599,17 +614,17 @@ const OPPONENTS = [
 /* Missões. As diárias, semanais e mensais se renovam sozinhas (dia/semana/mês em UTC; a semana começa na segunda)
    e contam só o que foi feito no período. As conquistas valem uma vez. Moedas de ouro vêm das missões
    (e do presente diário); as batalhas dão só EXP.
-   stat: packs = pacotes abertos, wonder = Escolhas Misteriosas, battles = batalhas, wins = vitórias, unique = cartas diferentes */
+   stat: packs = pacotes abertos, wonder = Escolhas do dia, battles = batalhas, wins = vitórias, unique = cartas diferentes */
 const MISSIONS = [
   { id:'d_pack',   tab:'dia',       title:'Abrir 1 Pacote',                      stat:'packs',   goal:1,  reward:{ gold:6 } },
-  { id:'d_wonder', tab:'dia',       title:'Fazer 1 Escolha Misteriosa',          stat:'wonder',  goal:1,  reward:{ gold:4 } },
+  { id:'d_wonder', tab:'dia',       title:'Fazer 1 Escolha do dia',          stat:'wonder',  goal:1,  reward:{ gold:4 } },
   { id:'d_battle', tab:'dia',       title:'Participar de 2 Batalhas',            stat:'battles', goal:2,  reward:{ gold:6 } },
   { id:'d_win',    tab:'dia',       title:'Vencer 1 Batalha',                    stat:'wins',    goal:1,  reward:{ gold:8 } },
   { id:'w_pack',   tab:'semana',    title:'Abrir 7 Pacotes',                     stat:'packs',   goal:7,  reward:{ gold:25 } },
   { id:'w_battle', tab:'semana',    title:'Participar de 10 Batalhas',           stat:'battles', goal:10, reward:{ gold:25 } },
   { id:'w_win',    tab:'semana',    title:'Vencer 5 Batalhas',                   stat:'wins',    goal:5,  reward:{ gold:30 } },
   { id:'m_pack',   tab:'mes',       title:'Abrir 25 Pacotes',                    stat:'packs',   goal:25, reward:{ gold:80 } },
-  { id:'m_wonder', tab:'mes',       title:'Fazer 15 Escolhas Misteriosas',       stat:'wonder',  goal:15, reward:{ gold:50 } },
+  { id:'m_wonder', tab:'mes',       title:'Fazer 15 Escolhas do dia',       stat:'wonder',  goal:15, reward:{ gold:50 } },
   { id:'m_win',    tab:'mes',       title:'Vencer 20 Batalhas',                  stat:'wins',    goal:20, reward:{ gold:100 } },
   { id:'r_pack3',  tab:'conquista', title:'Abrir 3 Pacotes',                     stat:'packs',   goal:3,  reward:{ gold:12 } },
   { id:'r_win1',   tab:'conquista', title:'Vencer 1 Batalha',                    stat:'wins',    goal:1,  reward:{ gold:12 } },
@@ -770,8 +785,9 @@ function defaultLook() {
 const LOOK_OLD = ['inkCost', 'loreCount', 'diceStat1', 'diceStat1Val', 'diceStat2', 'diceStat2Val', 'statMove', 'locationPlusGrid', 'cardLayout',
   'inkable', 'chkCostType', 'chkCost', 'chkLore', 'chkDice1', 'chkDice2', 'chkMove', 'chkGrid', 'chkRules', 'chkClass', 'chkTitle', 'chkSet', 'chkRarity', 'chkBorder'];
 // escolhas opcionais do desenho: só são guardadas quando saem do padrão (assim as cartas já publicadas não aparecem como alteradas)
-//   layout: 'full' = full art · nameStyle e textStyle: faixa do nome e fundo do texto na full art · foil: brilho ('' = o da borda)
-const LOOK_OPT = { layout: ['full'], nameStyle: ['ink', 'glass'], textStyle: ['light', 'parch', 'none'],
+//   layout: 'full' = full art · nameStyle: faixa do título na full art ('glass' = translúcida, contorno do nome branco) · body: corpo no Padrão ('white' = branco)
+//   textStyle: fundo das regras ('' = pergaminho no Padrão, escuro translúcido na full art) · foil: brilho ('' = o da borda)
+const LOOK_OPT = { layout: ['full'], nameStyle: ['ink', 'glass'], body: ['white'], textStyle: ['dark', 'light', 'parch', 'none'],
   foil: ['none', 'holo', 'reverse', 'textured', 'confetti', 'cracked', 'prism', 'radiant', 'gallery', 'gold'] };
 function normalizeLook(look) {
   const L = { ...defaultLook(), ...(look || {}) };
@@ -1327,6 +1343,7 @@ function cardInfo(d) {
 
 /* ---------------- carta do jogo ---------------- */
 function customToCard(d) {
+  if (d.kind === 'criatura') learnClass(d.look && d.look.cardClass);   // Raça ou Classe nova: o jogo passa a conhecer
   const I = cardInfo(d), cr = d.kind === 'criatura';
   // numeração: no navegador vem da posição na coleção (setInfoOf em js/custom.js); no servidor, a gravada na carta
   const studio = { ...d.look, cardClass: cr || d.kind === 'terreno' || d.kind === 'historia' ? d.look.cardClass : itemClass(d.slot), setInfo: typeof setInfoOf === 'function' ? setInfoOf(d) : (d.look.setInfo || '') };

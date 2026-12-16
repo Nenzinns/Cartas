@@ -588,6 +588,7 @@ function cardInfo(d) {
 
 /* ---------------- carta do jogo ---------------- */
 function customToCard(d) {
+  if (d.kind === 'criatura') learnClass(d.look && d.look.cardClass);   // Raça ou Classe nova: o jogo passa a conhecer
   const I = cardInfo(d), cr = d.kind === 'criatura';
   // numeração: no navegador vem da posição na coleção (setInfoOf em js/custom.js); no servidor, a gravada na carta
   const studio = { ...d.look, cardClass: cr || d.kind === 'terreno' || d.kind === 'historia' ? d.look.cardClass : itemClass(d.slot), setInfo: typeof setInfoOf === 'function' ? setInfoOf(d) : (d.look.setInfo || '') };

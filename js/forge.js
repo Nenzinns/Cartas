@@ -76,6 +76,55 @@ const textStyles = full => full ? [['', 'Translúcido escuro'], ['light', 'Trans
 const AREA_ORDER = ['single', 'line', 'front', 'all'];
 
 /* ---------------- guardar / registrar ---------------- */
+/* RAÇAS E CLASSES (ver learnClass em js/data.js): todas, as 7 de cada que vêm com o jogo e as criadas no Editor, podem ser
+   renomeadas ou removidas; isso muda as cartas que as usam. Nenhuma tem regra própria. A lista do Editor mostra só as que
+   alguma carta usa (assim uma removida não volta). pos 0 = Raça, 1 = Classe. As cartas mudadas são salvas como rascunho
+   (as originais e as oficiais de outro aparelho viram rascunho aqui) e valem no jogo depois de publicadas. */
+const axisOf = pos => (+pos ? { x: 'cls', map: CLASSES, n: 'Classe' } : { x: 'race', map: RACES, n: 'Raça' });
+const axisDefs = () => [...CUSTOM, ...remoteOfficial().map(remoteDef), ...Object.keys(BASE_CARDS).filter(id => !CUSTOM.some(d => d.id === id)).map(baseDef)]
+  .filter(d => !ED.def || d.id !== ED.def.id);
+// as chaves que alguma carta usa (a carta aberta no Editor também conta), na ordem da lista
+function axisInUse(pos) {
+  const A = axisOf(pos), used = new Set();
+  [...axisDefs(), ED.def].forEach(d => { if (!d || d.kind !== 'criatura') return; learnClass(d.look.cardClass);
+    const k = axisKey(A.map, String(d.look.cardClass || '').split(/\s*•\s*/)[+pos] || ''); if (k) used.add(k); });
+  return Object.keys(A.map).filter(k => used.has(k));
+}
+// a carta usa a Raça/Classe: na faixa (personagem) ou num efeito "só para" (qualquer carta)
+function axisUsed(d, pos, k) {
+  const A = axisOf(pos);
+  if (d.kind === 'criatura' && axisKey(A.map, String(d.look.cardClass || '').split(/\s*•\s*/)[+pos] || '') === k) return true;
+  return JSON.stringify(d).includes(`"${A.x}:${k}"`);
+}
+const axisUse = (pos, k) => axisDefs().filter(d => axisUsed(d, pos, k));
+const axisUseText = use => !use.length ? 'Nenhuma outra carta usa.'
+  : `${use.length === 1 ? 'Usada em 1 carta' : `Usada em ${use.length} cartas`}: ${use.slice(0, 8).map(d => esc(String(d.look.cardTitle || 'Sem nome'))).join(', ')}${use.length > 8 ? '…' : ''}.`;
+// troca k por k2 (nome n2) em cada carta; k2 vazio = tira (só quando nenhuma outra carta usa)
+function axisChange(d, pos, k, k2, n2) {
+  const A = axisOf(pos);
+  if (d.kind === 'criatura') {
+    const parts = String(d.look.cardClass || '').split(/\s*•\s*/);
+    if (axisKey(A.map, parts[+pos] || '') === k) { while (parts.length <= +pos) parts.push(''); parts[+pos] = n2; d.look.cardClass = parts.map(x => x.trim()).join(' • ').replace(/(\s*•\s*)+$/, ''); }
+  }
+  const j = JSON.stringify(d), from = `"${A.x}:${k}"`;
+  if (j.includes(from)) Object.assign(d, JSON.parse(k2 ? j.split(from).join(`"${A.x}:${k2}"`) : j.split(from).join('""')));
+  return d;
+}
+function axisReplace(pos, k, k2, n2) {
+  const A = axisOf(pos), use = axisUse(pos, k), now = new Date().toISOString();
+  edSnap('axis', false);
+  if (k2 && !A.map[k2]) A.map[k2] = n2; else if (k2 && k2 === k) A.map[k] = n2;
+  use.forEach(d0 => {
+    const d = syncLook(axisChange(clone(d0), pos, k, k2, n2)); d.review = false; d.updatedAt = now;
+    const i = CUSTOM.findIndex(x => x.id === d.id); if (i >= 0) CUSTOM[i] = d; else CUSTOM.push(d);
+  });
+  axisChange(ED.def, pos, k, k2, n2);
+  if (k2 !== k) delete A.map[k];
+  if (use.length && !saveCustom()) toast('Não deu para salvar as cartas mudadas');
+  use.forEach(d => registerCustom(CUSTOM.find(x => x.id === d.id)));
+  toast(k2 ? `${use.length ? `${use.length} ${use.length === 1 ? 'carta mudou' : 'cartas mudaram'} (falta publicar)` : 'Pronto'}` : `${A.n} removida`);
+  edChanged(true);
+}
 function registerCustom(d) {
   if (BASE_CARDS[d.id]) return;   // rascunho de carta original: só vale no jogo depois de publicado
   const c = customToCard(d), k = CARDS.findIndex(x => x.id === d.id);
@@ -232,17 +281,16 @@ const grauMin = a => rowsOf(a).filter(e => !e.k.startsWith('bane:')).reduce((v, 
 const grauOf = a => Math.min(3, Math.max(1, fxCount(a), grauMin(a)));
 /* VELOCIDADE: a recarga pode ser maior que a dos efeitos (a.slow = turnos a mais, escolhidos no Editor). No ataque, bater mais devagar
    aumenta o dano base (HP_GRAU), que vira dano ou Vida; no Suporte, cada turno a mais devolve HP_SLOW_SUP de Vida.
-   Titânicos são os lentos: todo ataque recarrega em 3 turnos e, em troca, têm mais Vida e mais dano. */
-const HP_SLOW_SUP = 5, TITAN = { lvl: 3, hp: 5, dmg: 1.2 };
-const isTitan = race => race === 'titanicos';
-const grauRule = (a, race) => (isTitan(race) && a.kind !== 'support' ? TITAN.lvl : grauOf(a));
+   Nenhuma Raça ou Classe muda essas contas (a regra dos Titânicos saiu em dezembro de 2026). */
+const HP_SLOW_SUP = 5;
+const grauRule = a => grauOf(a);
 /* Dano base: [corpo a corpo, meia distância, à distância] no grau 1; grau 2 ×1,2 e grau 3 ×1,3. Nunca menos que DMG_MIN.
    O dano é livre: cada ponto acima da base tira HP_PT de Vida, cada ponto abaixo devolve. */
 const AREA_TXT = { single: 'alvo único', line: 'fila', front: 'linha de frente', all: 'todos' };
 const DMG_MIN = 3, HP_GRAU = [1, 1, 1.2, 1.3];
 const DMG_BASE = { single: [15, 12, 12], line: [12, 9, 7], front: [6, 5, 5], all: [6, 3, 3] };
 const HP_PT = { single: 2.5, line: 3.5, front: 5.5, all: 7 };
-const dmgBase = (area, lvl, range, race) => (DMG_BASE[area] ? Math.max(DMG_MIN, Math.round(DMG_BASE[area][Math.max(0, RANGES.indexOf(rangeKey(range)))] * (isTitan(race) && +lvl >= TITAN.lvl ? TITAN.dmg : HP_GRAU[Math.min(3, Math.max(1, +lvl || 1))]))) : 0);
+const dmgBase = (area, lvl, range, race) => (DMG_BASE[area] ? Math.max(DMG_MIN, Math.round(DMG_BASE[area][Math.max(0, RANGES.indexOf(rangeKey(range)))] * HP_GRAU[Math.min(3, Math.max(1, +lvl || 1))])) : 0);
 /* Estados: Vida por turno, num alvo, na força padrão. No aliado escolhido (Suporte) custa ×1,5 e em todos os seus ×3,5;
    no alvo, a área multiplica (HP_HITS). */
 const HP_ST = { veneno: 6, sangrando: 1.5, fraco: 1.5, exposto: 3, amaldicoado: 1, congelado: 1, enlameado: 1.5, atordoado: 3, isolado: 3, desorientado: 2, rastreado: 1,
@@ -288,8 +336,6 @@ function hpRule(c) {
   // só a habilidade mais cara desconta Vida; as outras não custam nada
   ab.sort((x, y) => y.v - x.v);
   if (ab[0]) { const { n, k } = ab[0]; add(n, k.hit); add(c.attacks.find(a => a.name === ab[0].name).support ? 'recarga maior' : k.pt > 0 ? 'dano acima da base' : 'dano abaixo da base', k.pt); add('outros efeitos', k.fx); }
-  const hits = c.attacks.filter(a => !a.support);
-  if (isTitan(c.race) && hits.length && hits.every(a => (+a.lvl || 1) >= TITAN.lvl)) add('Titânico lento', -TITAN.hp);
   const base = HP_BASE(c.rarity), total = parts.reduce((s, p) => s + p[1], 0);
   return { base, rar: base, parts, free: ab.slice(1).map(x => x.name), hp: Math.round(base - total) };
 }
@@ -342,7 +388,6 @@ function warningsOf(d, c) {
     if (u.dmg || fxL(u.fx.act).length > 1) minNote(u.fx, 'O item'); return w; }
   if (!I.race) w.push('Escolha a Raça.');
   if (!I.cls) w.push('Escolha a Classe.');
-  if (!ELEMENTS.includes(I.type)) w.push('Escolha o Elemento.');
   if (d.kind === 'criatura') { const R = hpRule(c).hp; if (Math.abs(I.hp - R) > 3) w.push(`Vida ${I.hp}: pela regra de balanceamento esta carta deveria ter ${R} (veja "Teste em batalha").`); }
   if (!d.abil.length) w.push('A carta não pode agir: adicione uma habilidade.');
   if (d.kind === 'criatura' && d.abil.length) {   // regra de balanceamento: quantas habilidades cada raridade tem
@@ -362,7 +407,7 @@ function warningsOf(d, c) {
     if (extra.includes('recarregarSi') && !others.length) w.push(`${n}: recarregar só ajuda se a carta tiver outra habilidade.`);
     if (d.kind === 'criatura') {   // regra de balanceamento: dano mínimo e grau pelo número de efeitos
       if (a.kind !== 'support' && +a.dmg > 0 && +a.dmg < DMG_MIN) w.push(`${n}: ${+a.dmg} de dano; o mínimo é ${DMG_MIN}.`);
-      const G = grauRule(a, I.race), l = +a.lvl || 1; if (l < G) w.push(`${n}: grau ${l}; pela regra é ${G} (${G > grauOf(a) ? 'Titânicos batem devagar' : grauWhy(a)}).`);   // mais lenta pode: ganha dano base ou Vida
+      const G = grauRule(a, I.race), l = +a.lvl || 1; if (l < G) w.push(`${n}: grau ${l}; pela regra é ${G} (${grauWhy(a)}).`);   // mais lenta pode: ganha dano base ou Vida
     }
     if (!String(a.name || '').trim()) w.push(`A habilidade ${i + 1} está sem nome.`);
     else if (names.indexOf(nrm(a.name)) !== i) w.push(`Duas habilidades com o nome ${n}.`);
@@ -466,7 +511,7 @@ function fitArt({ w, h, W, H }) {
    Nome, alcance e área em botões; o grau sai do número de efeitos; o resto é o texto: os efeitos fazem parte da frase (js/skill-text.js). Embaixo,
    o que o jogo entendeu e o menu ☰ com a tabela de efeitos. i = posição da habilidade, ou 'u' no item. */
 // "Só para": uma Raça, Classe ou Elemento
-const groupSel = (attr, w, must) => `<select class="fi" ${attr}>${must ? '' : opt('', 'Qualquer grupo', w || '')}${['race', 'cls', 'type'].map(x => AXES.find(a => a.k === x)).map(A2 => `<optgroup label="${A2.n}">${A2.list.map(k => opt(`${A2.k}:${k}`, A2.name(k), w || '')).join('')}</optgroup>`).join('')}</select>`;
+const groupSel = (attr, w, must) => `<select class="fi" ${attr}>${must ? '' : opt('', 'Qualquer grupo', w || '')}${['race', 'cls', 'type'].map(x => AXES.find(a => a.k === x)).map(A2 => `<optgroup label="${A2.n}">${(A2.k === 'type' ? A2.list : [...new Set([...axisInUse(A2.k === 'cls' ? 1 : 0), ...(String(w || '').startsWith(A2.k + ':') ? [String(w).split(':')[1]] : [])])]).map(k => opt(`${A2.k}:${k}`, A2.name(k), w || '')).join('')}</optgroup>`).join('')}</select>`;
 const WHO_FX = { hit: 'Alvo', aid: 'Aliado', bane: 'Custo no aliado', self: 'Este personagem', allies: 'Todos os seus' };
 // o que o jogo vai fazer, lido do texto; aqui se troca quem recebe e para qual grupo vale
 function readHTML(a, i, item) {
@@ -541,8 +586,8 @@ function skillRefresh(i, el = document) {
 const edRace = () => (ED.def ? cardInfo(ED.def).race : '');
 const setGrau = a => { const g = grauRule(a, edRace()); a.lvl = Math.min(3, g + (+a.slow || 0)); if (a.lvl > g) a.slow = a.lvl - g; else delete a.slow; };
 function grauHTML(a, i) {
-  const l = LEVELS[a.lvl] ? +a.lvl : 1, g = grauRule(a, edRace()), titan = g > grauOf(a), sup = a.kind === 'support';
-  const why = titan ? 'Titânicos batem devagar, com mais Vida e mais dano' : grauWhy(a);
+  const l = LEVELS[a.lvl] ? +a.lvl : 1, g = grauRule(a), sup = a.kind === 'support';
+  const why = grauWhy(a);
   return `<small class="ff-lbl">Recarga</small>
     <div class="ff-seg">${[1, 2, 3].map(v => `<button type="button" class="${v === l ? 'on' : ''}" data-act="edLvl" data-i="${i}" data-v="${v}" ${v < g ? 'disabled' : ''}>${v === 1 ? 'Todo turno' : `${v} turnos`}</button>`).join('')}</div>
     <p class="ff-hint ff-grau"><b style="background:${LEVELS[l].c}">Grau ${l}</b> ${l === g ? why : l < g ? `pela regra é ${g} (${why})` : `mais lenta que o mínimo (${g}): ${sup ? `devolve ${HP_SLOW_SUP * (l - g)} de Vida` : 'o dano base sobe'}`}</p>`;
@@ -654,8 +699,7 @@ function editorFormHTML() {
     ${fld('Texto de ambientação da carta', `<textarea class="fi ff-ta it" rows="2" ${Lk('flavorText')}>${esc(L.flavorText)}</textarea>`, { chk: 'chkFlavor' })}
   </div>`;   // um por carta, logo depois das habilidades
   const cols = [...new Set(CUSTOM.map(x => x.collection).filter(Boolean))];
-  const sug = CLASS_RANGE[I.cls];
-  const chips = [['Raça', 0, Object.values(RACES), RACES[I.race]], ['Classe', 1, Object.values(CLASSES), CLASSES[I.cls]], ['Elemento', 2, ELEMENTS.map(k => TYPES[k].n), TYPES[I.type] && ELEMENTS.includes(I.type) ? TYPES[I.type].n : '']];
+  const chips = [['Raça', 0, axisInUse(0).map(k => RACES[k]), RACES[I.race]], ['Classe', 1, axisInUse(1).map(k => CLASSES[k]), CLASSES[I.cls]]];   // o Elemento saiu da carta
   return `
   ${BASE_CARDS[d.id] ? '' : `<div class="ff-sec"><h4>Tipo de carta</h4>
     <div class="ff-seg ff-kind">${[['criatura', 'Personagem'], ['item', 'Item'], ['terreno', 'Terreno'], ['historia', 'História']].map(([k, n]) => `<button type="button" class="${d.kind === k ? 'on' : ''}" data-act="edKind" data-k="${k}">${n}</button>`).join('')}</div>
@@ -663,9 +707,9 @@ function editorFormHTML() {
 
   <div class="ff-sec"><h4>Carta</h4>
     <div class="ff-row">${fld('Nome', txtIn(Lk('cardTitle'), L.cardTitle, 'Nome da carta'), { w: 'w3' })}</div>
-    <div class="ff-row">${fld('Subtítulo', txtIn(Lk('cardSubtitle'), L.cardSubtitle, 'Ex.: Senhor das fagulhas'), { chk: 'chkSubtitle', w: 'w3' })}</div>
-    ${isCr ? `<div class="ff-f"><span>Raça • Classe • Elemento</span><div class="ff-tags">
-      ${chips.map(([g, pos, list, cur]) => `<div class="tg"><small>${g}</small>${list.map(n => `<button type="button" class="${n === cur ? 'on' : ''}" data-act="edClass" data-pos="${pos}" data-t="${esc(n)}">${esc(n)}</button>`).join('')}</div>`).join('')}
+    ${isCr ? `<div class="ff-f"><span>Raça • Classe</span><div class="ff-tags">
+      ${chips.map(([g, pos, list, cur]) => `<div class="tg"><small>${g}</small>${list.map(n => { const k = axisKey(pos ? CLASSES : RACES, n);
+        return `<span class="ff-ax"><button type="button" class="${n === cur ? 'on' : ''}" data-act="edClass" data-pos="${pos}" data-t="${esc(n)}">${esc(n)}</button><button type="button" class="ff-axb" data-act="edAxisRen" data-pos="${pos}" data-k="${k}" title="Renomear">✎</button><button type="button" class="ff-axb" data-act="edAxisDel" data-pos="${pos}" data-k="${k}" title="Remover">×</button></span>`; }).join('')}<span class="ff-newax"><input class="fi" data-newax="${pos}" maxlength="24" placeholder="${pos ? 'Nova classe' : 'Nova raça'}"><button type="button" data-act="edAxisNew" data-pos="${pos}">+ Nova</button></span></div>`).join('')}
       </div></div>` : ''}
     <div class="ff-f"><span>Cor da carta <small class="ink-sub">toque para escolher · com 2 ou mais, a carta fica em degradê na ordem dos números</small></span><div id="inkpick">${inkPickerHTML(L)}</div></div>
     <small class="ff-lbl">Formato</small>
@@ -684,8 +728,7 @@ function editorFormHTML() {
 
   ${isCr ? `<div class="ff-sec"><h4>Números</h4>
     <div class="ff-row">${fld('❤ Pontos de Vida', numIn(Lk('hp'), L.hp, 1, 200))}</div>
-    <p class="ff-hint">Vida em torno de 50 (de 40 a 65 nas cartas de teste). O alcance é escolhido em cada habilidade.
-      ${sug ? `<br>Alcance sugerido para ${CLASSES[I.cls]}: ${REACH_NAMES[sug]}. <button type="button" class="lnk" data-act="edSuggest">Usar em todas as habilidades</button>` : ''}</p>
+    <p class="ff-hint">Vida em torno de 50 (de 40 a 65 nas cartas de teste). O alcance é escolhido em cada habilidade.</p>
   </div>
 
   <div class="ff-sec"><h4>Habilidades</h4>
@@ -1180,6 +1223,7 @@ Object.assign(SCREENS, {
           .catch(() => readFile(f, 'readAsDataURL').then(u => { Object.assign(ED.def.look, { artSrc: u, artX: 0, artY: 0, artZoom: 100 }); edChanged(true); }));
         return;
       }
+      if (t.dataset.newax != null) return;   // nome de Raça/Classe nova: só entra no "+ Nova"
       if (t.id === 'edvs') { ED.vs = t.value; refreshPreview(); return; }
       if (t.tagName === 'SELECT' || t.type === 'checkbox') { if (!apply(t, false)) return; }
       edChanged(FULL.includes(t.dataset.g) || t.dataset.tr === 'st' || t.dataset.hm != null || t.dataset.hq != null || (t.dataset.hr != null && t.dataset.k === 'k') || (t.dataset.ab != null && (t.dataset.fx != null || /^dmg$|^mend$/.test(t.dataset.k))) || (t.dataset.pv != null && t.dataset.k === 'k'));
@@ -1216,7 +1260,7 @@ function pubDiff(d) {
   if (!live) return [];
   const a = customToCard(live), b = customToCard(d), out = [], L0 = live.look || {}, L1 = d.look || {};
   const ch = (n, x, y) => { if (String(x ?? '') !== String(y ?? '')) out.push(`${n}: ${x === '' || x == null ? '—' : x} → ${y === '' || y == null ? '—' : y}`); };
-  ch('Nome', a.name, b.name); ch('Subtítulo', L0.cardSubtitle, L1.cardSubtitle); ch('Raça • Classe • Elemento', L0.cardClass, L1.cardClass);
+  ch('Nome', a.name, b.name); ch('Subtítulo', L0.cardSubtitle, L1.cardSubtitle); ch('Raça • Classe', L0.cardClass, L1.cardClass);
   if (b.kind === 'criatura') { ch('Vida', a.hp, b.hp);
     b.attacks.forEach(x => { const y = a.attacks.find(z => nrm(z.name) === nrm(x.name)); if (y) ch(`Alcance de ${x.name}`, REACH_NAMES[y.range].toLowerCase(), REACH_NAMES[x.range].toLowerCase()); }); }
   ch('Raridade', RARITY_NAMES[live.rarity], RARITY_NAMES[d.rarity]); ch('Pacote', live.pack, d.pack); ch('Coleção', colOf(live), colOf(d));
@@ -1370,16 +1414,46 @@ Object.assign(ACT, {
     const parts = String(L.cardClass || '').split(/\s*•\s*/);
     while (parts.length < 3) parts.push('');
     parts[+d.pos] = d.t;
-    const was = isTitan(edRace());
-    L.cardClass = parts.map(x => x.trim()).join(' • ');
-    if (isTitan(edRace()) !== was) (ED.def.abil || []).forEach(setGrau);   // virou (ou deixou de ser) Titânico: a recarga muda
+    L.cardClass = parts.map(x => x.trim()).join(' • ').replace(/(\s*•\s*)+$/, '');   // sem Elemento: não sobra "•" no fim
     edChanged(true);
   },
-  edSuggest: () => {
-    const I = cardInfo(ED.def), s = CLASS_RANGE[I.cls]; if (!s) return;
-    edSnap('sug', false); ED.def.abil.forEach(a => { a.range = s; });
-    edChanged(true); toast('Alcance sugerido aplicado em todas as habilidades');
+  // Raça ou Classe nova: entra na carta e na lista (as outras cartas passam a ver depois que esta for salva)
+  edAxisNew: d => {
+    const inp = $(`#ffform [data-newax="${d.pos}"]`), n = String(inp && inp.value || '').replace(/\s+/g, ' ').trim(), map = +d.pos ? CLASSES : RACES;
+    if (!n) { toast(+d.pos ? 'Escreva o nome da classe' : 'Escreva o nome da raça'); return; }
+    if (/[•·|\/{}]/.test(n) || !axisSlug(n)) { toast('Use só letras, números e espaços'); return; }
+    const k = learnAxis(map, n);
+    ACT.edClass({ pos: d.pos, t: map[k] });
   },
+  // renomear: muda o nome nesta carta e em todas que usam a Raça/Classe (e nos efeitos "só para" que a citam)
+  edAxisRen: d => {
+    const A = axisOf(d.pos), n = A.map[d.k]; if (!n) return;
+    modal(`<div class="mod"><h3>Renomear ${A.n.toLowerCase()} ${esc(n)}</h3>
+      <p>${axisUseText(axisUse(d.pos, d.k))}</p>
+      <input class="fi" id="axren" maxlength="24" value="${esc(n)}">
+      <div class="mod-foot"><button class="pill" data-act="closeModal">Cancelar</button><button class="btn-next" style="min-width:120px" data-act="edAxisRenOk" data-pos="${d.pos}" data-k="${d.k}">Renomear</button></div></div>`);
+    requestAnimationFrame(() => { const i = $('#axren'); if (i) { i.focus(); i.select(); } });
+  },
+  edAxisRenOk: d => {
+    const A = axisOf(d.pos), n = String(($('#axren') || {}).value || '').replace(/\s+/g, ' ').trim();
+    if (!n || /[•·|\/{}]/.test(n) || !axisSlug(n)) { toast('Use só letras, números e espaços'); return; }
+    const k2 = axisSlug(n), other = axisKey(A.map, n);
+    if (other && other !== d.k) { toast(`Já existe ${A.n === 'Raça' ? 'a raça' : 'a classe'} ${A.map[other]}: use o × para trocar por ela`); return; }
+    closeModal(); axisReplace(d.pos, d.k, k2, n);
+  },
+  // remover: sem cartas usando, some da lista; com cartas usando, escolhe por qual trocar nelas
+  edAxisDel: d => {
+    const A = axisOf(d.pos), n = A.map[d.k]; if (!n) return;
+    const use = axisUse(d.pos, d.k);
+    if (!use.length) { closeModal(); axisReplace(d.pos, d.k, '', ''); return; }
+    const opts = Object.entries(A.map).filter(([k]) => k !== d.k);
+    modal(`<div class="mod"><h3>Remover ${A.n.toLowerCase()} ${esc(n)}</h3>
+      <p>${axisUseText(use)} Troque por:</p>
+      <select class="fi" id="axdel">${opts.map(([k, v]) => `<option value="${k}">${esc(v)}</option>`).join('')}</select>
+      <p class="ff-hint">As cartas mudadas ficam como rascunho: publique para valer no jogo.</p>
+      <div class="mod-foot"><button class="pill" data-act="closeModal">Cancelar</button><button class="btn-next" style="min-width:120px" data-act="edAxisDelOk" data-pos="${d.pos}" data-k="${d.k}">Trocar e remover</button></div></div>`);
+  },
+  edAxisDelOk: d => { const A = axisOf(d.pos), k2 = ($('#axdel') || {}).value; if (!A.map[k2]) return; closeModal(); axisReplace(d.pos, d.k, k2, A.map[k2]); },
   edAb: d => { if (d.i !== 'u' && !ED.def.abil[+d.i]) return; edSnap('abb', false); const a = abilAt(d.i), item = d.i === 'u';
     if (d.k === 'area') toFxs(a, item);
     const s = d.k === 'area' && hasTxt(a) ? skillText(a, item) : '';
@@ -1389,7 +1463,7 @@ Object.assign(ACT, {
     if (!item) setGrau(a);
     edChanged(true); },
   edLvl: d => { const a = ED.def.abil[+d.i]; if (!a) return; edSnap('grau', false); a.slow = Math.max(0, +d.v - grauRule(a, edRace())); setGrau(a); edChanged(true); },
-  edAbAdd: () => { edSnap('abadd', false); const r = CLASS_RANGE[cardInfo(ED.def).cls] || 'melee'; const a = { ...newAbility(r), fxs: [], dmg: 1 }; setGrau(a); a.dmg = dmgBase('single', a.lvl, r, edRace()); ED.def.abil.push(a); edChanged(true); },
+  edAbAdd: () => { edSnap('abadd', false); const r = 'melee'; const a = { ...newAbility(r), fxs: [], dmg: 1 }; setGrau(a); a.dmg = dmgBase('single', a.lvl, r, edRace()); ED.def.abil.push(a); edChanged(true); },
   edAbDup: d => { const a = ED.def.abil[+d.i]; if (!a) return; edSnap('abdup', false); ED.caret = null;
     const c = clone(a), names = ED.def.abil.map(x => nrm(x.name)); let k = 2; while (names.includes(nrm(`${a.name} ${k}`))) k++;
     c.name = `${a.name} ${k}`; ED.def.abil.splice(+d.i + 1, 0, c); edChanged(true); },

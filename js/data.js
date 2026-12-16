@@ -39,9 +39,23 @@ const CLASSES = {
 const AFFINITY = [0, 3, 2, 1, -1, -2, -3]; // afinidade pela distância no ciclo: [mesmo valor, 1 posição depois, 2, …, 6]
 const AXES = [
   { k:'type', n:'Elemento', list: ELEMENTS,             name: k => TYPES[k].n },
-  { k:'race', n:'Raça',     list: Object.keys(RACES),   name: k => RACES[k] },
-  { k:'cls',  n:'Classe',   list: Object.keys(CLASSES), name: k => CLASSES[k] },
+  { k:'race', n:'Raça',     get list() { return Object.keys(RACES); },   name: k => RACES[k] || axisPretty(k) },
+  { k:'cls',  n:'Classe',   get list() { return Object.keys(CLASSES); }, name: k => CLASSES[k] || axisPretty(k) },
 ];
+/* RAÇAS E CLASSES NOVAS: além das 7 de cada lista acima, a carta pode ter uma Raça ou Classe criada no Editor ("+ Nova").
+   Não há lista guardada à parte: o jogo aprende os nomes com as próprias cartas de personagem (learnClass, chamado por
+   customToCard), no navegador e no servidor. A chave é o nome sem acento e sem espaço ("Dragões" = dragoes). */
+const axisSlug = t => String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '');
+const axisPretty = k => String(k || '').replace(/^./, c => c.toUpperCase());
+function learnAxis(map, txt) {
+  const n = String(txt || '').replace(/\s+/g, ' ').trim(); if (!n) return '';
+  const k = axisKey(map, n); if (k) return k;
+  const s = axisSlug(n); if (s) map[s] = n; return s;
+}
+function learnClass(cls) {
+  const [r = '', c = ''] = String(cls || '').replace(/\{[^}]*\}/g, '').split(/\s*[•·|\/]\s*/);
+  learnAxis(RACES, r); learnAxis(CLASSES, c);
+}
 // +3..−3: quanto `a` ganha (ou perde) contra `b` numa lista em ciclo (0 quando um dos dois não está na lista)
 function affinity(list, a, b) {
   const i = list.indexOf(a), j = list.indexOf(b), n = list.length;
@@ -59,6 +73,7 @@ function axisKey(map, txt) {
   const t = String(txt || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').trim();
   if (!t) return '';
   if (map[t]) return t;
+  const sl = axisSlug(t); if (map[sl]) return sl;   // nome com espaço: "Povo do Mar" = povodomar
   const stem = w => w.replace(/ais$/, 'al').replace(/(es|s)$/, '').replace(/e$/, ''); // Canalizadores = Canalizador
   return Object.keys(map).find(k => stem(k) === stem(t)) || '';
 }
@@ -240,7 +255,9 @@ const LEVELS = { 1:{ n:'Emerald', c:'#2fbf71' }, 2:{ n:'Amber', c:'#f2b51c' }, 3
 const turns = n => n === 1 ? '1 turno' : n + ' turnos';
 /* "Só para": um efeito pode valer só para uma Raça, Classe ou Elemento. w = 'race:bestiais', 'cls:furtivos' ou 'type:fogo'
    ('' = todos). isOf: a carta c é desse grupo? */
-const groupOf = w => { const [x, k] = String(w || '').split(':'), A2 = AXES.find(a => a.k === x); return A2 && A2.list.includes(k) ? { x, k, axis: A2.n, n: A2.name(k) } : null; };
+// Raça e Classe aceitam qualquer chave (as novas podem ainda não ter sido aprendidas quando a carta que as cita é lida)
+const groupOf = w => { const [x, k] = String(w || '').split(':'), A2 = AXES.find(a => a.k === x);
+  return A2 && (A2.list.includes(k) || (x !== 'type' && /^[a-z0-9]+$/.test(k || ''))) ? { x, k, axis: A2.n, n: A2.name(k) } : null; };
 const isOf = (c, w) => { const G = groupOf(w); return !G || (!!c && c[G.x] === G.k); };
 const onlyText = w => { const G = groupOf(w); return G ? ` (só ${G.n})` : ''; };
 // um estado explicado: "Envenenado: perde 4 de Vida no começo de cada turno, por 2 turnos (só Bestiais)"
@@ -405,8 +422,6 @@ const Sp = (name, pa, area, fx) => A(name, pa, 0, area, fx, true);
    cr(id, nome, 'elemento/raça/classe', PV, alcance 'melee'|'mid'|'ranged', habilidades, raridade, pacote, passivas)
    O alcance é de cada habilidade: o de cr vale para as habilidades que não dizem o seu (a.range).
    Não há mais ataque básico nem defesa própria: o personagem age só pelas habilidades. */
-/* alcance sugerido pela classe (usado no Editor) */
-const CLASS_RANGE = { vanguarda:'melee', furtivos:'melee', atiradores:'ranged', conjuradores:'ranged', canalizadores:'ranged', suporte:'ranged', artifices:'melee' };
 const cr = (id, name, erc, hp, range, attacks, rarity, pack, passives) => {
   const [type, race, cls] = erc.split('/');
   attacks = attacks.map(a => ({ ...a, range: a.range || range }));

@@ -182,7 +182,7 @@ function scRules(raw) {
 const BORDER_FOIL = ['holo', 'reverse', 'textured', 'confetti', 'cracked', 'prism', 'radiant', 'gallery', 'gold'];
 
 /* NOME DA CARTA: letra de pincel (Kaushan Script) com contorno liso da cor do corpo, saindo da faixa do título para a arte.
-   Fica alinhado à direita; o título fica à esquerda da faixa. Nome longo que chegaria no título diminui (sem encostar nele).
+   Fica centralizado na faixa (a carta não mostra mais o título/subtítulo); nome longo diminui até caber.
    As medidas saem de um canvas (não precisam da carta na tela). Antes de a fonte carregar a conta é aproximada; quando ela chega,
    scFitNames refaz as cartas já desenhadas. */
 const NAME_FONT = 'Kaushan Script', NAME_PX = 72, STRIP_W = STUDIO_W - 32;   // faixa = largura da carta menos as margens de 16px
@@ -194,7 +194,8 @@ function scNameFit(title, sub) {
   let px = NAME_PX, w = scTextW(`400 ${px}px '${NAME_FONT}'`, title);
   if (minX + w > max) { px = Math.max(18, Math.floor(px * (max - minX) / w)); w = scTextW(`400 ${px}px '${NAME_FONT}'`, title); }
   // drop: o pé das letras fica no mesmo ponto da faixa em qualquer tamanho (a faixa de Raça fica na frente do contorno)
-  return `--name-size:${px}px;--name-x:${Math.round(Math.max(max - w, minX))}px;--name-drop:${(px * .085 - 2).toFixed(1)}px`;
+  const x = sub ? Math.max(max - w, minX) : Math.max(minX, (STRIP_W - w) / 2);   // sem título: centralizado
+  return `--name-size:${px}px;--name-x:${Math.round(x)}px;--name-drop:${(px * .085 - 2).toFixed(1)}px`;
 }
 const scNameReady = document.fonts ? document.fonts.load(`${NAME_PX}px '${NAME_FONT}'`).catch(() => {}) : Promise.resolve();
 function scFitNames(root = document) {
@@ -207,6 +208,10 @@ const scNameCase = t => t !== t.toUpperCase() ? t : t.toLowerCase().replace(/(^|
 // Vida: figurinha de hexágono com cantos arredondados e borda branca
 const SC_HEX = 'M50,3 91,26.5 91,73.5 50,97 9,73.5 9,26.5Z';
 const scHpSVG = c => `<svg viewBox="0 0 100 100" aria-hidden="true"><path d="${SC_HEX}" fill="#fff" stroke="#fff" stroke-width="26" stroke-linejoin="round"/><path d="${SC_HEX}" fill="${c}" stroke="${c}" stroke-width="8" stroke-linejoin="round"/><path d="M24,30 Q38,20 52,16" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" opacity=".3"/></svg>`;
+
+// a faixa de Raça • Classe sem o Elemento (que saiu do arquétipo da carta)
+const SC_ELEM_NAMES = new Set(Object.values(TYPES).map(t => t.n.toLowerCase()));
+const cardClassShown = c => String(c || '').split(/\s*•\s*/).filter(p => p.trim() && !SC_ELEM_NAMES.has(p.trim().toLowerCase())).join(' • ');
 
 /* desenha a carta. `d` = desenho (look); `ov` = valores que substituem os do desenho
    Padrão: corpo na cor da carta (ou branco, look.body = 'white'), arte em cima com cantos arredondados e o resto embaixo; a arte ocupa
@@ -231,7 +236,9 @@ function studioCardHTML(d, ov = {}) {
     glass || white ? 'dd-darkname' : '', white ? 'dd-white' : ''].filter(Boolean).join(' ');
   const s = v => String(v == null ? '' : v);
   const title = scNameCase(s(card.cardTitle).trim()) + (border === 'prism' && s(card.cardTitle).trim() && !s(card.cardTitle).includes('♢') ? ' ♢' : '');
-  const subt = card.chkSubtitle && s(card.cardSubtitle).trim();
+  const subt = '';   // o título/subtítulo saiu da carta (dezembro de 2026): a faixa fica só para o nome, centralizado
+  // o Elemento não faz mais parte da carta (ver cardClassShown): a faixa mostra só Raça • Classe
+  const cls0 = cardClassShown(s(card.cardClass));
   const rules = s(card.rulesText).trim(), flavor = card.chkFlavor && s(card.flavorText).trim(), hp = s(card.hp).trim() || '0';
   return `<div class="lorcana-card border-${border} foil-${foil} ${cls}"
     style="--ink-primary:${p1.primary};--ink-secondary:${p1.secondary};--ink-subbar:${p1.subbar};--ink-accent:${p1.accent};--ink-gradient:${grad};--ink-subbar-gradient:${sub};--body:${body};--strip:${strip};--dk:${dk}">
@@ -244,7 +251,7 @@ function studioCardHTML(d, ov = {}) {
         ${title ? `<div class="dd-namew" data-t="${esc(title)}" data-s="${esc(subt || '')}" style="${scNameFit(title, subt)}"><div class="dd-name dd-name-bg">${esc(title)}</div><div class="dd-name card-title-text">${esc(title)}</div></div>` : ''}
         ${subt ? `<div class="dd-sub card-subtitle-text">${esc(subt)}</div>` : ''}
       </div>` : ''}
-      ${s(card.cardClass).trim() ? `<div class="classification-bar"><div class="classification-label">${esc(card.cardClass)}</div></div>` : ''}
+      ${cls0 ? `<div class="classification-bar"><div class="classification-label">${esc(cls0)}</div></div>` : ''}
       ${rules || flavor ? `<div class="parchment-box"><div class="text-fit-wrapper">
         ${rules ? `<div class="rules-content">${scRules(card.rulesText)}</div>` : ''}
         ${flavor ? `<svg class="flavor-divider" viewBox="0 0 320 12"><line x1="0" y1="6" x2="22" y2="6" stroke="#6e5a3b" stroke-width="1"/><polygon points="22,6 32,2 42,6 32,10" fill="none" stroke="#6e5a3b" stroke-width="1"/><polygon points="42,6 49,3.5 56,6 49,8.5" fill="none" stroke="#6e5a3b" stroke-width="1"/><line x1="56" y1="6" x2="315" y2="6" stroke="#6e5a3b" stroke-width="1"/></svg>` : ''}

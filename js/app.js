@@ -177,7 +177,8 @@ const areaHTML = (a, lvl, range) => { const c = (inkPal(LEVEL_INK[lvl] || 'emera
   return !AREAS[a] || a === 'none' ? `<span class="ar none" ${LEVELS[lvl] ? `style="color:${LEVELS[lvl].c}"` : ''} title="Sem alvo">✦</span>`
     : `<span class="ar ic" title="${[AREAS[a].n, RANGE_TITLE[n]].filter(Boolean).join(' · ')}">${scTargetSVG(AREA_TAG[a], c, n)}</span>`; };
 const raceName = c => RACES[c.race] || '', clsName = c => CLASSES[c.cls] || '';
-const lineage = c => [raceName(c), clsName(c), c.type && TYPES[c.type] ? TYPES[c.type].n : ''].filter(Boolean).map(esc).join(' • ');
+const lineage = c => [raceName(c), clsName(c)].filter(Boolean)   // o Elemento saiu da carta (é só tipo de dano)
+  .map(esc).join(' • ');
 const artHTML = c => c.art ? `<div class="cart" style="background-image:url('${artURL(c.art)}');background-position:50% ${c.artY == null ? 50 : c.artY}%"></div>` : '<div class="cart"></div>';
 function cardHTML(c, extra = '') {
   if (!c) return '';
@@ -187,7 +188,7 @@ function cardHTML(c, extra = '') {
   if (c.studio) return `<div class="${cls} sc">${cardStudioHTML(c)}</div>`; // layout do CardStudio
   let body;
   if (c.kind === 'criatura') {
-    body = `<div class="ch"><span class="cst">PERSONAGEM</span><b class="cn">${esc(c.name)}</b><span class="chp"><small>PV</small>${c.hp}</span>${typeIcon(c.type)}</div>
+    body = `<div class="ch"><span class="cst">PERSONAGEM</span><b class="cn">${esc(c.name)}</b><span class="chp"><small>PV</small>${c.hp}</span></div>
       <div class="cev">${lineage(c) || '&nbsp;'}</div>
       ${artHTML(c)}
       <div class="catks">${c.attacks.map(a => `<div class="ca">${paHTML(a.pa, a.lvl)}<b>${esc(a.name)}</b>${areaHTML(a.area, a.lvl, a.range)}<span class="cd">${a.dmg || ''}</span></div>${a.text ? `<div class="ct">${esc(a.text)}</div>` : ''}`).join('')}</div>

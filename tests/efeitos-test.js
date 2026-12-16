@@ -168,7 +168,9 @@ for (const ax of ['race', 'type']) for (const g in X.TRACOS[ax]) { const s = new
   const two = X.abilFx(X.normalizeAbil({ ...X.noFx(), name: 'x', lvl: 1, area: 'all', dmg: 9, fxs: [{ k: 'allies:furia', t: 1 }, { k: 'allies:furia', t: 1, n: 9, w: 'race:bestiais' }, { k: 'act:dissipar', w: 'cls:furtivos' }, { k: 'cond:aliados', n: 4, w: 'type:agua' }, { k: 'healAll', n: 3, w: 'type:agua' }] }));
   ok('dois grupos', two.allies.length === 2 && two.cond[2] === 'type:agua' && two.act[0][3] === 'cls:furtivos' && two.healAllW === 'type:agua', two);
   ok('vai e volta', J(X.fxsOf(two).map(x => x.w || '')) === '["","race:bestiais","cls:furtivos","type:agua","type:agua"]', X.fxsOf(two));
-  ok('grupo que não existe é ignorado', !X.normalizeAbil({ ...X.noFx(), fxs: [{ k: 'hit:fraco', w: 'race:xyz' }] }).fxs[0].w);
+  ok('elemento que não existe é ignorado', !X.normalizeAbil({ ...X.noFx(), fxs: [{ k: 'hit:fraco', w: 'type:xyz' }] }).fxs[0].w);
+  // Raça e Classe novas (criadas no Editor) valem mesmo antes de o jogo ler a carta que as tem
+  ok('raça nova fica', X.normalizeAbil({ ...X.noFx(), fxs: [{ k: 'hit:fraco', w: 'race:dragoes' }] }).fxs[0].w === 'race:dragoes');
   // textos
   const A1 = (o, f) => X.normalizeAbil({ name: 'x', lvl: 1, kind: 'attack', area: 'single', range: 'melee', dmg: 15, fxs: [f], ...o });
   ok('texto automático', X.abilityLine(A1({}, { k: 'cond:alvoDe', n: 6, w: 'race:bestiais' })).endsWith('Causa 15 de dano e +6 de dano contra Bestiais.') && X.abilityLine(A1({}, { k: 'allies:furia', t: 1, n: 6, w: 'cls:furtivos' })).endsWith('Causa 15 de dano e todos ganham Fúria por 1 turno (só Furtivos).'));

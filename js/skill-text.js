@@ -28,12 +28,13 @@ const COIN_RE = /jog(?:a|ue) uma moeda(?:\s*:\s*se (?:der|sair) coroa, (?:falha|
 const rx = t => flat(t).replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/ /g, '\\s+');
 const NAME_ST = Object.fromEntries(STATUS_KEYS.map(k => [flat(STATUS[k].n), k]));
 const VERB_FX = { 'em troca, aplica': 'bane', aplica: 'hit', concede: 'aid', 'todos os seus ganham': 'allies', 'todos ganham': 'allies', ganha: 'self' };
-const GROUP_BY_NAME = Object.fromEntries(AXES.flatMap(A2 => A2.list.map(k => [flat(A2.name(k)), `${A2.k}:${k}`])));
+// nome -> grupo ('race:bestiais'); refeito a cada uso porque Raças e Classes novas aparecem com as cartas (learnClass)
+const groupByName = () => Object.fromEntries(AXES.flatMap(A2 => A2.list.map(k => [flat(A2.name(k)), `${A2.k}:${k}`])));
 const ST_RE = new RegExp(`(?<![\\p{L}\\d])(?:(${Object.keys(VERB_FX).map(rx).join('|')})\\s+)?(${Object.keys(NAME_ST).map(rx).join('|')})(?![\\p{L}])`, 'gu');
 // os outros efeitos, como padrões (o número vira \d+); num item, algumas frases mudam
 const PHRASES = {};
 const phraseList = item => PHRASES[+!!item] || (PHRASES[+!!item] = FX_LIST.filter(k => !FX_PLACES[k.split(':')[0]]).flatMap(k => {
-  const x = fxInfo(k), ws = x.group ? Object.values(GROUP_BY_NAME) : [''];
+  const x = fxInfo(k), ws = x.group ? Object.values(groupByName()) : [''];
   return ws.map(w => ({ k, w, x, re: new RegExp(`(?<![\\p{L}\\d])${rx(fxSay({ k, t: STD_T, n: 777, w }, item)).replace('777\\s+cartas', '777\\s+cartas?').replace('777', '(\\d+)')}(?![\\p{L}\\d])`, 'gu') })); }));
 // o que vem depois do efeito: força, turnos e "(só Grupo, 30% de espalhar)" -> { n, t, c, w, len }
 function readTail(s, st, x) {
@@ -45,7 +46,7 @@ function readTail(s, st, x) {
       if (st && x.num && (m = b.match(/^[+\-−–]?\s*(\d+)$/))) o.n = +m[1];
       else if (x.t && (m = b.match(/^(?:por\s+)?(\d+)\s+turnos?$/))) o.t = +m[1];
       else if (x.sp && (m = b.match(/^(\d+)\s*% de espalhar$/))) o.c = +m[1];
-      else if (x.only && !x.group && (m = b.match(/^so\s+(.+)$/)) && GROUP_BY_NAME[m[1].trim()]) o.w = GROUP_BY_NAME[m[1].trim()];
+      else if (x.only && !x.group && (m = b.match(/^so\s+(.+)$/)) && groupByName()[m[1].trim()]) o.w = groupByName()[m[1].trim()];
       else return false; return true; });
     if (all) { Object.assign(r, o); r.len += p[0].length; } else if (/^\s*\(\s*so\s|\d/.test(p[0])) r.bad = p[0].trim(); }
   return r;
