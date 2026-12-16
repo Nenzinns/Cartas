@@ -359,18 +359,23 @@ async function pvpMyTurns() {
 const TIERS = [['Mestre', 1600, '#b14dff'], ['Diamante', 1400, '#21b5c9'], ['Ouro', 1250, '#e9a91f'], ['Prata', 1100, '#8f9bab'], ['Bronze', 0, '#c9824a']];
 const tierOf = r => TIERS.find(t => r >= t[1]);
 const tierHTML = r => { const t = tierOf(r || 0); return `<span class="rk-tier" style="--tc:${t[2]}">${t[0]}</span>`; };
-async function rankLoad() {
-  try { const { data, error } = await withTimeout(SB.rpc('ranking'), 8000); if (error) throw error; return data; } catch (e) { return { error: e }; }
+/* abas: Geral (todos), Amigos (você e os amigos) e Guilda (os membros da sua guilda), supabase/ranking-abas-2026-12.sql */
+const RK_TABS = [['all', 'Geral'], ['friends', 'Amigos'], ['guild', 'Guilda']];
+let rkTab = 'all';
+async function rankLoad(tab = 'all') {
+  try { const { data, error } = await withTimeout(tab === 'all' ? SB.rpc('ranking') : SB.rpc('ranking_tab', { p_tab: tab }), 8000); if (error) throw error; return data; } catch (e) { return { error: e }; }
 }
+Object.assign(ACT, { rkTab: d => { rkTab = d.tab; go('ranking'); } });
 Object.assign(SCREENS, {
   ranking: { tab: 'battle', render() {
     return `<div class="col">
       <div class="top-back"><button class="round" data-act="go" data-to="battle">${icon('back')}</button></div>
       <h1 class="sec-title">Ranking</h1><div class="rainbow"></div>
       <div id="rkme"><p class="empty-msg">Carregando…</p></div>
+      <div class="rk-tabs">${RK_TABS.map(([k, n]) => `<button class="${rkTab === k ? 'on' : ''}" data-act="rkTab" data-tab="${k}">${n}</button>`).join('')}</div>
       <div class="list" id="rklist"></div></div>`;
   }, async bind(el) {
-    const r = await rankLoad(); if (current !== 'ranking') return;
+    const tab = rkTab, r = await rankLoad(tab); if (current !== 'ranking' || tab !== rkTab) return;
     const me = $('#rkme', el), list = $('#rklist', el);
     if (!r || r.error) { me.innerHTML = `<p class="empty-msg">${/ranking/.test(String(r && r.error && r.error.message)) ? 'O servidor ainda não tem o ranking (rode o supabase/ranking.sql).' : esc(pvpErr(r && r.error))}</p>`; return; }
     const m = r.me || { rating: 1000, w: 0, l: 0 };
@@ -388,7 +393,7 @@ Object.assign(SCREENS, {
         Faixas: ${TIERS.slice().reverse().map(t => `${t[0]}${t[1] ? ` ${t[1]}` : ''}`).join(' · ')}.</p>`;
     list.innerHTML = (r.top || []).map(x => `<div class="li rk-row ${x.me ? 'on' : ''}" style="--tc:${tierOf(x.rating)[2]}"><div class="rk-n">${x.pos}</div>
         <div class="grow"><b>${esc(x.name)}</b><small>${tierOf(x.rating)[0]} · ${x.w}V · ${x.l}D</small></div><b class="rk-pts">${x.rating}</b></div>`).join('')
-      || '<p class="empty-msg">Ninguém jogou partidas ranqueadas ainda.</p>';
+      || `<p class="empty-msg">${r.noguild ? 'Você ainda não está em uma guilda.' : 'Ninguém jogou partidas ranqueadas ainda.'}</p>`;
   }},
 });
 // resultado de partida online: mostra os pontos do ranking (o servidor grava logo depois do fim)

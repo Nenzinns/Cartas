@@ -1489,3 +1489,7 @@ select.fi{padding:8px 6px}
 .ff-grau b{color:#fff;border-radius:9px;padding:3px 9px;margin-right:4px}
 /* Missão em campo: o progresso no canto de baixo do espaço */
 .sl .misp{position:absolute;left:50%;bottom:-6px;transform:translateX(-50%);z-index:3;white-space:nowrap;font-size:11px;font-weight:900;line-height:1;padding:3px 7px;border-radius:999px;background:#fff6d8;color:#3a4558;box-shadow:0 0 0 2px #e0b44a,0 1px 4px rgba(0,0,0,.3)}
+/* Ranking: abas Geral · Amigos · Guilda */
+.rk-tabs{display:flex;background:#dfe6f0;border-radius:999px;padding:3px;margin:4px 12px 10px}
+.rk-tabs button{flex:1;padding:7px 0;border-radius:999px;font:800 13px Nunito,sans-serif;color:#6b778a;background:none}
+.rk-tabs button.on{background:#fff;color:#2c3647;box-shadow:0 1px 4px rgba(0,0,0,.12)}

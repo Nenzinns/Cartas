@@ -202,3 +202,6 @@ html.dark .rk-emb{background:#232a36}
 html.dark .rk-emb::before{background:linear-gradient(color-mix(in srgb,var(--tc) 30%,#232a36),transparent)}
 html.dark .rk-bar{background:#2f3846}
 html.dark .rk-chips div{background:#2b3341}
+html.dark .rk-tabs{background:#1b212b}
+html.dark .rk-tabs button{color:#8f9bad}
+html.dark .rk-tabs button.on{background:#2f3846;color:#e6ecf5}
