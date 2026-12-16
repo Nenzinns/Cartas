@@ -205,3 +205,4 @@ html.dark .rk-chips div{background:#2b3341}
 html.dark .rk-tabs{background:#1b212b}
 html.dark .rk-tabs button{color:#8f9bad}
 html.dark .rk-tabs button.on{background:#2f3846;color:#e6ecf5}
+html.dark .rk-row.on{background:linear-gradient(90deg,color-mix(in srgb,var(--tc) 30%,#232a36),#232a36 85%)}

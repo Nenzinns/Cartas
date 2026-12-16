@@ -1205,7 +1205,8 @@ select.fi{padding:8px 6px}
 .rk-me{display:flex;align-items:center;gap:12px;background:#fff;border-radius:18px;padding:12px;box-shadow:var(--shadow-s)}
 .rk-pos{font-weight:900;font-size:26px;line-height:1;color:#1ea4b8;min-width:52px;text-align:center}
 .rk-row{cursor:default;margin-bottom:8px}
-.rk-row.on{outline:3px solid #4fd0c1}
+/* a sua linha: fundo suave na cor da sua faixa (sem contorno) */
+.rk-row.on{background:linear-gradient(90deg,color-mix(in srgb,var(--tc) 22%,#fff),#fff 85%);box-shadow:var(--shadow-s)}
 .rk-n{width:30px;text-align:center;font-weight:900;color:#7d889a}
 .rk-row:nth-child(1) .rk-n{color:#e9a91f}.rk-row:nth-child(2) .rk-n{color:#8f9bab}.rk-row:nth-child(3) .rk-n{color:#c9824a}
 .rk-pts{font-size:16px;color:#3a4558}
