@@ -678,11 +678,10 @@ const SCREENS = {
       </div>
       <div class="divider"></div>
       ${bannersHTML()}
-      <div class="home-shop" data-act="go" data-to="shop">${S.giftDay !== today() || S.stamina > 0 || wonderReady() ? '<span class="red-dot" style="top:10px;right:10px"></span>' : ''}
-        <div class="hs-h">${icon('bag')}<b>Loja</b><div class="hg">${icon('coin', 'gold')} ${S.gold}</div>${icon('chev')}</div>
-        <div class="hs-r"><div><b>Pacotes</b>${stamHTML()}</div><div><b>Escolha Misteriosa</b><div class="stam-bar">${pipsHTML()}${wonderTxt()}</div></div></div>
+      <div class="home-duo">
+        <button class="hd-btn" data-act="go" data-to="shop" aria-label="Loja">${S.giftDay !== today() || S.stamina > 0 || wonderReady() ? '<span class="red-dot"></span>' : ''}${icon('bag')}<b>Loja</b></button>
+        <button class="hd-btn hd-miss" data-act="go" data-to="missions" aria-label="Missões">${anyMissionReady() ? '<span class="red-dot"></span>' : ''}${icon('list')}<b>Missões</b></button>
       </div>
-      <button class="fab" data-act="go" data-to="missions" title="Missões" aria-label="Missões">${icon('list')}${anyMissionReady() ? '<span class="red-dot"></span>' : ''}</button>
     </div>`;
   }, bind(el) {
     if (!S.seenNews) { S.seenNews = true; save(); }

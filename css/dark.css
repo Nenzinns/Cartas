@@ -15,7 +15,8 @@ html.dark .ic{background:#232a36;color:#c4ccd8}
 html.dark .stam-bar{background:#232a36;color:#c4ccd8}
 html.dark .hg{background:#232a36}
 html.dark .tile{background:#232a36;color:#c4ccd8}
-html.dark .home-shop{background:#232a36;color:#c4ccd8}
+html.dark .home-shop,html.dark .hd-btn{background:#232a36;color:#c4ccd8}
+html.dark .hd-miss>.i{color:#36d6c3}
 html.dark .bubble{background:#232a36;color:#c4ccd8}
 html.dark .miss{background:#1c222c}
 html.dark .mc{background:#232a36}

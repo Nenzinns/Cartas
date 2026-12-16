@@ -110,7 +110,7 @@ button:disabled{cursor:default}
 .copy{position:absolute;bottom:20px;left:0;right:0;text-align:center;font-size:12px;color:#7c8798;z-index:3}
 
 /* ---------- HOME ---------- */
-.home{min-height:100%;padding:14px 14px 100px;background:linear-gradient(#f3f6fb,#e9eef6)}
+.home{min-height:100%;padding:14px;background:linear-gradient(#f3f6fb,#e9eef6)}
 .home-top{display:flex;align-items:flex-start;justify-content:space-between;gap:8px}
 .showcase{display:flex;align-items:center;gap:4px;background:#f8fafc;border-radius:0 18px 18px 0;margin-left:-14px;padding:6px 8px 6px 14px;box-shadow:var(--shadow-s);cursor:pointer}
 .showcase .mini{width:30px}
@@ -181,8 +181,12 @@ button:disabled{cursor:default}
 .hs-r .stam-bar .bars i{width:46px;height:10px}
 .hs-r .stam-bar .bars{margin:3px 0}
 .bubble{position:absolute;top:-34px;right:6px;background:#f8fafc;border-radius:12px;padding:5px 12px;font-size:12px;font-weight:700;box-shadow:var(--shadow-s);color:#556073}
-.fab{position:fixed;right:16px;bottom:80px;width:62px;height:62px;border-radius:50%;background:linear-gradient(#36d6c3,#1fb5a4);display:grid;place-items:center;color:#fff;box-shadow:0 6px 16px rgba(30,170,160,.45);z-index:15}
-.fab .i{width:30px;height:30px}
+/* tela inicial: Loja e Missões lado a lado, dois botões quadrados */
+.home-duo{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:18px}
+.hd-btn{position:relative;aspect-ratio:1;border-radius:22px;background:#f8fafc;box-shadow:var(--shadow);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;color:#556073;font-size:18px;cursor:pointer}
+.hd-btn>.i{width:46%;height:auto;aspect-ratio:1}
+.hd-btn .red-dot{top:12px;right:12px}
+.hd-miss>.i{color:#1fb5a4}
 
 /* ---------- PACOTE (sachê de alumínio) ---------- */
 .pack{position:relative;aspect-ratio:5/8.6;container-type:inline-size;user-select:none;filter:drop-shadow(0 2.5cqw 4cqw rgba(30,20,70,.38))}
