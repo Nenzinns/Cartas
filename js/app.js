@@ -232,7 +232,6 @@ function supportId() {
 }
 // logo: a faixa vermelha com o nome do jogo
 const logoHTML = () => `<div class="logo"><div class="logo-ribbon">OPEN TCG</div></div>`;
-const counterHTML = () => `<div class="counter"><div class="hg">${icon('ticket')} ${S.stamina}/2</div><div class="hg">${icon('coin', 'gold')} ${S.gold}</div></div>`;
 
 /* ---------------- infraestrutura de UI ---------------- */
 let current = null, currentParams = {};
@@ -699,7 +698,6 @@ const SCREENS = {
     return `<div class="psel"><div class="top-back"><button class="round" data-act="go" data-to="shop" aria-label="Voltar">${icon('back')}</button></div>
       ${pageHead('Pacotes')}
       <div class="psel-body"><div class="psel-bg" style="${pselBg(pk)}"></div>
-      ${counterHTML()}
       <div class="feat-strip">${pselFeat(pk)}</div>
       <div class="psel-stage${n > 1 ? ' swipe' : ''}">${list.map((q, k) => `<div class="ps-slide${k === i ? ' on' : ''}" data-act="packTap" data-i="${k}"><div class="ps-bob">${packHTML(q)}</div></div>`).join('')}</div>
       ${n > 1 ? `<div class="psel-dots">${list.map((_, k) => `<i class="${k === i ? 'on' : ''}"></i>`).join('')}</div>` : ''}

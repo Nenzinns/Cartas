@@ -244,7 +244,6 @@ button:disabled{cursor:default}
 .psel-body{position:relative;margin-top:14px;padding-bottom:6px}
 .psel-bg{position:absolute;inset:0;background:linear-gradient(162deg,#cdb8ff 0%,#a989f3 38%,#f2f5f9 38.3%,#e9eef5);z-index:0}
 .psel-body>*:not(.psel-bg){position:relative;z-index:1}
-.counter{display:flex;justify-content:flex-end;gap:8px;padding:14px 14px 0}
 .feat-strip{margin:16px 16px 0;justify-content:center;background:rgba(255,255,255,.55);border:3px solid #fff;border-radius:20px;padding:8px;display:flex;gap:6px;overflow:hidden;box-shadow:var(--shadow-s)}
 .feat-strip .fs-card{flex:0 0 18%}
 .psel-stage{position:relative;height:min(40cqh,440px);margin-top:16px}
