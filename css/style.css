@@ -240,17 +240,30 @@ button:disabled{cursor:default}
 .pk-shine{position:absolute;inset:0;pointer-events:none;background:linear-gradient(115deg,transparent 35%,rgba(255,255,255,.4) 48%,transparent 60%);background-size:260% 100%;animation:shine 4s ease-in-out infinite;mix-blend-mode:screen}
 
 /* ---------- SELEÇÃO DE PACOTE ---------- */
-.psel{position:relative;min-height:100%;padding-bottom:110px;overflow:hidden}
+.psel{position:relative;display:flow-root;min-height:100%;padding-bottom:24px;overflow:hidden}
+.psel-body{position:relative;margin-top:14px;padding-bottom:6px}
 .psel-bg{position:absolute;inset:0;background:linear-gradient(162deg,#cdb8ff 0%,#a989f3 38%,#f2f5f9 38.3%,#e9eef5);z-index:0}
-.psel>*:not(.psel-bg):not(.bar-bottom){position:relative;z-index:1}
+.psel-body>*:not(.psel-bg){position:relative;z-index:1}
 .counter{display:flex;justify-content:flex-end;gap:8px;padding:14px 14px 0}
 .feat-strip{margin:16px 16px 0;justify-content:center;background:rgba(255,255,255,.55);border:3px solid #fff;border-radius:20px;padding:8px;display:flex;gap:6px;overflow:hidden;box-shadow:var(--shadow-s)}
 .feat-strip .fs-card{flex:0 0 18%}
 .psel-stage{position:relative;height:min(40cqh,440px);margin-top:16px}
-.psel-main{position:absolute;left:50%;top:0;height:100%;aspect-ratio:5/8.6;;transform:translateX(-58%);cursor:pointer;z-index:2;animation:bob 3s ease-in-out infinite}
-@keyframes bob{50%{transform:translateX(-58%) translateY(-8px)}}
-.psel-next{position:absolute;right:-12%;top:12%;height:78%;aspect-ratio:5/8.6;opacity:.95;cursor:pointer;z-index:1}
-.psel-main::after{content:'';position:absolute;left:5%;right:5%;bottom:-24px;height:24px;background:radial-gradient(ellipse,rgba(60,50,120,.25),transparent 70%)}
+.psel-stage.swipe{touch-action:pan-y;user-select:none}
+/* carrossel de pacotes: o do meio em destaque, os vizinhos menores dos lados; desliza suave ao trocar */
+.ps-slide{position:absolute;left:50%;top:0;height:100%;aspect-ratio:5/8.6;cursor:pointer;transform:translateX(-50%);transition:transform .45s cubic-bezier(.22,.9,.3,1),opacity .45s ease;will-change:transform,opacity}
+.ps-bob{height:100%}
+.ps-slide.on .ps-bob{animation:bob 3s ease-in-out infinite}
+@keyframes bob{50%{transform:translateY(-8px)}}
+.ps-slide.on::after{content:'';position:absolute;left:5%;right:5%;bottom:-24px;height:24px;background:radial-gradient(ellipse,rgba(60,50,120,.25),transparent 70%)}
+/* no primeiro e no último pacote: o arraste volta com um quique, como um elástico */
+.psel-stage.pull .ps-slide{transition:transform .55s cubic-bezier(.3,1.6,.5,1),opacity .45s ease}
+.psel-stage img{-webkit-user-drag:none;pointer-events:none}
+/* troca da cor do fundo: o fundo novo aparece devagar por cima do antigo */
+.psel-bg.fade{animation:pselFade .45s ease both}
+@keyframes pselFade{from{opacity:0}}
+.psel-dots{display:flex;justify-content:center;gap:6px;margin-top:14px}
+.psel-dots i{width:8px;height:8px;border-radius:999px;background:#c9d1dc;transition:width .2s}
+.psel-dots i.on{width:20px;background:#3d4b63}
 .psel-info{text-align:center;font-size:13px;color:var(--ink2);margin:8px 0 14px;font-weight:700}
 .bar-bottom{position:absolute;left:0;right:0;bottom:14px;display:flex;align-items:center;justify-content:space-between;padding:0 10px;z-index:3}
 .bar-bottom .pill.r{text-align:center;line-height:1.15;padding:8px 14px}
@@ -1312,7 +1325,7 @@ select.fi{padding:8px 6px}
    Regras: animar só transform/opacity; nada de filtro ou sombra mudando a cada quadro; nada animando dentro de um filtro. */
 .pack{filter:none}
 .pack::before{content:'';position:absolute;left:8%;right:8%;bottom:-3%;height:9%;border-radius:50%;background:radial-gradient(closest-side,rgba(30,20,70,.4),transparent);pointer-events:none}
-.pk-swirl,.pk-sparks,.psel-main,.hero .hcard,.feat,.fc,.rv-rays,.ow-rays,.ow-halo,.ow-sparks i,.rv-card{will-change:transform}
+.pk-swirl,.pk-sparks,.hero .hcard,.feat,.fc,.rv-rays,.ow-rays,.ow-halo,.ow-sparks i,.rv-card{will-change:transform}
 /* brilho que passa: move uma faixa (transform) em vez de mudar o fundo */
 .pk-shine,.foil::after{background:none;mix-blend-mode:normal;animation:none;overflow:hidden}
 .pk-shine::before,.foil::before{content:'';position:absolute;top:0;bottom:0;left:-60%;width:60%;pointer-events:none;z-index:3;
@@ -1356,11 +1369,9 @@ select.fi{padding:8px 6px}
 /* fim da revelação: a tela clareia e some; a dos pacotes entra suave */
 .rv-scr.leaving{opacity:0;transform:scale(1.04);transition:opacity .42s ease,transform .42s ease;will-change:opacity,transform}
 .psel.enter{animation:pselIn .5s cubic-bezier(.2,.8,.3,1) both}
-.psel.enter .psel-main{animation:pselPack .6s .05s cubic-bezier(.2,.8,.3,1) both,bob 3s .7s ease-in-out infinite}
-.psel.enter .psel-next{animation:pselNext .6s .15s cubic-bezier(.2,.8,.3,1) both}
+.psel.enter .psel-stage{animation:pselStage .6s .05s cubic-bezier(.2,.8,.3,1) both}
 @keyframes pselIn{from{opacity:0}}
-@keyframes pselPack{from{opacity:0;transform:translateX(-58%) translateY(24px) scale(.94)}to{transform:translateX(-58%)}}
-@keyframes pselNext{from{opacity:0;transform:translateX(30px)}}
+@keyframes pselStage{from{opacity:0;transform:translateY(24px) scale(.96)}}
 
 /* aplicativo (PWA): instalar e aviso de versão nova */
 .app-get{display:flex;align-items:center;justify-content:center;gap:6px;margin:16px auto 0;font-weight:700;font-size:14px;color:#556073}

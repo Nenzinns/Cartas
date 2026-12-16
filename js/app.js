@@ -99,7 +99,7 @@ function renewIn(per) {
 function gainExp(n) { S.exp += n; while (S.exp >= 100) { S.exp -= 100; S.level++; toast(`Subiu para o Nv. ${S.level}!`); } }
 
 const PACK_CD = 12 * 3600e3;
-const WONDER_MAX = 5;   // Escolhas Misteriosas guardadas (recarregam no mesmo ritmo)
+const WONDER_MAX = 5;   // Escolhas do dia guardadas (recarregam no mesmo ritmo)
 // recarrega a energia de pacotes e a da Escolha do dia com o tempo. Só salva quando a energia muda de verdade
 // (salvar a cada tela fazia um aparelho parado mandar progresso velho para a nuvem).
 function tickStamina() {
@@ -323,6 +323,10 @@ function packCost(pk, n) {
   const e = Math.min(S.stamina, n), g = (n - e) * packPrice(pk);
   return [e ? `${e} energia${e > 1 ? 's' : ''}` : '', g ? `${g} moedas de ouro` : ''].filter(Boolean).join(' + ');
 }
+// tela de pacotes: fundo na cor do pacote, fileira de destaques e o carrossel (PSEL_GO troca de pacote sem recarregar a tela)
+const pselBg = pk => `background:linear-gradient(162deg,${pk.c3} 0%,${pk.c1} 38%,#f2f5f9 38.3%,#e9eef5)`;
+const pselFeat = pk => packFeat(pk).map(c => `<div class="fs-card" data-act="zoom" data-id="${c.id}">${cardHTML(c)}</div>`).join('');
+let PSEL_GO = () => false;
 function packQtyHTML(pk, i) {
   const max = packMax(pk); PACK_N = Math.max(1, Math.min(PACK_N, max));
   return `<div class="psel-info">${esc(pk.name)} · ${max ? `usa ${packCost(pk, PACK_N)}` : packLack(pk)}</div>
@@ -516,18 +520,18 @@ function revealDone() {
   }, 420);
 }
 
-/* ---------------- escolha misteriosa ---------------- */
+/* ---------------- Escolha do dia ---------------- */
 async function wonderStart(el) {
   let ids = [];
   if (online()) { // com conta, o servidor sorteia as 5 cartas
     try { const r = await econ('wonder_start'); if ((r.ids || []).some(id => !CARD[id])) await loadOfficial(); ids = (r.ids || []).map(id => CARD[id] ? id : rnd(CARDS).id); if (r.resumed) toast('Continuando a escolha que ficou aberta'); }
     catch (e) { toast(econErr(e)); go('shop'); return; }
   } else {
-    if (!wonderReady()) { toast(`Sem Escolhas Misteriosas: a próxima chega em ${wonderLeft()}`); go('shop'); return; }
+    if (!wonderReady()) { toast(`Sem Escolhas do dia: a próxima chega em ${wonderLeft()}`); go('shop'); return; }
     if (S.wonderOpen && Array.isArray(S.wonderIds)) ids = knownIds(S.wonderIds);
     if (ids.length < 5) {
       ids = [];
-      if (S.wonder <= 0) { S.wonderOpen = false; save(); toast(`Sem Escolhas Misteriosas: a próxima chega em ${wonderLeft()}`); go('shop'); return; }
+      if (S.wonder <= 0) { S.wonderOpen = false; save(); toast(`Sem Escolhas do dia: a próxima chega em ${wonderLeft()}`); go('shop'); return; }
       if (S.wonder >= WONDER_MAX) S.wonderTs = Date.now();
       S.wonder--;
       for (let i = 0; i < 5; i++) { const r = Math.random() * 100; const rar = r < 45 ? 1 : r < 75 ? 2 : r < 92 ? 3 : 4; const pool = CARDS.filter(c => c.rarity === rar); const c = rnd(pool.length ? pool : CARDS); if (c) ids.push(c.id); }
@@ -690,23 +694,76 @@ const SCREENS = {
 
   packs: { tab: 'home', render(p) {
     const list = shopPacks();
-    if (!list.length) return `<div class="col"><div class="top-back"><button class="round" data-act="go" data-to="shop">${icon('back')}</button></div><h1 class="sec-title">Pacotes</h1><div class="col-panel"><p class="ff-intro">Nenhum pacote à venda no momento.</p></div></div>`;
-    const i = +(p.i || 0) % list.length, pk = list[i], nx = list[(i + 1) % list.length];
-    const feat = packFeat(pk);
-    return `<div class="psel"><div class="psel-bg" style="background:linear-gradient(162deg,${pk.c3} 0%,${pk.c1} 38%,#f2f5f9 38.3%,#e9eef5)"></div>
+    if (!list.length) return `<div class="col"><div class="top-back"><button class="round" data-act="go" data-to="shop">${icon('back')}</button></div>${pageHead('Pacotes')}<div class="col-panel"><p class="ff-intro">Nenhum pacote à venda no momento.</p></div></div>`;
+    const n = list.length, i = Math.max(0, Math.min(n - 1, +(p.i || 0) || 0)), pk = list[i];
+    return `<div class="psel"><div class="top-back"><button class="round" data-act="go" data-to="shop" aria-label="Voltar">${icon('back')}</button></div>
+      ${pageHead('Pacotes')}
+      <div class="psel-body"><div class="psel-bg" style="${pselBg(pk)}"></div>
       ${counterHTML()}
-      <div class="feat-strip">${feat.map(c => `<div class="fs-card" data-act="zoom" data-id="${c.id}">${cardHTML(c)}</div>`).join('')}</div>
-      <div class="psel-stage">
-        <div class="psel-next" data-act="go" data-to="packs" data-i="${i + 1}">${packHTML(nx)}</div>
-        <div class="psel-main" data-act="openPack" data-i="${i}">${packHTML(pk)}</div>
-      </div>
-      ${packQtyHTML(pk, i)}
-      <div class="bar-bottom">
-        <button class="pill" data-act="rates" data-i="${i}">Cartas e Taxas</button>
-        <button class="round" data-act="go" data-to="shop">${icon('back')}</button>
-        <button class="pill r" data-act="go" data-to="packs" data-i="${i + 1}">Selecionar<br>outros pacotes ${icon('chev')}</button>
+      <div class="feat-strip">${pselFeat(pk)}</div>
+      <div class="psel-stage${n > 1 ? ' swipe' : ''}">${list.map((q, k) => `<div class="ps-slide${k === i ? ' on' : ''}" data-act="packTap" data-i="${k}"><div class="ps-bob">${packHTML(q)}</div></div>`).join('')}</div>
+      ${n > 1 ? `<div class="psel-dots">${list.map((_, k) => `<i class="${k === i ? 'on' : ''}"></i>`).join('')}</div>` : ''}
+      <div class="psel-qty">${packQtyHTML(pk, i)}</div>
       </div>
     </div>`;
+  }, bind(el, p) {
+    // carrossel: os pacotes seguem o dedo; soltando, deslizam até o pacote escolhido.
+    // No primeiro e no último o arraste fica "pesado" e volta, como se estivesse puxando.
+    const st = $('.psel-stage', el); if (!st) return;
+    const list = shopPacks(), n = list.length, slides = [...st.children];
+    let cur = Math.max(0, Math.min(n - 1, +(p.i || 0) || 0));
+    const place = (dx = 0, anim = true) => {
+      const w = st.offsetWidth, step = w * 0.5;
+      slides.forEach((sl, k) => {
+        const x = (k - cur) * step + dx, f = Math.min(1, Math.abs(x) / step);
+        sl.style.transition = anim ? '' : 'none';
+        sl.style.transform = `translateX(calc(-50% + ${x}px)) scale(${1 - 0.2 * f})`;
+        sl.style.opacity = Math.abs(k - cur) > 2 ? 0 : 1 - 0.2 * f;
+        sl.style.zIndex = 10 - Math.abs(k - cur);
+      });
+    };
+    const goTo = k => {
+      k = Math.max(0, Math.min(n - 1, k)); if (k === cur) { place(); return; }
+      cur = k; currentParams.i = k;
+      slides.forEach((sl, j) => sl.classList.toggle('on', j === k));
+      place();
+      const pk = list[k], body = $('.psel-body', el);
+      el.querySelectorAll('.psel-dots i').forEach((d, j) => d.classList.toggle('on', j === k));
+      $('.feat-strip', el).innerHTML = pselFeat(pk);
+      $('.psel-qty', el).innerHTML = packQtyHTML(pk, k);
+      // a cor do fundo troca devagar: o fundo novo aparece por cima e o velho sai depois
+      const olds = [...el.querySelectorAll('.psel-bg')];
+      const nb = document.createElement('div'); nb.className = 'psel-bg fade'; nb.style.cssText = pselBg(pk);
+      olds[olds.length - 1].after(nb);
+      setTimeout(() => olds.forEach(o => o.isConnected && o.parentNode.removeChild(o)), 450);
+    };
+    PSEL_GO = k => (k === cur ? false : (goTo(k), true));
+    place(0, false);
+    if (n < 2) return;
+    let x0 = null, y0 = 0, dx = 0, moved = false;
+    const atEdge = () => (cur === 0 && dx > 0) || (cur === n - 1 && dx < 0);
+    const move = e => {
+      if (x0 === null) return;
+      dx = e.clientX - x0;
+      if (!moved && Math.abs(dx) > 8 && Math.abs(dx) > Math.abs(e.clientY - y0)) moved = true;
+      if (moved) place(atEdge() ? dx / (1 + Math.abs(dx) / 90) : dx, false);   // na ponta: resistência, o pacote quase não sai do lugar
+    };
+    const up = () => {
+      if (x0 === null) return;
+      x0 = null;
+      removeEventListener('pointermove', move); removeEventListener('pointerup', up); removeEventListener('pointercancel', up);
+      if (!moved) return;
+      const edge = atEdge();
+      st.classList.toggle('pull', edge);   // volta com um quique
+      if (!edge && Math.abs(dx) > 40) goTo(cur + (dx < 0 ? 1 : -1)); else place();
+    };
+    st.addEventListener('pointerdown', e => {
+      if (e.button) return;
+      x0 = e.clientX; y0 = e.clientY; dx = 0; moved = false; st.classList.remove('pull');
+      addEventListener('pointermove', move); addEventListener('pointerup', up); addEventListener('pointercancel', up);
+    });
+    // depois de arrastar, o toque não abre o pacote
+    st.addEventListener('click', e => { if (moved) { e.stopPropagation(); e.preventDefault(); moved = false; } }, true);
   }},
 
   open: { nonav: true, render(p) {
@@ -949,8 +1006,9 @@ const ACT = {
   },
   openPack: d => { const pk = shopPacks()[+d.i]; if (!packMax(pk)) { toast(packLack(pk)); return; } go('open', { i: +d.i, n: Math.min(PACK_N, packMax(pk)) }); },
   bnGo: d => bnGo(+d.i),
-  wonderGo: () => (wonderReady() ? go('wonder') : toast(`Sem Escolhas Misteriosas: a próxima chega em ${wonderLeft()}`)),
+  wonderGo: () => (wonderReady() ? go('wonder') : toast(`Sem Escolhas do dia: a próxima chega em ${wonderLeft()}`)),
   packN: d => { PACK_N += +d.d; rerender(); },
+  packTap: d => { if (!PSEL_GO(+d.i)) ACT.openPack(d); },
   rvSkip: () => revealDone(),
   toggleDark: () => { S.dark = !S.dark; save(); applyDisplay(); rerender(); },
   toggleBlue: () => { S.blueOn = !S.blueOn; save(); applyDisplay(); rerender(); },

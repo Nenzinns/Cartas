@@ -19,7 +19,7 @@ try { const w = JSON.parse(localStorage.getItem(DEV_WIP) || 'null'); if (w) Obje
 const devNewId = p => p + Date.now().toString(36) + Math.floor(Math.random() * 1296).toString(36);
 const DIFFS = ['Iniciante', 'Intermediário', 'Avançado', 'Especialista'];
 const MISS_TABS = [['dia', 'Diária'], ['semana', 'Semanal'], ['mes', 'Mensal'], ['conquista', 'Conquista']];
-const MISS_STATS = [['packs', 'Pacotes abertos'], ['wonder', 'Escolhas Misteriosas'], ['battles', 'Batalhas jogadas'], ['wins', 'Vitórias'], ['unique', 'Cartas diferentes na coleção'],
+const MISS_STATS = [['packs', 'Pacotes abertos'], ['wonder', 'Escolhas do dia'], ['battles', 'Batalhas jogadas'], ['wins', 'Vitórias'], ['unique', 'Cartas diferentes na coleção'],
   ['friends', 'Amigos adicionados'], ['guild_join', 'Entrar em uma guilda'], ['friend_battles', 'Jogar com amigos'], ['friend_wins', 'Vencer amigos'],
   ['ranked', 'Jogar Ranqueada'], ['ranked_wins', 'Vencer Ranqueada'], ['rank_pos', 'Chegar ao top N da Ranqueada'],
   ['prog_battles', 'Jogar Progressão'], ['prog_wins', 'Vencer na Progressão (oponente)']];

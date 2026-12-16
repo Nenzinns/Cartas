@@ -195,7 +195,7 @@ async function econ(fn, args) {
 }
 function econErr(e) {
   const m = String((e && (e.message || e.code)) || e || '');
-  if (/sem_escolha_energia/.test(m)) return 'Sem Escolhas Misteriosas. Elas recarregam com o tempo.';
+  if (/sem_escolha_energia/.test(m)) return 'Sem Escolhas do dia. Elas recarregam com o tempo.';
   if (/sem_energia/.test(m)) return 'Sem energia de pacote e sem moedas de ouro suficientes.';
   if (/pacote_indisponivel/.test(m)) return 'Este pacote não está mais à venda.';
   if (/nivel_baixo/.test(m)) return 'Seu nível ainda é baixo para este baralho.';

@@ -187,4 +187,6 @@ html.dark .soc-bub{background:#2a3240}html.dark .soc-post.mine{background:#1c2b2
 html.dark .miss-prog{background:#2a3240}
 html.dark .chips button.on,html.dark .dev-tabs button.on{background:#2fc6b8;color:#06302c}
 html.dark .prog-head,html.dark .psel-bg{filter:brightness(.8)}
+html.dark .psel-dots i{background:#3a4352}
+html.dark .psel-dots i.on{background:#c4ccd8}
 html.dark .sum,html.dark .rv-scr,html.dark .open-scr{filter:brightness(.85)}

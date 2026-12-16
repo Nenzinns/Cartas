@@ -593,7 +593,7 @@ const OPPONENTS = [
 /* Missões. As diárias, semanais e mensais se renovam sozinhas (dia/semana/mês em UTC; a semana começa na segunda)
    e contam só o que foi feito no período. As conquistas valem uma vez. Moedas de ouro vêm das missões
    (e do presente diário); as batalhas dão só EXP.
-   stat: packs = pacotes abertos, wonder = Escolhas Misteriosas, battles = batalhas, wins = vitórias, unique = cartas diferentes */
+   stat: packs = pacotes abertos, wonder = Escolhas do dia, battles = batalhas, wins = vitórias, unique = cartas diferentes */
 const MISSIONS = [
   { id:'d_pack',   tab:'dia',       title:'Abrir 1 Pacote',                      stat:'packs',   goal:1,  reward:{ gold:6 } },
   { id:'d_wonder', tab:'dia',       title:'Fazer 1 Escolha do dia',          stat:'wonder',  goal:1,  reward:{ gold:4 } },
@@ -603,7 +603,7 @@ const MISSIONS = [
   { id:'w_battle', tab:'semana',    title:'Participar de 10 Batalhas',           stat:'battles', goal:10, reward:{ gold:25 } },
   { id:'w_win',    tab:'semana',    title:'Vencer 5 Batalhas',                   stat:'wins',    goal:5,  reward:{ gold:30 } },
   { id:'m_pack',   tab:'mes',       title:'Abrir 25 Pacotes',                    stat:'packs',   goal:25, reward:{ gold:80 } },
-  { id:'m_wonder', tab:'mes',       title:'Fazer 15 Escolhas Misteriosas',       stat:'wonder',  goal:15, reward:{ gold:50 } },
+  { id:'m_wonder', tab:'mes',       title:'Fazer 15 Escolhas do dia',       stat:'wonder',  goal:15, reward:{ gold:50 } },
   { id:'m_win',    tab:'mes',       title:'Vencer 20 Batalhas',                  stat:'wins',    goal:20, reward:{ gold:100 } },
   { id:'r_pack3',  tab:'conquista', title:'Abrir 3 Pacotes',                     stat:'packs',   goal:3,  reward:{ gold:12 } },
   { id:'r_win1',   tab:'conquista', title:'Vencer 1 Batalha',                    stat:'wins',    goal:1,  reward:{ gold:12 } },
