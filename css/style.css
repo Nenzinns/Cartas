@@ -374,7 +374,13 @@ button:disabled{cursor:default}
 .dk-auto{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-top:10px}
 
 .col-btns .i{width:30px;height:30px;stroke-width:1.6}
-.col-tools{display:flex;align-items:center;gap:10px;margin-top:14px}
+/* Coleção e Favoritas: o quadro (blocos, informações e busca) fica parado no topo ao rolar as cartas */
+.col-panel.col-fix{position:sticky;top:8px;z-index:6}
+.col-fix~.grid{isolation:isolate}
+.col-tools{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:12px}
+.col-tools .col-count{justify-content:center;min-width:0;height:36px;padding:0 8px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.col-all{border:0;font:inherit;font-size:14px;font-weight:800;color:#3d4b63;cursor:pointer}
+.col-tools .col-all.on{background:linear-gradient(#6fbcf3,#3b9be8);color:#fff;box-shadow:0 3px 8px rgba(60,150,230,.45)}
 .col-count{display:flex;align-items:center;gap:6px;background:#eef2f7;border-radius:999px;padding:6px 14px;font-weight:800;box-shadow:inset 0 2px 4px rgba(110,130,165,.2)}
 .col-count .i{width:18px;height:18px}
 .toggle{display:flex;align-items:center;gap:8px;margin-left:auto;font-size:12px;font-weight:700;color:#7d889a;cursor:pointer}

@@ -780,8 +780,7 @@ const SCREENS = {
         <div class="col-tools">
           <div class="col-count">${icon('cards')} ${totalCount()}</div>
           <div class="col-count" title="Cartas diferentes">${uniqueCount()}/${CARDS.length}</div>
-          ${isDev() ? `<button class="col-count forge-go" data-act="go" data-to="forge" title="Editor de Cartas">＋ Editor</button>` : ''}
-          <label class="toggle" data-act="colAll">Todas <span class="sw ${p.all ? 'on' : ''}"></span></label>
+          <button class="col-count col-all ${p.all ? 'on' : ''}" data-act="colAll" title="Mostrar todas as cartas do jogo">Todas</button>
         </div>
         ${searchHTML(p)}</div>
       <div class="grid" id="colgrid">${colGridHTML(p)}</div>`;
@@ -793,7 +792,7 @@ const SCREENS = {
     return `<div class="col">
       <div class="col-head"><h1 class="sec-title">${title}</h1><button class="help" data-act="news">${icon('help')}</button></div>
       <div class="rainbow"></div>
-      <div class="col-panel">
+      <div class="col-panel${view === 'deck' ? '' : ' col-fix'}">
         <div class="col-btns">${tabs.map(([k, ic, n]) => `<button class="${view === k ? 'on' : ''}" data-act="colView" data-v="${k}">${icon(ic)}${n}${k === 'deck' ? `<small>${deckIds().length}/${deckMax()}</small>` : k === 'fav' ? `<small>${favIds().length}</small>` : `<small>${uniqueCount()}</small>`}</button>`).join('')}</div>
         ${body}
     </div>`;

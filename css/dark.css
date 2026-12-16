@@ -47,6 +47,8 @@ html.dark .dk-hint{color:#7f8a9b}
 html.dark .dk-pick h3{color:#e6ebf2}
 html.dark .indeck{box-shadow:0 0 0 2px #2a3240}
 html.dark .col-count{background:#1c222c}
+html.dark .col-all{color:#dde3ec}
+html.dark .col-tools .col-all.on{background:linear-gradient(#6fbcf3,#3b9be8);color:#fff}
 html.dark .toggle{color:#98a3b4}
 html.dark .sw::after{background:#2a3240}
 html.dark .col-search{background:#1c222c}
