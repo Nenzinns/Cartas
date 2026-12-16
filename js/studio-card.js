@@ -1,7 +1,8 @@
 /* =========================================================
    CARTA NO LAYOUT DO CARDSTUDIO
    Desenho da carta (layout do CardStudio), usado em todo o jogo e no Editor de Cartas, em JS puro.
-   A Vida fica na caixa escura ao lado do nome; a estrela do rodapé é a raridade. O alcance é de cada habilidade (forma do ícone).
+   A Vida fica na figurinha de hexágono no canto de cima; o nome sai da faixa do título para a arte (ver studioCardHTML).
+   A estrela do rodapé é a raridade. O alcance é de cada habilidade (forma do ícone).
    A carta tem 450×630 px e é escalada para caber no espaço (ver fitStudioCards).
    ========================================================= */
 const STUDIO_W = 450, STUDIO_H = 630;
@@ -180,7 +181,37 @@ function scRules(raw) {
 // brilho que cada borda já traz (o campo `foil` do desenho troca esse brilho)
 const BORDER_FOIL = ['holo', 'reverse', 'textured', 'confetti', 'cracked', 'prism', 'radiant', 'gallery', 'gold'];
 
-/* desenha a carta. `d` = desenho (look); `ov` = valores que substituem os do desenho */
+/* NOME DA CARTA: letra de pincel (Kaushan Script) com contorno liso da cor do corpo, saindo da faixa do título para a arte.
+   Fica alinhado à direita; o título fica à esquerda da faixa. Nome longo que chegaria no título diminui (sem encostar nele).
+   As medidas saem de um canvas (não precisam da carta na tela). Antes de a fonte carregar a conta é aproximada; quando ela chega,
+   scFitNames refaz as cartas já desenhadas. */
+const NAME_FONT = 'Kaushan Script', NAME_PX = 72, STRIP_W = STUDIO_W - 32;   // faixa = largura da carta menos as margens de 16px
+const NAME_GAP = 14, NAME_EDGE = 4, NAME_BLEED = 12;   // folga até o título · margem à direita · quanto o contorno passa das letras
+let scCtx = null;
+const scTextW = (font, t) => { scCtx = scCtx || document.createElement('canvas').getContext('2d'); scCtx.font = font; return scCtx.measureText(t).width; };
+function scNameFit(title, sub) {
+  const minX = 10 + (sub ? scTextW("600 19px 'Barlow Condensed'", sub) + NAME_GAP : 0) + NAME_BLEED, max = STRIP_W - NAME_EDGE - NAME_BLEED;
+  let px = NAME_PX, w = scTextW(`400 ${px}px '${NAME_FONT}'`, title);
+  if (minX + w > max) { px = Math.max(18, Math.floor(px * (max - minX) / w)); w = scTextW(`400 ${px}px '${NAME_FONT}'`, title); }
+  // drop: o pé das letras fica no mesmo ponto da faixa em qualquer tamanho (a faixa de Raça fica na frente do contorno)
+  return `--name-size:${px}px;--name-x:${Math.round(Math.max(max - w, minX))}px;--name-drop:${(px * .085 - 2).toFixed(1)}px`;
+}
+const scNameReady = document.fonts ? document.fonts.load(`${NAME_PX}px '${NAME_FONT}'`).catch(() => {}) : Promise.resolve();
+function scFitNames(root = document) {
+  root.querySelectorAll('.dd-namew').forEach(n => { n.style.cssText = scNameFit(n.dataset.t || '', n.dataset.s || ''); });
+}
+scNameReady.then(() => scFitNames());
+// nome todo em maiúsculas vira "Guardiã do Bosque" (a letra cursiva não fica boa em maiúsculas); o nome guardado não muda
+const scNameCase = t => t !== t.toUpperCase() ? t : t.toLowerCase().replace(/(^|[\s-])(\p{L})/gu, (m, sp, l) => sp + l.toUpperCase())
+  .replace(/ (Da|De|Do|Das|Dos|E) /g, m => m.toLowerCase());
+// Vida: figurinha de hexágono com cantos arredondados e borda branca
+const SC_HEX = 'M50,3 91,26.5 91,73.5 50,97 9,73.5 9,26.5Z';
+const scHpSVG = c => `<svg viewBox="0 0 100 100" aria-hidden="true"><path d="${SC_HEX}" fill="#fff" stroke="#fff" stroke-width="26" stroke-linejoin="round"/><path d="${SC_HEX}" fill="${c}" stroke="${c}" stroke-width="8" stroke-linejoin="round"/><path d="M24,30 Q38,20 52,16" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" opacity=".3"/></svg>`;
+
+/* desenha a carta. `d` = desenho (look); `ov` = valores que substituem os do desenho
+   Padrão: corpo na cor da carta (ou branco, look.body = 'white'), arte em cima com cantos arredondados e o resto embaixo; a arte ocupa
+   o espaço que sobra. Full art: a arte ocupa a carta inteira; nameStyle 'glass' = faixa do título translúcida e contorno do nome branco.
+   Embaixo, em ordem: faixa do título (com o nome saindo dela para a arte), faixa de Raça • Classe • Elemento, caixa das regras. */
 function studioCardHTML(d, ov = {}) {
   const card = { ...d, ...ov };
   const inks = Array.isArray(card.activeInks) && card.activeInks.filter(inkPal).length ? card.activeInks.filter(inkPal) : ['amethyst'];
@@ -192,38 +223,44 @@ function studioCardHTML(d, ov = {}) {
   }
   const border = card.borderStyle || 'default', ch = card.char !== false; // personagem: mostra a Vida
   const foil = card.foil || (BORDER_FOIL.includes(border) ? border : 'none');
-  const full = card.layout === 'full' ? `is-full nm-${card.nameStyle || 'outline'} tx-${card.textStyle || 'dark'}` : '';
+  const isFull = card.layout === 'full', glass = isFull && card.nameStyle === 'glass', white = !isFull && card.body === 'white';
+  const dk = inkMix(p1.subbar, -.35);
+  // body = cor do contorno do nome (e do corpo, no Padrão) · strip = fundo da faixa do título na full art
+  const body = glass || white ? '#fff' : p1.primary, strip = glass ? 'rgba(8,12,22,.72)' : p1.primary;
+  const cls = ['dd', isFull ? 'is-full dd-full' : 'dd-std', `nm-${isFull ? card.nameStyle || 'ink' : 'ink'}`, `tx-${card.textStyle || (isFull ? 'dark' : 'parch')}`,
+    glass || white ? 'dd-darkname' : '', white ? 'dd-white' : ''].filter(Boolean).join(' ');
   const s = v => String(v == null ? '' : v);
-  const title = s(card.cardTitle).trim(), subt = card.chkSubtitle && s(card.cardSubtitle).trim();
-  const rules = s(card.rulesText).trim(), flavor = card.chkFlavor && s(card.flavorText).trim();
-  return `<div class="lorcana-card border-${border} foil-${foil} ${full}"
-    style="--ink-primary:${p1.primary};--ink-secondary:${p1.secondary};--ink-subbar:${p1.subbar};--ink-accent:${p1.accent};--ink-gradient:${grad};--ink-subbar-gradient:${sub}">
+  const title = scNameCase(s(card.cardTitle).trim()) + (border === 'prism' && s(card.cardTitle).trim() && !s(card.cardTitle).includes('♢') ? ' ♢' : '');
+  const subt = card.chkSubtitle && s(card.cardSubtitle).trim();
+  const rules = s(card.rulesText).trim(), flavor = card.chkFlavor && s(card.flavorText).trim(), hp = s(card.hp).trim() || '0';
+  return `<div class="lorcana-card border-${border} foil-${foil} ${cls}"
+    style="--ink-primary:${p1.primary};--ink-secondary:${p1.secondary};--ink-subbar:${p1.subbar};--ink-accent:${p1.accent};--ink-gradient:${grad};--ink-subbar-gradient:${sub};--body:${body};--strip:${strip};--dk:${dk}">
     <div class="card-outer-frame"></div>
     <div class="ereader-dotcode-bars"><div class="ereader-strip-left"></div><div class="ereader-strip-bottom"></div></div>
     <div class="foil-card-overlay"></div>
-    <div class="art-layer">${card.chkArt && card.artSrc ? `<img src="${artURL(card.artSrc)}" alt="" class="art-img" draggable="false" style="transform:translate(calc(-50% + ${+card.artX || 0}px), calc(-50% + ${+card.artY || 0}px)) scale(${(+card.artZoom || 100) / 100})">` : ''}<div class="foil-art-overlay"></div></div>
-    <div class="card-lower-section"><div class="middle-assembly">
-      <div class="name-bar ${!title && !subt ? 'is-empty-name' : ''}" style="padding-left:16px;padding-right:${ch ? 104 : 16}px">
-        ${title ? `<div class="card-title-text">${esc(title)}${border === 'prism' && !title.includes('♢') ? ' ♢' : ''}</div>` : ''}
-        ${subt ? `<div class="card-subtitle-text">${esc(subt)}</div>` : ''}
-        ${ch ? `<div class="hp-box ${s(card.hp).trim().length > 2 ? 'long' : ''}" title="Pontos de Vida"><span>${esc(s(card.hp).trim() || '0')}</span></div>` : ''}
-      </div>
+    <div class="dd-col">
+      <div class="art-layer">${card.chkArt && card.artSrc ? `<img src="${artURL(card.artSrc)}" alt="" class="art-img" draggable="false" style="transform:translate(calc(-50% + ${+card.artX || 0}px), calc(-50% + ${+card.artY || 0}px)) scale(${(+card.artZoom || 100) / 100})">` : ''}<div class="foil-art-overlay"></div></div>
+      ${title || subt ? `<div class="dd-nm">
+        ${title ? `<div class="dd-namew" data-t="${esc(title)}" data-s="${esc(subt || '')}" style="${scNameFit(title, subt)}"><div class="dd-name dd-name-bg">${esc(title)}</div><div class="dd-name card-title-text">${esc(title)}</div></div>` : ''}
+        ${subt ? `<div class="dd-sub card-subtitle-text">${esc(subt)}</div>` : ''}
+      </div>` : ''}
       ${s(card.cardClass).trim() ? `<div class="classification-bar"><div class="classification-label">${esc(card.cardClass)}</div></div>` : ''}
+      ${rules || flavor ? `<div class="parchment-box"><div class="text-fit-wrapper">
+        ${rules ? `<div class="rules-content">${scRules(card.rulesText)}</div>` : ''}
+        ${flavor ? `<svg class="flavor-divider" viewBox="0 0 320 12"><line x1="0" y1="6" x2="22" y2="6" stroke="#6e5a3b" stroke-width="1"/><polygon points="22,6 32,2 42,6 32,10" fill="none" stroke="#6e5a3b" stroke-width="1"/><polygon points="42,6 49,3.5 56,6 49,8.5" fill="none" stroke="#6e5a3b" stroke-width="1"/><line x1="56" y1="6" x2="315" y2="6" stroke="#6e5a3b" stroke-width="1"/></svg>` : ''}
+        ${flavor ? `<div class="flavor-content">${esc(flavor)}</div>` : ''}
+      </div></div>` : ''}
     </div>
-    ${rules || flavor ? `<div class="parchment-box"><div class="text-fit-wrapper">
-      ${rules ? `<div class="rules-content">${scRules(card.rulesText)}</div>` : ''}
-      ${flavor ? `<svg class="flavor-divider" viewBox="0 0 320 12"><line x1="0" y1="6" x2="22" y2="6" stroke="#6e5a3b" stroke-width="1"/><polygon points="22,6 32,2 42,6 32,10" fill="none" stroke="#6e5a3b" stroke-width="1"/><polygon points="42,6 49,3.5 56,6 49,8.5" fill="none" stroke="#6e5a3b" stroke-width="1"/><line x1="56" y1="6" x2="315" y2="6" stroke="#6e5a3b" stroke-width="1"/></svg>` : ''}
-      ${flavor ? `<div class="flavor-content">${esc(flavor)}</div>` : ''}
-    </div></div>` : ''}
-    </div>
+    ${ch ? `<div class="dd-hp" title="Pontos de Vida">${scHpSVG(dk)}<b class="${hp.length > 2 ? 'long' : ''}">${esc(hp)}</b></div>` : ''}
     <div class="card-bottom-footer">
       <div class="footer-left-col">
-        ${card.chkArtist && card.artistName ? `<div class="artist-row"><svg width="14" height="10" viewBox="0 0 20 14"><polygon points="0,7 13,1 20,7 13,13" fill="#ffffff"/><circle cx="12" cy="7" r="2" fill="#060608"/></svg><span>${esc(card.artistName)}</span></div>` : ''}
+        ${card.chkArtist && card.artistName ? `<div class="artist-row"><svg width="14" height="10" viewBox="0 0 20 14"><polygon points="0,7 13,1 20,7 13,13" fill="currentColor"/><circle cx="12" cy="7" r="2" fill="var(--eye, #060608)"/></svg><span>${esc(card.artistName)}</span></div>` : ''}
         ${card.setInfo ? `<div class="set-number-row">${esc(card.setInfo)}</div>` : ''}
       </div>
       <div class="footer-center-rarity">${scRaritySVG(card.rarity)}</div>
       <div class="footer-right-col">NënzinNS | Jabuticaba®</div>
     </div>
+    <svg width="0" height="0" style="position:absolute" aria-hidden="true"><filter id="dd-smooth" x="-30%" y="-40%" width="160%" height="180%"><feGaussianBlur in="SourceGraphic" stdDeviation="6"/><feColorMatrix values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 22 -8"/></filter></svg>
   </div>`;
 }
 

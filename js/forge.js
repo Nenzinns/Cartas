@@ -67,8 +67,12 @@ document.addEventListener('input', e => {
     inkSetCustom(v, 'hex');
   } else if (/^inkrgb[012]$/.test(id)) inkSetCustom(rgbToHex(...[0, 1, 2].map(i => ($('#inkrgb' + i) || {}).value)), 'rgb');
 });
-const NAME_STYLES = [['', 'Só o contorno'], ['glass', 'Translúcida'], ['ink', 'Cor da tinta']];
-const TEXT_STYLES = [['', 'Translúcido escuro'], ['light', 'Translúcido claro'], ['parch', 'Pergaminho'], ['none', 'Sem fundo']];
+// faixa do título na full art · corpo da carta no Padrão · fundo das regras ('' muda com o formato: escuro na full art, pergaminho no Padrão)
+const NAME_STYLES = [['', 'Cor da carta'], ['glass', 'Translúcida, contorno branco']];
+const BODY_STYLES = [['', 'Cor da carta'], ['white', 'Branco']];
+const TEXT_STYLES = [['', 'Padrão do formato'], ['dark', 'Translúcido escuro'], ['light', 'Translúcido claro'], ['parch', 'Pergaminho'], ['none', 'Sem fundo']];
+const textStyles = full => full ? [['', 'Translúcido escuro'], ['light', 'Translúcido claro'], ['parch', 'Pergaminho'], ['none', 'Sem fundo']]
+  : [['', 'Pergaminho'], ['dark', 'Translúcido escuro'], ['light', 'Translúcido claro'], ['none', 'Sem fundo']];
 const AREA_ORDER = ['single', 'line', 'front', 'all'];
 
 /* ---------------- guardar / registrar ---------------- */
@@ -309,10 +313,12 @@ function powerHTML(c) {
   return `<div class="ff-pow ${cls}"><div class="ff-pow-h"><b>Força ${p}</b><span>${lbl} ${item ? 'dos itens' : 'das cartas'} de raridade ${RARITY_NAMES[c.rarity]} (média ${Math.round(avg)})</span></div>
     <div class="ff-pow-bar"><i style="width:${Math.min(100, r * 50)}%"></i><em></em></div></div>`;
 }
-// o texto passa da caixa da carta? (mede a prévia na tela)
+// o texto não cabe? A caixa das regras cresce para cima e a arte fica com o que sobra: se sobrar menos que ART_MIN, o texto está grande demais
+const ART_MIN = 200;
 function textOverflows() {
-  const box = $('#fpv .parchment-box'), t = box && box.querySelector('.text-fit-wrapper');
-  return !!t && t.offsetHeight > box.clientHeight - 16;
+  const col = $('#fpv .dd-col'); if (!col) return false;
+  const used = [...col.children].filter(e => !e.classList.contains('art-layer')).reduce((n, e) => n + e.offsetHeight, 0);
+  return col.clientHeight - used < ART_MIN;
 }
 // por que a habilidade tem esse grau: "2 efeitos", ou o efeito que exige um grau maior
 function grauWhy(a) {
@@ -664,7 +670,8 @@ function editorFormHTML() {
     <div class="ff-f"><span>Cor da carta <small class="ink-sub">toque para escolher · com 2 ou mais, a carta fica em degradê na ordem dos números</small></span><div id="inkpick">${inkPickerHTML(L)}</div></div>
     <small class="ff-lbl">Formato</small>
     <div class="ff-seg">${[['', 'Padrão', 'arte na parte de cima'], ['full', 'Full art', 'arte na carta inteira']].map(([k, n, h]) => `<button type="button" class="${(L.layout || '') === k ? 'on' : ''}" data-act="edLayout" data-k="${k}">${n}<small>${h}</small></button>`).join('')}</div>
-    ${L.layout === 'full' ? `<div class="ff-row">${fld('Faixa do nome', sel(Lk('nameStyle'), L.nameStyle || '', NAME_STYLES), { w: 'w2' })}${fld('Fundo do texto', sel(Lk('textStyle'), L.textStyle || '', TEXT_STYLES), { w: 'w2' })}</div>` : ''}
+    <div class="ff-row">${L.layout === 'full' ? fld('Faixa do título', sel(Lk('nameStyle'), L.nameStyle === 'glass' ? 'glass' : '', NAME_STYLES), { w: 'w2' })
+      : fld('Corpo da carta', sel(Lk('body'), L.body || '', BODY_STYLES), { w: 'w2' })}${fld('Fundo do texto', sel(Lk('textStyle'), L.textStyle || '', textStyles(L.layout === 'full')), { w: 'w2' })}</div>
     <div class="ff-row" style="margin-top:8px">${fld('Borda', sel(Lk('borderStyle'), L.borderStyle, BORDERS), { w: 'w2' })}${fld('Brilho', sel(Lk('foil'), L.foil || '', FOILS), { w: 'w2' })}</div>
   </div>
 
@@ -923,8 +930,8 @@ function batchEditHTML(list) {
       ${row('Borda', s('bx-border', [keep, ...BORDERS]))}
       ${row('Brilho', s('bx-foil', [keep, ...FOILS]))}
       ${row('Layout', s('bx-layout', [keep, ['', 'Padrão (arte em cima)'], ['full', 'Full art (carta inteira)']]))}
-      ${row('Faixa do nome <small>(full art)</small>', s('bx-name', [keep, ...NAME_STYLES]))}
-      ${row('Fundo do texto <small>(full art)</small>', s('bx-text', [keep, ...TEXT_STYLES]))}
+      ${row('Faixa do título <small>(full art)</small>', s('bx-name', [keep, ...NAME_STYLES]))}
+      ${row('Fundo do texto', s('bx-text', [keep, ...TEXT_STYLES]))}
       ${row('Artista', `<input class="fi" id="bx-artist" placeholder="Não mudar" autocomplete="off">`)}
       ${row('Mostrar artista', s('bx-chkartist', [keep, ['1', 'Mostrar'], ['0', 'Esconder']]))}
       ${row('Texto de ambientação', s('bx-chkflavor', [keep, ['1', 'Mostrar'], ['0', 'Esconder']]))}
@@ -1219,7 +1226,7 @@ function pubDiff(d) {
   r1.filter(x => !r0.includes(x)).forEach(x => out.push(`Entrou no texto: ${x.replace(/\[\{[^}]*\}/, '[')}`));
   if (String(L0.flavorText || '') !== String(L1.flavorText || '')) out.push('Texto de ambientação mudou');
   if (['artSrc', 'artX', 'artY', 'artZoom', 'chkArt'].some(k => String(L0[k] ?? '') !== String(L1[k] ?? ''))) out.push('Arte ou enquadramento mudou');
-  if (['activeInks', 'layout', 'borderStyle', 'foil', 'nameStyle', 'textStyle'].some(k => JSON.stringify(L0[k] ?? '') !== JSON.stringify(L1[k] ?? ''))) out.push('Cores, formato, borda ou brilho mudaram');
+  if (['activeInks', 'layout', 'borderStyle', 'foil', 'nameStyle', 'body', 'textStyle'].some(k => JSON.stringify(L0[k] ?? '') !== JSON.stringify(L1[k] ?? ''))) out.push('Cores, formato, borda ou brilho mudaram');
   return out;
 }
 // faixa de publicação no fim do Editor

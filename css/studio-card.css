@@ -203,12 +203,6 @@
   box-shadow: inset 0 0 18px rgba(255, 255, 255, 0.75);
 }
 
-.lorcana-card.foil-reverse .name-bar {
-  background:
-    linear-gradient(115deg, rgba(255, 255, 255, 0.35) 0%, rgba(0, 255, 255, 0.2) 35%, rgba(255, 0, 200, 0.25) 70%, rgba(255, 255, 100, 0.35) 100%),
-    var(--ink-gradient);
-}
-
 .lorcana-card.border-reverse .card-outer-frame {
   border-color: transparent;
   background: linear-gradient(135deg, #ff7eb3, #ffd166, #06d6a0, #118ab2, #b5179e, #ff7eb3) border-box;
@@ -339,89 +333,6 @@
   filter: drop-shadow(0 3px 4px rgba(0, 0, 0, 0.95)) drop-shadow(0 1px 2px rgba(0, 0, 0, 0.9));
 }
 
-/* SEÇÃO INFERIOR */
-.lorcana-card .card-lower-section {
-  position: absolute;
-  bottom: 42px;
-  left: 12px;
-  right: 12px;
-  z-index: 20;
-  display: flex;
-  flex-direction: column;
-  pointer-events: none;
-}
-
-.lorcana-card .middle-assembly {
-  position: relative;
-  width: 100%;
-  z-index: 25;
-  flex-shrink: 0;
-}
-
-.lorcana-card .name-bar {
-  min-height: 60px;
-  background: var(--ink-gradient);
-  padding: 6px 135px 6px 16px;
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  border-top: 2px solid rgba(255, 255, 255, 0.22);
-  transition: background 0.2s ease;
-}
-
-.lorcana-card .name-bar.is-empty-name {
-  background: transparent !important;
-  border-top: none !important;
-}
-
-.lorcana-card .card-title-text {
-  font-family: 'Barlow Condensed', sans-serif;
-  font-weight: 800;
-  font-size: 32px;
-  line-height: 0.95;
-  color: #ffffff;
-  text-transform: uppercase;
-  letter-spacing: 0.6px;
-  text-shadow: 0 2px 4px rgba(0, 0, 0, 0.65);
-}
-
-.lorcana-card .card-subtitle-text {
-  font-family: 'Barlow Condensed', sans-serif;
-  font-weight: 600;
-  font-size: 18px;
-  color: #f1f5f9;
-  line-height: 1.05;
-  margin-top: 2px;
-  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.8);
-}
-
-/* VIDA: caixa escura ao lado do nome, com a borda esquerda inclinada */
-.lorcana-card .hp-box {
-  position: absolute;
-  top: -2px;
-  bottom: 0;
-  right: -12px;
-  width: 112px;
-  background: linear-gradient(180deg, #1d1d20 0%, #0c0c0e 100%);
-  clip-path: polygon(0 0, 100% 0, 100% 100%, 22% 100%);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding-left: 18px;
-  z-index: 35;
-}
-
-.lorcana-card .hp-box span {
-  font-family: 'Barlow Condensed', sans-serif;
-  font-weight: 800;
-  font-style: italic;
-  font-size: 44px;
-  line-height: 1;
-  color: #ffffff;
-  text-shadow: 0 2px 4px rgba(0, 0, 0, 0.8);
-}
-
 /* BARRA DE CLASSIFICAÇÃO DUAL-INK */
 .lorcana-card .classification-bar {
   height: 25px;
@@ -547,7 +458,7 @@
 .lorcana-card .fx-t { position: relative; display: inline-grid; place-items: center; width: 1.3em; height: 1.28em; }
 .lorcana-card .fx-tag .fx-t svg { position: absolute; inset: 0; width: 100%; height: 100%; }
 .lorcana-card .fx-tag .fx-t b { position: relative; font-size: 0.7em; }
-.lorcana-card.is-full:is(.tx-dark, .tx-none) .fx-tag { background: #f4f1ea; color: #17171a; }
+.lorcana-card:is(.tx-dark, .tx-none) .fx-tag { background: #f4f1ea; color: #17171a; }
 
 .lorcana-card .flavor-divider {
   width: 85%;
@@ -625,40 +536,18 @@
 .lorcana-card .inline-symbol svg { display: block; }
 .lorcana-card p, .lorcana-card div { margin: 0; }
 
-.lorcana-card.border-extended .card-lower-section,
-.lorcana-card.border-gallery .card-lower-section,
-.lorcana-card.border-none .card-lower-section {
-  left: 0;
-  right: 0;
-}
-
 /* ==========================================
    FULL ART (look.layout = 'full'): a arte ocupa a carta inteira, com qualquer borda.
    Sem backdrop-filter de propósito: com muitas cartas na tela ele pesa no celular.
    ========================================== */
-.lorcana-card.is-full .art-layer { height: auto; bottom: 42px; }
-.lorcana-card.is-full.border-ereader .art-layer { left: 28px; bottom: 54px; }
-.lorcana-card.is-full.border-ereader .card-lower-section { left: 28px; bottom: 54px; }
-.lorcana-card.is-full .parchment-box { height: auto; min-height: 44px; }
-
-/* faixa do nome: só o contorno, cor da tinta (igual à padrão) ou translúcida */
-.lorcana-card.is-full.nm-outline .name-bar { background: none; border-top: none; }
-.lorcana-card.is-full.nm-outline .card-title-text {
-  -webkit-text-stroke: 5px var(--ink-secondary);
-  paint-order: stroke fill;
-}
-.lorcana-card.is-full.nm-outline .card-subtitle-text {
-  -webkit-text-stroke: 3px rgba(5, 5, 7, 0.8);
-  paint-order: stroke fill;
-}
-.lorcana-card.is-full.nm-glass .name-bar { background: linear-gradient(180deg, rgba(10, 12, 18, 0.35), rgba(10, 12, 18, 0.62)); }
+/* full art com nameStyle "glass": a faixa de Raça também fica translúcida */
 .lorcana-card.is-full.nm-glass .classification-bar { background: rgba(10, 12, 18, 0.72); border-bottom-color: transparent; }
 
-/* fundo do texto: escuro, claro, pergaminho (igual ao padrão) ou sem fundo */
-.lorcana-card.is-full.tx-dark .parchment-box { background: linear-gradient(180deg, rgba(16, 20, 29, 0.58), rgba(10, 12, 18, 0.8)); }
-.lorcana-card.is-full.tx-light .parchment-box { background: rgba(250, 246, 235, 0.76); }
-.lorcana-card.is-full.tx-none .parchment-box { background: none; }
-.lorcana-card.is-full.foil-reverse:not(.tx-none) .parchment-box {
+/* fundo do texto (nos dois formatos): escuro, claro, pergaminho ou sem fundo */
+.lorcana-card.tx-dark .parchment-box { background: linear-gradient(180deg, rgba(16, 20, 29, 0.58), rgba(10, 12, 18, 0.8)); }
+.lorcana-card.tx-light .parchment-box { background: rgba(250, 246, 235, 0.76); }
+.lorcana-card.tx-none .parchment-box { background: none; }
+.lorcana-card.foil-reverse:not(.tx-none) .parchment-box {
   background-image: repeating-linear-gradient(125deg,
     rgba(255, 90, 150, 0.25) 0px,
     rgba(255, 230, 100, 0.25) 25px,
@@ -666,21 +555,67 @@
     rgba(90, 180, 255, 0.25) 75px,
     rgba(210, 110, 255, 0.25) 100px);
 }
-.lorcana-card.is-full.foil-reverse.tx-dark .parchment-box { background-color: rgba(12, 15, 22, 0.7); }
-.lorcana-card.is-full.foil-reverse.tx-parch .parchment-box { background-color: #e7cf9b; }
-.lorcana-card.is-full.foil-reverse.tx-none .parchment-box { box-shadow: none; }
-.lorcana-card.is-full:is(.tx-dark, .tx-none) :is(.rules-content, .flavor-content) {
+.lorcana-card.foil-reverse.tx-dark .parchment-box { background-color: rgba(12, 15, 22, 0.7); }
+.lorcana-card.foil-reverse.tx-parch .parchment-box { background-color: #e7cf9b; }
+.lorcana-card.foil-reverse.tx-none .parchment-box { box-shadow: none; }
+.lorcana-card:is(.tx-dark, .tx-none) :is(.rules-content, .flavor-content) {
   color: #ffffff;
   text-shadow: 0 1px 3px #000, 0 0 2px #000;
 }
-.lorcana-card.is-full.tx-none :is(.rules-content, .flavor-content) {
+.lorcana-card.tx-none :is(.rules-content, .flavor-content) {
   -webkit-text-stroke: 3px rgba(5, 5, 7, 0.85);
   paint-order: stroke fill;
 }
-.lorcana-card.is-full:is(.tx-dark, .tx-none) .ability-badge {
+.lorcana-card:is(.tx-dark, .tx-none) .ability-badge {
   background: #f4f1ea;
   color: #17171a;
   text-shadow: none;
   -webkit-text-stroke: 0;
 }
-.lorcana-card.is-full:is(.tx-dark, .tx-none) .flavor-divider { filter: brightness(2.2); }
+.lorcana-card:is(.tx-dark, .tx-none) .flavor-divider { filter: brightness(2.2); }
+
+/* ==========================================
+   DESENHO DA CARTA (studioCardHTML): coluna com a arte em cima e, embaixo, a faixa do título, a faixa de Raça • Classe • Elemento
+   e as regras. No Padrão a arte ocupa o que sobra da coluna; na full art ela ocupa a carta inteira.
+   ========================================== */
+.lorcana-card.dd { background: var(--body); }
+.lorcana-card.dd.border-default .card-outer-frame { border-color: transparent; }
+.lorcana-card.dd.dd-full { background: #0b0d14; }
+.lorcana-card .dd-col { position: absolute; left: 16px; right: 16px; top: 16px; bottom: 42px; z-index: 20; display: flex; flex-direction: column; }
+.lorcana-card.border-ereader .dd-col { left: 28px; bottom: 54px; }
+/* arte: no Padrão, cantos arredondados e o espaço que sobra; na full art, a carta inteira (a coluna começa 16px para dentro) */
+.lorcana-card.dd .art-layer { position: relative; inset: auto; height: auto; flex: 1 1 0; min-height: 0; border-radius: 16px; z-index: 1; }
+.lorcana-card.dd.dd-full .art-layer { position: absolute; top: -16px; left: -16px; right: -16px; bottom: -42px; flex: none; border-radius: 0; }
+.lorcana-card.dd.dd-full .dd-col::before { content: ''; flex: 1 1 0; }   /* na full art a arte sai da coluna: este espaço empurra o resto para baixo */
+.lorcana-card.dd.dd-full.border-ereader .art-layer { left: -28px; bottom: -54px; }
+/* full art: o pé da carta escurece para o rodapé aparecer em cima da arte */
+.lorcana-card.dd.dd-full::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 90px; z-index: 15; pointer-events: none;
+  background: linear-gradient(180deg, rgba(5, 6, 10, 0) 0%, rgba(5, 6, 10, .85) 70%); }
+
+/* faixa do título: da mesma altura da faixa de Raça; o título à esquerda e o nome saindo dela para a arte */
+.lorcana-card .dd-nm { position: relative; z-index: 30; flex: none; height: 25px; display: flex; align-items: center; padding: 0 10px; }
+.lorcana-card.dd-full .dd-nm { background: var(--strip); }
+.lorcana-card .dd-sub { font-family: 'Barlow Condensed', sans-serif; font-weight: 600; font-size: 19px; line-height: 1; color: #fff; white-space: nowrap; }
+.lorcana-card.dd-white .dd-sub { color: var(--dk); }
+/* posição e tamanho do nome: scNameFit (js/studio-card.js) */
+.lorcana-card .dd-namew { position: absolute; left: var(--name-x, 18px); bottom: var(--name-drop, 4px); pointer-events: none; }
+.lorcana-card .dd-name { font-family: 'Kaushan Script', cursive; font-weight: 400; font-size: var(--name-size, 72px); line-height: .9; white-space: nowrap;
+  color: #fff; position: relative; text-shadow: none; letter-spacing: 0; text-transform: none; }
+.lorcana-card.dd-darkname .dd-name { color: var(--dk); }
+/* atrás das letras: contorno da cor do corpo, alisado pelo filtro (desfoque + corte), que tapa os buracos e arredonda as pontas */
+.lorcana-card .dd-name-bg { position: absolute; inset: 0; color: var(--body) !important; -webkit-text-stroke: 14px var(--body); filter: url(#dd-smooth); }
+/* a faixa de Raça e as regras ficam na frente do nome: o contorno e as pernas do g e do q passam por trás */
+.lorcana-card.dd .classification-bar { flex: none; z-index: 31; }
+.lorcana-card.dd .parchment-box { flex: none; position: relative; z-index: 31; height: auto; max-height: none; min-height: 44px; border-radius: 0 0 12px 12px; }
+
+/* Vida: figurinha de hexágono, a 10px da arte em cima e do lado (a borda branca passa 2,6px dos lados e 6,4px em cima da caixa) */
+.lorcana-card .dd-hp { position: absolute; left: 28.6px; top: 32.4px; width: 64px; height: 64px; z-index: 40; filter: drop-shadow(0 3px 3px rgba(0, 0, 0, .4)); }
+.lorcana-card.border-ereader .dd-hp { left: 40.6px; }
+.lorcana-card .dd-hp svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.lorcana-card .dd-hp b { position: absolute; inset: 0; display: grid; place-items: center; font-family: 'Barlow Condensed', sans-serif; font-weight: 800;
+  font-size: 31px; line-height: 1; color: #fff; letter-spacing: -.5px; }
+.lorcana-card .dd-hp b.long { font-size: 25px; }
+
+/* Padrão de corpo branco: rodapé escuro */
+.lorcana-card.dd-white .card-bottom-footer { color: var(--dk); --eye: #fff; }
+.lorcana-card.dd-white .card-bottom-footer * { text-shadow: none; }

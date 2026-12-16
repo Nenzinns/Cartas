@@ -30,8 +30,9 @@ function defaultLook() {
 const LOOK_OLD = ['inkCost', 'loreCount', 'diceStat1', 'diceStat1Val', 'diceStat2', 'diceStat2Val', 'statMove', 'locationPlusGrid', 'cardLayout',
   'inkable', 'chkCostType', 'chkCost', 'chkLore', 'chkDice1', 'chkDice2', 'chkMove', 'chkGrid', 'chkRules', 'chkClass', 'chkTitle', 'chkSet', 'chkRarity', 'chkBorder'];
 // escolhas opcionais do desenho: só são guardadas quando saem do padrão (assim as cartas já publicadas não aparecem como alteradas)
-//   layout: 'full' = full art · nameStyle e textStyle: faixa do nome e fundo do texto na full art · foil: brilho ('' = o da borda)
-const LOOK_OPT = { layout: ['full'], nameStyle: ['ink', 'glass'], textStyle: ['light', 'parch', 'none'],
+//   layout: 'full' = full art · nameStyle: faixa do título na full art ('glass' = translúcida, contorno do nome branco) · body: corpo no Padrão ('white' = branco)
+//   textStyle: fundo das regras ('' = pergaminho no Padrão, escuro translúcido na full art) · foil: brilho ('' = o da borda)
+const LOOK_OPT = { layout: ['full'], nameStyle: ['ink', 'glass'], body: ['white'], textStyle: ['dark', 'light', 'parch', 'none'],
   foil: ['none', 'holo', 'reverse', 'textured', 'confetti', 'cracked', 'prism', 'radiant', 'gallery', 'gold'] };
 function normalizeLook(look) {
   const L = { ...defaultLook(), ...(look || {}) };
