@@ -240,14 +240,17 @@ button:disabled{cursor:default}
 .pk-shine{position:absolute;inset:0;pointer-events:none;background:linear-gradient(115deg,transparent 35%,rgba(255,255,255,.4) 48%,transparent 60%);background-size:260% 100%;animation:shine 4s ease-in-out infinite;mix-blend-mode:screen}
 
 /* ---------- SELEÇÃO DE PACOTE ---------- */
-.psel{position:relative;display:flow-root;min-height:100%;padding-bottom:24px;overflow:hidden}
-.psel-body{position:relative;margin-top:14px;padding-bottom:6px}
+/* tela de pacotes: ocupa a tela inteira e não rola; o pacote encolhe para caber em celular pequeno */
+#screen:has(>.psel){overflow:hidden;overscroll-behavior:none}
+.psel{position:relative;display:flex;flex-direction:column;height:100%;padding-bottom:16px;overflow:hidden}
+.psel-body{position:relative;flex:1;min-height:0;display:flex;flex-direction:column;margin-top:14px;padding-bottom:6px}
 .psel-bg{position:absolute;inset:0;background:linear-gradient(162deg,#cdb8ff 0%,#a989f3 38%,#f2f5f9 38.3%,#e9eef5);z-index:0}
 .psel-body>*:not(.psel-bg){position:relative;z-index:1}
+.psel-body>*:not(.psel-stage){flex:none}
 .feat-strip{margin:16px 16px 0;justify-content:center;background:rgba(255,255,255,.55);border:3px solid #fff;border-radius:20px;padding:8px;display:flex;gap:6px;overflow:hidden;box-shadow:var(--shadow-s)}
 .feat-strip .fs-card{flex:0 0 18%}
-.psel-stage{position:relative;height:min(40cqh,440px);margin-top:16px}
-.psel-stage.swipe{touch-action:pan-y;user-select:none}
+.psel-stage{position:relative;flex:1 1 0;min-height:150px;max-height:440px;margin-top:16px}
+.psel-stage{touch-action:none;user-select:none}
 /* carrossel de pacotes: o do meio em destaque, os vizinhos menores dos lados; desliza suave ao trocar */
 .ps-slide{position:absolute;left:50%;top:0;height:100%;aspect-ratio:5/8.6;cursor:pointer;transform:translateX(-50%);transition:transform .45s cubic-bezier(.22,.9,.3,1),opacity .45s ease;will-change:transform,opacity}
 .ps-bob{height:100%}

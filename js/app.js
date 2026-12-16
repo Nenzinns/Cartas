@@ -737,6 +737,7 @@ const SCREENS = {
     };
     PSEL_GO = k => (k === cur ? false : (goTo(k), true));
     place(0, false);
+    new ResizeObserver(() => place(0, false)).observe(st);   // girar o celular: refaz as posições
     if (n < 2) return;
     let x0 = null, y0 = 0, dx = 0, moved = false;
     const atEdge = () => (cur === 0 && dx > 0) || (cur === n - 1 && dx < 0);
