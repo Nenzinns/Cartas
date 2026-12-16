@@ -191,3 +191,14 @@ html.dark .prog-badge{background:#1c222c;color:#c4ccd8}
 html.dark .psel-dots i{background:#3a4352}
 html.dark .psel-dots i.on{background:#c4ccd8}
 html.dark .sum,html.dark .rv-scr,html.dark .open-scr{filter:brightness(.85)}
+/* partida: fechar (✕), dica em cartão e Auto no modo noturno */
+html.dark .bt-x{background:#232a36;color:#c4ccd8}
+html.dark .bt.tac .bt-banner.persist{background:#232a36;color:#c4ccd8}
+html.dark .bt.tac .bt-banner.persist .hi-mv{color:#5fb4ff}
+html.dark .bt.tac .bt-banner.persist .hi-atk{color:#ff6b88}
+html.dark .bt.tac .bt-banner.persist button{background:#2f3846;color:#c4ccd8}
+/* Ranking: emblema da faixa no modo noturno */
+html.dark .rk-emb{background:#232a36}
+html.dark .rk-emb::before{background:linear-gradient(color-mix(in srgb,var(--tc) 30%,#232a36),transparent)}
+html.dark .rk-bar{background:#2f3846}
+html.dark .rk-chips div{background:#2b3341}

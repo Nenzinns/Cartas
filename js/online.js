@@ -601,6 +601,12 @@ Object.assign(ACT, {
   quickDelGo: d => { const p = quickList().find(x => x.id === d.id); quickDrop(d.id); closeModal(); go('login'); if (p) quickRevoke(p.rt); },
 });
 
+// Enter no e-mail ou na senha também entra (antes só o botão)
+document.addEventListener('keydown', e => {
+  if (e.key !== 'Enter' || !e.target || !['accmail', 'accpass'].includes(e.target.id)) return;
+  const b = document.querySelector('[data-act="accSignIn"]'); if (b) { e.preventDefault(); b.click(); }
+});
+
 /* ---------------- controle parental ----------------
    A conta principal escolhe, para cada login da família (Família → Controles): partidas online, amigos, guilda,
    trocas, nome e foto, tempo por dia e horário. O servidor confere tudo (supabase/family.sql); aqui só as telas e a

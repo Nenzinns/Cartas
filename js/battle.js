@@ -315,7 +315,11 @@ function bestMove(g, who, off) {
 async function aiTurn(who) {
   const st = B.st, g = st.g; if (g.phase !== 'main' || g.cur !== who) return;
   const tok = {}; st.aiOn = tok;   // a IA está jogando (para o Auto não começar outra vez por cima)
-  try { await aiPlay(st, g, who); } finally { if (st.aiOn === tok) st.aiOn = null; }
+  try { await aiPlay(st, g, who); } finally {
+    if (st.aiOn === tok) st.aiOn = null;
+    // Auto desligado no meio da jogada: a IA para e a partida volta para o jogador (sem isto ficava ocupada e o Passar não respondia)
+    if (who === myK() && !st.auto && !st.aiOn && B.st === st && g.phase === 'main' && g.cur === who && st.busy) { st.busy = false; renderBattle(); }
+  }
 }
 async function aiPlay(st, g, who) {
   if (E.isTac(g)) return aiPlayTac(st, g, who);
@@ -438,7 +442,7 @@ function onHand(i) {
     : conto && !E.reqOk(g, myK(), c) ? `Falta o pré-requisito: ${reqText(c.req)}` : 'Não há efeito para usar agora.';
   modal(`<div style="width:78%;margin:0 auto">${cardHTML(c)}</div>
     ${why || swap ? `<div class="prev-stat">${why || swap}</div>` : ''}
-    <div class="prev-act"><button class="pill" data-b="close">Fechar</button>${ok ? `<button class="btn-main" data-b="play" data-i="${i}">${label}</button>` : ''}</div>`, 'clear');
+    <div class="prev-act col">${ok ? `<button class="btn-play" data-b="play" data-i="${i}">${label}</button>` : ''}<button class="bt-x" data-b="close" aria-label="Fechar">✕</button></div>`, 'clear');
 }
 // alvos possíveis para a seleção atual, por lado da tela
 function selTargets() {
@@ -480,10 +484,10 @@ function onSlot(view, pos) {
   }
   if (!inst) return;
   if (E.isMis(inst)) { modal(`<div style="width:78%;margin:0 auto">${cardHTML(C(inst))}</div>${misLine(inst)}${statusLine(inst)}
-    <div class="prev-act"><button class="pill" data-b="close">Fechar</button></div>`, 'clear'); return; }
+    <div class="prev-act col"><button class="bt-x" data-b="close" aria-label="Fechar">✕</button></div>`, 'clear'); return; }
   if (view === 'me' && myMain()) return attackMenu(pos);
   modal(`<div style="width:78%;margin:0 auto">${cardHTML(C(inst))}</div>${termsHTML(C(inst))}${statusLine(inst)}
-    <div class="prev-act"><button class="pill" data-b="close">Fechar</button></div>`, 'clear');
+    <div class="prev-act col"><button class="bt-x" data-b="close" aria-label="Fechar">✕</button></div>`, 'clear');
 }
 // tocar no terreno: alvo do ataque escolhido ou ver a carta
 function onTerrain() {
@@ -497,7 +501,7 @@ function onTerrain() {
   const c = C(x);
   modal(`<div style="width:78%;margin:0 auto">${cardHTML(c)}</div>
     <div class="prev-stat">PV ${Math.max(0, E.hpLeft(x))}/${c.hp} · ${x.own === myK() ? 'Seu terreno' : `Terreno de ${esc(oppName())}`} · ${esc(c.text)}</div>
-    <div class="prev-act"><button class="pill" data-b="close">Fechar</button></div>`, 'clear');
+    <div class="prev-act col"><button class="bt-x" data-b="close" aria-label="Fechar">✕</button></div>`, 'clear');
 }
 // o que o personagem tem equipado (ao tocar nele)
 const EQUIP_IC = { arma: '🗡️', escudo: '🛡️', cabeca: '⛑️', corpo: '🥋', pes: '👢' };
@@ -744,7 +748,7 @@ function renderBattle() {
       <div class="fside me">${row('me', [0, 1, 2])}${row('me', [3, 4, 5])}</div>
     </div>
     ${mid}
-    <div class="auto" data-b="auto"><span class="sw ${st.auto ? 'on' : ''}"></span>Auto</div>
+    <button class="auto ${st.auto ? 'on' : ''}" data-b="auto">Auto</button>
     <button class="bt-menu" data-b="menu">${icon('menu')}</button>
     <div class="pile m"><div class="cback"></div><span>${me.deck.length}</span></div>
     <div class="bt-hand" style="--ov:${ov}px">${me.hand.map((h, i) => {

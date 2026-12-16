@@ -39,7 +39,7 @@ function tacPick(idx) {
   const g = G(), x = g[myK()].field[idx];
   if (!x || !myMain() || x.down || !E.fighter(x)) return false;
   if (!E.moveTargets(g, myK(), idx).length && !E.canAnyAttack(g, myK(), idx)) { clearSel(); renderBattle(); attackMenu(idx); return true; }
-  setSel({ kind: 'piece', idx }, 'Bolinha: andar · vermelho: atacar · nele de novo: habilidades');
+  setSel({ kind: 'piece', idx }, 'Bolinha anda · vermelho ataca · toque de novo no personagem para ver as habilidades');
   return true;
 }
 // depois de andar ou agir, o mesmo personagem continua escolhido enquanto ainda puder fazer algo
@@ -48,7 +48,7 @@ function tacKeep(uid) {
   if (idx >= 0 && myMain() && (E.moveTargets(g, myK(), idx).length || E.canAnyAttack(g, myK(), idx))) tacPick(idx);
 }
 const tacInfo = (x, extra = '') => modal(`<div style="width:78%;margin:0 auto">${cardHTML(C(x))}</div>${extra}
-  <div class="prev-act"><button class="pill" data-b="close">Fechar</button></div>`, 'clear');
+  <div class="prev-act col"><button class="bt-x" data-b="close" aria-label="Fechar">✕</button></div>`, 'clear');
 function onSq(sq) {
   const st = B.st, g = st.g, at = tacAt(sq), sel = st.sel, me = g[myK()];
   const mine = !!at && !at.ter && at.k === myK();
@@ -109,7 +109,8 @@ function tacSq(sq, M) {
       const hp = Math.max(0, E.hpLeft(x)), pct = hp / E.hpMax(x) * 100, pop = st.pops && st.pops[x.uid];
       const can = !theirs && myMain() && !st.sel && (E.canAnyAttack(g, myK(), sq) || E.moveTargets(g, myK(), sq).length > 0);
       const picked = st.sel && st.sel.kind === 'piece' && st.sel.idx === sq;
-      inner = `<div class="sl ${theirs ? 'foe' : ''} ${x.down ? 'wait' : ''} ${can ? 'can' : ''} ${picked ? 'picked' : ''} ${fx}" data-uid="${x.uid}">
+      const tired = !theirs && !x.down && E.fighter(x) && atksOf(c).length > 0 && atksOf(c).every((_, ai) => E.cdOf(x, ai) > 0);   // todas as habilidades recarregando
+      inner = `<div class="sl ${theirs ? 'foe' : ''} ${x.down ? 'wait' : ''} ${can ? 'can' : ''} ${tired ? 'tired' : ''} ${picked ? 'picked' : ''} ${fx}" data-uid="${x.uid}">
         <div class="hp">${hp}<span class="bar ${pct <= 25 ? 'low' : pct <= 50 ? 'mid' : ''}"><i style="width:${pct}%"></i></span></div>
         ${theirs ? '<div class="mk op">ADV</div>' : ''}${cardHTML(c)}
         ${E.isMis(x) ? `<div class="misp" title="Missão">📜 ${misProg(x).join('/')}</div>` : ''}
@@ -137,7 +138,7 @@ function renderTac(root) {
     <div class="tacap o">${tacAP(opK())}</div>
     <div class="tboard">${tacOrder().map(sq => tacSq(sq, M)).join('')}</div>
     <div class="pile o"><div class="cback"></div><span>${op.deck.length}</span></div>
-    <div class="auto" data-b="auto"><span class="sw ${st.auto ? 'on' : ''}"></span>Auto</div>
+    <button class="auto ${st.auto ? 'on' : ''}" data-b="auto">Auto</button>
     ${end}
     <button class="bt-menu" data-b="menu">${icon('menu')}</button>
     <div class="pile m"><div class="cback"></div><span>${me.deck.length}</span></div>
@@ -147,7 +148,7 @@ function renderTac(root) {
       return `<div class="hc ${playable ? 'playable' : ''} ${picked ? 'picked' : ''}" data-b="hand" data-i="${i}" style="--r:${off * 3}deg;--y:${Math.abs(off) * 3}px">${cardHTML(C(h))}</div>`; }).join('')}</div>
     <div class="tacap m">${tacAP(myK())}</div>
     <div class="bt-mybar"><span>${esc(S.name)}</span></div>
-    ${st.banner ? `<div class="bt-banner ${st.bannerPersist ? 'persist' : ''}">${esc(st.banner)}${st.sel ? '<button data-b="cancel">✕</button>' : ''}</div>` : ''}`;
+    ${st.banner ? `<div class="bt-banner ${st.bannerPersist ? 'persist' : ''}"><span>${esc(st.banner).replace(/^Bolinha/, '<b class="hi-mv">Bolinha</b>').replace(' vermelho ', ' <b class="hi-atk">vermelho</b> ')}</span>${st.sel ? '<button data-b="cancel">✕</button>' : ''}</div>` : ''}`;
 }
 // andar: a carta desliza da casa antiga para a nova
 async function tacMoveAnim(e) {

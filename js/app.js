@@ -44,14 +44,22 @@ function save() {
 }
 save();
 
-/* ---------------- tela: modo noturno e filtro de luz azul (ficam neste aparelho) ---------------- */
+/* ---------------- tela: modo noturno e filtro de luz azul (ficam neste aparelho) ----------------
+   Guardados à parte (DISP_KEY), fora do progresso: o progresso é trocado pelo da nuvem ao abrir o jogo e volta ao começo ao
+   sair da conta, e levava junto o Modo noturno (o jogo às vezes abria claro). O index.html lê a mesma chave antes de
+   desenhar a tela, para não piscar claro. Saves antigos: o valor que estava no progresso vale uma vez. */
 const BLUE_LEVELS = [['Fraco', .12], ['Médio', .2], ['Forte', .3]];
+const DISP_KEY = 'otcg_tela';
+const DISP = (() => { try { const v = JSON.parse(localStorage.getItem(DISP_KEY)); if (v && typeof v === 'object') return v; } catch (e) {}
+  return { dark: !!S.dark, blueOn: !!S.blueOn, blueLvl: S.blueLvl ?? 1 }; })();
+const saveDisp = () => { try { localStorage.setItem(DISP_KEY, JSON.stringify(DISP)); } catch (e) {} };
+saveDisp();
 function applyDisplay() {
-  document.documentElement.classList.toggle('dark', !!S.dark);
+  document.documentElement.classList.toggle('dark', !!DISP.dark);
   let f = document.getElementById('bluef');
   if (!f) { f = document.createElement('div'); f.id = 'bluef'; document.body.appendChild(f); }
-  f.style.opacity = S.blueOn ? (BLUE_LEVELS[S.blueLvl ?? 1] || BLUE_LEVELS[1])[1] : 0;
-  const meta = document.querySelector('meta[name="theme-color"]'); if (meta) meta.content = S.dark ? '#12161d' : '#eaf0f7';
+  f.style.opacity = DISP.blueOn ? (BLUE_LEVELS[DISP.blueLvl ?? 1] || BLUE_LEVELS[1])[1] : 0;
+  const meta = document.querySelector('meta[name="theme-color"]'); if (meta) meta.content = DISP.dark ? '#12161d' : '#eaf0f7';
 }
 applyDisplay();
 
@@ -940,9 +948,9 @@ const SCREENS = {
     return `<div class="col"><h1 class="sec-title">Menu</h1><div class="rainbow" style="margin-bottom:16px"></div>
       <div class="list">${items.map(([a, ic, t, s]) => { const [act, to] = a.split(':'); return `<div class="li" data-act="${act}" ${to ? `data-to="${to}"` : ''}>${icon(ic)}<div class="grow"><b>${t}</b>${s ? `<small>${s}</small>` : ''}</div>${icon('chev')}</div>`; }).join('')}
         <h3 class="pvp-h">Tela</h3>
-        <div class="li" data-act="toggleDark">${icon('moon')}<div class="grow"><b>Modo noturno</b><small>Cores escuras, mais confortáveis à noite</small></div><span class="sw ${S.dark ? 'on' : ''}"><i></i></span></div>
-        <div class="li ${S.blueOn ? 'li-open' : ''}" data-act="toggleBlue">${icon('eye')}<div class="grow"><b>Filtro de luz azul</b><small>Deixa a tela mais quente e cansa menos os olhos</small></div><span class="sw ${S.blueOn ? 'on' : ''}"><i></i></span></div>
-        ${S.blueOn ? `<div class="chips blue-lvl">${BLUE_LEVELS.map(([n], i) => `<button class="${(S.blueLvl ?? 1) === i ? 'on' : ''}" data-act="blueLvl" data-i="${i}">${n}</button>`).join('')}</div>` : ''}
+        <div class="li" data-act="toggleDark">${icon('moon')}<div class="grow"><b>Modo noturno</b><small>Cores escuras, mais confortáveis à noite</small></div><span class="sw ${DISP.dark ? 'on' : ''}"><i></i></span></div>
+        <div class="li ${DISP.blueOn ? 'li-open' : ''}" data-act="toggleBlue">${icon('eye')}<div class="grow"><b>Filtro de luz azul</b><small>Deixa a tela mais quente e cansa menos os olhos</small></div><span class="sw ${DISP.blueOn ? 'on' : ''}"><i></i></span></div>
+        ${DISP.blueOn ? `<div class="chips blue-lvl">${BLUE_LEVELS.map(([n], i) => `<button class="${(DISP.blueLvl ?? 1) === i ? 'on' : ''}" data-act="blueLvl" data-i="${i}">${n}</button>`).join('')}</div>` : ''}
         ${installRowHTML()}
       </div></div>`;
   }},
@@ -1011,9 +1019,9 @@ const ACT = {
   packN: d => { PACK_N += +d.d; rerender(); },
   packTap: d => { if (!PSEL_GO(+d.i)) ACT.openPack(d); },
   rvSkip: () => revealDone(),
-  toggleDark: () => { S.dark = !S.dark; save(); applyDisplay(); rerender(); },
-  toggleBlue: () => { S.blueOn = !S.blueOn; save(); applyDisplay(); rerender(); },
-  blueLvl: d => { S.blueLvl = +d.i; save(); applyDisplay(); rerender(); },
+  toggleDark: () => { DISP.dark = !DISP.dark; saveDisp(); applyDisplay(); rerender(); },
+  toggleBlue: () => { DISP.blueOn = !DISP.blueOn; saveDisp(); applyDisplay(); rerender(); },
+  blueLvl: d => { DISP.blueLvl = +d.i; saveDisp(); applyDisplay(); rerender(); },
   rates: d => {
     const pk = shopPacks()[d.i] || PACKS[0];
     // as cartas que podem sair, das mais raras para as comuns, com quantas você já tem

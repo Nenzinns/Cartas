@@ -367,19 +367,27 @@ Object.assign(SCREENS, {
     return `<div class="col">
       <div class="top-back"><button class="round" data-act="go" data-to="battle">${icon('back')}</button></div>
       <h1 class="sec-title">Ranking</h1><div class="rainbow"></div>
-      <div class="col-panel pvp" id="rkme"><p class="empty-msg">Carregando…</p></div>
+      <div id="rkme"><p class="empty-msg">Carregando…</p></div>
       <div class="list" id="rklist"></div></div>`;
   }, async bind(el) {
     const r = await rankLoad(); if (current !== 'ranking') return;
     const me = $('#rkme', el), list = $('#rklist', el);
     if (!r || r.error) { me.innerHTML = `<p class="empty-msg">${/ranking/.test(String(r && r.error && r.error.message)) ? 'O servidor ainda não tem o ranking (rode o supabase/ranking.sql).' : esc(pvpErr(r && r.error))}</p>`; return; }
     const m = r.me || { rating: 1000, w: 0, l: 0 };
-    me.innerHTML = `<div class="rk-me"><div class="rk-pos">${m.pos ? `${m.pos}º` : '—'}</div>
-        <div class="grow"><b>${esc(S.name)}</b><small>${tierHTML(m.rating)} ${m.rating} pontos · ${m.w} vitória(s), ${m.l} derrota(s)</small></div></div>
+    // emblema da faixa: hexágono com a faixa e a posição, barra até a próxima faixa e o resumo das partidas
+    const t = tierOf(m.rating), up = TIERS[TIERS.indexOf(t) - 1], games = m.w + m.l;
+    const base = t[1] || 1000;   // Bronze começa de 0, mas todo mundo começa com 1000: a barra parte dos 1000
+    const pct = up ? Math.max(0, Math.min(100, (m.rating - base) / (up[1] - base) * 100)) : 100;
+    me.innerHTML = `<div class="rk-emb" style="--tc:${t[2]}">
+        <div class="rk-hex"><i class="rk-hw"></i><div class="rk-hi"><div><span>${t[0].toUpperCase()}</span><b>${m.pos ? `${m.pos}º` : '—'}</b></div></div></div>
+        <h3>${esc(S.name)}</h3><div class="rk-ptsl">${m.rating} pontos</div>
+        <div class="rk-bar"><i style="width:${pct}%"></i></div>
+        <div class="rk-nx">${up ? `Faltam <b>${up[1] - m.rating}</b> pontos para <b style="color:${up[2]}">${up[0]}</b>` : 'Você está na faixa mais alta'}</div>
+        <div class="rk-chips"><div><b>${m.w}</b><small>Vitórias</small></div><div><b>${m.l}</b><small>Derrotas</small></div><div><b>${games ? Math.round(m.w / games * 100) + '%' : '—'}</b><small>Aproveit.</small></div></div></div>
       <p class="pvp-intro small">Só as partidas da <b>Fila</b> valem pontos. Vencer quem tem mais pontos dá mais.
         Faixas: ${TIERS.slice().reverse().map(t => `${t[0]}${t[1] ? ` ${t[1]}` : ''}`).join(' · ')}.</p>`;
-    list.innerHTML = (r.top || []).map(x => `<div class="li rk-row ${x.me ? 'on' : ''}"><div class="rk-n">${x.pos}</div>
-        <div class="grow"><b>${esc(x.name)}</b><small>${tierHTML(x.rating)} ${x.w}V · ${x.l}D</small></div><b class="rk-pts">${x.rating}</b></div>`).join('')
+    list.innerHTML = (r.top || []).map(x => `<div class="li rk-row ${x.me ? 'on' : ''}" style="--tc:${tierOf(x.rating)[2]}"><div class="rk-n">${x.pos}</div>
+        <div class="grow"><b>${esc(x.name)}</b><small>${tierOf(x.rating)[0]} · ${x.w}V · ${x.l}D</small></div><b class="rk-pts">${x.rating}</b></div>`).join('')
       || '<p class="empty-msg">Ninguém jogou partidas ranqueadas ainda.</p>';
   }},
 });
