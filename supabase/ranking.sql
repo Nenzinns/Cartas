@@ -58,7 +58,7 @@ begin
   if uid is null then raise exception 'precisa_entrar'; end if;
   select coalesce(jsonb_agg(to_jsonb(x) order by x.pos), '[]'::jsonb) into top from (
     select row_number() over (order by rating desc, rank_w desc, user_id) as pos, coalesce(nullif(pname, ''), 'Jogador') as name,
-           rating, rank_w as w, rank_l as l, user_id = uid as me
+           rating, rank_w as w, rank_l as l, user_id = uid as me, pavatar_s as avatar
     from public.player where rank_w + rank_l > 0
     order by rating desc, rank_w desc, user_id limit 50) x;
   select jsonb_build_object('rating', p.rating, 'w', p.rank_w, 'l', p.rank_l,

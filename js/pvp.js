@@ -391,7 +391,7 @@ Object.assign(SCREENS, {
         <div class="rk-chips"><div><b>${m.w}</b><small>Vitórias</small></div><div><b>${m.l}</b><small>Derrotas</small></div><div><b>${games ? Math.round(m.w / games * 100) + '%' : '—'}</b><small>Aproveit.</small></div></div></div>
       <p class="pvp-intro small">Só as partidas da <b>Fila</b> valem pontos. Vencer quem tem mais pontos dá mais.
         Faixas: ${TIERS.slice().reverse().map(t => `${t[0]}${t[1] ? ` ${t[1]}` : ''}`).join(' · ')}.</p>`;
-    list.innerHTML = (r.top || []).map(x => `<div class="li rk-row ${x.me ? 'on' : ''}" style="--tc:${tierOf(x.rating)[2]}"><div class="rk-n">${x.pos}</div>
+    list.innerHTML = (r.top || []).map(x => `<div class="li rk-row ${x.me ? 'on' : ''}" style="--tc:${tierOf(x.rating)[2]}"><span class="rk-n p${x.pos} l${String(x.pos).length}">${x.pos}</span><div class="rk-av"><i></i><div>${avatarHTML(x.me ? S.avatar : x.avatar)}</div></div>
         <div class="grow"><b>${esc(x.name)}</b><small>${tierOf(x.rating)[0]} · ${x.w}V · ${x.l}D</small></div><b class="rk-pts">${x.rating}</b></div>`).join('')
       || `<p class="empty-msg">${r.noguild ? 'Você ainda não está em uma guilda.' : 'Ninguém jogou partidas ranqueadas ainda.'}</p>`;
   }},

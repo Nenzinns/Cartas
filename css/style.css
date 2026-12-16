@@ -1208,7 +1208,6 @@ select.fi{padding:8px 6px}
 /* a sua linha: fundo suave na cor da sua faixa (sem contorno) */
 .rk-row.on{background:linear-gradient(90deg,color-mix(in srgb,var(--tc) 22%,#fff),#fff 85%);box-shadow:var(--shadow-s)}
 .rk-n{width:30px;text-align:center;font-weight:900;color:#7d889a}
-.rk-row:nth-child(1) .rk-n{color:#e9a91f}.rk-row:nth-child(2) .rk-n{color:#8f9bab}.rk-row:nth-child(3) .rk-n{color:#c9824a}
 .rk-pts{font-size:16px;color:#3a4558}
 .rk-delta.up b{color:#1f9a62}.rk-delta.down b{color:#d2385a}
 .rk-me .grow b,.rk-me .grow small{display:block}.rk-me .grow b{font-size:16px;margin-bottom:3px}
@@ -1491,6 +1490,21 @@ select.fi{padding:8px 6px}
 /* Missão em campo: o progresso no canto de baixo do espaço */
 .sl .misp{position:absolute;left:50%;bottom:-6px;transform:translateX(-50%);z-index:3;white-space:nowrap;font-size:11px;font-weight:900;line-height:1;padding:3px 7px;border-radius:999px;background:#fff6d8;color:#3a4558;box-shadow:0 0 0 2px #e0b44a,0 1px 4px rgba(0,0,0,.3)}
 /* Ranking: abas Geral · Amigos · Guilda */
-.rk-tabs{display:flex;background:#dfe6f0;border-radius:999px;padding:3px;margin:4px 12px 10px}
+.rk-tabs{display:flex;background:#dfe6f0;border-radius:999px;padding:3px;margin:4px 12px 18px}
 .rk-tabs button{flex:1;padding:7px 0;border-radius:999px;font:800 13px Nunito,sans-serif;color:#6b778a;background:none}
 .rk-tabs button.on{background:#fff;color:#2c3647;box-shadow:0 1px 4px rgba(0,0,0,.12)}
+/* Ranking: a foto de cada jogador numa mini figurinha hexagonal, com a borda na cor da faixa dele */
+.rk-av{position:relative;width:42px;height:47px;flex:none;transform:rotate(-4deg);filter:drop-shadow(0 2px 2px rgba(0,0,0,.25))}
+.rk-av>i,.rk-av>div{position:absolute;clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%)}
+.rk-av>i{inset:0;background:var(--tc)}
+.rk-av>div{inset:3px;overflow:hidden;background:#f1f4f9}
+.rk-av>div>svg,.rk-av>div>img{width:100%;height:100%;display:block;object-fit:cover}
+.rk-row .grow{min-width:0}.rk-row .grow b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.rk-row .grow small{white-space:nowrap}
+/* posição: um adesivo redondo colado no canto de cima, à esquerda, da linha (ouro, prata e bronze para os 3 primeiros) */
+.rk-row{position:relative;padding-left:18px}
+.rk-row .rk-n{position:absolute;left:-8px;top:-8px;z-index:2;width:auto;min-width:24px;height:24px;padding:0 5px;border-radius:999px;display:grid;place-items:center;
+  font:900 11.5px Nunito,sans-serif;color:#fff;background:#7d889a;border:2px solid #fff;box-shadow:0 1px 3px rgba(0,0,0,.3);transform:rotate(-8deg)}
+.rk-row .rk-n.p1{background:linear-gradient(#ffd34d,#e9a91f);color:#fff}
+.rk-row .rk-n.p2{background:linear-gradient(#cfd6df,#8f9bab);color:#fff}
+.rk-row .rk-n.p3{background:linear-gradient(#e4a370,#c9824a);color:#fff}
+.rk-row .rk-n.l3{font-size:10.5px}.rk-row .rk-n.l4{font-size:9.5px}   /* posições de 3 e 4 algarismos */
