@@ -269,7 +269,7 @@ async function onlineReady() {
   try {
     const { data } = await withTimeout(SB.auth.getSession(), 4000);
     ONLINE.user = data && data.session ? data.session.user : null;
-    if (ONLINE.user) { await accLoad(); await loadOfficial(); await loadContent(); renumberCards(); await pullSave(); await econLoad(); await loadDev(); quickRemember(); }
+    if (ONLINE.user) { await accLoad(); await loadOfficial(); await loadContent(); renumberCards(); await pullSave(); await econLoad(); await loadDev(); await nameSync(); quickRemember(); }
   } catch (e) { ONLINE.state = 'err'; console.warn('online:', e); }
 }
 
@@ -460,6 +460,7 @@ async function afterLogin(user, isNew) {
   await pullSave();
   await econLoad();
   await loadDev();
+  await nameSync();
   quickRemember();
   closeModal(); go('home');
   toast(isNew ? 'Conta criada! Bem-vindo ao Open TCG.' : `Bem-vindo de volta${ONLINE.acc && ONLINE.acc.login ? ', ' + ONLINE.acc.login : ''}!`);
@@ -679,6 +680,26 @@ async function kidGuard(reload) {
 setInterval(() => kidGuard(true).catch(() => {}), 60000);
 const goBase = go;
 go = (name, params) => (name !== 'kidLock' && name !== 'login' && name !== 'title' && ONLINE.acc && ONLINE.acc.kid && ONLINE.acc.block) ? goBase('kidLock') : goBase(name, params);
+/* nome de perfil único (supabase/nomes-unicos-2026-12.sql): ao entrar, o servidor dá o nome a quem ainda não tem
+   (pelo e-mail; login da Família, pelo login) e o jogo passa a usar o nome do servidor; no Perfil, um nome em uso é recusado */
+async function nameSync() {
+  if (!SB || !ONLINE.user) return;
+  try { const { data, error } = await withTimeout(SB.rpc('name_mine')); if (!error && data && data !== S.name) { S.name = data; save(); } } catch (e) {}
+}
+const saveNameLocal = ACT.saveName;
+ACT.saveName = async (d, el) => {
+  const v = (($('#pname') || {}).value || '').trim(); if (!v || v === S.name) { closeModal(); return; }
+  if (!SB || !ONLINE.user) return saveNameLocal(d, el);
+  const say = m => { let p = $('#pnamemsg'); if (!p) { p = document.createElement('p'); p.id = 'pnamemsg'; p.className = 'acc-msg'; $('#pname').after(p); } p.textContent = m; };
+  await busy(el, async () => {
+    try {
+      const { data, error } = await withTimeout(SB.rpc('name_set', { p_name: v }));
+      if (error) throw error;
+      if (!data.ok) { say(data.why === 'em_uso' ? 'Esse nome já está em uso por outro jogador. Escolha outro.' : 'Escolha um nome só seu.'); return; }
+      S.name = data.name; save(); closeModal(); rerender(); toast('Nome salvo.');
+    } catch (e) { say(errText(e)); }
+  });
+};
 // nome e foto travados
 ['saveName', 'avPick'].forEach(k => { const f = ACT[k]; ACT[k] = (...a) => kidNo('rename') ? (closeModal(), toast(RENAME_MSG)) : f(...a); });
 document.addEventListener('change', e => {

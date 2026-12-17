@@ -15,7 +15,7 @@ const SAVE_KEY = 'arcanum-proto-v1'; // nome interno antigo, mantido para não p
 function defState() {
   return { collection:{}, level:1, exp:0, gold:24, stamina:2, staminaTs:Date.now(), wonder:5, wonderTs:Date.now(),
     stats:{ packs:0, wins:0, battles:0, wonder:0 }, claimed:{}, progress:{}, deck:'ar',
-    seenNews:false, giftDay:'', name:'Aventureiro', started:false };
+    seenNews:false, giftDay:'', name:'', started:false };
 }
 let S;
 // deixa um save (do navegador ou da nuvem) no formato atual
