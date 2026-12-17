@@ -598,7 +598,7 @@
   background: linear-gradient(180deg, rgba(5, 6, 10, 0) 0%, rgba(5, 6, 10, .85) 70%); }
 
 /* faixa do título: da mesma altura da faixa de Raça; o título à esquerda e o nome saindo dela para a arte */
-.lorcana-card .dd-nm { position: relative; z-index: 30; flex: none; height: 25px; display: flex; align-items: center; padding: 0 10px; }
+.lorcana-card .dd-nm { position: relative; z-index: 30; flex: none; height: 45px; display: flex; align-items: center; padding: 0 10px; }
 .lorcana-card.dd-full .dd-nm { background: var(--strip); }
 .lorcana-card .dd-sub { font-family: 'Barlow Condensed', sans-serif; font-weight: 600; font-size: 19px; line-height: 1; color: #fff; white-space: nowrap; }
 .lorcana-card.dd-white .dd-sub { color: var(--dk); }
@@ -609,8 +609,12 @@
 .lorcana-card.dd-darkname .dd-name { color: var(--dk); }
 /* atrás das letras: contorno da cor do corpo, alisado pelo filtro (desfoque + corte), que tapa os buracos e arredonda as pontas */
 .lorcana-card .dd-name-bg { position: absolute; inset: 0; color: var(--body) !important; -webkit-text-stroke: 14px var(--body); filter: url(#dd-smooth); }
-/* a faixa de Raça e as regras ficam na frente do nome: o contorno e as pernas do g e do q passam por trás */
-.lorcana-card.dd .classification-bar { flex: none; z-index: 31; }
+/* o nome fica na frente da faixa de Raça: as pernas do g, j, p, q, y e ç descem sobre o espaço livre de cima da faixa,
+   faixa do título e faixa de Raça com 45px cada; o meio do nome fica no topo da faixa do título (metade dele sobre a arte)
+   e o texto da Raça fica no meio da faixa */
+.lorcana-card.dd .dd-nm { z-index: 32; }
+.lorcana-card.dd .dd-namew { bottom: calc(45px - var(--name-size, 72px) * .45); }
+.lorcana-card.dd .classification-bar { flex: none; z-index: 31; height: 45px; align-items: center; padding-top: 0; padding-bottom: 0; }
 .lorcana-card.dd .parchment-box { flex: none; position: relative; z-index: 31; height: auto; max-height: none; min-height: 44px; border-radius: 0 0 12px 12px; }
 
 /* Vida: figurinha de hexágono, a 10px da arte em cima e do lado (a borda branca passa 2,6px dos lados e 6,4px em cima da caixa) */
