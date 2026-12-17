@@ -74,7 +74,7 @@ const seenTxt = p => (p.online ? 'online agora' : p.seen ? `visto ${new Date(p.s
 function personHTML(p, right = '', act = '') {
   return `<div class="li soc-p" ${act}><span class="soc-av">${avatarOf(p.avatar)}<i class="soc-dot ${p.online ? 'on' : ''}"></i></span>
     <div class="grow"><b>${esc(p.name)}${p.role === 'leader' ? ' <span class="soc-lead">Líder</span>' : ''}</b>
-      <small>Nv. ${p.level}${p.ranked ? ` · ${tierHTML(p.rating)} ${p.rating}` : ''}${p.guild && !p.role ? ` · ${esc(p.guild)}` : ''} · ${seenTxt(p)}</small></div>${right}</div>`;
+      <small>Nv. ${p.level}${p.ranked ? ` · ${tierHTML(p.gpos, p.n)} ${p.rating}` : ''}${p.guild && !p.role ? ` · ${esc(p.guild)}` : ''} · ${seenTxt(p)}</small></div>${right}</div>`;
 }
 const sHead = (title, back = 'social') => `<div class="top-back"><button class="round" data-act="go" data-to="${back}">${icon('back')}</button></div>
   <h1 class="sec-title">${title}</h1><div class="rainbow"></div>`;
@@ -123,7 +123,7 @@ async function personModal(p, { guild } = {}) {
   modal(`<div class="mod prof"><button class="mod-close" data-act="closeModal" aria-label="Fechar">${icon('close')}</button>
     <div class="avatar" style="margin:0 auto 12px"><div class="av-ring" style="--p:${d.exp || 0}"></div><div class="av-img">${avatarOf(d.avatar_full)}</div></div>
     <h3>${esc(d.name)}</h3>
-    <p style="text-align:center">Nv. ${d.level}${d.ranked ? ` · ${tierHTML(d.rating)} ${d.rating}` : ''} · ${seenTxt(d)}<br>
+    <p style="text-align:center">Nv. ${d.level}${d.ranked ? ` · ${tierHTML(d.gpos, d.n)} ${d.rating}` : ''} · ${seenTxt(d)}<br>
       Vitórias: ${d.wins} · Pacotes: ${d.packs} · Cartas: ${d.unique}${d.guild ? `<br>Guilda: ${esc(d.guild)}${d.role === 'leader' ? ' (líder)' : ''}` : ''}</p>
     <p class="av-lbl">Cartas de destaque</p>
     <div class="prof-hl">${(d.highlights || []).map(id => `<div data-act="zoom" data-id="${id}">${miniCard(id)}</div>`).join('') || '<p class="empty-msg">Nenhuma carta ainda.</p>'}</div>

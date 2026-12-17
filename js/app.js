@@ -405,7 +405,7 @@ function mapHTML(list, cfg, opt = {}) {
     <svg class="cm-paths" viewBox="0 0 100 150" preserveAspectRatio="none">${paths}</svg>${dots}</div>`;
 }
 const bossOf = o => CARD[o.boss] || CARD[oppDeck(o).find(id => CARD[id] && CARD[id].kind === 'criatura')] || CARDS[0] || null;
-const rankTxt = () => (RANK_ME ? `${tierOf(RANK_ME.rating)[0]} · ${RANK_ME.rating} pontos${RANK_ME.pos ? ` · ${RANK_ME.pos}º lugar` : ''}` : 'Jogue na Fila e suba de faixa');
+const rankTxt = () => (RANK_ME ? `${tierOf(RANK_ME.gpos, RANK_ME.total)[0]} · ${RANK_ME.rating} pontos${RANK_ME.pos ? ` · ${RANK_ME.pos}º lugar` : ''}` : 'Jogue na Fila e suba de faixa');
 const BANNERS = [
   () => { const e = liveEvent(); if (!e) return null; const T = TYPES[e.type] || TYPES.fogo;
     return { c: T.c, tag: e.until ? `Evento · até ${dayBR(e.until)}` : 'Evento', title: e.title, text: e.text || '', btn: 'Ver', act: `data-act="go" data-to="${EVENT_TO[e.to] ? e.to : 'shop'}"`,
