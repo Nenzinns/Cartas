@@ -361,6 +361,16 @@ const TIERS = [['Colorido', '#c04fe0', 0], ['Ouro', '#e9a91f', 0.2], ['Prata', '
 const tierEnd = (t, n) => (t[2] ? Math.max(1, Math.ceil(n * t[2])) : 1);   // a última posição da faixa t, com n contas
 // faixa de quem está na posição gpos (entre n contas); sem posição, Bronze
 const tierOf = (gpos, n) => (gpos ? TIERS.find(t => gpos <= tierEnd(t, n || gpos)) : null) || TIERS[TIERS.length - 1];
+// fim da temporada e prêmio de cada faixa (aba Economia → Ranking: prêmios)
+function seasonHTML() {
+  const ss = ECONOMY.season || {}, end = ss.end && new Date(ss.end + 'T23:59:59Z');
+  if (!end || end < new Date()) return '';
+  const k = { Colorido: 'c', Ouro: 'o', Prata: 'p', Bronze: 'b' };
+  const pr = t => { const x = ss[k[t[0]]] || {}, pk = (PACKS.find(p => p.id === x.pack) || {}).name;
+    return [x.gold ? `${x.gold} moedas` : '', pk && x.n ? `${x.n} ${esc(pk)}` : ''].filter(Boolean).join(' + ') || '—'; };
+  return `<div class="season-box"><b>Temporada termina em ${end.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', timeZone: 'UTC' })}</b>
+    ${TIERS.map(t => `<div><span class="rk-tier${tierCls(t)}" style="--tc:${t[1]}">${t[0]}</span><small>${pr(t)}</small></div>`).join('')}</div>`;
+}
 const tierCls = t => (t === TIERS[0] ? ' cor' : '');   // Colorido: o degradê da linha do cabeçalho em vez de uma cor (css .cor)
 const tierHTML = (gpos, n) => { const t = tierOf(gpos, n); return `<span class="rk-tier${tierCls(t)}" style="--tc:${t[1]}">${t[0]}</span>`; };
 /* abas: Geral (todos), Amigos (você e os amigos) e Guilda (os membros da sua guilda), supabase/ranking-abas-2026-12.sql */
@@ -394,7 +404,7 @@ Object.assign(SCREENS, {
         <div class="rk-nx">${up ? `Faltam <b>${gap}</b> ${gap === 1 ? 'posição' : 'posições'} para <b class="rk-tn${tierCls(up)}" style="color:${up[1]}">${up[0]}</b>` : 'Você está na faixa mais alta'}</div>
         <div class="rk-chips"><div><b>${m.w}</b><small>Vitórias</small></div><div><b>${m.l}</b><small>Derrotas</small></div><div><b>${games ? Math.round(m.w / games * 100) + '%' : '—'}</b><small>Aproveit.</small></div></div></div>
       <p class="pvp-intro small">Só as partidas da <b>Fila</b> valem pontos: vitória <b>+${ECONOMY.rankWinPts}</b>, derrota <b>−${ECONOMY.rankLosePts}</b> (nunca abaixo de 0).
-        Faixas pela posição entre todos os jogadores: 1º Colorido · até 2/10 Ouro · os 3/10 seguintes Prata · o resto Bronze.</p>`;
+        Faixas pela posição entre todos os jogadores: 1º Colorido · até 2/10 Ouro · os 3/10 seguintes Prata · o resto Bronze.</p>${seasonHTML()}`;
     list.innerHTML = (r.top || []).map(x => `<div class="li rk-row ${x.me ? 'on' : ''}${tierCls(tierOf(x.gpos, r.n))}" style="--tc:${tierOf(x.gpos, r.n)[1]}"><span class="rk-n l${String(x.pos).length}">${x.pos}</span><div class="rk-av"><i></i><div>${avatarHTML(x.me ? S.avatar : x.avatar)}</div></div>
         <div class="grow"><b>${esc(x.name)}</b><small>${tierOf(x.gpos, r.n)[0]} · ${x.w}V · ${x.l}D</small></div><b class="rk-pts">${x.rating}</b></div>`).join('')
       || `<p class="empty-msg">${r.noguild ? 'Você ainda não está em uma guilda.' : 'Ninguém jogou partidas ranqueadas ainda.'}</p>`;
@@ -410,12 +420,20 @@ Object.assign(SCREENS, {
     const look = async () => {
       if (current !== 'result') return;
       try {
-        const { data } = await SB.from('matches').select('p1_delta, p2_delta, public_queue').eq('id', p.mid).maybeSingle();
+        const { data } = await SB.from('matches').select('p1_delta, p2_delta, p1_prize, p2_prize, public_queue').eq('id', p.mid).maybeSingle();
         const d = data && (p.side === 'me' ? data.p1_delta : data.p2_delta);
         if (data && !data.public_queue) return;                   // partida com amigo: não vale pontos
         if (d == null) { if (++tries < 5) setTimeout(look, 1500); return; }
         const box = $('.res-box', el); if (!box) return;
         box.insertAdjacentHTML('beforeend', `<div class="res-item rk-delta ${d >= 0 ? 'up' : 'down'}"><div class="orbx">${icon('star')}</div><b>${d >= 0 ? '+' : ''}${d} pontos</b></div>`);
+        // prêmio da partida (aba Economia → Ranking: prêmios): moedas e as cartas dos pacotes, já abertos no servidor
+        const pz = p.side === 'me' ? data.p1_prize : data.p2_prize;
+        if (pz) {
+          const ids = (pz.ids || []).filter(id => CARD[id]);
+          if (pz.gold) box.insertAdjacentHTML('beforeend', `<div class="res-item"><div class="orbx">${icon('coin', 'gold')}</div><b>+${pz.gold}</b></div>`);
+          if (ids.length) { box.insertAdjacentHTML('beforeend', `<div class="lbl" style="margin-top:10px">${pz.n > 1 ? `${pz.n} pacotes` : 'Pacote'} ${esc(packNameOf(pz.pack))}</div>${prizeCardsHTML(ids)}`); if (typeof markNew === 'function') markNew(ids); }
+          econLoad();   // moedas e cartas novas na conta
+        }
       } catch (e) {}
     };
     setTimeout(look, 1200);

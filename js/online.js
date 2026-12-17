@@ -269,7 +269,7 @@ async function onlineReady() {
   try {
     const { data } = await withTimeout(SB.auth.getSession(), 4000);
     ONLINE.user = data && data.session ? data.session.user : null;
-    if (ONLINE.user) { await accLoad(); await loadOfficial(); await loadContent(); renumberCards(); await pullSave(); await econLoad(); await loadDev(); await nameSync(); quickRemember(); }
+    if (ONLINE.user) { await accLoad(); await loadOfficial(); await loadContent(); renumberCards(); await pullSave(); await econLoad(); await loadDev(); await nameSync(); quickRemember(); seasonCheck(); }
   } catch (e) { ONLINE.state = 'err'; console.warn('online:', e); }
 }
 
@@ -463,6 +463,7 @@ async function afterLogin(user, isNew) {
   await nameSync();
   quickRemember();
   closeModal(); go('home');
+  seasonCheck();
   toast(isNew ? 'Conta criada! Bem-vindo ao Open TCG.' : `Bem-vindo de volta${ONLINE.acc && ONLINE.acc.login ? ', ' + ONLINE.acc.login : ''}!`);
 }
 // botão ocupado enquanto espera o servidor (evita clicar duas vezes)
@@ -685,6 +686,26 @@ go = (name, params) => (name !== 'kidLock' && name !== 'login' && name !== 'titl
 async function nameSync() {
   if (!SB || !ONLINE.user) return;
   try { const { data, error } = await withTimeout(SB.rpc('name_mine')); if (!error && data && data !== S.name) { S.name = data; save(); } } catch (e) {}
+}
+/* temporada do Ranking (supabase/ranking-premios-2026-12.sql): ao entrar, o servidor fecha a temporada se ela acabou e
+   devolve o prêmio da faixa que o jogador ainda não viu (já entregue na conta); o jogo mostra um aviso */
+// cartas que saíram dos pacotes de um prêmio (já estão na coleção)
+const prizeCardsHTML = ids => (ids.length ? `<div class="prize-cards">${ids.map(id => `<div class="pc-cell">${cardHTML(CARD[id], 'sc')}</div>`).join('')}</div>` : '');
+const packNameOf = id => ((PACKS.find(p => p.id === id) || {}).name || 'Pacote');
+async function seasonCheck() {
+  if (!SB || !ONLINE.user) return;
+  let r; try { r = await econ('season_check'); } catch (e) { return; }
+  const aw = (r && r.awards) || []; if (!aw.length) return;
+  const a = aw[aw.length - 1], t = TIERS.find(x => x[0] === a.tier) || TIERS[TIERS.length - 1];
+  const prize = [a.gold ? `${icon('coin', 'gold')} <b>${a.gold}</b> moedas` : '', a.pack && a.n ? `${icon('gift')} <b>${a.n}</b> ${a.n > 1 ? 'pacotes' : 'pacote'} ${esc(packNameOf(a.pack))}` : ''].filter(Boolean);
+  const ids = (a.cards || []).filter(id => CARD[id]);
+  if (ids.length && typeof markNew === 'function') markNew(ids);
+  modal(`<div class="mod season-mod">${MOD_X}<h3>Fim da temporada!</h3>
+    <p style="text-align:center">Você terminou em <b>${a.pos}º lugar</b> com ${a.rating} pontos, na faixa</p>
+    <p style="text-align:center"><span class="rk-tier${t === TIERS[0] ? ' cor' : ''}" style="--tc:${t[1]};font-size:15px;padding:3px 14px">${esc(a.tier)}</span></p>
+    ${prize.length ? `<p class="season-prize">Prêmio: ${prize.join(' + ')}</p>${prizeCardsHTML(ids)}<p class="acc-note">Já está na sua conta.</p>` : ''}
+    <p class="acc-note">Os pontos do Ranking voltaram a 0. Boa sorte na nova temporada!</p>
+    <div class="mod-foot"><button class="btn-next" data-act="closeModal">Continuar</button></div></div>`);
 }
 const saveNameLocal = ACT.saveName;
 ACT.saveName = async (d, el) => {

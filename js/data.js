@@ -601,7 +601,14 @@ const nextPackCode = list => { let n = 1; while ((list || PACKS).some(p => Strin
 const ECONOMY = { giftGold: 6, packGold: 12, winExp: 25, loseExp: 10, pvpWinExp: 25, pvpLoseExp: 10, rankWinPts: 25, rankLosePts: 10,   // EXP do nível ≠ pontos do Ranking
   guildGoal: 50, guildGold: 20, guildMax: 20,
   deckMin: 20, deckMax: 20, copiesMax: 3,   // baralho do jogador: mínimo e máximo de cartas, cópias de uma mesma carta
+  levelExp: 100, levelGrow: 25,   // EXP para subir do nível 1; cada nível seguinte pede levelGrow % a mais (arredondado)
+  // Ranking (supabase/ranking-premios-2026-12.sql): moedas e pacote de prêmio por partida da Fila
+  rankWinGold: 0, rankLoseGold: 0, rankWinPack: '', rankWinPackN: 0, rankLosePack: '', rankLosePackN: 0,
+  // temporada: último dia (AAAA-MM-DD) e prêmio de cada faixa (c Colorido · o Ouro · p Prata · b Bronze)
+  season: { end: '', c: { gold: 0, pack: '', n: 0 }, o: { gold: 0, pack: '', n: 0 }, p: { gold: 0, pack: '', n: 0 }, b: { gold: 0, pack: '', n: 0 } },
   event: null };   // banner de evento da tela inicial: { on, title, text, type, card, to, from, until }
+// EXP para subir do nível lv para o seguinte: base × (1 + crescimento)^(lv − 1), arredondado (igual a game.level_need no servidor)
+const levelExp = (lv = (typeof S !== 'undefined' && S.level) || 1) => Math.max(1, Math.round(Math.max(1, +ECONOMY.levelExp || 100) * Math.pow(1 + Math.max(0, +ECONOMY.levelGrow || 0) / 100, Math.max(0, lv - 1))));
 
 const DECK_TYPES = ELEMENTS;
 const DECK_NAMES = { fogo:'Baralho Chamas', ar:'Baralho Ventos', eletricidade:'Baralho Trovão', agua:'Baralho Marés', planta:'Baralho Floresta', terra:'Baralho Rocha', vazio:'Baralho Vazio' };

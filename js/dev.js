@@ -30,11 +30,28 @@ function missWhat(m) {
   if (m.stat === 'prog_wins') { const o = devGet('opponents').find(x => x.id === m.opp); return `${n.replace(' (oponente)', '')}: ${o ? `${esc(o.name)} (Nv. ${o.level || 1})` : 'qualquer oponente'} · meta ${m.goal}`; }
   return `${n} · meta ${m.goal}`;
 }
-const ECON_FIELDS = [['giftGold', 'Presente diário (moedas)'], ['packGold', 'Preço padrão do pacote (moedas)'], ['winExp', 'EXP padrão por vitória'], ['loseExp', 'EXP padrão por derrota'],
+const ECON_FIELDS = [['levelExp', 'EXP para subir do nível 1'], ['levelGrow', 'Aumento de EXP a cada nível (%)'], ['giftGold', 'Presente diário (moedas)'], ['packGold', 'Preço padrão do pacote (moedas)'], ['winExp', 'EXP padrão por vitória'], ['loseExp', 'EXP padrão por derrota'],
   ['pvpWinExp', 'EXP da vitória online (nível)'], ['pvpLoseExp', 'EXP da derrota online (nível)'],
   ['rankWinPts', 'Ranking: pontos por vitória na Fila'], ['rankLosePts', 'Ranking: pontos perdidos na derrota (nunca abaixo de 0)'],
   ['guildGoal', 'Guilda: vitórias da missão semanal'], ['guildGold', 'Guilda: moedas da missão (cada membro)'], ['guildMax', 'Guilda: limite de membros'],
   ['deckMin', 'Baralho: mínimo de cartas'], ['deckMax', 'Baralho: máximo de cartas (até 40)'], ['copiesMax', 'Baralho: cópias de uma mesma carta']];
+// Ranking: prêmio por partida da Fila e prêmio de cada faixa no fim da temporada (supabase/ranking-premios-2026-12.sql)
+const RANK_TIERS = [['c', 'Colorido (1º)'], ['o', 'Ouro'], ['p', 'Prata'], ['b', 'Bronze']];
+function devRankHTML(e) {
+  const packs = [['', 'Nenhum'], ...devGet('packs').map(p => [p.id, p.name || p.id])];
+  const prize = (lbl, g, pk, n) => `<p class="dev-sub">${lbl}</p>` + row(dFld('Moedas', dNum('economy', null, g, getPath(e, g))),
+    dFld('Pacote', dSel('economy', null, pk, getPath(e, pk) || '', packs)), dFld('Quantos', dNum('economy', null, n, getPath(e, n), 0, 99)));
+  const ss = e.season || {};
+  return `<div class="ff-sec"><h4>Ranking: prêmios</h4>
+    ${prize('Vitória na Fila', 'rankWinGold', 'rankWinPack', 'rankWinPackN')}
+    ${prize('Derrota na Fila', 'rankLoseGold', 'rankLosePack', 'rankLosePackN')}
+    <p class="dev-note">Por partida da Fila (contra jogador ou bot), além dos pontos e do EXP. Os pacotes do prêmio abrem na hora:
+      as cartas entram na coleção e aparecem na tela de resultado (e no aviso do fim da temporada).</p>
+    ${row(dFld('Fim da temporada (último dia)', `<input class="fi" type="date" ${bindAttr('economy', null, 'season.end')} value="${esc(ss.end || '')}">`))}
+    ${RANK_TIERS.map(([k, n]) => prize(n, `season.${k}.gold`, `season.${k}.pack`, `season.${k}.n`)).join('')}
+    <p class="dev-note">No dia seguinte ao fim (UTC), quem jogou na Fila na temporada recebe o prêmio da faixa em que terminou e vê um aviso
+      ao entrar. Depois os pontos, vitórias e derrotas de todos voltam a 0. Para a próxima temporada, escolha uma nova data.</p></div>`;
+}
 // evento da tela inicial (fica junto da Economia; ver BANNERS em js/app.js)
 function devEventHTML(e) {
   const ev = e.event || {}, at = f => bindAttr('economy', null, 'event.' + f);
@@ -76,6 +93,7 @@ const dSel = (k, i, f, v, pairs) => sel(bindAttr(k, i, f), v, pairs);
 const dFld = (label, html, w = '') => `<div class="ff-f ${w}"><span>${label}</span>${html}</div>`;
 const row = (...f) => `<div class="ff-row">${f.join('')}</div>`;
 
+const getPath = (o, path) => path.split('.').reduce((t, k) => (t == null ? undefined : t[k]), o);
 function setPath(o, path, v) {
   const ks = path.split('.'); let t = o;
   ks.slice(0, -1).forEach((k, j) => { if (t[k] == null) t[k] = /^\d+$/.test(ks[j + 1]) ? [] : {}; t = t[k]; });
@@ -331,7 +349,7 @@ Object.assign(SCREENS, {
         são definidos nas abas deles; estes valem quando não há um valor próprio.</p><div id="devpub">${devPubHTML('economy')}</div></div>
       <div class="ff-form"><div class="ff-sec"><h4>Economia</h4>
         ${ECON_FIELDS.map(([f, n]) => row(dFld(n, dNum('economy', null, f, e[f])))).join('')}
-        <p class="dev-note">Cada 100 EXP sobe 1 nível. A energia de pacote (2) e a da Escolha do dia (5) são fixas: cada uma recarrega 1 a cada 12 h.</p></div>${devEventHTML(e)}</div></div>`;
+        <p class="dev-note">A energia de pacote (2) e a da Escolha do dia (5) são fixas: cada uma recarrega 1 a cada 12 h.</p></div>${devRankHTML(e)}${devEventHTML(e)}</div></div>`;
   }, bind(el) { devBind(el); }},
 });
 
@@ -483,9 +501,16 @@ function devMissDrag(el) {
 function devClean(k, v) {
   v = clone(v);
   const int = (x, d = 0) => Math.max(0, Math.round(+x || d));
-  if (k === 'economy') { ECON_FIELDS.forEach(([f]) => { v[f] = int(v[f], ECONOMY[f]); }); v.packGold = Math.max(1, v.packGold);
+  if (k === 'economy') { const g0 = +v.levelGrow === 0; ECON_FIELDS.forEach(([f]) => { v[f] = int(v[f], ECONOMY[f]); }); if (g0) v.levelGrow = 0;   // 0% = todos os níveis pedem o mesmo EXP v.packGold = Math.max(1, v.packGold);
     // baralho: o servidor aceita até 40 cartas por partida online
     v.deckMax = Math.min(40, Math.max(1, v.deckMax)); v.deckMin = Math.min(v.deckMax, Math.max(1, v.deckMin)); v.copiesMax = Math.max(1, v.copiesMax);
+    v.levelExp = Math.max(1, v.levelExp); v.levelGrow = Math.min(500, v.levelGrow);
+    // Ranking: prêmios por partida e da temporada (pacote que não existe vira "nenhum")
+    const pkOk = id => (devGet('packs').some(p => p.id === id) ? id : '');
+    ['Win', 'Lose'].forEach(w => { v[`rank${w}Gold`] = int(v[`rank${w}Gold`]); v[`rank${w}Pack`] = pkOk(v[`rank${w}Pack`]); v[`rank${w}PackN`] = Math.min(99, int(v[`rank${w}PackN`])); });
+    const ss = v.season = v.season || {};
+    ss.end = /^\d{4}-\d{2}-\d{2}$/.test(ss.end || '') ? ss.end : '';
+    RANK_TIERS.forEach(([k]) => { const t = ss[k] = ss[k] || {}; t.gold = int(t.gold); t.pack = pkOk(t.pack); t.n = Math.min(99, int(t.n)); });
     const ev = v.event;
     if (ev) {
       ev.title = String(ev.title || '').trim().slice(0, 40); ev.text = String(ev.text || '').trim().slice(0, 90); ev.on = !!ev.on;

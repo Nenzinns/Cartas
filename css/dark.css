@@ -207,3 +207,4 @@ html.dark .rk-tabs button{color:#8f9bad}
 html.dark .rk-tabs button.on{background:#2f3846;color:#e6ecf5}
 html.dark .rk-row.on{background:linear-gradient(90deg,color-mix(in srgb,var(--tc) 30%,#232a36),#232a36 85%)}
 html.dark .bot-seg button{background:#1c222c;border-color:#3a4352;color:#98a3b4}html.dark .bot-seg button.on{background:var(--dc);color:#fff}
+html.dark .season-box{background:#232a36}html.dark .season-box>b{color:#e6ebf2}

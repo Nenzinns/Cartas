@@ -1529,3 +1529,12 @@ select.fi{padding:8px 6px}
 .bot-seg button.on{background:var(--dc);border-color:transparent;color:#fff}
 .bot-chips{margin:0 0 10px}
 .dragging{cursor:grabbing;user-select:none}.dragging *{cursor:grabbing}
+
+/* Ranking: fim da temporada e prêmios das faixas · aviso de fim de temporada · pacotes de prêmio guardados */
+.season-box{margin:0 12px 10px;background:#fff;border-radius:16px;padding:10px 14px;box-shadow:var(--shadow-s);font-size:13px}
+.season-box>b{display:block;margin-bottom:6px;color:#3a4558}
+.season-box>div{display:flex;align-items:center;gap:8px;padding:3px 0}.season-box small{color:#6d7787;font-weight:700}
+.season-prize{text-align:center;font-size:15px;margin:12px 0 4px}.season-prize .i{width:18px;height:18px;vertical-align:-3px}
+.dev-sub{margin:12px 0 2px;font-weight:900;font-size:13px;color:#3a4558}html.dark .dev-sub{color:#e6ebf2}
+.season-mod h3{padding:0 30px;font-size:20px}
+.prize-cards{display:grid;grid-template-columns:repeat(5,1fr);gap:4px;margin:8px 0;max-height:240px;overflow:auto}.prize-cards .pc-cell{container-type:inline-size}.prize-cards .card{width:100%}

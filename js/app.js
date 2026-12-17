@@ -104,7 +104,7 @@ function renewIn(per) {
   const h = Math.ceil((next - now) / 3600e3);
   return h <= 24 ? `${h} h` : `${Math.ceil(h / 24)} dias`;
 }
-function gainExp(n) { S.exp += n; while (S.exp >= 100) { S.exp -= 100; S.level++; toast(`Subiu para o Nv. ${S.level}!`); } }
+function gainExp(n) { S.exp += n; while (S.exp >= levelExp(S.level)) { S.exp -= levelExp(S.level); S.level++; toast(`Subiu para o Nv. ${S.level}!`); } }
 
 const PACK_CD = 12 * 3600e3;
 const WONDER_MAX = 5;   // Escolhas do dia guardadas (recarregam no mesmo ritmo)
@@ -336,6 +336,7 @@ function claimMission(m) {
 /* ---------------- abrir vários pacotes ----------------
    Quantos dá para abrir agora: energia primeiro, depois moedas (até 10 de uma vez). */
 let PACK_N = 1;
+const expPct = () => Math.min(100, Math.round(S.exp / levelExp() * 100));   // anel de EXP em volta da foto
 const packMax = pk => { tickStamina(); return Math.min(10, S.stamina + Math.floor(S.gold / packPrice(pk))); };   // 0 = não dá para abrir
 const packLack = pk => `Sem energia (próxima em ${staminaLeft()}) e sem ${packPrice(pk)} moedas de ouro`;
 function packCost(pk, n) {
@@ -696,7 +697,7 @@ const SCREENS = {
     return `<div class="home">
       <div class="home-top">
         <div>${favs.length ? `<div class="showcase" data-act="colView" data-v="fav">${favs.map(id => `<div class="mini">${cardHTML(CARD[id])}</div>`).join('')}<span class="sc-star">${icon('star')}</span></div>` : ''}</div>
-        <div><div class="avatar still"><div class="av-ring" style="--p:${S.exp}"></div><div class="av-img">${avatarHTML()}</div></div><div class="lvl">Nv. ${S.level}</div></div>
+        <div><div class="avatar still"><div class="av-ring" style="--p:${expPct()}"></div><div class="av-img">${avatarHTML()}</div></div><div class="lvl">Nv. ${S.level}</div></div>
         <div class="home-icons">${homeIcons().map(k => HOME_ICONS[k].html()).join('')}</div>
       </div>
       <div class="divider"></div>
@@ -923,7 +924,7 @@ const SCREENS = {
   }},
 
   result: { nonav: true, render(p) {
-    return `<div class="res"><div class="res-top"><div class="avatar"><div class="av-ring" style="--p:${S.exp}"></div><div class="av-img">${avatarHTML()}</div></div>
+    return `<div class="res"><div class="res-top"><div class="avatar"><div class="av-ring" style="--p:${expPct()}"></div><div class="av-img">${avatarHTML()}</div></div>
       <small>vs. ${esc(p.opp.name)}</small><h1>${p.win ? 'Vitória!' : p.draw ? 'Empate' : 'Derrota'}</h1></div>
       <div class="res-box"><div class="lbl">${p.pvp ? 'Partida online · EXP' : 'EXP de jogador'}</div><div class="res-item"><div class="orbx">EXP</div><b>${p.exp}</b></div>${p.gold ? `<div class="res-item"><div class="orbx">${icon('coin', 'gold')}</div><b>+${p.gold}</b></div>` : ''}</div>
       <div style="margin-top:auto;padding:24px 0 34px"><button class="btn-next" data-act="go" data-to="${p.pvp ? (p.ranked ? 'fila' : 'pvp') : 'prog'}">Próximo</button></div></div>`;
@@ -1147,8 +1148,8 @@ const ACT = {
 let PENDING_OPP = null;
 function profileModal() {
   const img = typeof S.avatar === 'string';
-  modal(`<div class="mod"><h3>Perfil</h3><div class="avatar" style="margin:0 auto 12px"><div class="av-ring" style="--p:${S.exp}"></div><div class="av-img">${avatarHTML()}</div></div>
-    <p style="text-align:center">Nv. ${S.level} · ${S.exp}/100 EXP<br>Vitórias: ${S.stats.wins} · Pacotes: ${S.stats.packs}</p>
+  modal(`<div class="mod"><h3>Perfil</h3><div class="avatar" style="margin:0 auto 12px"><div class="av-ring" style="--p:${expPct()}"></div><div class="av-img">${avatarHTML()}</div></div>
+    <p style="text-align:center">Nv. ${S.level} · ${S.exp}/${levelExp()} EXP<br>Vitórias: ${S.stats.wins} · Pacotes: ${S.stats.packs}</p>
     <p class="av-lbl">Foto de perfil</p>
     <div class="av-grid">${AVATAR_LOOKS.map((l, i) => `<button class="${!img && (+S.avatar || 0) === i ? 'on' : ''}" data-act="avPick" data-i="${i}">${avatarSVG(l)}</button>`).join('')}
       <label class="av-up ${img ? 'on' : ''}" title="Enviar uma imagem">${img ? `<img src="${S.avatar}" alt="">` : icon('frame')}<input type="file" accept="image/*" id="avfile" hidden></label></div>
