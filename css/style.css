@@ -1538,3 +1538,20 @@ select.fi{padding:8px 6px}
 .dev-sub{margin:12px 0 2px;font-weight:900;font-size:13px;color:#3a4558}html.dark .dev-sub{color:#e6ebf2}
 .season-mod h3{padding:0 30px;font-size:20px}
 .prize-cards{display:grid;grid-template-columns:repeat(5,1fr);gap:4px;margin:8px 0;max-height:240px;overflow:auto}.prize-cards .pc-cell{container-type:inline-size}.prize-cards .card{width:100%}
+
+/* ícones estilo figurinha (opção A): contorno colorido, miolo claro da mesma cor e borda recortada com sombra.
+   --stk = cor da borda recortada, --stk-bg = base do miolo (no modo noturno as duas ficam escuras, em css/dark.css) */
+:root{--stk:#fff;--stk-bg:#fff;--stk-sh:rgba(40,50,70,.3)}
+.i .ie{display:none}
+.hd-btn>.i,.nav-btn .i,.sc-star .i,.col-btns .i,.col-count .i,.hub-btn .i{fill:color-mix(in srgb,currentColor 20%,var(--stk-bg));stroke-width:2.1;overflow:visible;filter:drop-shadow(0 2px 2px var(--stk-sh))}
+.hd-btn>.i .ie,.nav-btn .i .ie,.sc-star .i .ie,.col-btns .i .ie,.col-count .i .ie,.hub-btn .i .ie{display:inline}
+.i .ie *{fill:var(--stk)!important;stroke:var(--stk)!important;stroke-width:5.2px;stroke-linejoin:round;stroke-linecap:round}
+.nav-btn .i .ie *,.sc-star .i .ie *,.col-count .i .ie *{stroke-width:4.4px}
+.col-btns button.on .i .ie{display:none}
+.nav-btn.on .i{fill:color-mix(in srgb,currentColor 38%,var(--stk-bg))}
+.col-btns button.on .i{fill:rgba(255,255,255,.3);filter:drop-shadow(0 2px 2px rgba(0,0,0,.25))}
+/* contador dos botões da Coleção: adesivo no canto, por fora do botão (nada cobre o número) */
+.col-btns button small{top:-7px;right:-6px;z-index:2;background:#5b6678;color:#fff;border:2px solid #fff;border-radius:999px;padding:1px 7px;font-size:10.5px;line-height:1.3;box-shadow:0 2px 4px rgba(40,50,70,.25)}
+.col-btns button.on small{color:#fff;background:#e0558c}
+/* quantidade da carta na grade da Coleção: mesmo adesivo dos contadores (Baralhos, Favoritas) */
+.gc .cnt{left:-5px;bottom:-7px;min-width:0;padding:1px 8px;border-radius:999px;border:2px solid #fff;background:#5b6678;font-size:12px;font-weight:800;line-height:1.3;text-align:center;box-shadow:0 2px 4px rgba(40,50,70,.25);z-index:2}

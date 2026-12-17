@@ -211,7 +211,7 @@ Object.assign(SCREENS, {
       ${pageHead(`Fila`, '', 'data-act="go" data-to="battle"')}
       <div class="col-panel pvp">
         <p class="pvp-intro">Jogue contra alguém que também está procurando partida. <b>Vale pontos de ranking:</b> vencer dá pontos, perder tira.</p>
-        <div class="li rk-li" data-act="go" data-to="ranking" style="margin-top:0">${icon('star')}<div class="grow"><b>Sua pontuação</b><small id="rkmine">Todos começam com 0 pontos</small></div>${icon('chev')}</div>
+        <div class="li rk-li" data-act="go" data-to="ranking" style="margin-top:0">${icon('trophy')}<div class="grow"><b>Sua pontuação</b><small id="rkmine">Todos começam com 0 pontos</small></div>${icon('chev')}</div>
         ${pvpDeckRow()}
         <div class="pvp-btns"><button class="btn-main" data-act="pvpQueue">Procurar adversário</button></div>
         <h3 class="pvp-h">Partidas da fila em andamento</h3>
@@ -425,7 +425,7 @@ Object.assign(SCREENS, {
         if (data && !data.public_queue) return;                   // partida com amigo: não vale pontos
         if (d == null) { if (++tries < 5) setTimeout(look, 1500); return; }
         const box = $('.res-box', el); if (!box) return;
-        box.insertAdjacentHTML('beforeend', `<div class="res-item rk-delta ${d >= 0 ? 'up' : 'down'}"><div class="orbx">${icon('star')}</div><b>${d >= 0 ? '+' : ''}${d} pontos</b></div>`);
+        box.insertAdjacentHTML('beforeend', `<div class="res-item rk-delta ${d >= 0 ? 'up' : 'down'}"><div class="orbx">${icon('trophy')}</div><b>${d >= 0 ? '+' : ''}${d} pontos</b></div>`);
         // prêmio da partida (aba Economia → Ranking: prêmios): moedas e as cartas dos pacotes, já abertos no servidor
         const pz = p.side === 'me' ? data.p1_prize : data.p2_prize;
         if (pz) {

@@ -29,7 +29,7 @@ html.dark .tabs button.on{color:#e6ebf2}
 html.dark .col-head .help,html.dark .pg-head .help{color:#b2bccb}
 html.dark .col-panel{background:#232a36}
 html.dark .col-btns button{background:#1e2430;color:#c4ccd8}
-html.dark .col-btns button small{color:#7f8a9b}
+html.dark .col-btns button small{color:#fff}
 html.dark .col-search-w>.i{color:#7f8a9b}
 html.dark .sclear{color:#c4ccd8}
 html.dark .empty-msg{color:#98a3b4}
@@ -208,3 +208,5 @@ html.dark .rk-tabs button.on{background:#2f3846;color:#e6ecf5}
 html.dark .rk-row.on{background:linear-gradient(90deg,color-mix(in srgb,var(--tc) 30%,#232a36),#232a36 85%)}
 html.dark .bot-seg button{background:#1c222c;border-color:#3a4352;color:#98a3b4}html.dark .bot-seg button.on{background:var(--dc);color:#fff}
 html.dark .season-box{background:#232a36}html.dark .season-box>b{color:#e6ebf2}
+html.dark{--stk:#3a4559;--stk-bg:#1c222c;--stk-sh:rgba(0,0,0,.45)}html.dark .hd-btn>.i,html.dark .hub-btn .i,html.dark .col-btns .i,html.dark .nav-btn .i{fill:color-mix(in srgb,currentColor 28%,var(--stk-bg))}html.dark .col-btns button small{border-color:#3a4559;background:#4a566b}html.dark .col-btns button.on small{background:#e0558c}
+html.dark .gc .cnt{border-color:#3a4559;background:#4a566b}

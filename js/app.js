@@ -128,7 +128,7 @@ const ICONS = {
   edit:'<path d="M4 20l1-5L16 4l4 4L9 19zM13.5 6.5l4 4" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>',
   home:'<path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/>',
   cards:'<rect x="5" y="3" width="14" height="18" rx="2"/><rect x="8" y="6" width="8" height="7" rx="1"/>',
-  social:'<circle cx="8" cy="8" r="3"/><circle cx="16" cy="8" r="3"/><path d="M3 20c0-3 2-5 5-5s5 2 5 5M11 20c0-3 2-5 5-5s5 2 5 5"/>',
+  social:'<circle cx="16" cy="8" r="3"/><path d="M13 14.6a5 5 0 0 1 8 4.4v1h-6"/><circle cx="8" cy="8" r="3"/><path d="M3 20v-1a5 5 0 0 1 10 0v1z"/>',
   battle:'<path d="M12 2l2 5 5-2-2 5 5 2-5 2 2 5-5-2-2 5-2-5-5 2 2-5-5-2 5-2-2-5 5 2z"/>',
   menu:'<path d="M4 7h16M4 12h16M4 17h16"/>',
   guild:'<path d="M12 3l8 3v6c0 4.5-3.4 8-8 9-4.6-1-8-4.5-8-9V6z"/><path d="M12 8l1.5 3 3.2.4-2.3 2.2.6 3.2-3-1.6-3 1.6.6-3.2-2.3-2.2 3.2-.4z"/>',
@@ -152,16 +152,19 @@ const ICONS = {
   star:'<path d="M12 3l2.6 5.6 6 .6-4.5 4 1.3 6L12 16l-5.4 3.2 1.3-6-4.5-4 6-.6z"/>',
   binder:'<rect x="6" y="3" width="13" height="18" rx="2"/><path d="M3 6v13a2 2 0 0 0 2 2M9 8h7"/>',
   sword:'<path d="M14 4h6v6L9 21l-6-6zM5 13l6 6"/>',
-  people:'<circle cx="9" cy="8" r="3.5"/><path d="M2 20c0-4 3-6 7-6s7 2 7 6M16 4.5a3.5 3.5 0 0 1 0 7M18 14c2 .5 4 2 4 6"/>',
+  people:'<circle cx="16" cy="7" r="3"/><path d="M13.6 13.4A6 6 0 0 1 22 19v1h-5"/><circle cx="9" cy="8" r="3.6"/><path d="M2 20v-.5c0-3.6 3.1-6 7-6s7 2.4 7 6v.5z"/>',
   frame:'<rect x="3" y="4" width="18" height="16" rx="2"/><rect x="7" y="8" width="5" height="7" rx="1"/><rect x="13" y="8" width="5" height="7" rx="1"/>',
   user:'<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-7 8-7s8 3 8 7"/>',
   reset:'<path d="M4 4v6h6"/><path d="M5 15a8 8 0 1 0 2-8L4 10"/>',
   info:'<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.01"/>',
   bolt:'<path d="M13 2L4 14h7l-1 8 9-12h-7z"/>',
+  mountain:'<path d="M2 20l7-11 4 6 3-4 6 9z"/><path d="M9 9V3l4 1.5L9 6"/>',   // Progressão
+  trophy:'<path d="M8 4h8v5a4 4 0 0 1-8 0z"/><path d="M8 6H5a3 3 0 0 0 3 4M16 6h3a3 3 0 0 1-3 4M12 13v4M8 21h8l-1-4H9z"/>',   // Ranking
   moon:'<path d="M20 14.5A8.5 8.5 0 1 1 9.5 4a7 7 0 0 0 10.5 10.5z"/>',
   eye:'<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
 };
-const icon = (n, cls = '') => `<svg class="i ${cls}" viewBox="0 0 24 24">${ICONS[n] || ''}</svg>`;
+// .ie = cópia de trás, grossa e arredondada: a borda recortada dos ícones estilo figurinha (só aparece onde o css liga)
+const icon = (n, cls = '') => `<svg class="i ${cls}" viewBox="0 0 24 24"><g class="ie">${ICONS[n] || ''}</g>${ICONS[n] || ''}</svg>`;
 /* foto de perfil: um dos desenhos prontos (S.avatar = número) ou uma imagem enviada (S.avatar = data URL) */
 const AVATAR_LOOKS = [ // [fundo, roupa, pele, cabelo]
   ['#dfe8f5', '#3d4b63', '#f3c9a8', '#e8742a'], ['#fde2e4', '#b23a48', '#f1c27d', '#3b2a20'], ['#e3f6ec', '#2f8f5b', '#8d5524', '#1f1a17'],
@@ -427,7 +430,7 @@ const BANNERS = [
       btn: 'Abrir', act: `data-act="go" data-to="packs" data-i="${i}"`, art: packHTML(p), cls: 'bn-pk' }; },
   () => { const o = OPPONENTS.find(x => !S.progress[x.id] && oppOpen(x, S.progress, 999)); if (!o) return null;
     return { c: (TYPES[o.type] || TYPES.fogo).c, tag: 'Progressão', title: o.name, text: S.level < (o.level || 1) ? `Libera no Nv. ${o.level}` : 'Seu próximo oponente', btn: 'Enfrentar', act: 'data-act="go" data-to="prog"', art: cardHTML(bossOf(o)) }; },
-  () => (typeof tierOf !== 'function' ? null : { c: '#e9a91f', c2: '#8a4a12', tag: 'Ranking', title: 'Suba no ranking', text: rankTxt(), id: 'bnrank', btn: 'Ver', act: 'data-act="go" data-to="ranking"', art: `<div class="bn-ic">${icon('star')}</div>` }),
+  () => (typeof tierOf !== 'function' ? null : { c: '#e9a91f', c2: '#8a4a12', tag: 'Ranking', title: 'Suba no ranking', text: rankTxt(), id: 'bnrank', btn: 'Ver', act: 'data-act="go" data-to="ranking"', art: `<div class="bn-ic">${icon('trophy')}</div>` }),
 ];
 function bannersHTML() {
   const L = []; for (const f of BANNERS) { const b = L.length < BANNER_MAX && f(); if (b) L.push(b); }
@@ -906,9 +909,9 @@ const SCREENS = {
     </div>
     <div class="hub-btns">
       <button class="hub-btn blue" data-act="versus">${icon('people')}Contra</button>
-      <button class="hub-btn blue" data-act="go" data-to="prog">${icon('sword')}Progressão${!S.stats.battles ? '<span class="red-dot"></span>' : ''}</button>
+      <button class="hub-btn blue" data-act="go" data-to="prog">${icon('mountain')}Progressão${!S.stats.battles ? '<span class="red-dot"></span>' : ''}</button>
       <button class="hub-btn blue" data-act="go" data-to="fila">${icon('bolt')}Fila</button>
-      <button class="hub-btn blue" data-act="go" data-to="ranking">${icon('star')}Ranking</button>
+      <button class="hub-btn blue" data-act="go" data-to="ranking">${icon('trophy')}Ranking</button>
     </div></div</div>`;
   }},
 
