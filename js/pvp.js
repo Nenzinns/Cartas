@@ -365,7 +365,8 @@ const TIERS = [['Colorido', '#c04fe0', 0], ['Ouro', '#e9a91f', 0.2], ['Prata', '
 const tierEnd = (t, n) => (t[2] ? Math.max(1, Math.ceil(n * t[2])) : 1);   // a última posição da faixa t, com n contas
 // faixa de quem está na posição gpos (entre n contas); sem posição, Bronze
 const tierOf = (gpos, n) => (gpos ? TIERS.find(t => gpos <= tierEnd(t, n || gpos)) : null) || TIERS[TIERS.length - 1];
-const tierHTML = (gpos, n) => { const t = tierOf(gpos, n); return `<span class="rk-tier" style="--tc:${t[1]}">${t[0]}</span>`; };
+const tierCls = t => (t === TIERS[0] ? ' cor' : '');   // Colorido: o degradê da linha do cabeçalho em vez de uma cor (css .cor)
+const tierHTML = (gpos, n) => { const t = tierOf(gpos, n); return `<span class="rk-tier${tierCls(t)}" style="--tc:${t[1]}">${t[0]}</span>`; };
 /* abas: Geral (todos), Amigos (você e os amigos) e Guilda (os membros da sua guilda), supabase/ranking-abas-2026-12.sql */
 const RK_TABS = [['all', 'Geral'], ['friends', 'Amigos'], ['guild', 'Guilda']];
 let rkTab = 'all';
@@ -391,15 +392,15 @@ Object.assign(SCREENS, {
     const n = r.n || m.total || 1, t = tierOf(m.gpos, n), ti = TIERS.indexOf(t), up = TIERS[ti - 1], games = m.w + m.l;
     const start = ti ? tierEnd(TIERS[ti - 1], n) + 1 : 1, end = tierEnd(t, n), gap = up && m.gpos ? m.gpos - tierEnd(up, n) : 0;
     const pct = up && m.gpos ? Math.max(0, Math.min(100, (end - m.gpos + 1) / (end - start + 1) * 100)) : 100;
-    me.innerHTML = `<div class="rk-emb" style="--tc:${t[1]}">
+    me.innerHTML = `<div class="rk-emb${tierCls(t)}" style="--tc:${t[1]}">
         <div class="rk-hex"><i class="rk-hw"></i><div class="rk-hi"><div><span>${t[0].toUpperCase()}</span><b>${m.pos ? `${m.pos}º` : '—'}</b></div></div></div>
         <h3>${esc(S.name)}</h3><div class="rk-ptsl">${m.rating} pontos</div>
         <div class="rk-bar"><i style="width:${pct}%"></i></div>
-        <div class="rk-nx">${up ? `Faltam <b>${gap}</b> ${gap === 1 ? 'posição' : 'posições'} para <b style="color:${up[1]}">${up[0]}</b>` : 'Você está na faixa mais alta'}</div>
+        <div class="rk-nx">${up ? `Faltam <b>${gap}</b> ${gap === 1 ? 'posição' : 'posições'} para <b class="rk-tn${tierCls(up)}" style="color:${up[1]}">${up[0]}</b>` : 'Você está na faixa mais alta'}</div>
         <div class="rk-chips"><div><b>${m.w}</b><small>Vitórias</small></div><div><b>${m.l}</b><small>Derrotas</small></div><div><b>${games ? Math.round(m.w / games * 100) + '%' : '—'}</b><small>Aproveit.</small></div></div></div>
       <p class="pvp-intro small">Só as partidas da <b>Fila</b> valem pontos. Vencer quem tem mais pontos dá mais.
         Faixas pela posição entre todos os jogadores: 1º Colorido · até 2/10 Ouro · os 3/10 seguintes Prata · o resto Bronze.</p>`;
-    list.innerHTML = (r.top || []).map(x => `<div class="li rk-row ${x.me ? 'on' : ''}" style="--tc:${tierOf(x.gpos, r.n)[1]}"><span class="rk-n p${x.pos} l${String(x.pos).length}">${x.pos}</span><div class="rk-av"><i></i><div>${avatarHTML(x.me ? S.avatar : x.avatar)}</div></div>
+    list.innerHTML = (r.top || []).map(x => `<div class="li rk-row ${x.me ? 'on' : ''}${tierCls(tierOf(x.gpos, r.n))}" style="--tc:${tierOf(x.gpos, r.n)[1]}"><span class="rk-n l${String(x.pos).length}">${x.pos}</span><div class="rk-av"><i></i><div>${avatarHTML(x.me ? S.avatar : x.avatar)}</div></div>
         <div class="grow"><b>${esc(x.name)}</b><small>${tierOf(x.gpos, r.n)[0]} · ${x.w}V · ${x.l}D</small></div><b class="rk-pts">${x.rating}</b></div>`).join('')
       || `<p class="empty-msg">${r.noguild ? 'Você ainda não está em uma guilda.' : 'Ninguém jogou partidas ranqueadas ainda.'}</p>`;
   }},

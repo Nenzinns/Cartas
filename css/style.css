@@ -1503,10 +1503,16 @@ select.fi{padding:8px 6px}
 /* posição: um adesivo redondo colado no canto de cima, à esquerda, da linha (ouro, prata e bronze para os 3 primeiros) */
 .rk-row{position:relative;padding-left:18px}
 .rk-row .rk-n{position:absolute;left:-8px;top:-8px;z-index:2;width:auto;min-width:24px;height:24px;padding:0 5px;border-radius:999px;display:grid;place-items:center;
-  font:900 11.5px Nunito,sans-serif;color:#fff;background:#7d889a;border:2px solid #fff;box-shadow:0 1px 3px rgba(0,0,0,.3);transform:rotate(-8deg)}
-.rk-row .rk-n.p1{background:linear-gradient(#ffd34d,#e9a91f);color:#fff}
-.rk-row .rk-n.p2{background:linear-gradient(#cfd6df,#8f9bab);color:#fff}
-.rk-row .rk-n.p3{background:linear-gradient(#e4a370,#c9824a);color:#fff}
+  font:900 11.5px Nunito,sans-serif;color:#fff;background:var(--tc,#7d889a);border:2px solid #fff;box-shadow:0 1px 3px rgba(0,0,0,.3);transform:rotate(-8deg)}
+.rk-row .rk-n{background:linear-gradient(color-mix(in srgb,var(--tc) 70%,#fff),var(--tc))}   /* o adesivo da posição na cor da faixa */
+/* Colorido (o 1º lugar): o degradê da linha do cabeçalho (.rainbow) no lugar da cor da faixa */
+.cor{--rbw:linear-gradient(90deg,#ff7aa8,#c08cff,#5fd6ff,#62e0c8)}
+.rk-tier.cor,.rk-row.cor .rk-n,.rk-row.cor .rk-av>i,.rk-emb.cor .rk-bar i{background:var(--rbw)}
+.rk-emb.cor .rk-hi{background:linear-gradient(160deg,#ff7aa8,#c08cff 35%,#5fd6ff 70%,#62e0c8)}
+.rk-row.cor{border-left:0;padding-left:23px}
+.rk-row.cor::before{content:'';position:absolute;left:0;top:0;bottom:0;width:5px;border-radius:inherit;border-top-right-radius:0;border-bottom-right-radius:0;background:linear-gradient(#ff7aa8,#c08cff,#5fd6ff,#62e0c8)}
+.rk-emb.cor::before{background:linear-gradient(90deg,#ffd6e5,#eadcff,#d3f2ff,#d4f6ee);opacity:.9;-webkit-mask:linear-gradient(#000,transparent);mask:linear-gradient(#000,transparent)}
+.rk-tn.cor{background:var(--rbw);-webkit-background-clip:text;background-clip:text;color:transparent!important}
 .rk-row .rk-n.l3{font-size:10.5px}.rk-row .rk-n.l4{font-size:9.5px}   /* posições de 3 e 4 algarismos */
 /* Área do desenvolvedor: Bots */
 .bot-dif,.dev-li .grow small b.bot-dif{display:inline-block;width:auto;font-size:10.5px;font-weight:900;color:#fff;border-radius:6px;padding:1px 6px;margin-right:3px}
