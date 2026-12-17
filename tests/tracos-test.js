@@ -35,9 +35,9 @@ ok('175 Traços', ['race', 'cls', 'type'].reduce((v, ax) => v + Object.values(X.
   ok('C1: três Traços sem erro', !a._err.length, a._err);
   ok('C1: Fúria em si, Perfurar e Queimado', a._fx.self[0][0] === 'furia' && a._fx.pierce && a._fx.hit[0][0] === 'queimado', a._fx);
   const c = card('Bestiais • Furtivos • Fogo', [ab([1, 2, 1])]);
-  ok('C1: texto da carta', /ignora defesa/i.test(c.attacks[0].text) && /aplica Envenenado/.test(c.attacks[0].text) && /ganha Fúria/.test(c.attacks[0].text), c.attacks[0].text); }
+  ok('C1: texto da carta', /ignora defesa/i.test(c.attacks[0].text) && /aplica Perda de Vida/.test(c.attacks[0].text) && /ganha Mais dano/.test(c.attacks[0].text), c.attacks[0].text); }
 { const a = T('Abissais • Furtivos • Fogo', ab([2, 10, 1]));   // Exposto (Raça) + Exposto (Classe) + Queimado
-  ok('C1: dois efeitos no alvo', a._fx.hit.length === 2 && /aplica Exposto.* Envenenado −5/.test(card('Abissais • Furtivos • Fogo', [ab([2, 10, 1])]).attacks[0].text), a._fx.hit); }
+  ok('C1: dois efeitos no alvo', a._fx.hit.length === 2 && /aplica Menos escudo.* Perda de Vida −5/.test(card('Abissais • Furtivos • Fogo', [ab([2, 10, 1])]).attacks[0].text), a._fx.hit); }
 { const a = T('Arcanos • Furtivos • Fogo', ab([1, 1, 1]));
   ok('C1: falta Traço', T('Arcanos • Furtivos • Fogo', ab([1, 0, 1]))._err.some(e => /Classe/.test(e)) && !a._err.length); }
 // C2: a área é da Classe; Raça/Elemento só aumentam alvo único
@@ -102,9 +102,8 @@ V('Prata: 5 a mais', R({}, 2), 54);
 V('3 de dano à distância em todos: 55 − 6 − 1 − 6', R({ area: 'all', range: 'ranged', dmg: 3 }), 42);
 V('3 de dano a mais: −1 e 3 × 2,5', R({ dmg: 18 }), 41);   // 40,5
 V('3 de dano a menos devolve', R({ dmg: 12 }), 58);   // 57,5
-V('18 de dano e Sangrando: 55 − 7 − 3', R({ dmg: 18, fxs: [{ k: 'hit:sangrando', t: 2 }] }), 45);
-V('Sangrando com o dobro da força custa o dobro', R({ dmg: 18, fxs: [{ k: 'hit:sangrando', t: 2, n: 8 }] }), 42);
-V('Sangrando com o dobro dos turnos custa o dobro', R({ dmg: 18, fxs: [{ k: 'hit:sangrando', t: 4 }] }), 42);
+// Sangrando saiu (dezembro de 2026): vira Perda de Vida −4 e custa o mesmo
+V('Sangrando antigo custa como Perda de Vida −4', R({ dmg: 18, fxs: [{ k: 'hit:sangrando', t: 2 }] }), R({ dmg: 18, fxs: [{ k: 'hit:veneno', t: 2, n: 4 }] }));
 V('só para um grupo: metade', R({ dmg: 18, fxs: [{ k: 'hit:exposto', t: 2, w: 'race:bestiais' }] }), 45);
 V('Fúria em si 10 e em todos 35', R({ dmg: 18, fxs: [{ k: 'self:furia', t: 2 }] }) - R({ dmg: 18, fxs: [{ k: 'allies:furia', t: 2 }] }), 25);
 V('a segunda habilidade não custa nada', R({ dmg: 18 }, 2, [G1({ name: 'B', dmg: 6, lvl: 1 })]), R({ dmg: 18 }, 2));

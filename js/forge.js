@@ -537,7 +537,7 @@ function fxKind(k, a, item) {
   return !none && fit(other) && !(other === 'support' ? +a.dmg : +a.mend) && rowsOf(a, item).every(e => fxFits(e.k, other, a.area, item)) ? other : '';
 }
 function menuHTML(a, i, item) {
-  const keys = ['DANO', 'CURA', 'MOEDA', ...FX_LIST]; let off = false;
+  const keys = ['DANO', 'CURA', 'MOEDA', ...FX_LIST.filter(k => !FX_GONE.includes(k))]; let off = false;
   const body = FX_GROUPS.map(([g, t]) => { const l = keys.filter(k => (typeof t === 'string' ? k.startsWith(t + ':') : t(k))).filter(k => FX_GEN.includes(k) || ['attack', 'support'].some(m => Object.keys(AREAS).some(ar => fxFits(k, m, ar, item))));
     const rows = l.map(k => { const ok = fxKind(k, a, item), st = STATUS[FX_PLACES[k.split(':')[0]] ? k.split(':')[1] : '']; off = off || !ok;
       const ph = k === 'MOEDA' ? cap1(COIN_TXT) : basePhrase(k, a) || cap1(fxSay(newFx(k), item));

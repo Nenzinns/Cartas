@@ -26,7 +26,7 @@ const skillText = (a, item, spans) => fillTxt(skillTokens(a, item), fillFor(a, i
 /* ---------- ler ---------- */
 const COIN_RE = /jog(?:a|ue) uma moeda(?:\s*:\s*se (?:der|sair) coroa, (?:falha|nao causa dano|nao faz efeito))?/;
 const rx = t => flat(t).replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/ /g, '\\s+');
-const NAME_ST = Object.fromEntries(STATUS_KEYS.map(k => [flat(STATUS[k].n), k]));
+const NAME_ST = Object.fromEntries([...Object.entries(ST_ALIAS).map(([n, k]) => [flat(n), k]), ...STATUS_KEYS.map(k => [flat(STATUS[k].n), k])]);
 const VERB_FX = { 'em troca, aplica': 'bane', aplica: 'hit', concede: 'aid', 'todos os seus ganham': 'allies', 'todos ganham': 'allies', ganha: 'self' };
 // nome -> grupo ('race:bestiais'); refeito a cada uso porque Raças e Classes novas aparecem com as cartas (learnClass)
 const groupByName = () => Object.fromEntries(AXES.flatMap(A2 => A2.list.map(k => [flat(A2.name(k)), `${A2.k}:${k}`])));
@@ -39,11 +39,11 @@ const phraseList = item => PHRASES[+!!item] || (PHRASES[+!!item] = FX_LIST.filte
 // o que vem depois do efeito: força, turnos e "(só Grupo, 30% de espalhar)" -> { n, t, c, w, len }
 function readTail(s, st, x) {
   const r = { len: 0 }, eat = re => { const m = s.slice(r.len).match(re); if (m) r.len += m[0].length; return m; };
-  if (st) { const m = eat(/^\s*[+\-−–]?\s*(\d+)(?!\d|\s*(?:%|turno))/); if (m) { if (x.num) r.n = +m[1]; else r.len -= m[0].length; } }
+  if (st) { const m = eat(/^\s*(?:[+\-−–]|1\/)?\s*(\d+)(?!\d|\s*(?:%|turno))/); if (m) { if (x.num) r.n = +m[1]; else r.len -= m[0].length; } }
   if (x.t) { const m = eat(/^\s*(?:por\s+)?(\d+)\s+turnos?(?![\p{L}])/u); if (m) r.t = +m[1]; }
   const p = s.slice(r.len).match(/^\s*\(([^()]*)\)/);
   if (p) { const o = {}, all = p[1].split(',').every(b => { b = b.trim(); let m;
-      if (st && x.num && (m = b.match(/^[+\-−–]?\s*(\d+)$/))) o.n = +m[1];
+      if (st && x.num && (m = b.match(/^(?:[+\-−–]|1\/)?\s*(\d+)$/))) o.n = +m[1];
       else if (x.t && (m = b.match(/^(?:por\s+)?(\d+)\s+turnos?$/))) o.t = +m[1];
       else if (x.sp && (m = b.match(/^(\d+)\s*% de espalhar$/))) o.c = +m[1];
       else if (x.only && !x.group && (m = b.match(/^so\s+(.+)$/)) && groupByName()[m[1].trim()]) o.w = groupByName()[m[1].trim()];

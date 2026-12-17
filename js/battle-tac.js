@@ -27,11 +27,12 @@ function tacMarks() {
     });
     return M;
   }
-  if (sel.kind === 'place') M.tgt = E.canPlaceMore(g, myK()) ? E.placeSq(g, myK()) : [];
+  if (sel.kind === 'place') M.tgt = E.canPlaceMore(g, myK(), g[myK()].hand[sel.hi]) ? E.placeSq(g, myK()) : [];
   else if (sel.kind === 'terrain') M.tgt = E.terSq(g, myK());
   else if (sel.kind === 'item') { const c = C(me.hand[sel.hi]);
     M.tgt = (sel.first != null ? E.itemTargets2(g, myK(), c, sel.first) : E.itemTargets(g, myK(), c)) || []; }
   else if (sel.kind === 'attack') M.tgt = E.clickTargets(g, myK(), sel.idx, sel.ai) || [];
+  else if (sel.kind === 'sac') M.tgt = E.sacTargets(g, myK(), sel.mi);
   return M;
 }
 // escolhe um personagem seu: mostra para onde anda e quem ele alcança
@@ -47,8 +48,8 @@ function tacKeep(uid) {
   const g = G(), s = g[myK()], idx = s.field.findIndex(x => x && x.uid === uid);
   if (idx >= 0 && myMain() && (E.moveTargets(g, myK(), idx).length || E.canAnyAttack(g, myK(), idx))) tacPick(idx);
 }
-const tacInfo = (x, extra = '') => modal(`<div style="width:78%;margin:0 auto">${cardHTML(C(x))}</div>${extra}
-  <div class="prev-act col"><button class="bt-x" data-b="close" aria-label="Fechar">✕</button></div>`, 'clear');
+const tacInfo = (x, extra = '', btn = '') => modal(`<div style="width:78%;margin:0 auto">${cardHTML(C(x))}</div>${extra}
+  <div class="prev-act col">${btn}<button class="bt-x" data-b="close" aria-label="Fechar">✕</button></div>`, 'clear');
 function onSq(sq) {
   const st = B.st, g = st.g, at = tacAt(sq), sel = st.sel, me = g[myK()];
   const mine = !!at && !at.ter && at.k === myK();
@@ -68,6 +69,7 @@ function onSq(sq) {
       return doMove('useItem', sel.first != null ? [sel.hi, sel.first, sq] : [sel.hi, sq], { chain: false });
     }
     if (sel.kind === 'attack') { const uid = me.field[sel.idx].uid; return doMove('attack', [sel.idx, sel.ai, sq]).then(() => tacKeep(uid)); }
+    if (sel.kind === 'sac') return doMove('sacrifice', [sel.mi, sq], { chain: false });
     return;
   }
   if (sel && sel.kind === 'piece') {
@@ -84,7 +86,7 @@ function onSq(sq) {
     return tacInfo(at.x, `<div class="prev-stat">PV ${Math.max(0, E.hpLeft(at.x))}/${c.hp} · ${at.k === myK() ? 'Seu terreno' : `Terreno de ${esc(oppName())}`} · vale nas casas vizinhas · ${esc(c.text || '')}</div>`); }
   if (!mine && at.x.down) return toast('Carta de costas: só aparece quando desvirar');
   if (mine && myMain() && tacPick(sq)) return;
-  if (E.isMis(at.x)) return tacInfo(at.x, misLine(at.x) + statusLine(at.x));
+  if (E.isMis(at.x)) return tacInfo(at.x, misLine(at.x) + statusLine(at.x), mine ? sacBtn(sq) : '');
   tacInfo(at.x, (mine && at.x.down ? '<div class="prev-stat">De costas: nada dela conta até desvirar, no seu próximo turno.</div>' : '') + termsHTML(C(at.x)) + statusLine(at.x));
 }
 // uma casa do tabuleiro
@@ -240,14 +242,14 @@ async function aiPlayTac(st, g, who) {
   const live = () => B.st === st && g.phase === 'main' && g.cur === who && (!mine || st.auto);
   const placeAll = () => {
     for (const mis of [false, true]) for (let i = s.hand.length - 1; i >= 0; i--) {
-      const h = s.hand[i]; if (!E.isChar(h) || E.isMis(h) !== mis || !E.canPlaceMore(g, who)) continue;
+      const h = s.hand[i]; if (!E.isChar(h) || E.isMis(h) !== mis || !E.canPlaceMore(g, who, h)) continue;
       if (mis && !s.field.some(x => x && E.fighter(x))) continue;
       const sq = tacPlaceSq(g, who, h); if (sq == null) continue;
       const r = E.place(g, who, i, sq); if (r.ok && mine && isPvp()) pvpSend({ who, a: 'place', args: [i, sq] });
     }
   };
   st.busy = true;
-  if (live() && s.hand.some(E.isChar) && E.canPlaceMore(g, who)) { placeAll(); renderBattle(); await sleep(500); }
+  if (live() && s.hand.some(h => E.isChar(h) && E.canPlaceMore(g, who, h))) { placeAll(); renderBattle(); await sleep(500); }
   const ti = s.hand.findIndex(h => E.isTer(h) && aiTerrainOk(g, who, C(h))), tsq = ti >= 0 ? tacTerSq(g, who, C(s.hand[ti])) : null;
   if (live() && ti >= 0 && tsq != null && E.canPlay(g, who, ti)) { await act('playTerrain', [ti, tsq], { chain: false }); st.busy = true; await sleep(300); }
   for (let i = s.hand.length - 1; i >= 0 && live(); i--) {

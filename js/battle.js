@@ -329,7 +329,7 @@ async function aiPlay(st, g, who) {
   const placeAll = () => {
     // primeiro quem luta; as Missões depois, e só com alguém lutando em campo
     for (const mis of [false, true]) for (let i = s.hand.length - 1; i >= 0; i--) {
-      if (!E.isChar(s.hand[i]) || E.isMis(s.hand[i]) !== mis || !E.canPlaceMore(g, who)) continue;
+      if (!E.isChar(s.hand[i]) || E.isMis(s.hand[i]) !== mis || !E.canPlaceMore(g, who, s.hand[i])) continue;
       if (mis && !s.field.some(x => x && E.fighter(x))) continue;
       const slot = aiSlotFor(s, s.hand[i]);
       if (mine) { const r = E.place(g, who, i, slot); if (r.ok && isPvp()) pvpSend({ who, a: 'place', args: [i, slot] }); } else E.place(g, who, i, slot);
@@ -339,7 +339,7 @@ async function aiPlay(st, g, who) {
   const step = async () => { renderBattle(); await sleep(550); };
   const stillAuto = () => B.st === st && g.phase === 'main' && g.cur === who && (!mine || st.auto);
   // 1. Personagens
-  if (stillAuto() && s.hand.some(E.isChar) && E.canPlaceMore(g, who)) { placeAll(); await step(); }
+  if (stillAuto() && s.hand.some(h => E.isChar(h) && E.canPlaceMore(g, who, h))) { placeAll(); await step(); }
   // 2. Terreno (com a mesa sem terreno)
   const ti = s.hand.findIndex(h => E.isTer(h) && aiTerrainOk(g, who, C(h)));
   if (stillAuto() && ti >= 0 && E.canPlay(g, who, ti)) { await act('playTerrain', [ti], { chain: false }); st.busy = true; await sleep(300); }
@@ -352,7 +352,7 @@ async function aiPlay(st, g, who) {
     if (g.phase !== 'main' || g.cur !== who) return;
     i = s.hand.length;
   }
-  if (stillAuto() && s.hand.some(E.isChar) && E.canPlaceMore(g, who)) { placeAll(); await step(); }
+  if (stillAuto() && s.hand.some(h => E.isChar(h) && E.canPlaceMore(g, who, h))) { placeAll(); await step(); }
   // 4. Cura e defesa (não passam a vez); por último o ataque (só 1 personagem ataca, e atacar passa a vez)
   for (let guard = 0; guard < 12 && stillAuto(); guard++) {
     const m = bestMove(g, who, false) || bestMove(g, who, true); if (!m) break;
@@ -398,6 +398,7 @@ function onBattle(el) {
   if (k === 'sq') return onSq(+el.dataset.sq);
   if (k === 'ter') return onTerrain();
   if (k === 'end') { if (myMain()) { clearSel(); doMove('endTurn', []); } return; }
+  if (k === 'sac') { closeModal(); if (myMain()) setSel({ kind: 'sac', mi: +el.dataset.idx }, 'Escolha o personagem que vai para o descarte'); return; }
   if (k === 'atk') {
     closeModal(); if (!myMain()) return;
     const idx = +el.dataset.idx, ai = +el.dataset.ai, atk = E.atkOf(g[myK()].field[idx], ai);
@@ -424,6 +425,8 @@ function onBattle(el) {
     doMove('useItem', [hi, null], { chain: false }); return;
   }
 }
+// botão da Missão de sacrifício (só no seu turno, com alguém que possa ir)
+const sacBtn = mi => (mi >= 0 && myMain() && E.sacTargets(G(), myK(), mi).length ? `<button class="btn-play" data-b="sac" data-idx="${mi}">Sacrificar um personagem</button>` : '');
 // itens com dois alvos: o que pedir em cada toque
 const TWO_ASK = { mover: ['Escolha quem muda de lugar', 'Escolha para onde ele vai'], trocar: ['Escolha o seu personagem que troca a vida', 'Escolha o personagem do adversário'],
   transferir: ['Escolha o seu personagem com estados negativos', 'Escolha quem do adversário recebe os estados'], absorver: ['Escolha quem passa os estados negativos', 'Escolha quem recebe os estados'],
@@ -447,10 +450,11 @@ function onHand(i) {
 // alvos possíveis para a seleção atual, por lado da tela
 function selTargets() {
   const st = B.st, g = st.g, sel = st.sel, me = g[myK()]; if (!sel) return { me: [], op: [] };
-  if (sel.kind === 'place') return { me: E.canPlaceMore(g, myK()) ? [0, 1, 2, 3, 4, 5].filter(i => !me.field[i]) : [], op: [] };
+  if (sel.kind === 'place') return { me: E.canPlaceMore(g, myK(), me.hand[sel.hi]) ? [0, 1, 2, 3, 4, 5].filter(i => !me.field[i]) : [], op: [] };
   if (sel.kind === 'item') { const c = C(me.hand[sel.hi]), first = sel.first != null;
     const t = (first ? E.itemTargets2(g, myK(), c, sel.first) : E.itemTargets(g, myK(), c)) || [], side = first ? E.itemTwo(c) : E.itemSide(c);
     return side === 'op' ? { me: [], op: t } : { me: t, op: [] }; }
+  if (sel.kind === 'sac') return { me: E.sacTargets(g, myK(), sel.mi), op: [] };
   if (sel.kind === 'attack') { const atk = E.atkOf(me.field[sel.idx], sel.ai), t = E.clickTargets(g, myK(), sel.idx, sel.ai) || [];
     return atk.support ? { me: t, op: [] } : { me: [], op: t }; }
   return { me: [], op: [] };
@@ -480,11 +484,12 @@ function onSlot(view, pos) {
       doMove('useItem', sel.first != null ? [sel.hi, sel.first, pos] : [sel.hi, pos], { chain: false }); return;
     }
     if (sel.kind === 'attack') { doMove('attack', [sel.idx, sel.ai, pos]); return; }
+    if (sel.kind === 'sac') { doMove('sacrifice', [sel.mi, pos], { chain: false }); return; }
     renderBattle(); return;
   }
   if (!inst) return;
   if (E.isMis(inst)) { modal(`<div style="width:78%;margin:0 auto">${cardHTML(C(inst))}</div>${misLine(inst)}${statusLine(inst)}
-    <div class="prev-act col"><button class="bt-x" data-b="close" aria-label="Fechar">✕</button></div>`, 'clear'); return; }
+    <div class="prev-act col">${sacBtn(view === 'me' ? pos : -1)}<button class="bt-x" data-b="close" aria-label="Fechar">✕</button></div>`, 'clear'); return; }
   if (view === 'me' && myMain()) return attackMenu(pos);
   modal(`<div style="width:78%;margin:0 auto">${cardHTML(C(inst))}</div>${termsHTML(C(inst))}${statusLine(inst)}
     <div class="prev-act col"><button class="bt-x" data-b="close" aria-label="Fechar">✕</button></div>`, 'clear');

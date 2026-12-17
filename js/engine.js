@@ -121,7 +121,10 @@ const E = (() => {
   const fieldLimit = (g, who) => Math.min(6, Math.min(RULES.fieldMax || 6, Math.max(1, g.turn)) + rewN(g[who], 'campo'));
   // entrou em campo neste turno (durante a partida): ainda não age
   const justIn = (g, x) => isTac(g) ? !!(x && x.down) : !!(RULES.waitOnEnter && x && x.played && x.played === g.turn);
-  const canPlaceMore = (g, who) => (isTac(g) ? placeSq(g, who).length > 0 : g[who].field.includes(null)) && occupied(g[who]).length < fieldLimit(g, who);
+  // quantos contam no limite de campo: as Missões ficam de fora (os terrenos já ficam fora do campo, em g.ters)
+  const fieldCount = s => occupied(s).filter(i => !isMis(s.field[i])).length;
+  // h = a carta (uma Missão não depende do limite: só de ter casa livre e de não passar de TAC.misMax na mesa)
+  const canPlaceMore = (g, who, h) => (isTac(g) ? placeSq(g, who).length > 0 : g[who].field.includes(null)) && ((h && isMis(h)) || fieldCount(g[who]) < fieldLimit(g, who));
   const atkOf = (x, ai) => atksOf(C(x))[ai];
   // lado que a habilidade mira: ataque = oponente, suporte = os seus personagens
   const aimSide = (g, who, atk) => (atk.support ? g[who] : g[other(who)]);
@@ -197,7 +200,7 @@ const E = (() => {
     v += condBonus(g, who, a, atk, d);
     if (!pierce) v -= pasOf(d, 'couraca');   // passiva Couraça
     v = Math.max(0, v);
-    return stFlag(d, 'half') && !pierce ? Math.ceil(v / 2) : v;   // Protegido: metade do dano
+    const hk = stFlag(d, 'half'); return hk && !pierce ? Math.ceil(v / Math.max(2, stPow(d, hk))) : v;   // Barreira 1/n: recebe só 1/n do dano
   }
   // ação na hora do efeito (ver ACTIONS) e se ela pode ser usada agora
   const actsOf = u => fxL(u && u.fx && u.fx.act).filter(a => ACTIONS[a[0]]);   // todas as ações (Traços podem dar mais de uma)
@@ -302,7 +305,7 @@ const E = (() => {
   function canPlay(g, who, hi) {
     const s = g[who], h = s.hand[hi]; if (!h) return false;
     if (g.phase !== 'main' || g.cur !== who) return false;
-    return isChar(h) ? canPlaceMore(g, who) && !misFull(g, who, h) : isTer(h) ? (isTac(g) ? terSq(g, who).length > 0 : !g.ter) : isConto(h) ? reqOk(g, who, C(h)) && itemOk(g, who, C(h)) : itemOk(g, who, C(h));
+    return isChar(h) ? canPlaceMore(g, who, h) && !misFull(g, who, h) : isTer(h) ? (isTac(g) ? terSq(g, who).length > 0 : !g.ter) : isConto(h) ? reqOk(g, who, C(h)) && itemOk(g, who, C(h)) : itemOk(g, who, C(h));
   }
 
   /* ---------------- criação da partida ---------------- */
@@ -476,6 +479,22 @@ const E = (() => {
     if (ev.length) stampAll(s);
     return ev;
   }
+  /* Sacrifício (Missão "Sacrificar personagens"): o jogador toca na Missão e escolhe um personagem seu em campo, que vai para o
+     descarte. Não custa ação. Conta também como personagem perdido. Nunca leva o último personagem que luta. */
+  function sacTargets(g, who, mi) {
+    const s = g[who], m = s.field[mi], M = m && isMis(m) && C(m).mis;
+    if (g.phase !== 'main' || g.cur !== who || !M || M.k !== 'sacrificar' || (m.mp || 0) >= (+M.n || 1)) return [];
+    const l = occupied(s).filter(i => fighter(s.field[i]));
+    return l.length < 2 ? [] : l.filter(i => fits(s.field[i], M.w));
+  }
+  function sacrifice(g, who, mi, slot) {
+    if (!sacTargets(g, who, mi).includes(slot)) return fail('Este personagem não pode ser sacrificado agora');
+    const s = g[who], x = s.field[slot];
+    const ev = [{ t: 'ko', side: who, uids: [x.uid], names: [C(x).name], ghosts: [[slot, JSON.parse(JSON.stringify(x))]], sac: true }];
+    track(g, who, 'sacrificar', 1, x); track(g, who, 'perder', 1, x); s.lost = true;
+    dropEq(s, x); delete x.hb; delete x.hv; s.discard.push(x); s.field[slot] = null;
+    return okH(g, ev);
+  }
   const histAll = g => g.phase === 'main' ? [...histCheck(g, 'me'), ...histCheck(g, 'op')] : [];
   const okH = (g, ev) => ok([...ev, ...histAll(g)]);
   // pré-requisito do Conto c para who
@@ -501,7 +520,7 @@ const E = (() => {
     if (g.phase !== 'main') return fail('A partida acabou');
     if (g.cur !== who) return fail('Não é o seu turno');
     if (misFull(g, who, h)) return fail(`Você já tem ${TAC.misMax} Missão na mesa`);
-    if (occupied(s).length >= fieldLimit(g, who)) { const n = fieldLimit(g, who); return fail(`Limite de ${n} ${n === 1 ? 'personagem' : 'personagens'} em campo agora (é o número do turno da partida, até ${RULES.fieldMax || 6})`); }
+    if (!isMis(h) && fieldCount(s) >= fieldLimit(g, who)) { const n = fieldLimit(g, who); return fail(`Limite de ${n} ${n === 1 ? 'personagem' : 'personagens'} em campo agora (é o número do turno da partida, até ${RULES.fieldMax || 6})`); }
     s.hand.splice(hi, 1); s.field[slot] = h; h.played = g.turn; h.used = []; h.cd = {}; delete h.tera;
     if (isTac(g)) h.down = true;   // entra de costas
     stampRew(s, h);
@@ -573,8 +592,10 @@ const E = (() => {
       if (dk) { delete d.st[dk]; fx[d.uid] = ''; pops[d.uid] = { txt: 'Esquivou' }; return; }   // Esquivo: o golpe erra e o efeito acaba
       const dmg = land ? calcDmg(g, who, a, u, d) : 0;
       d.dmg += dmg; dealt += dmg;
-      if (dmg && hasSt(d, 'absorcao') && !stFlag(d, 'noheal')) d.dmg -= Math.min(d.dmg, stPow(d, 'absorcao'));   // Absorção: recupera PV ao ser atingido
-      if (a && dmg) thorns += pasOf(d, 'espinhos') + stPow(d, 'espinhos');   // passiva e efeito Espinhos: quem acertou recebe dano de volta
+      if (a && dmg) thorns += pasOf(d, 'espinhos');   // passiva Espinhos: quem acertou recebe dano de volta
+      const rk = a && dmg ? stFlag(d, 'reflect') : '';   // Refletir 1/n: quem acertou leva 1/n do dano no lugar dele
+      if (rk) { const v = Math.round(dmg / Math.max(2, stPow(d, rk))); d.dmg -= v; dealt -= v; thorns += v; }
+      if (land && stFlag(d, 'taunt')) Object.keys(d.st).forEach(j => { if (STATUS[j] && STATUS[j].taunt) { delete d.st[j]; delete d.sv[j]; } });   // Provocação: vale só para o próximo ataque
       const stuck = land ? fitFx(f.hit, d).filter(e => giveSt(d, e, atk)) : [];
       fx[d.uid] = dmg ? 'shake' : '';
       pops[d.uid] = { txt: dmg ? `-${dmg}` : (stuck.length ? ics(stuck) : land && f.hit ? 'Imune' : land && A2 ? A2.n : 'Errou') };
@@ -617,7 +638,7 @@ const E = (() => {
           s.deck.push(...back.reverse()); shuffle(g, s.deck); drawN(s, 1); break; }
         case 'efusao': { const back = s.discard.filter(isHealItem); s.discard = s.discard.filter(y => !back.includes(y)); s.deck.push(...back); shuffle(g, s.deck); break; }
         case 'limparTudo': ['me', 'op'].forEach(w => g[w].field.forEach(y => { if (y && Object.keys(y.st).length) { y.st = {}; y.sv = {}; pops[y.uid] = { txt: '⏳' }; } })); break;
-        case 'vampiro': s.vamp = Math.max(s.vamp || 0, aT); break;
+        case 'vampiro': s.vamp = Math.max(s.vamp || 0, aT); s.vampN = Math.max(2, an || 2); break;
         case 'buff': s.buff += an; break;
         case 'revelar': o.field.forEach(y => { if (y && hasSt(y, 'oculto')) { delete y.st.oculto; pops[y.uid] = { txt: '👁' }; } }); break;
         case 'armadilha': s.trap = Math.max(s.trap || 0, an); break;
@@ -632,7 +653,7 @@ const E = (() => {
           if (!pool.length || !room(g, who)) break;
           const y = pool[Math.floor(rand(g) * pool.length)]; src.splice(src.indexOf(y), 1);
           Object.assign(y, { dmg: 0, st: {}, sv: {}, cd: {}, used: [], cut: 0, fd: 0, played: g.turn }); delete y.tera;
-          s.field[j] = y; if (isTac(g)) y.down = true; stampRew(s, y); if (k === 'reviver') y.dmg = hpMax(y) - Math.ceil(hpMax(y) / 2);
+          s.field[j] = y; if (isTac(g)) y.down = true; stampRew(s, y); if (k === 'reviver') y.dmg = hpMax(y) - Math.ceil(hpMax(y) / Math.max(2, an || 2));   // com 1/n da Vida
           if (k === 'invocar') shuffle(g, s.deck);
           pops[y.uid] = { txt: '✦', heal: true }; applyAura(g); break; }
         case 'terreno': {   // o terreno da mesa vai para o descarte de quem jogou; entra o primeiro terreno do seu baralho
@@ -672,7 +693,7 @@ const E = (() => {
     if (thorns) { a.dmg += thorns; selfHurt = true; }
     // Drenar vida (da habilidade) e Presa de vampiro (do item): cura metade do dano causado
     if (land && dealt && AL.some(x => x[0] === 'drenar')) { const x = a || s.field.filter(Boolean).sort((p, q) => q.dmg - p.dmg)[0]; if (x) heal(x, Math.floor(dealt / 2)); }   // item: o mais ferido
-    if (a && s.vamp > 0 && dealt) heal(a, Math.floor(dealt / 2));
+    if (a && s.vamp > 0 && dealt) heal(a, Math.floor(dealt / (s.vampN || 2)));   // 1/n do dano causado
     if (a && dealt && hasSt(a, 'vampirismo')) heal(a, stPow(a, 'vampirismo'));   // efeito Vampirismo
     const bleed = a ? Object.keys(a.st).reduce((v, k) => v + (STATUS[k].bleed ? stPow(a, k) : 0), 0) : 0;   // Sangrando: perde PV ao usar a habilidade
     if (bleed) { a.dmg += bleed; selfHurt = true; }
@@ -715,6 +736,15 @@ const E = (() => {
     s.discard.push(h);
     return okH(g, [{ t: 'item', who, name: c.name, pops: {} }, ...ev]);
   }
+  /* Clonar habilidade: depois do golpe, quem usou usa na hora uma habilidade do alvo, como se fosse dele (a primeira que ele
+     puder usar: ataque no mesmo alvo, se ele ainda estiver em campo; suporte em si mesmo). Não clona outro Clonar. */
+  function cloneOf(g, who, a, atk, d) {
+    const s = g[who], o = g[other(who)];
+    if (!d || !actsOf(atk).some(x => x[0] === 'clonar') || g.phase === 'over' || !s.field.includes(a)) return [];
+    const ti = o.field.indexOf(d), U = atksOf(C(d)).find(x => !actsOf(x).some(y => y[0] === 'clonar') && (x.support || (x.area !== 'none' && ti >= 0)));
+    if (!U) return [];
+    return resolve(g, who, a, U, U.support ? s.field.indexOf(a) : ti, null, { t: 'use', who, uid: a.uid, name: U.name, card: C(a).name });
+  }
   // usar uma habilidade. Ataque gasta a ação do turno (e passa a vez); cura/defesa não. t = espaço escolhido como alvo (quando há escolha)
   function attack(g, who, idx, ai, t) {
     const why = whyNot(g, who, idx, ai); if (why) return fail(why);
@@ -725,7 +755,9 @@ const E = (() => {
     else if (off) { s.acts = (s.acts || 0) + 1; s.acted = a.uid; }
     (a.used = a.used || []).push(ai);
     const cd = lvlOf(atk) + (stFlag(a, 'slow') ? 1 : 0);   // recarga: volta daqui a "nível" turnos do jogador (Congelado: 1 a mais)
+    const tg = t != null ? g[other(who)].field[t] : null;   // o alvo, antes do golpe (para Clonar habilidade)
     const ev = resolve(g, who, a, atk, t, null, { t: 'use', who, uid: a.uid, name: atk.name, card: C(a).name });
+    ev.push(...cloneOf(g, who, a, atk, tg));
     (a.cd = a.cd || {})[ai] = cd;   // depois do efeito: Recarregar não apronta a própria habilidade
     a.fd = 1;
     // atacar é a última coisa do turno: a vez passa sozinha (e conta como ter jogado a tempo). Cura e defesa não passam a vez
@@ -851,7 +883,7 @@ const E = (() => {
     other, side, isOffense, occupied, frontRow, rowDist, allyDist, reachOf, inReach, hpLeft, hpMax, actsOf, condBonus, stPow, modOf, immune, pasOf, fits, fitFx, cdOf, lvlOf, hasSt, negOf, isChar, atkOf, aimSide, fieldLimit, canPlaceMore, justIn,
     TER, isTer, terHit, auraOn, clickTargets, hitsFor, calcDmg, previewDmg, whyNot, canAttack, canAnyAttack, canDoAnything, itemTargets, itemTargets2, itemSide, itemTwo, itemOk, useOf, actOf, twoOf, canPlay, hidden, actLimit,
     TAC, isTac, sqR, sqC, sqOf, sqDist, homeSq, cornerSq, freeSq, terAt, terIn, placeSq, terSq, moveTargets, move,
-    create, place, playTerrain, isMis, isConto, fighter, reqOk, misList, rewN, useItem, isEquip, eqOf, pasList, attack, endTurn, timeout, concede, waitingFor,
+    create, place, playTerrain, sacrifice, sacTargets, isMis, isConto, fighter, reqOk, misList, rewN, useItem, isEquip, eqOf, pasList, attack, endTurn, timeout, concede, waitingFor,
   };
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = E;

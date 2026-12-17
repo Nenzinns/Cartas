@@ -442,6 +442,11 @@
   text-shadow: none;
   -webkit-text-stroke: 0;
 }
+/* ação: a frase inteira na etiqueta, que quebra linha como o texto (cada pedaço com o fundo e os cantos) */
+.lorcana-card .fx-tagw:has(.fx-tag.act) { white-space: normal; }
+.lorcana-card .fx-tag.act { display: inline; height: auto; padding: 0.02em 0.3em; line-height: 1.42; top: 0; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+.lorcana-card .fx-tag.act .fx-t { vertical-align: middle; margin-left: 0.16em; }
+.lorcana-card .fx-tag.act:has(.fx-t) { height: auto; }
 .lorcana-card .fx-tag b { font-weight: 800; line-height: 1; }
 .lorcana-card .fx-tag.solo { padding: 0 0.26em; }
 .lorcana-card .fx-tag svg { width: 0.9em; height: 0.9em; fill: currentColor; }

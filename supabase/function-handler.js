@@ -5,7 +5,7 @@
    Refaz a partida inteira com o mesmo motor do jogo (mesma semente e jogadas já registradas),
    confere se a jogada é válida e só então grava. Guarda também quem precisa agir agora e quando o turno
    começou (relógio de RULES.turnSeconds). Quando a partida acaba, marca o vencedor e dá a EXP dos dois. */
-const MOVES_OK = ['place', 'playTerrain', 'useItem', 'attack', 'move', 'endTurn', 'concede'];   // move = andar 1 casa (modo Tático)
+const MOVES_OK = ['place', 'playTerrain', 'useItem', 'attack', 'move', 'sacrifice', 'endTurn', 'concede'];   // sacrifice = Missão de sacrifício   // move = andar 1 casa (modo Tático)
 const CORS = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',

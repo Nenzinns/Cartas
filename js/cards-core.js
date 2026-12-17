@@ -247,10 +247,19 @@ function traitAbil(a, I) {
 /* Efeitos em lista (a.fxs): habilidades e itens. As cartas feitas antes têm um campo para cada coisa (hit, self, act…)
    e continuam valendo assim; ao mudar um efeito no Editor, passam para a lista (toFxs). */
 // efeito com nome antigo -> o que faz a mesma coisa, com a mesma força (STATUS_OLD em js/data.js)
-const sameFx = e => { const [f, x] = String((e || {}).k || '').split(':'), o = STATUS_OLD[x]; return o && FX_PLACES[f] ? { ...e, k: `${f}:${o[0]}`, n: +e.n || o[1] } : e; };
-function sameSt(a) {
+const sameFx = e => { const cv = e && FX_CONV[e.k]; if (cv) e = { ...e, ...cv };   // efeito que saiu do Editor -> o mais parecido (FX_CONV)
+  const [f, x] = String((e || {}).k || '').split(':'), o = STATUS_OLD[x]; return o && FX_PLACES[f] ? { ...e, k: `${f}:${o[0]}`, n: +e.n || o[1] } : e; };
+function sameSt(a, item) {
   ['hit', 'self', 'allies', 'aid', 'bane'].forEach(f => { const o = STATUS_OLD[a[f]]; if (o) { a[f] = o[0]; a[f + 'N'] = +a[f + 'N'] || o[1]; } });
-  if (Array.isArray(a.fxs)) a.fxs = fixFxs(a.fxs);
+  // efeito que saiu do jogo (FX_DROP): sai da lista e do texto ({efeito N} some com o "e" ou a vírgula de antes; os seguintes descem 1)
+  if (!Array.isArray(a.fxs) && rowsFx(abilFx(a, item)).some(e => FX_DROP.includes(e.k))) toFxs(a, item);
+  if (Array.isArray(a.fxs)) {
+    for (let i = a.fxs.length - 1; i >= 0; i--) { if (!FX_DROP.includes((a.fxs[i] || {}).k)) continue;
+      a.fxs.splice(i, 1);
+      if (a.txt) a.txt = String(a.txt).replace(new RegExp(`(,\\s*e\\s+|,\\s*|\\s+e\\s+)?\\{\\s*efeito\\s*${i + 1}\\s*\\}`, 'i'), '')
+        .replace(/\{\s*efeito\s*(\d+)\s*\}/gi, (m, n) => (+n > i + 1 ? `{efeito ${n - 1}}` : m)).replace(/^\s*(e\s+|,\s*)/i, '').replace(/\s+([.,])/g, '$1').replace(/\.{2,}/g, '.').trim(); }
+    a.fxs = fixFxs(a.fxs);
+  }
   return a;
 }
 const fxPiece = e => { const [f, x] = e.k.split(':'); return x ? { [f]: x, ...(f === 'hit' && +e.c ? { spread: +e.c } : {}) } : { [f]: 1 }; };
@@ -553,7 +562,7 @@ function normalizeDef(d) {
   d.rarity = Math.min(4, Math.max(1, +d.rarity || 1));
   d.pack = d.pack || 'todos';
   if (d.kind === 'criatura') { const I = cardInfo(d); d.abil.forEach(a => dropTraits(a, I)); }
-  d.abil.forEach(sameSt); if (d.use) sameSt(d.use);
+  d.abil.forEach(a => sameSt(a)); if (d.use) sameSt(d.use, true);
   d.v = 5;
   return syncLook(d);
 }

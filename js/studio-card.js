@@ -128,9 +128,9 @@ const FX_ICON = {
 };
 const FX_FOR = '(?:\\s+por\\s+(?<t>\\d+)\\s+turnos?(?!\\p{L}))?';   // " por 2 turnos"
 // um estado, a força e os turnos. (on) = a marca de FX_ON: a habilidade aplica esse estado (não só o cita, como em "ignora Provocação")
-const fxName = n => new RegExp(`(?<on>\\u0003)?(?<!\\p{L})(?<nm>${n})(?!\\p{L})(?:\\s*(?<n>[+−–-]\\d+))?${FX_FOR}`, 'gu');
+const fxName = n => new RegExp(`(?<on>\\u0003)?(?<!\\p{L})(?<nm>${n})(?!\\p{L})(?:\\s*(?<n>(?:[+−–-]|1/)\\d+))?${FX_FOR}`, 'gu');
 const FX_ALL = STATUS_KEYS.map(k => STATUS[k].n).join('|');
-const FX_ONE = `(?:${FX_ALL})(?!\\p{L})(?:\\s*[+−–-]\\d+)?(?:\\s+por\\s+\\d+\\s+turnos?)?(?:\\s*\\([^)]*\\))?`;
+const FX_ONE = `(?:${FX_ALL})(?!\\p{L})(?:\\s*(?:[+−–-]|1/)\\d+)?(?:\\s+por\\s+\\d+\\s+turnos?)?(?:\\s*\\([^)]*\\))?`;
 const FX_ON = new RegExp(`(?<!\\p{L})(?:[Aa]plica|[Cc]oncede|[Gg]anham?)\\s+${FX_ONE}(?:(?:, e |, | e )${FX_ONE})*`, 'gu');
 // os estados que viram ícone (os outros ficam com o nome na etiqueta). A legenda, ao ampliar a carta, mostra o ícone e o nome
 // ícone de cada estado na legenda (o Envenenado fica com o seu emoji: o ícone da Vida agora é a cruz da cura)
@@ -141,9 +141,18 @@ const FX_ST = { fraco: 'dano', desorientado: 'cego', escudo: 'escudo', exposto: 
 // elementos citados no texto ("contra Fogo", "de Água"): o ícone de cada um. Sem ícone aqui, o nome fica escrito
 const FX_EL = ['fogo', 'ar', 'eletricidade', 'agua', 'planta', 'terra', 'vazio'].filter(k => TYPES[k]);
 const FX_ELN = FX_EL.map(k => TYPES[k].n).join('|'), elKey = n => FX_EL.find(k => TYPES[k].n === n);
+// estados simples (só Vida ou dano, a cada turno): na carta aparecem só como etiqueta, sem o nome. O ícone diz o que muda:
+// Vida (por turno), dano causado ou dano recebido (escudo)
+const FX_PLAIN = { veneno: 'vida', regen: 'vida', furia: 'dano', fraco: 'dano', exposto: 'escudo', escudo: 'escudo' };
+// as frases das ações e dos golpes, com o número trocado por \d+ (a mais longa primeiro): "Compra 2 cartas." -> [Compra 2 cartas]
+const FX_ACT_RE = (() => { const esc2 = x => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const l = [...new Set([...Object.values(ACTIONS).flatMap(A3 => [A3.say(777, false), A3.say(777, true)]), ...['pierce', 'notaunt'].map(k => FX_SAY[k](777))])]
+    .map(x => esc2(x).replace(/777 (cartas|personagens)/, '\\d+ $1?').replace('777', '\\d+').replace(/^(\p{L})/u, c => `[${c}${c.toUpperCase()}]`)).sort((x, y) => y.length - x.length);
+  return new RegExp(`(?<!\\p{L})(?<act>${l.join('|')})(?!\\p{L})${FX_FOR}`, 'gu'); })();
 const FX_TAGS = [
+  ['', '', FX_ACT_RE],
   // o dano e o elemento dele: o elemento entra na etiqueta, como os turnos. "3 de dano de Fogo" -> [3 ✹ | 🔥] · "+6 de dano contra Fogo" -> [+6 ✹ | VS 🔥]
-  ['dano', 'de dano', new RegExp(`(?<n>[+−–-]?\\d+)(?:\\s+pontos)?\\s+de\\s+dano(?!\\p{L})(?:\\s+(?<ct>de|contra)\\s+(?<el>(?:${FX_ELN})(?:(?:,\\s*|\\s+(?:e|ou)\\s+)(?:${FX_ELN}))*)(?!\\p{L}))?`, 'giu')],
+  ['dano', 'de dano', new RegExp(`(?<n>[+−–-]?\\d+)(?:\\s+pontos)?\\s+de\\s+dano(?!\\p{L})(?:\\s+(?<ct>de|contra|VS)\\s+(?<el>(?:${FX_ELN})(?:(?:,\\s*|\\s+(?:e|ou)\\s+)(?:${FX_ELN}))*)(?!\\p{L}))?(?:\\s+VS\\s+(?<vs>[^.,;:]+?)(?=\\s+e\\s|[.,;:]|$))?`, 'giu')],
   ['vida', 'de Vida', /(?<pre>(?<!\p{L})(?:cura|recupera|restaura|perde)\s+)(?<n>\d+)(?!\d|\s*%)(?:\s+de\s+vida(?!\p{L}))?/giu],
   ...FX_EL.map(k => [k, TYPES[k].n, new RegExp(`(?<pre>(?<!\\p{L})(?:contra|só|de)\\s+)${TYPES[k].n}(?!\\p{L})`, 'gu')]),
   ['', '', fxName(FX_ALL)],   // os estados: o nome fica escrito no texto e só os turnos viram etiqueta (os ícones deles ficam na legenda)
@@ -152,9 +161,9 @@ const FX_TAGS = [
 const fxIcon = k => `<svg class="fx-ic ic-${k}" viewBox="0 0 100 100" aria-hidden="true">${FX_ICON[k][0] === '<' ? FX_ICON[k] : `<path fill-rule="evenodd" d="${FX_ICON[k]}"/>`}</svg>`;
 // nm = o nome escrito (estados sem ícone) · n = o número · k = o ícone · t = os turnos, dentro das setas
 // el = o elemento do dano (ou a lista: "contra Planta e Vazio" -> [+4 ✹ | VS 🌱🌙]) e ct = 'de' ou 'contra' (escrito VS)
-function fxTag(k, name, { n = '', nm = '', t = '', el = '', ct = '' }) {
-  const say = [n && k ? n : '', name || nm, n && !k ? n : '', el ? ct + ' ' + el : '', t ? 'por ' + turns(+t) : ''].filter(Boolean).join(' ');
-  return `<span class="fx-tag ${n || t || !k ? '' : 'solo'}${t && !n && !k && !nm ? ' only-t' : ''}" role="img" title="${say}" aria-label="${say}">${!k && nm ? `<em>${nm}</em>` : ''}${n ? `<b>${n}</b>` : ''}${k ? fxIcon(k) : ''}${el ? `<span class="fx-el">${ct === 'contra' ? '<em>VS</em>' : ''}${el.split(/,\s*|\s+(?:e|ou)\s+/).map(e => fxIcon(elKey(e))).join('')}</span>` : ''}${t ? `<span class="fx-t">${fxIcon('turno')}<b>${t}</b></span>` : ''}</span>`;
+function fxTag(k, name, { n = '', nm = '', t = '', el = '', ct = '', vs = '', act = false }) {
+  const say = [nm, n && k ? n : '', name, n && !k ? n : '', el ? ct + ' ' + el : '', vs ? 'VS ' + vs : '', t ? 'por ' + turns(+t) : ''].filter(Boolean).join(' ');
+  return `<span class="fx-tag ${act ? 'act ' : ''}${n || t || !k ? '' : 'solo'}${t && !n && !k && !nm ? ' only-t' : ''}" role="img" title="${say}" aria-label="${say}">${nm ? `<em>${nm}</em>` : ''}${n ? `<b>${n}</b>` : ''}${k ? fxIcon(k) : ''}${el ? `<span class="fx-el">${ct === 'contra' || ct === 'VS' ? '<em>VS</em>' : ''}${el.split(/,\s*|\s+(?:e|ou)\s+/).map(e => fxIcon(elKey(e))).join('')}</span>` : ''}${vs ? `<span class="fx-el"><em>VS ${vs}</em></span>` : ''}${t ? `<span class="fx-t">${fxIcon('turno')}<b>${t}</b></span>` : ''}</span>`;
 }
 function scTags(t) {
   const out = [];   // as etiquetas entram só no fim: o nome dentro de uma não pode virar outra
@@ -166,7 +175,14 @@ function scTags(t) {
     // o nome do estado fica escrito, junto da etiqueta dos turnos (no mesmo bloco, para não se separarem)
     // a força vira etiqueta de Vida ou de dano (pelo que o número mede): "Envenenado −3 por 1 turno" -> Envenenado [−3 ✚ | 1 ↻] (uma etiqueta só)
     if (g.nm) { const sk = STATUS_KEYS.find(x => STATUS[x].n === g.nm), vida = sk && /Vida/.test(STATUS[sk].lbl || '');
-      out.push(`${g.nm} ${g.n ? fxTag(vida ? 'vida' : 'dano', vida ? 'de Vida' : 'de dano', { n: g.n, t: g.t }) : fxTag('', '', { t: g.t })}`); return `${g.pre || ''}\u0001${out.length - 1}\u0002`; }
+      // estados que só somam ou tiram Vida ou dano: fica só a etiqueta, sem o nome. "aplica Envenenado −5 por 2 turnos" -> aplica [−5 ✚ | 2 ↻]
+      // (o nome continua na legenda ao ampliar a carta; os mais complexos, como Sangrando ou Espinhos, ficam com o nome)
+      if (FX_PLAIN[sk]) { const S2 = STATUS[sk], n = g.n ? g.n.replace(/[–-]/, '−') : `${S2.sg}${S2.pow}`;
+        out.push(fxTag(FX_PLAIN[sk], FX_PLAIN[sk] === 'vida' ? 'de Vida' : FX_PLAIN[sk] === 'escudo' ? 'de dano recebido' : 'de dano', { n, t: g.t })); return `${g.pre || ''}\u0001${out.length - 1}\u0002`; }
+      // os outros: o nome vai dentro da etiqueta, com a força (mesmo a padrão) e os turnos -> [Vampirismo +4 ✚ | 2 ↻] · [Refletir 1/4 | 2 ↻] · [Silenciado | 2 ↻]
+      const S3 = sk && STATUS[sk], n3 = g.n ? g.n.replace(/[–-]/, '−') : S3 && S3.pow ? `${S3.sg}${S3.pow}` : '', ic = n3 && !/\//.test(n3) ? (vida ? 'vida' : 'dano') : '';
+      out.push(fxTag(ic, ic ? (vida ? 'de Vida' : 'de dano') : '', { nm: g.nm, n: n3, t: g.t })); return `${g.pre || ''}\u0001${out.length - 1}\u0002`; }
+    if (g.act) { out.push(fxTag('', '', { nm: cap1(g.act), t: g.t, act: true })); return `${g.pre || ''}\u0001${out.length - 1}\u0002`; }   // ação: a frase inteira na etiqueta
     out.push(fxTag(k, name, { ...g, n: g.n || std })); return `${g.pre || ''}\u0001${out.length - 1}\u0002`; }); });
   return t.replace(/((?:\u0001\d+\u0002 ?)*\u0001\d+\u0002)([.,;:)]*)/g, (_, l, end) => `<span class="fx-tagw">${l.replace(/\u0001(\d+)\u0002/g, (x, i) => out[i])}${end}</span>`);   // a pontuação e a duração não ficam sozinhas na outra linha
 }

@@ -30,8 +30,9 @@ const give = (x, k, t = 3, n) => { x.st[k] = t; if (n || E.stPow({ st: { [k]: 1 
 { const { g, d } = setup(); give(d, 'eletrocutado'); E.endTurn(g, 'me'); ok('eletrocutado: -4', d.dmg === 4, d.dmg); }
 { const { g, d } = setup(); give(d, 'eletrocutado'); give(d, 'molhado'); E.endTurn(g, 'me'); ok('eletrocutado molhado: -4', d.dmg === 4, d.dmg); }
 // Sangrando: perde PV ao usar habilidade (ataque ou suporte)
-{ const { g, a } = setup(); give(a, 'sangrando'); E.attack(g, 'me', 1, 0, 1); ok('sangrando: ataque', a.dmg === 4, a.dmg); }
-{ const { g, a, b } = setup(); give(a, 'sangrando'); b.dmg = 20; E.attack(g, 'me', 1, 1, 0); ok('sangrando: suporte', a.dmg === 4 && b.dmg === 10, [a.dmg, b.dmg]); }
+// (dezembro de 2026: Sangrando saiu; nas partidas antigas vale como Perda de Vida, no começo do turno)
+{ const { g, a } = setup(); give(a, 'sangrando'); E.attack(g, 'me', 1, 0, 1); ok('sangrando antigo: não perde ao atacar', a.dmg === 0, a.dmg); }
+{ const { g, d } = setup(); give(d, 'sangrando'); E.endTurn(g, 'me'); ok('sangrando antigo: perde 4 no turno', d.dmg === 4, d.dmg); }
 // Amaldiçoado: não é curado (cura, Regeneração)
 { const { g, b } = setup(); give(b, 'amaldicoado'); b.dmg = 20; E.attack(g, 'me', 1, 1, 0); ok('amaldiçoado: sem cura', b.dmg === 20, b.dmg); }
 { const { g, d } = setup(); give(d, 'amaldicoado'); give(d, 'regen'); d.dmg = 20; E.endTurn(g, 'me'); ok('amaldiçoado: sem regeneração', d.dmg === 20, d.dmg); }
@@ -42,6 +43,22 @@ const give = (x, k, t = 3, n) => { x.st[k] = t; if (n || E.stPow({ st: { [k]: 1 
   E.attack(g, 'me', 1, 2, 1); ok('congelado: queimado não derrete', E.hasSt(d, 'congelado') && E.hasSt(d, 'queimado'), d.st); CARD.__a.attacks.length = 2; }
 // Espinhos: quem acerta recebe dano
 { const { g, a, d } = setup(); give(d, 'espinhos'); E.attack(g, 'me', 1, 0, 1); ok('espinhos: -3 no atacante', a.dmg === 3, a.dmg); }
+// Refletir 1/n: o alvo leva o resto e quem acertou leva 1/n
+{ const { g, a, d } = setup(); give(d, 'espinhos', 3, 2); E.attack(g, 'me', 1, 0, 1); ok('refletir 1/2: 5 e 5', a.dmg === 5 && d.dmg === 5, [a.dmg, d.dmg]); }
+// Barreira 1/n: recebe só 1/n do dano
+{ const { g, d } = setup(); give(d, 'protegido', 3, 3); E.attack(g, 'me', 1, 0, 1); ok('barreira 1/3: 4 de 10', d.dmg === 4, d.dmg); }
+// Provocação: só o próximo ataque
+{ const { g, d } = setup(); give(d, 'provocando'); E.attack(g, 'me', 1, 0, 1); ok('provocação: acaba no ataque', !E.hasSt(d, 'provocando'), d.st); }
+// Missão de sacrifício: escolhe um personagem seu, que vai para o descarte; não leva o último
+{ const { g, a, b } = setup(); CARD.__m = { id: '__m', kind: 'historia', sub: 'missao', name: 'Pacto', hp: 10, mis: { k: 'sacrificar', n: 1 }, rew: [{ k: 'forca', n: 2 }], attacks: [], passives: [] };
+  g.me.field[4] = { uid: g.uid++, id: '__m', dmg: 0, st: {}, sv: {}, cd: {}, used: [], played: 0 };
+  ok('sacrifício: alvos', JSON.stringify(E.sacTargets(g, 'me', 4)) === '[0,1]', E.sacTargets(g, 'me', 4));
+  const r = E.sacrifice(g, 'me', 4, 0);
+  ok('sacrifício: conclui a Missão', r.ok && !g.me.field[0] && !g.me.field[4] && g.me.discard.includes(b) && (g.me.rew || []).length === 1, [r.ok, g.me.field.map(x => x && x.id)]);
+  ok('sacrifício: sem Missão, nada', !E.sacrifice(g, 'me', 4, 1).ok); }
+// Missões não contam no limite de personagens em campo
+{ const { g } = setup(); g.turn = 2; const m = { uid: g.uid++, id: '__m', dmg: 0, st: {}, sv: {}, cd: {}, used: [], played: 0 };
+  ok('missão fora do limite', E.canPlaceMore(g, 'me', m) && !E.canPlaceMore(g, 'me', { uid: 0, id: '__d' }), E.fieldLimit(g, 'me')); }
 // Abençoado: não pega efeito negativo novo, mas pega positivo
 { const { g, d } = setup(); give(d, 'abencoado'); CARD.__a.attacks[2] = atk({ name: 'Veneno', fx: { hit: ['veneno', 2, 4, 0] } });
   E.attack(g, 'me', 1, 2, 1); ok('abençoado: sem veneno', !E.hasSt(d, 'veneno') && d.dmg > 0, [d.st, d.dmg]); CARD.__a.attacks.length = 2; }
