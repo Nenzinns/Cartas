@@ -1,6 +1,6 @@
 /* =========================================================
    ÁREA DO DESENVOLVEDOR (contas de desenvolvedor)
-   Abas: Cartas (o Editor, em js/forge.js) · Pacotes · Progressão (lista e mapa da campanha) · Cenários · Missões · Economia.
+   Abas: Cartas (o Editor, em js/forge.js) · Pacotes · Progressão (lista e mapa da campanha) · Bots (no fim deste arquivo) · Cenários · Missões · Economia.
    Cada aba edita uma cópia (rascunho na memória) e "Publicar" manda para o servidor (save_content, ver
    supabase/dev-content.sql). Os jogadores recebem a versão nova ao abrir o jogo (loadContent em js/online.js).
    ========================================================= */
@@ -54,7 +54,7 @@ const cardName = id => (CARD[id] ? CARD[id].name : id);
 
 /* ---------------- partes da tela ---------------- */
 function devTabsHTML(cur) {
-  const T = [['forge', 'Cartas'], ['devPacks', 'Pacotes', 'packs'], ['devProg', 'Progressão', 'opponents', 'map'], ['devArenas', 'Cenários', 'arenas'], ['devMiss', 'Missões', 'missions'], ['devEcon', 'Economia', 'economy']];
+  const T = [['forge', 'Cartas'], ['devPacks', 'Pacotes', 'packs'], ['devProg', 'Progressão', 'opponents', 'map'], ['devBots', 'Bots', 'bots'], ['devArenas', 'Cenários', 'arenas'], ['devMiss', 'Missões', 'missions'], ['devEcon', 'Economia', 'economy']];
   const cards = typeof forgePending === 'function' ? forgePending() : 0;   // cartas com algo para publicar
   return `<div class="dev-tabs">${T.map(([s, n, k, k2]) => `<button class="${cur === s ? 'on' : ''}" data-act="go" data-to="${s}">${n}${s === 'forge' && cards ? `<b class="dev-cnt" title="${cards} ${cards === 1 ? 'carta' : 'cartas'} para publicar">${cards}</b>` : (k && DEV.dirty[k]) || (k2 && DEV.dirty[k2]) ? '<i></i>' : ''}</button>`).join('')}</div>`;
 }
@@ -344,7 +344,7 @@ function devChosen(ids, none, some) {
   return `<p class="dev-note">${l.length ? some : none}</p>${l.length ? `<div class="dev-tags">${l.map((id, n) => `<span>${n + 1}. ${esc(cardName(id))}</span>`).join('')}</div>` : ''}`;
 }
 function devPickRows() {
-  const P = DEV.pick, it = devGet(P.k)[P.i], deck = P.k === 'opponents', q = DEV.q.trim().toLowerCase();
+  const P = DEV.pick, it = devGet(P.k)[P.i], deck = P.k === 'opponents' || P.k === 'bots', q = DEV.q.trim().toLowerCase();
   const max = deck ? 0 : PICK_F[P.f][1], sel = deck ? (it.deck || []) : (it[P.f] || []);
   const cnt = id => sel.filter(x => x === id).length;
   // na estampa e nos destaques só entram cartas que os outros jogadores também têm no jogo (publicadas)
@@ -367,7 +367,7 @@ function devPickOpen(k, i, f = 'cards') {
   const it = devGet(k)[i];
   if (k === 'packs' && f === 'cards' && !(it.cards || []).filter(id => CARD[id]).length) { it.cards = packPool(it).map(c => c.id); DEV.pick.pre = true; }
   modal(`<div class="mod dev-pick"><button class="mod-close" data-act="devPickDone" aria-label="Fechar">${icon('close')}</button>
-    <h3>${k === 'opponents' ? 'Baralho do oponente' : PICK_F[f][0]}</h3><p class="dev-note" id="dpcount"></p>
+    <h3>${k === 'opponents' ? 'Baralho do oponente' : k === 'bots' ? 'Baralho do bot' : PICK_F[f][0]}</h3><p class="dev-note" id="dpcount"></p>
     <div class="col-search-w">${icon('search')}<input class="col-search" id="dpq" placeholder="Buscar cartas…" autocomplete="off"></div>
     <div class="dev-pl" id="dpl"></div>
     <div class="mod-foot">${k === 'packs' ? `<button class="pill" data-act="devPickNone">${f === 'cards' ? 'Usar as marcadas no Editor' : 'Limpar'}</button>` : ''}<button class="btn-main" data-act="devPickDone">Pronto</button></div></div>`);
@@ -598,14 +598,129 @@ Object.assign(ACT, {
     DEV.pick.pre = false; devMark(DEV.pick.k); devPickRows();
   },
   devPickN: d => {
-    const it = devGet('opponents')[DEV.pick.i]; it.deck = it.deck || [];
+    const k = DEV.pick.k, it = devGet(k)[DEV.pick.i]; it.deck = it.deck || [];
     if (+d.n > 0) { if (it.deck.length >= deckMax()) { toast(`O baralho já tem ${deckMax()} cartas`); return; } it.deck.push(d.id); }
     else { const j = it.deck.lastIndexOf(d.id); if (j >= 0) it.deck.splice(j, 1); }
-    DEV.dirty.opponents = true; devPickRows();
+    if (k === 'bots') botTouch(it); else DEV.dirty.opponents = true;
+    devPickRows();
   },
   devPickNone: () => { const P = DEV.pick; devGet(P.k)[P.i][P.f] = [];
     if (P.f === 'cards') { devMark(P.k); P.pre = false; closeModal(); DEV.pick = null; toast('O pacote volta a usar as cartas marcadas no Editor'); rerender(); return; }
     devMark(P.k); devPickRows(); },
   devPickDone: () => { const P = DEV.pick; if (P && P.pre) devGet(P.k)[P.i][P.f] = [];   // abriu e fechou sem mudar: continua seguindo o Editor
     closeModal(); DEV.pick = null; rerender(); },
+});
+
+
+/* ---------------- Bots da Fila (supabase/bots-2026-12.sql) ----------------
+   Ficam numa tabela do servidor (não no save_content): cada bot é publicado sozinho com bot_save.
+   Os pontos são do servidor (o bot ganha e perde como os jogadores); aqui só dá para zerar.
+   Na Fila, quando ninguém aparece em 20 s, entra um bot ativo; quem joga por ele é a função pvp-move (supabase/bot-ai.js). */
+const BOT_DIFF_TXT = {
+  'Iniciante': 'erra de propósito em 4 de cada 10 jogadas e não foge do perigo.',
+  'Intermediário': 'erra de propósito em 15% das jogadas e foge pouco do perigo.',
+  'Avançado': 'joga como os oponentes da Progressão: escolhe a melhor habilidade, foge do perigo e anda para a luta.',
+  'Especialista': 'a IA da Progressão, e antes de cada jogada testa as melhores numa cópia da partida e escolhe a que deixa a mesa melhor.',
+};
+const BOT_DC = { 'Iniciante': '#4cd987', 'Intermediário': '#3db8ff', 'Avançado': '#ffb13d', 'Especialista': '#ff5a7a' };
+const botErr = e => { const m = String((e && (e.message || e.code)) || e || '');
+  if (/bot_list|bot_save|bot_delete|bot_reset/.test(m) && /PGRST202|does not exist|schema cache/i.test(m)) return 'O servidor ainda não tem os bots (rode o supabase/bots-2026-12.sql).';
+  if (/sem_permissao/.test(m)) return 'Só contas de desenvolvedor mexem nos bots.';
+  return econErr(e); };
+const botTouch = b => { b._dirty = true; DEV.dirty.bots = true; };
+const botsSync = () => { DEV.dirty.bots = (DEV.d.bots || []).some(b => b._dirty); };
+async function botsLoad() {
+  try { const { data, error } = await withTimeout(SB.rpc('bot_list'), 10000); if (error) throw error; DEV.d.bots = data || []; DEV.botErr = null; }
+  catch (e) { DEV.botErr = botErr(e); }
+  botsSync(); rerender();
+}
+const botDeckTxt = b => (b.deck && b.deck.length ? `${b.deck.length} cartas` : 'sem baralho');
+const botDif = d => `<b class="bot-dif" style="background:${BOT_DC[d] || '#8f9bab'}">${esc(d || '')}</b>`;
+const botPubHTML = b => (b._dirty
+  ? `<div class="dev-pub"><span>Alterações ainda não publicadas</span>${b.id ? '<button class="pill" data-act="botDiscard">Descartar</button>' : ''}<button class="btn-main" data-act="botPublish" data-i="${DEV.d.bots.indexOf(b)}">Publicar</button></div>`
+  : '<div class="dev-pub ok"><span>✓ Os jogadores veem esta versão</span></div>');
+Object.assign(SCREENS, {
+  devBots: { tab: 'menu', render() {
+    if (devGuard()) return devGuard();
+    const list = DEV.d.bots;
+    return `<div class="col forge">${devHead('devBots')}
+      <div class="col-panel"><p class="ff-intro">Os <b>bots</b> entram na <b>Fila</b> quando ninguém aparece em 20 segundos e jogam pela IA do servidor.
+        Começam com 1000 pontos, ganham e perdem como qualquer jogador e aparecem no <b>Ranking</b> Geral.</p></div>
+      <div class="list">${DEV.botErr ? `<p class="empty-msg">${esc(DEV.botErr)}</p>` : !list ? '<p class="empty-msg">Carregando…</p>'
+        : (list.map((b, i) => `<div class="li dev-li ${b.active === false ? 'off' : ''}" data-act="go" data-to="devBot" data-i="${i}">
+          <div class="rk-av" style="--tc:${BOT_DC[b.diff] || '#8f9bab'}"><i></i><div>${avatarHTML(b.avatar)}</div></div>
+          <div class="grow"><b>${esc(b.name || 'Sem nome')}</b><small>${botDif(b.diff)} ${b.rating ?? 1000} pts · ${b.rank_w || 0}V ${b.rank_l || 0}D · ${botDeckTxt(b)}${b.active === false ? ' · pausado' : ''}${b._dirty ? ' · <b class="bot-pend">não publicado</b>' : ''}</small></div>${icon('chev')}</div>`).join('')
+          || '<p class="empty-msg">Nenhum bot ainda.</p>') + '<button class="btn-main dev-add" data-act="botAdd">＋ Novo bot</button>'}</div></div>`;
+  }, bind() { if (!DEV.d.bots && !DEV.botErr && SB && ONLINE.user) botsLoad(); }},
+
+  devBot: { tab: 'menu', render(p) {
+    if (devGuard()) return devGuard();
+    const i = +p.i, k = 'bots', b = (DEV.d.bots || [])[i];
+    if (!b) return SCREENS.devBots.render();
+    const deck = b.deck || [], counts = {}; deck.forEach(id => { counts[id] = (counts[id] || 0) + 1; });
+    const chars = deck.filter(id => CARD[id] && CARD[id].kind === 'criatura').length;
+    return `<div class="col forge">${devSubHead('devBots', `Bot: ${esc(b.name || 'novo')}`)}
+      <div class="ff-form">
+        <div class="ff-sec"><h4>Bot</h4>
+          ${row(dFld('Nome (como aparece para os jogadores)', dIn(k, i, 'name', b.name, 'Ex.: Luna_77'), 'w3'))}
+          <div class="ff-f"><span>Foto</span><div class="av-grid bot-avs">${AVATAR_LOOKS.map((l, j) => `<button class="${(+b.avatar || 0) === j ? 'on' : ''}" data-act="botAv" data-i="${i}" data-av="${j}">${avatarSVG(l)}</button>`).join('')}</div></div>
+          <label class="ff-ck"><input type="checkbox" ${bindAttr(k, i, 'active')} ${b.active !== false ? 'checked' : ''}>Ativo (entra na Fila)</label></div>
+        <div class="ff-sec"><h4>Dificuldade</h4>
+          <div class="bot-seg">${DIFFS.map(d => `<button class="${b.diff === d ? 'on' : ''}" style="--dc:${BOT_DC[d]}" data-act="botDiff" data-i="${i}" data-d="${d}">${d}</button>`).join('')}</div>
+          <p class="dev-note"><b>${esc(b.diff)}:</b> ${BOT_DIFF_TXT[b.diff] || ''}</p></div>
+        <div class="ff-sec"><h4>Baralho</h4>
+          <p class="dev-note">${deck.length ? `${deck.length} cartas · ${chars} personagens` : 'Vazio: o bot só entra na Fila com um baralho.'}</p>
+          ${deck.length ? `<div class="dev-tags">${Object.entries(counts).map(([id, n]) => `<span>${n}× ${esc(cardName(id))}</span>`).join('')}</div>` : ''}
+          <button class="pill" data-act="devPick" data-k="${k}" data-i="${i}">Montar baralho</button></div>
+        ${b.id ? `<div class="ff-sec"><h4>Ranking</h4>
+          <div class="rk-chips bot-chips"><div><b>${b.rating ?? 1000}</b><small>Pontos</small></div><div><b>${b.rank_w || 0}</b><small>Vitórias</small></div><div><b>${b.rank_l || 0}</b><small>Derrotas</small></div></div>
+          <button class="pill" data-act="botReset" data-i="${i}">Zerar pontos</button></div>` : ''}
+        <div id="devpub" class="dev-pub-w">${botPubHTML(b)}</div>
+        <button class="pill dev-del" data-act="botDel" data-i="${i}">Excluir bot</button>
+      </div></div>`;
+  }, bind(el, p) {
+    devBind(el, t => { const b = DEV.d.bots[+t.dataset.di]; if (!b) return; botTouch(b); const pub = $('#devpub', el); if (pub) pub.innerHTML = botPubHTML(b); });
+  }},
+});
+Object.assign(ACT, {
+  botAdd: () => {
+    const list = DEV.d.bots || (DEV.d.bots = []);
+    list.push({ id: null, name: 'Novo bot', diff: 'Intermediário', avatar: String(Math.floor(Math.random() * AVATAR_LOOKS.length)), deck: [], active: true, rating: 1000, rank_w: 0, rank_l: 0, _dirty: true });
+    botsSync(); go('devBot', { i: list.length - 1 });
+  },
+  botAv: d => { const b = DEV.d.bots[+d.i]; b.avatar = String(d.av); botTouch(b); rerender(); },
+  botDiff: d => { const b = DEV.d.bots[+d.i]; b.diff = d.d; botTouch(b); rerender(); },
+  botPublish: async d => {
+    const i = +d.i, b = DEV.d.bots[i]; if (!b) return;
+    b.name = String(b.name || '').trim().slice(0, 20); if (!b.name) { toast('O bot precisa de nome.'); return; }
+    const ids = (b.deck || []).filter(id => CARD[id]);
+    if (ids.some(localOnly)) { toast('O baralho tem cartas que ainda não foram publicadas no Editor.'); return; }
+    const why = deckProblem(ids); if (why) { toast(why.replace('Seu baralho', 'O baralho do bot')); return; }
+    try {
+      const { data, error } = await withTimeout(SB.rpc('bot_save', { p: { id: b.id, name: b.name, diff: b.diff, avatar: String(b.avatar || '0'), deck: ids, active: b.active !== false } }), 10000);
+      if (error) throw error;
+      DEV.d.bots[i] = data; botsSync(); devKeep(); toast('Bot publicado!'); rerender();
+    } catch (e) { toast(botErr(e)); }
+  },
+  botDiscard: () => { DEV.d.bots = null; DEV.dirty.bots = false; devKeep(); toast('Alterações descartadas'); go('devBots'); },
+  botReset: d => {
+    const b = DEV.d.bots[+d.i]; if (!b) return;
+    modal(`<div class="mod"><h3>Zerar os pontos de "${esc(b.name)}"?</h3><p style="text-align:center">Volta para 1000 pontos, sem vitórias nem derrotas. Vale na hora.</p>
+      <div class="mod-foot"><button class="pill" data-act="closeModal">Cancelar</button><button class="btn-main" data-act="botResetOk" data-i="${d.i}">Zerar</button></div></div>`);
+  },
+  botResetOk: async d => {
+    const b = DEV.d.bots[+d.i]; closeModal(); if (!b || !b.id) return;
+    try { const { error } = await withTimeout(SB.rpc('bot_reset', { p_id: b.id }), 10000); if (error) throw error;
+      Object.assign(b, { rating: 1000, rank_w: 0, rank_l: 0 }); toast('Pontos zerados'); rerender(); } catch (e) { toast(botErr(e)); }
+  },
+  botDel: d => {
+    const b = DEV.d.bots[+d.i]; if (!b) return;
+    modal(`<div class="mod"><h3>Excluir "${esc(b.name || '')}"?</h3><p style="text-align:center">${b.id ? 'O bot sai da Fila e do Ranking na hora. Partidas em andamento contra ele continuam até o fim.' : 'Ele ainda não foi publicado.'}</p>
+      <div class="mod-foot"><button class="pill" data-act="closeModal">Cancelar</button><button class="pill" style="background:#ff5a7a;color:#fff" data-act="botDelOk" data-i="${d.i}">Excluir</button></div></div>`);
+  },
+  botDelOk: async d => {
+    const i = +d.i, b = DEV.d.bots[i]; closeModal(); if (!b) return;
+    if (b.id) { try { const { error } = await withTimeout(SB.rpc('bot_delete', { p_id: b.id }), 10000); if (error) throw error; } catch (e) { toast(botErr(e)); return; } }
+    DEV.d.bots.splice(i, 1); botsSync(); devKeep(); toast('Bot excluído'); go('devBots');
+  },
 });

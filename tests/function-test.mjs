@@ -193,4 +193,28 @@ console.log(`jogadas aceitas: ${ok} · trapaças recusadas: ${rejectedCheats} ·
 await send('me', 'endTurn', [], 409);                                                         // jogar depois do fim
 if (problems.length) { console.log('PROBLEMAS:\n' + problems.slice(0, 10).join('\n')); process.exit(1); }
 if (m.status !== 'over' || m.winner !== fin.winner || db.rewards !== 4) { console.log('fim da partida errado'); process.exit(1); }
+// ---------- partida contra bot (supabase/bot-ai.js): o servidor joga o turno do bot ----------
+db.matches.push({ id: 'M6', code: 'BOT666', status: 'playing', seed: 4243, p1: 'U1', p2: null, p1_name: 'Ana', p2_name: 'Kaique', bot_diff: 'Avançado',
+  p1_deck: buildDeck('agua'), p2_deck: buildDeck('terra'), winner: null, rewarded: false, public_queue: true, turn_started: new Date().toISOString(), waiting_for: ['op'] });
+const m6 = db.matches.find(x => x.id === 'M6'), mv6 = () => db.match_moves.filter(r => r.match_id === 'M6');
+const rep6 = () => { const g = E.create({ seed: m6.seed, mode: 'tatico', me: { ids: m6.p1_deck }, op: { ids: m6.p2_deck } }); mv6().forEach(r => E[r.move.a](g, r.move.who, ...r.move.args)); return g; };
+const prob6 = [];
+const notBot = await call('tok-ana', { match_id: 'M5', bot: true }); if (notBot.status < 400) prob6.push('bot:true numa partida sem bot: ' + notBot.status);
+const intr = await call('tok-beto', { match_id: 'M6', bot: true }); if (intr.status !== 403) prob6.push('quem não está na partida cutucou o bot: ' + intr.status);
+const first6 = await call('tok-ana', { match_id: 'M6', bot: true });   // o bot começa: a função joga o turno dele
+if (first6.status !== 200 || !mv6().length || mv6().some(r => r.move.who !== 'op') || rep6().cur !== 'me') prob6.push('o bot não jogou o 1º turno: ' + JSON.stringify(first6));
+const again6 = await call('tok-ana', { match_id: 'M6', bot: true }); if (again6.status !== 200 || mv6().filter(r => r.move.who === 'me').length) prob6.push('cutucar na vez do jogador mudou algo');
+const botMv = await call('tok-ana', { match_id: 'M6', move: { who: 'op', a: 'endTurn', args: [] } }); if (botMv.status !== 403) prob6.push('jogador jogou pelo bot: ' + botMv.status);
+for (let t = 0; t < 200 && m6.status === 'playing'; t++) {
+  const g = rep6(); if (g.cur !== 'me') { prob6.push('não voltou para o jogador'); break; }
+  const s = g.me, ci = s.hand.findIndex(h => E.isChar(h) && !E.isMis(h)), q = E.homeSq('me').find(x => E.freeSq(g, x));
+  if (ci >= 0 && q != null && E.canPlaceMore(g, 'me')) await call('tok-ana', { match_id: 'M6', move: { who: 'me', a: 'place', args: [ci, q] } });
+  const r = await call('tok-ana', { match_id: 'M6', move: { who: 'me', a: 'endTurn', args: [] } });
+  if (r.status !== 200) { prob6.push('fim de turno recusado: ' + JSON.stringify(r.body)); break; }
+}
+const fin6 = rep6();
+if (m6.status !== 'over' || m6.winner !== fin6.winner || !m6.rewarded) prob6.push(`fim errado: ${m6.status} ${m6.winner} / réplica ${fin6.winner}`);
+console.log(`contra bot (turno ${fin6.turn}, mesa ${E.occupied(fin6.me).length}×${E.occupied(fin6.op).length}, mão/baralho do jogador ${fin6.me.hand.length}/${fin6.me.deck.length}): partida ${m6.status}, vencedor ${m6.winner} (réplica: ${fin6.winner}) · ${mv6().filter(r => r.move.who === 'op').length} jogadas do bot`);
+{ const c = {}; mv6().filter(r => r.move.who === 'op').forEach(r => { c[r.move.a] = (c[r.move.a] || 0) + 1; }); console.log('jogadas do bot:', JSON.stringify(c)); }
+if (prob6.length) { console.log('PROBLEMAS contra bot:\n' + prob6.join('\n')); process.exit(1); }
 console.log('OK');

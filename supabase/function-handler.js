@@ -26,8 +26,8 @@ async function handle(req) {
 
   let body;
   try { body = await req.json(); } catch (e) { return reply({ error: 'jogada_invalida' }, 400); }
-  const { match_id, move, timeout } = body || {};
-  if (!match_id || (!timeout && (!move || !MOVES_OK.includes(move.a) || !Array.isArray(move.args || []) || JSON.stringify(move).length > 2000)))
+  const { match_id, move, timeout, bot } = body || {};   // bot = só "jogue o turno do bot" (partida contra bot que começa pelo bot)
+  if (!match_id || (!timeout && !bot && (!move || !MOVES_OK.includes(move.a) || !Array.isArray(move.args || []) || JSON.stringify(move).length > 2000)))
     return reply({ error: 'jogada_invalida', why: 'Jogada desconhecida' }, 400);
 
   const { data: m, error: mErr } = await admin.from('matches').select('*').eq('id', match_id).maybeSingle();
@@ -41,7 +41,9 @@ async function handle(req) {
   if (uid !== m.p1 && uid !== m.p2) return reply({ error: 'sem_partida', why: 'Você não está nesta partida.' }, 403);
   if (m.status !== 'playing') return reply({ error: 'partida_encerrada' }, 409);
   const side = uid === m.p1 ? 'me' : 'op';
-  if (!timeout && move.who !== side) return reply({ error: 'lado_errado' }, 403);
+  const botSide = m.bot_diff ? 'op' : null;   // contra bot: o jogador é sempre p1 ('me') e o bot é 'op'
+  if (bot && !botSide) return reply({ error: 'jogada_invalida', why: 'Esta partida não tem bot' }, 400);
+  if (!timeout && !bot && move.who !== side) return reply({ error: 'lado_errado' }, 403);
 
   // cartas: as originais (BASE_CARDS, cards-core) + as publicadas que estão nos baralhos desta partida (inclusive originais editadas)
   CARD = { ...BASE_CARDS };
@@ -86,12 +88,19 @@ async function handle(req) {
       break;                                   // só quem está na vez
     }
     if (!toSave.length) return reply({ error: 'cedo', wait: 1 }, 409);
-  } else {
+  } else if (!bot) {
     const res = E[move.a](g, side, ...(move.args || []));
     if (!res.ok) return reply({ error: 'jogada_invalida', why: res.why }, 422);
     toSave.push({ who: side, a: move.a, args: move.args || [] });
     turnChanged = res.events.some(e => e.t === 'turn' || e.t === 'first');
   }
+
+  // contra bot: se agora é a vez dele, o servidor joga o turno inteiro dele (supabase/bot-ai.js)
+  if (botSide && g.phase !== 'over' && E.waitingFor(g).includes(botSide)) {
+    for (const mv of botTurn(g, botSide, m.bot_diff)) toSave.push(mv);
+    turnChanged = true;
+  }
+  if (bot && !toSave.length) return reply({ n: (done || []).length - 1, over: g.phase === 'over' });
 
   // grava (se outra jogada entrou antes, o número já existe e o aparelho tenta de novo)
   let n = (done || []).length;

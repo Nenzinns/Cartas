@@ -206,3 +206,4 @@ html.dark .rk-tabs{background:#1b212b}
 html.dark .rk-tabs button{color:#8f9bad}
 html.dark .rk-tabs button.on{background:#2f3846;color:#e6ecf5}
 html.dark .rk-row.on{background:linear-gradient(90deg,color-mix(in srgb,var(--tc) 30%,#232a36),#232a36 85%)}
+html.dark .bot-seg button{background:#1c222c;border-color:#3a4352;color:#98a3b4}html.dark .bot-seg button.on{background:var(--dc);color:#fff}

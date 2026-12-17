@@ -2262,6 +2262,303 @@ const E = (() => {
 if (typeof module !== 'undefined' && module.exports) module.exports = E;
 
 
+// ===== robô: js/battle.js e js/battle-tac.js (decisões) =====
+const C = x => E.card(x);
+function aiSlotFor(s, inst) {
+  if (E.isMis(inst)) return [4, 3, 5, 1, 0, 2].find(i => !s.field[i]);   // a Missão fica atrás, protegida
+  // quem tem algum ataque corpo a corpo vai para a frente (de trás ele não alcança ninguém)
+  const pref = atksOf(C(inst)).some(a => !a.support && a.range === 'melee') ? [1, 0, 2, 4, 3, 5] : [4, 3, 5, 1, 0, 2];
+  // a linha de frente nunca fica vazia se der para evitar
+  if (![0, 1, 2].some(i => s.field[i])) return pref.find(i => i < 3 && !s.field[i]);
+  return pref.find(i => !s.field[i]);
+}
+/* terreno: quanto o efeito do terreno c (jogado por own) ajuda `who` agora: +1 por personagem dele com efeito bom
+   ou do adversário com efeito ruim; −1 no contrário */
+function terGain(g, who, c, own) {
+  const A = c && c.aura; if (!A || !STATUS[A.st]) return 0;
+  const good = STATUS[A.st].neg ? -1 : 1;
+  let v = 0;
+  ['me', 'op'].forEach(w => g[w].field.forEach(x => {
+    if (!x || !E.isChar(x) || (A.who === 'own' && w !== own) || (A.who === 'opp' && w === own) || (A.el && C(x).type !== A.el)) return;
+    v += w === who ? good : -good;
+  }));
+  return v;
+}
+// vale jogar este terreno? (efeito bom nos seus ou ruim nos do adversário; sem ninguém em campo ainda, pelo que ele diz)
+const aiTerrainOk = (g, who, c) => { const A = c.aura; if (A.st === 'base') return true;   // Posto avançado: abre casas para colocar
+  const neg = STATUS[A.st].neg, v = terGain(g, who, c, who);
+  return v > 0 || (v === 0 && A.who !== 'all' && (A.who === 'own') === !neg); };
+// quanto vale acertar o terreno em jogo: destruir um terreno que atrapalha (ou abrir lugar para o seu)
+function terScore(g, who, dmg) {
+  const x = g.ter, left = E.hpLeft(x), harm = -terGain(g, who, C(x), x.own) + (x.own !== who && g[who].hand.some(E.isTer) ? 1 : 0);
+  if (harm <= 0) return -Math.min(dmg, left) * .5;
+  return Math.min(dmg, left) * .6 + (dmg >= left ? 3 + 2 * harm : 0);
+}
+// quanto vale usar esta habilidade neste alvo (só estimativa, não muda o estado)
+function scoreAttack(g, who, idx, ai, t) {
+  const s = g[who], o = g[E.other(who)], a = s.field[idx], atk = E.atkOf(a, ai), reach = E.inReach(g, who, idx, atk);
+  let v = 0;
+  const p = atk.fx.coin ? .5 : 1;
+  const acts = E.actsOf(atk).map(x => x[0]), has = k => acts.includes(k), newSt = (x, l) => E.fitFx(l, x).filter(e => !E.hasSt(x, e[0])).length;
+  if (atk.support) {
+    E.hitsFor(atk, s, t, reach, idx).forEach(i => { const x = s.field[i]; if (!x) return;
+      if (atk.fx.mend) v += Math.min(x.dmg, atk.fx.mend) * p;
+      v += newSt(x, atk.fx.aid) * 1.5 * p;
+      if (has('limpar')) v += E.negOf(x).length * 1.5 * p;
+      if (has('recarregar')) v += Object.values(x.cd || {}).filter(n => n > 0).length * 1.5 * p; });
+    if (acts.some(k => !ACTIONS[k].on)) v += 1;
+    if (atk.fx.allies) s.field.forEach(x => { if (x) v += newSt(x, atk.fx.allies) * p; });
+    if (atk.fx.healAll) s.field.forEach(x => { if (x && E.fits(x, atk.fx.healAllW)) v += Math.min(x.dmg, atk.fx.healAll) * p; });
+    return v;
+  }
+  const hits = atk.area === 'none' ? [] : E.hitsFor(atk, o, t, reach, idx);
+  hits.forEach(i => {
+    const d = o.field[i]; if (!d) return;
+    const dmg = E.calcDmg(g, who, a, atk, d), left = E.hpLeft(d);
+    v += Math.min(dmg, left) * p;
+    if (dmg >= left) v += 5 * p;
+    v += E.fitFx(atk.fx.hit, d).filter(e => !E.hasSt(d, e[0]) && !E.immune(d, e[0])).length * 1.5;
+    if ((has('banir') || has('devolver')) && dmg < left) v += Math.min(12, left / 4) * p;   // tirar do campo vale mais em quem tem muita vida
+    if (has('drenar')) v += Math.min(Math.floor(Math.min(dmg, left) / 2), a.dmg) * p;
+    if (has('dissipar')) v += Object.keys(d.st).filter(k => !STATUS[k].neg).length * 1.5 * p;
+    if (has('trocar') && i === hits[0]) v += Math.max(0, Math.min(left, E.hpMax(a)) - E.hpLeft(a)) / 2 * p;
+    if (has('ferir') || has('empurrar')) v += 1 * p;
+  });
+  if (g.ter && ((atk.area === 'single' && t === E.TER) || atk.area === 'all')) v += terScore(g, who, E.calcDmg(g, who, a, atk, g.ter));
+  if (acts.some(k => !ACTIONS[k].on)) v += 1;
+  v += newSt(a, atk.fx.self) * 1.5;
+  if (atk.fx.allies) s.field.forEach(x => { if (x) v += newSt(x, atk.fx.allies); });
+  if (atk.fx.heal) v += Math.min(a.dmg, atk.fx.heal);
+  if (atk.fx.healAll) s.field.forEach(x => { if (x && E.fits(x, atk.fx.healAllW)) v += Math.min(x.dmg, atk.fx.healAll); });
+  return v;
+}
+/* IA: em quem pôr o equipamento. Só em quem ainda não usa nada nessa parte; arma em quem causa mais dano,
+   Vigor em quem perdeu mais Vida, o resto (Armadura) em quem tem mais Vida (vai durar mais). */
+function aiEquip(g, who, c) {
+  const s = g[who], k = c.equip.slot, free = (E.itemTargets(g, who, c) || []).filter(i => !(s.field[i].eq && s.field[i].eq[k]));
+  if (!free.length) return null;
+  const has = p => c.equip.pass.some(x => x.k === p), hit = x => Math.max(0, ...atksOf(C(x)).map(a => +a.dmg || 0));
+  const score = x => has('forca') ? hit(x) * 100 + E.hpLeft(x) : has('vigor') ? x.dmg : E.hpLeft(x);
+  return [free.slice().sort((a, b) => score(s.field[b]) - score(s.field[a]))[0], null];
+}
+// IA: em quem usar o item ([alvo, segundo alvo]) ou null para guardar a carta. O item tem as peças de uma habilidade (c.use).
+function aiItem(g, who, c) {
+  if (E.isEquip(c)) return aiEquip(g, who, c);
+  const s = g[who], o = g[E.other(who)], tt = E.itemTargets(g, who, c), u = E.useOf(c), f = u.fx, acts = E.actsOf(u).map(x => x[0]), has = (...k) => k.some(x => acts.includes(x));
+  const left = x => E.hpLeft(x), lost = x => x.dmg;
+  const by = (arr, fn, side) => arr.slice().sort((a, b) => fn(side.field[b]) - fn(side.field[a]))[0];
+  const m = bestMove(g, who);
+  const two = E.itemTwo(c);
+  if (two === 'me') return null;   // mudar de lugar e ações entre dois personagens seus: a IA não usa
+  if (two === 'op' && !tt.length) return null;
+  if (two === 'op' && E.twoOf(u) === 'transferir') {   // estados negativos: do seu que tem mais para o inimigo mais inteiro
+    const a = by(tt, x => E.negOf(x).length, s); return [a, by(E.itemTargets2(g, who, c, a), left, o)];
+  }
+  if (two === 'op') {               // trocar a vida: o seu mais ferido com o inimigo mais inteiro
+    const a = by(tt, x => -left(x), s), d = by(E.itemTargets2(g, who, c, a), left, o);
+    return Math.min(left(o.field[d]), C(s.field[a]).hp) - left(s.field[a]) >= 10 ? [a, d] : null;
+  }
+  if (u.area === 'none') {
+    const inc = e => STATUS[e[0]].out > 0 || STATUS[e[0]].leech || STATUS[e[0]].sharp;
+    if (f.healAll && !acts.length && !f.allies) return s.field.reduce((v, x) => v + (x ? Math.min(x.dmg, f.healAll) : 0), 0) >= f.healAll ? [null, null] : null;
+    if (f.allies && !acts.length && fxL(f.allies).every(inc)) return m ? [null, null] : null;   // mais ataque: só se alguém vai atacar
+    if (has('buff', 'vampiro')) return m ? [null, null] : null;
+    if (has('limparTudo')) {
+      const cnt = (sd, neg) => E.occupied(sd).reduce((v, i) => v + Object.keys(sd.field[i].st).filter(k => !!STATUS[k].neg === neg).length, 0);
+      return cnt(s, true) + cnt(o, false) > cnt(s, false) + cnt(o, true) ? [null, null] : null;
+    }
+    if (has('buscar', 'passe')) return E.canPlaceMore(g, who) ? [null, null] : null;
+    return [null, null];
+  }
+  if (!tt) return [null, null];     // linha de frente ou todos: sem escolher alvo
+  if (u.support) {
+    if (has('sacrificio')) tt.splice(0, tt.length, ...tt.filter(i => left(s.field[i]) > 10));   // não derruba o próprio personagem
+    if (!tt.length) return null;
+    if (f.mend && !f.aid && !acts.length) { const i = by(tt, lost, s); return s.field[i].dmg >= Math.max(2, Math.min(4, f.mend - 1)) ? [i, null] : null; }
+    if (has('limpar', 'recarregar')) return [tt[0], null];
+    const boost = has('energia') || fxL(f.aid).some(e => STATUS[e[0]].late);   // mais ataque: no personagem que vai atacar
+    if (boost) return m && tt.includes(m.idx) ? [m.idx, null] : null;
+    const i = by(tt, x => -left(x), s); return left(s.field[i]) < C(s.field[i]).hp * .7 ? [i, null] : null;   // defesa: no mais ferido
+  }
+  // no inimigo: tirar do campo ou isolar o mais forte; dano e veneno no mais fraco
+  const strong = has('banir', 'devolver') || fxL(f.hit).some(e => STATUS[e[0]].stun);
+  return [by(tt, strong ? left : x => -left(x), o), null];
+}
+// off = true só ataques, false só cura/defesa (que não passam a vez), undefined = qualquer
+function bestMove(g, who, off) {
+  const s = g[who];
+  let best = null;
+  E.occupied(s).forEach(idx => {
+    atksOf(C(s.field[idx])).forEach((atk, ai) => {
+      if (off != null && E.isOffense(atk) !== off) return;
+      if (!E.canAttack(g, who, idx, ai)) return;
+      (E.clickTargets(g, who, idx, ai) || [null]).forEach(t => {
+        const v = scoreAttack(g, who, idx, ai, t);
+        const key = v / (1 + .3 * (E.lvlOf(atk) - 1)) + v * .01;   // recarga longa pesa um pouco
+        if (v > 0 && (!best || key > best.key)) best = { idx, ai, t, key };
+      });
+    });
+  });
+  return best;
+}
+
+/* ---------------- robô do Tático: decisões (não desenham nada; tests/tatico-test.js joga com elas) ----------------
+   A cada ponto de ação: usa a habilidade que mais rende (a pontuação do modo de hoje: dano, quem cai, cura, estados)
+   ou anda 1 casa, se a casa nova for melhor: mais alvos bons ao alcance, menos perigo dos ataques do adversário
+   e mais perto da luta. Quem cairia na casa nova só vai lá se não houver coisa melhor. */
+const tacReach = { melee: 1, mid: 2, ranged: 3 };
+// pesos: perigo, distância da luta, ganho mínimo para andar (o robô fica mais ousado com o passar dos turnos)
+const TAC_AI = { threat: .45, near: .8, min: .5, late: 30 };
+const tacOff = x => atksOf(C(x)).map((atk, ai) => [atk, ai]).filter(([atk]) => !atk.support && atk.dmg > 0);
+// quanto `x` (do lado who) consegue bater a partir da casa sq: o melhor golpe num inimigo ao alcance (cair vale mais)
+function tacHitValue(g, who, x, sq) {
+  const o = g[E.other(who)]; let best = 0;
+  tacOff(x).forEach(([atk]) => { const r = tacReach[atk.range] || 3;
+    E.occupied(o).forEach(i => { if (E.sqDist(sq, i) > r) return; const d = o.field[i], dmg = E.calcDmg(g, who, x, atk, d), left = E.hpLeft(d);
+      best = Math.max(best, Math.min(dmg, left) + (dmg >= left ? 6 : 0) + (E.isMis(d) ? 2 : 0)); }); });
+  return best;
+}
+// perigo na casa sq para `x`: o dano que os inimigos dariam nele no próximo turno (andando 1 casa e atacando)
+function tacThreat(g, who, x, sq) {
+  const ow = E.other(who), o = g[ow]; let sum = 0;
+  E.occupied(o).forEach(i => { const e = o.field[i]; if (!E.fighter(e)) return; let m = 0;
+    tacOff(e).forEach(([atk]) => { if (E.sqDist(i, sq) <= (tacReach[atk.range] || 3) + 1) m = Math.max(m, E.calcDmg(g, ow, e, atk, x)); });
+    sum += m; });
+  return sum;
+}
+// quanto vale `x` estar na casa sq
+function tacSpot(g, who, x, sq) {
+  const o = g[E.other(who)], foes = E.occupied(o), left = E.hpLeft(x);
+  const th = tacThreat(g, who, x, sq), near = foes.length ? Math.min(...foes.map(i => E.sqDist(sq, i))) : 0;
+  const bold = Math.min(1, g.turn / TAC_AI.late), dies = th >= left;   // quem cairia ali só vai se não houver jeito
+  return tacHitValue(g, who, x, sq) - th * TAC_AI.threat * (1 - .5 * bold) - (dies ? 8 : 0) - near * TAC_AI.near * (1 + bold);
+}
+// as jogadas possíveis com 1 ponto de ação, da melhor para a pior: [{ v, a: 'attack' | 'move', args }]
+// (os bots da Fila usam a lista inteira: supabase/bot-ai.js)
+function tacCands(g, who) {
+  const s = g[who], cands = [];
+  ['off', 'sup'].forEach(k => { const m = bestMove(g, who, k === 'off'); if (m) cands.push({ v: scoreAttack(g, who, m.idx, m.ai, m.t), a: 'attack', args: [m.idx, m.ai, m.t] }); });
+  const homeBusy = s.hand.some(h => E.isChar(h) && !E.isMis(h)) && !E.homeSq(who).some(q => E.freeSq(g, q));
+  E.occupied(s).forEach(idx => { const x = s.field[idx], mt = E.moveTargets(g, who, idx); if (!mt.length) return;
+    const here = tacSpot(g, who, x, idx);
+    mt.forEach(q => { let v = tacSpot(g, who, x, q) - here;
+      if (homeBusy && E.homeSq(who).includes(idx) && !E.homeSq(who).includes(q)) v += 1.5;   // abre lugar para quem está na mão
+      if (v > TAC_AI.min) cands.push({ v: v * .8, a: 'move', args: [idx, q] }); }); });
+  return cands.sort((p, q) => q.v - p.v);
+}
+// a próxima jogada: a melhor da lista, ou null (passar)
+function tacNextAct(g, who) { const c = tacCands(g, who); return c.length && c[0].v > 0 ? c[0] : null; }
+// onde colocar: quem luta no meio da primeira fila; Missões nas pontas (deixando um canto livre se há terreno na mão)
+// quem luta pode entrar mais à frente, na área de um Posto avançado seu (perto do adversário, mas não colado nele)
+function tacPlaceSq(g, who, h) {
+  const home = E.homeSq(who), cor = E.cornerSq(who), free = home.filter(q => E.freeSq(g, q)), all = E.placeSq(g, who);
+  if (!all.length) return null;
+  if (E.isMis(h) && E.occupied(g[who]).some(i => E.isMis(g[who].field[i]))) return null;   // só 1 Missão na mesa
+  if (E.isMis(h)) { const ter = g[who].hand.some(E.isTer), fc = cor.filter(q => E.freeSq(g, q));
+    if (free.length < 2 || (ter && fc.length < 2)) return null;
+    return fc.length ? fc[0] : null; }
+  const foes = E.occupied(g[E.other(who)]), near = q => (foes.length ? Math.min(...foes.map(f => E.sqDist(q, f))) : 9);
+  const fwd = all.filter(q => !home.includes(q) && near(q) >= 2).sort((p, q) => near(p) - near(q));
+  if (fwd.length) return fwd[0];
+  const mid = free.filter(q => !cor.includes(q));
+  return (mid.length ? mid : free)[0] ?? null;
+}
+// em qual casa pôr o terreno: onde o efeito pega mais gente que ele ajuda (e menos gente que ele atrapalha);
+// Posto avançado: onde abre mais casas livres fora da primeira fila. Deixa uma casa livre para quem está na mão
+function tacTerSq(g, who, c) {
+  const A = c.aura || {}, good = STATUS[A.st] && !STATUS[A.st].neg ? 1 : -1, home = E.homeSq(who);
+  const fake = q => ({ sq: q, own: who, id: c.id });
+  const score = A.st === 'base' ? q => Array.from({ length: E.TAC.cols * E.TAC.rows }, (_, i) => i).filter(i => !home.includes(i) && E.freeSq(g, i) && E.terIn(fake(q), i)).length
+    : q => ['me', 'op'].reduce((v, w) => v + E.occupied(g[w]).filter(i => E.terIn(fake(q), i) && E.fighter(g[w].field[i])
+      && !(A.who === 'own' && w !== who) && !(A.who === 'opp' && w === who)).length * (w === who ? good : -good), 0);
+  const fc = E.terSq(g, who); if (!fc.length) return null;
+  if (fc.length < 2 && g[who].hand.some(h => E.isChar(h) && !E.isMis(h)) && !E.placeSq(g, who).some(q => !home.includes(q))) return null;
+  return fc.sort((p, q) => score(q) - score(p) || (E.cornerSq(who).includes(q) ? 1 : 0) - (E.cornerSq(who).includes(p) ? 1 : 0))[0];
+}
+
+
+// ===== supabase/bot-ai.js =====
+/* ---------------- bots da Fila: o servidor joga o turno do bot (supabase/bots-2026-12.sql) ----------------
+   Usa as decisões do robô do jogo (js/battle.js e js/battle-tac.js: tacCands, tacPlaceSq, tacTerSq, aiItem, aiTerrainOk).
+   botTurn(g, who, diff) joga o turno inteiro no estado g e devolve as jogadas feitas ([{ who, a, args }]), na ordem,
+   para a função gravar. A dificuldade muda:
+   - err:    chance de, em cada ponto de ação, fazer uma jogada válida qualquer em vez da melhor
+   - threat: quanto o perigo pesa na hora de andar (0 = não foge de nada)
+   - items:  chance de usar um item ou Conto quando a IA acha que vale
+   - look:   Especialista testa as melhores jogadas numa cópia da partida (jogando o resto do turno)
+             e escolhe a que deixa a mesa melhor no fim do turno */
+const BOT_DIFF = {
+  'Iniciante':     { err: .4,  threat: 0,   items: .5,  look: 0 },
+  'Intermediário': { err: .15, threat: .25, items: .85, look: 0 },
+  'Avançado':      { err: 0,   threat: .45, items: 1,   look: 0 },
+  'Especialista':  { err: 0,   threat: .45, items: 1,   look: 4 },
+};
+// todas as jogadas válidas com 1 ponto de ação (para os erros de propósito)
+function botAnyActs(g, who) {
+  const s = g[who], l = [];
+  E.occupied(s).forEach(idx => {
+    atksOf(E.card(s.field[idx])).forEach((_, ai) => { if (!E.canAttack(g, who, idx, ai)) return;
+      (E.clickTargets(g, who, idx, ai) || [null]).forEach(t => l.push({ a: 'attack', args: [idx, ai, t] })); });
+    E.moveTargets(g, who, idx).forEach(q => l.push({ a: 'move', args: [idx, q] }));
+  });
+  return l;
+}
+// como a mesa está para `who`: a Vida de quem está em campo (personagens que lutam valem mais), a dele menos a do adversário
+function botEval(g, who) {
+  if (g.phase === 'over') return g.winner === who ? 1e6 : g.winner ? -1e6 : 0;
+  const side = w => E.occupied(g[w]).reduce((v, i) => { const x = g[w].field[i]; return v + E.hpLeft(x) + (E.isChar(x) && !E.isMis(x) ? 12 : 4); }, 0);
+  return side(who) - side(E.other(who)) * 1.2;
+}
+const botLive = (g, who) => g.phase === 'main' && g.cur === who;
+// o resto do turno do jeito simples (a melhor jogada a cada ponto de ação), numa cópia: para o Especialista comparar
+function botFinish(g, who) {
+  for (let k = 0; k < 10 && botLive(g, who); k++) { const m = tacNextAct(g, who); if (!m || !E[m.a](g, who, ...m.args).ok) break; }
+  return botEval(g, who);
+}
+function botPick(g, who, D, rnd) {
+  if (D.err && rnd() < D.err) { const l = botAnyActs(g, who); if (l.length) return l[Math.floor(rnd() * l.length)]; }
+  const c = tacCands(g, who).filter(x => x.v > 0);
+  if (!c.length) return null;
+  if (!D.look || c.length < 2) return c[0];
+  let best = null, bv = -Infinity;
+  for (const m of c.slice(0, D.look)) {
+    const t = JSON.parse(JSON.stringify(g));
+    if (!E[m.a](t, who, ...m.args).ok) continue;
+    const v = botFinish(t, who);
+    if (v > bv) { bv = v; best = m; }
+  }
+  return best || c[0];
+}
+function botTurn(g, who, diff, rnd = Math.random) {
+  const D = BOT_DIFF[diff] || BOT_DIFF['Intermediário'], s = g[who], out = [];
+  const keep = TAC_AI.threat; TAC_AI.threat = D.threat;
+  const play = (a, args) => { if (!botLive(g, who)) return false; const r = E[a](g, who, ...args); if (r.ok) out.push({ who, a, args }); return r.ok; };
+  try {
+    // 1. personagens (primeiro quem luta; Missões só com alguém lutando)
+    for (const mis of [false, true]) for (let i = s.hand.length - 1; i >= 0; i--) {
+      const h = s.hand[i]; if (!h || !E.isChar(h) || E.isMis(h) !== mis || !E.canPlaceMore(g, who)) continue;
+      if (mis && !s.field.some(x => x && E.isChar(x) && !E.isMis(x))) continue;
+      const q = tacPlaceSq(g, who, h); if (q != null) play('place', [i, q]);
+    }
+    // 2. terreno
+    const ti = s.hand.findIndex(h => E.isTer(h) && aiTerrainOk(g, who, E.card(h))), tq = ti >= 0 ? tacTerSq(g, who, E.card(s.hand[ti])) : null;
+    if (tq != null && E.canPlay(g, who, ti) && rnd() < D.items) play('playTerrain', [ti, tq]);
+    // 3. itens e Contos
+    for (let i = s.hand.length - 1, n = 0; i >= 0 && botLive(g, who) && n < 20; i--) {
+      const h = s.hand[i]; if (!h || E.isChar(h) || E.isTer(h) || !E.canPlay(g, who, i)) continue;
+      const pk = aiItem(g, who, E.card(h)); if (!pk || rnd() >= D.items) continue;
+      if (play('useItem', [i, ...pk])) { i = s.hand.length; n++; }
+    }
+    // 4. habilidades e andar, um ponto de ação de cada vez
+    for (let k = 0; k < 12 && botLive(g, who) && s.ap > 0; k++) {
+      const m = botPick(g, who, D, rnd); if (!m || !play(m.a, m.args)) break;
+    }
+    if (botLive(g, who)) play('endTurn', []);
+  } finally { TAC_AI.threat = keep; }
+  return out;
+}
+
+
 // ===== supabase/function-handler.js =====
 /* ---------------- servidor: conferir e registrar uma jogada de partida online ----------------
    Recebe de um jogador logado:
@@ -2291,8 +2588,8 @@ async function handle(req) {
 
   let body;
   try { body = await req.json(); } catch (e) { return reply({ error: 'jogada_invalida' }, 400); }
-  const { match_id, move, timeout } = body || {};
-  if (!match_id || (!timeout && (!move || !MOVES_OK.includes(move.a) || !Array.isArray(move.args || []) || JSON.stringify(move).length > 2000)))
+  const { match_id, move, timeout, bot } = body || {};   // bot = só "jogue o turno do bot" (partida contra bot que começa pelo bot)
+  if (!match_id || (!timeout && !bot && (!move || !MOVES_OK.includes(move.a) || !Array.isArray(move.args || []) || JSON.stringify(move).length > 2000)))
     return reply({ error: 'jogada_invalida', why: 'Jogada desconhecida' }, 400);
 
   const { data: m, error: mErr } = await admin.from('matches').select('*').eq('id', match_id).maybeSingle();
@@ -2306,7 +2603,9 @@ async function handle(req) {
   if (uid !== m.p1 && uid !== m.p2) return reply({ error: 'sem_partida', why: 'Você não está nesta partida.' }, 403);
   if (m.status !== 'playing') return reply({ error: 'partida_encerrada' }, 409);
   const side = uid === m.p1 ? 'me' : 'op';
-  if (!timeout && move.who !== side) return reply({ error: 'lado_errado' }, 403);
+  const botSide = m.bot_diff ? 'op' : null;   // contra bot: o jogador é sempre p1 ('me') e o bot é 'op'
+  if (bot && !botSide) return reply({ error: 'jogada_invalida', why: 'Esta partida não tem bot' }, 400);
+  if (!timeout && !bot && move.who !== side) return reply({ error: 'lado_errado' }, 403);
 
   // cartas: as originais (BASE_CARDS, cards-core) + as publicadas que estão nos baralhos desta partida (inclusive originais editadas)
   CARD = { ...BASE_CARDS };
@@ -2351,12 +2650,19 @@ async function handle(req) {
       break;                                   // só quem está na vez
     }
     if (!toSave.length) return reply({ error: 'cedo', wait: 1 }, 409);
-  } else {
+  } else if (!bot) {
     const res = E[move.a](g, side, ...(move.args || []));
     if (!res.ok) return reply({ error: 'jogada_invalida', why: res.why }, 422);
     toSave.push({ who: side, a: move.a, args: move.args || [] });
     turnChanged = res.events.some(e => e.t === 'turn' || e.t === 'first');
   }
+
+  // contra bot: se agora é a vez dele, o servidor joga o turno inteiro dele (supabase/bot-ai.js)
+  if (botSide && g.phase !== 'over' && E.waitingFor(g).includes(botSide)) {
+    for (const mv of botTurn(g, botSide, m.bot_diff)) toSave.push(mv);
+    turnChanged = true;
+  }
+  if (bot && !toSave.length) return reply({ n: (done || []).length - 1, over: g.phase === 'over' });
 
   // grava (se outra jogada entrou antes, o número já existe e o aparelho tenta de novo)
   let n = (done || []).length;

@@ -63,6 +63,8 @@ async function pvpEnter(id) {
     pvpListen(id);
     pvpClock();
     if (!moves.length) battleOpening();   // partida nova: avisa quem começa
+    // contra bot, na vez dele (ele começa, ou alguma jogada dele não foi gravada): pede ao servidor para jogar
+    if (row.bot_diff && (row.waiting_for || []).includes('op')) SB.functions.invoke('pvp-move', { body: { match_id: id, bot: true } }).catch(() => {});
   } catch (e) { toast(pvpErr(e)); }
 }
 // tempo real: novas jogadas e mudanças na partida
@@ -103,7 +105,7 @@ function pvpOnMove(r) {
   PVP.buf[r.n] = r;
   while (PVP.buf[PVP.next]) {
     const m = PVP.buf[PVP.next]; delete PVP.buf[PVP.next]; PVP.next++;
-    if (m.by !== myUid() || m.move.a === 'timeout') remoteMove(m.move);
+    if (m.move.who !== PVP.side || m.move.a === 'timeout') remoteMove(m.move);   // as do bot vêm gravadas com o id deste jogador: o lado é que diz de quem é
   }
   clearTimeout(PVP.gapT);
   if (Object.keys(PVP.buf).length) PVP.gapT = setTimeout(pvpCatchUp, 1500);   // faltou alguma: busca no servidor
@@ -276,6 +278,7 @@ Object.assign(SCREENS, {
     PVP.poll = setInterval(() => {
       if (current !== 'pvpSearch') { pvpQueueLeave(id); return; }   // saiu da tela: sai da fila
       const s = Math.floor((Date.now() - t0) / 1000), el2 = $('#pvpsecs'); if (el2) el2.textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+      if (s === 20 || (s > 20 && s % 15 === 5)) SB.rpc('pvp_queue_bot', { p_id: id }).then(r => { if (r.data && r.data.matched) found(); }, () => {});   // ninguém em 20 s: entra um bot
       if (++k % 15 === 0) check();                                        // a cada 15 s: "continuo aqui" (e confere se alguém entrou)
     }, 1000);
     check();

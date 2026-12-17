@@ -191,8 +191,9 @@ function tacSpot(g, who, x, sq) {
   const bold = Math.min(1, g.turn / TAC_AI.late), dies = th >= left;   // quem cairia ali só vai se não houver jeito
   return tacHitValue(g, who, x, sq) - th * TAC_AI.threat * (1 - .5 * bold) - (dies ? 8 : 0) - near * TAC_AI.near * (1 + bold);
 }
-// a próxima jogada com 1 ponto de ação: { a: 'attack' | 'move', args } ou null (passar)
-function tacNextAct(g, who) {
+// as jogadas possíveis com 1 ponto de ação, da melhor para a pior: [{ v, a: 'attack' | 'move', args }]
+// (os bots da Fila usam a lista inteira: supabase/bot-ai.js)
+function tacCands(g, who) {
   const s = g[who], cands = [];
   ['off', 'sup'].forEach(k => { const m = bestMove(g, who, k === 'off'); if (m) cands.push({ v: scoreAttack(g, who, m.idx, m.ai, m.t), a: 'attack', args: [m.idx, m.ai, m.t] }); });
   const homeBusy = s.hand.some(h => E.isChar(h) && !E.isMis(h)) && !E.homeSq(who).some(q => E.freeSq(g, q));
@@ -201,9 +202,10 @@ function tacNextAct(g, who) {
     mt.forEach(q => { let v = tacSpot(g, who, x, q) - here;
       if (homeBusy && E.homeSq(who).includes(idx) && !E.homeSq(who).includes(q)) v += 1.5;   // abre lugar para quem está na mão
       if (v > TAC_AI.min) cands.push({ v: v * .8, a: 'move', args: [idx, q] }); }); });
-  cands.sort((p, q) => q.v - p.v);
-  return cands.length && cands[0].v > 0 ? cands[0] : null;
+  return cands.sort((p, q) => q.v - p.v);
 }
+// a próxima jogada: a melhor da lista, ou null (passar)
+function tacNextAct(g, who) { const c = tacCands(g, who); return c.length && c[0].v > 0 ? c[0] : null; }
 // onde colocar: quem luta no meio da primeira fila; Missões nas pontas (deixando um canto livre se há terreno na mão)
 // quem luta pode entrar mais à frente, na área de um Posto avançado seu (perto do adversário, mas não colado nele)
 function tacPlaceSq(g, who, h) {
