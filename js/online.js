@@ -269,7 +269,7 @@ async function onlineReady() {
   try {
     const { data } = await withTimeout(SB.auth.getSession(), 4000);
     ONLINE.user = data && data.session ? data.session.user : null;
-    if (ONLINE.user) { await accLoad(); await loadOfficial(); await loadContent(); renumberCards(); await pullSave(); await econLoad(); await loadDev(); }
+    if (ONLINE.user) { await accLoad(); await loadOfficial(); await loadContent(); renumberCards(); await pullSave(); await econLoad(); await loadDev(); quickRemember(); }
   } catch (e) { ONLINE.state = 'err'; console.warn('online:', e); }
 }
 
@@ -278,8 +278,8 @@ async function onlineReady() {
    de 18 anos. No Menu → Conta → Família ela cria logins (sem e-mail) para os filhos (supabase/family.sql e a
    função account). A conta principal pode emancipar um login da família: ele ganha e-mail e senha e vira uma conta
    independente. O próprio login da família não se emancipa. */
-/* Login rápido: os perfis lembrados neste aparelho aparecem na tela de entrar e um toque já entra. Ao sair da conta o jogador
-   escolhe se o perfil fica lembrado. Guarda só a sessão do Supabase (refresh token), nunca a senha; cada token vale uma vez,
+/* Login rápido: os perfis lembrados neste aparelho aparecem na tela de entrar e um toque já entra. Toda conta que entra
+   neste aparelho fica lembrada (quickRemember); ao sair, o jogador escolhe se ela continua lembrada ou é esquecida. Guarda só a sessão do Supabase (refresh token), nunca a senha; cada token vale uma vez,
    então o guardado é sempre o último. Sem token (sessão vencida ou senha trocada), o perfil pede a senha. */
 const QUICK_KEY = 'otcg_perfis', QUICK_MAX = 8;
 const quickList = () => { try { const l = JSON.parse(localStorage.getItem(QUICK_KEY) || '[]'); return Array.isArray(l) ? l.filter(p => p && p.id) : []; } catch (e) { return []; } };
@@ -295,6 +295,13 @@ if (SB) SB.auth.onAuthStateChange((ev, ses) => {
   const p = quickList().find(x => x.id === ses.user.id);
   if (p && p.rt !== ses.refresh_token) quickSet(p.id, { rt: ses.refresh_token });
 });
+// lembra neste aparelho a conta que acabou de entrar (ou que já estava aberta), com a sessão atual; vai para o topo da lista
+async function quickRemember() {
+  const id = ONLINE.user && ONLINE.user.id; if (!SB || !id) return;
+  let ses = null; try { ses = (await withTimeout(SB.auth.getSession())).data.session; } catch (e) {}
+  if (!ses || ses.user.id !== id) return;
+  quickSave([{ id, name: S.name || accName(), login: accName(), avatar: S.avatar == null ? 0 : S.avatar, rt: ses.refresh_token }, ...quickList().filter(p => p.id !== id)]);
+}
 // encerra no servidor a sessão de um perfil esquecido (sem passar pelo login atual do jogo)
 async function quickRevoke(rt) {
   if (!rt) return;
@@ -446,12 +453,14 @@ function emancipateModal(kid, msg = '') {
 
 async function afterLogin(user, isNew) {
   ONLINE.user = user;
+  try { SB.auth.startAutoRefresh(); } catch (e) {}   // "Lembrar e sair" para a renovação: volta ao entrar
   await accLoad();
   await loadOfficial();
   await loadContent();
   await pullSave();
   await econLoad();
   await loadDev();
+  quickRemember();
   closeModal(); go('home');
   toast(isNew ? 'Conta criada! Bem-vindo ao Open TCG.' : `Bem-vindo de volta${ONLINE.acc && ONLINE.acc.login ? ', ' + ONLINE.acc.login : ''}!`);
 }
@@ -566,7 +575,10 @@ Object.assign(ACT, {
       let ses = null; try { ses = (await withTimeout(SB.auth.getSession())).data.session; } catch (e) {}
       if (ses && ses.user.id === id) kept = quickSave([{ id, name: S.name || accName(), login: accName(), avatar: S.avatar == null ? 0 : S.avatar, rt: ses.refresh_token }, ...quickList().filter(p => p.id !== id)]);
       if (!kept) { accSay('Não foi possível lembrar o perfil agora. Confira a internet ou saia sem lembrar.'); return; }
-      // tira a sessão só daqui: signOut a encerraria no servidor, e o perfil lembrado deixaria de entrar
+      // tira a sessão só daqui (do armazenamento e da memória, e para a renovação automática): signOut a encerraria no
+      // servidor e o perfil lembrado deixaria de entrar. Sem isso, a renovação gravava a sessão de volta e a conta reabria sozinha
+      try { SB.auth.stopAutoRefresh(); } catch (e) {}
+      try { await SB.auth._removeSession(); } catch (e) {}
       localStorage.removeItem(SB.auth.storageKey); try { SB.realtime.setAuth(SB_KEY); } catch (e) {}
     } else {
       if (id) quickDrop(id);
