@@ -31,7 +31,8 @@ function missWhat(m) {
   return `${n} · meta ${m.goal}`;
 }
 const ECON_FIELDS = [['giftGold', 'Presente diário (moedas)'], ['packGold', 'Preço padrão do pacote (moedas)'], ['winExp', 'EXP padrão por vitória'], ['loseExp', 'EXP padrão por derrota'],
-  ['pvpWinExp', 'EXP da vitória online'], ['pvpLoseExp', 'EXP da derrota online'],
+  ['pvpWinExp', 'EXP da vitória online (nível)'], ['pvpLoseExp', 'EXP da derrota online (nível)'],
+  ['rankWinPts', 'Ranking: pontos por vitória na Fila'], ['rankLosePts', 'Ranking: pontos perdidos na derrota (nunca abaixo de 0)'],
   ['guildGoal', 'Guilda: vitórias da missão semanal'], ['guildGold', 'Guilda: moedas da missão (cada membro)'], ['guildMax', 'Guilda: limite de membros'],
   ['deckMin', 'Baralho: mínimo de cartas'], ['deckMax', 'Baralho: máximo de cartas (até 40)'], ['copiesMax', 'Baralho: cópias de uma mesma carta']];
 // evento da tela inicial (fica junto da Economia; ver BANNERS em js/app.js)
@@ -643,11 +644,11 @@ Object.assign(SCREENS, {
     const list = DEV.d.bots;
     return `<div class="col forge">${devHead('devBots')}
       <div class="col-panel"><p class="ff-intro">Os <b>bots</b> entram na <b>Fila</b> quando ninguém aparece em 20 segundos e jogam pela IA do servidor.
-        Começam com 1000 pontos, ganham e perdem como qualquer jogador e aparecem no <b>Ranking</b> Geral.</p></div>
+        Começam com 0 pontos, ganham e perdem como qualquer jogador e aparecem no <b>Ranking</b> Geral.</p></div>
       <div class="list">${DEV.botErr ? `<p class="empty-msg">${esc(DEV.botErr)}</p>` : !list ? '<p class="empty-msg">Carregando…</p>'
         : (list.map((b, i) => `<div class="li dev-li ${b.active === false ? 'off' : ''}" data-act="go" data-to="devBot" data-i="${i}">
           <div class="rk-av" style="--tc:${BOT_DC[b.diff] || '#8f9bab'}"><i></i><div>${avatarHTML(b.avatar)}</div></div>
-          <div class="grow"><b>${esc(b.name || 'Sem nome')}</b><small>${botDif(b.diff)} ${b.rating ?? 1000} pts · ${b.rank_w || 0}V ${b.rank_l || 0}D · ${botDeckTxt(b)}${b.active === false ? ' · pausado' : ''}${b._dirty ? ' · <b class="bot-pend">não publicado</b>' : ''}</small></div>${icon('chev')}</div>`).join('')
+          <div class="grow"><b>${esc(b.name || 'Sem nome')}</b><small>${botDif(b.diff)} ${b.rating ?? 0} pts · ${b.rank_w || 0}V ${b.rank_l || 0}D · ${botDeckTxt(b)}${b.active === false ? ' · pausado' : ''}${b._dirty ? ' · <b class="bot-pend">não publicado</b>' : ''}</small></div>${icon('chev')}</div>`).join('')
           || '<p class="empty-msg">Nenhum bot ainda.</p>') + '<button class="btn-main dev-add" data-act="botAdd">＋ Novo bot</button>'}</div></div>`;
   }, bind() { if (!DEV.d.bots && !DEV.botErr && SB && ONLINE.user) botsLoad(); }},
 
@@ -671,7 +672,7 @@ Object.assign(SCREENS, {
           ${deck.length ? `<div class="dev-tags">${Object.entries(counts).map(([id, n]) => `<span>${n}× ${esc(cardName(id))}</span>`).join('')}</div>` : ''}
           <button class="pill" data-act="devPick" data-k="${k}" data-i="${i}">Montar baralho</button></div>
         ${b.id ? `<div class="ff-sec"><h4>Ranking</h4>
-          <div class="rk-chips bot-chips"><div><b>${b.rating ?? 1000}</b><small>Pontos</small></div><div><b>${b.rank_w || 0}</b><small>Vitórias</small></div><div><b>${b.rank_l || 0}</b><small>Derrotas</small></div></div>
+          <div class="rk-chips bot-chips"><div><b>${b.rating ?? 0}</b><small>Pontos</small></div><div><b>${b.rank_w || 0}</b><small>Vitórias</small></div><div><b>${b.rank_l || 0}</b><small>Derrotas</small></div></div>
           <button class="pill" data-act="botReset" data-i="${i}">Zerar pontos</button></div>` : ''}
         <div id="devpub" class="dev-pub-w">${botPubHTML(b)}</div>
         <button class="pill dev-del" data-act="botDel" data-i="${i}">Excluir bot</button>
@@ -683,7 +684,7 @@ Object.assign(SCREENS, {
 Object.assign(ACT, {
   botAdd: () => {
     const list = DEV.d.bots || (DEV.d.bots = []);
-    list.push({ id: null, name: 'Novo bot', diff: 'Intermediário', avatar: String(Math.floor(Math.random() * AVATAR_LOOKS.length)), deck: [], active: true, rating: 1000, rank_w: 0, rank_l: 0, _dirty: true });
+    list.push({ id: null, name: 'Novo bot', diff: 'Intermediário', avatar: String(Math.floor(Math.random() * AVATAR_LOOKS.length)), deck: [], active: true, rating: 0, rank_w: 0, rank_l: 0, _dirty: true });
     botsSync(); go('devBot', { i: list.length - 1 });
   },
   botAv: d => { const b = DEV.d.bots[+d.i]; b.avatar = String(d.av); botTouch(b); rerender(); },
@@ -703,13 +704,13 @@ Object.assign(ACT, {
   botDiscard: () => { DEV.d.bots = null; DEV.dirty.bots = false; devKeep(); toast('Alterações descartadas'); go('devBots'); },
   botReset: d => {
     const b = DEV.d.bots[+d.i]; if (!b) return;
-    modal(`<div class="mod"><h3>Zerar os pontos de "${esc(b.name)}"?</h3><p style="text-align:center">Volta para 1000 pontos, sem vitórias nem derrotas. Vale na hora.</p>
+    modal(`<div class="mod"><h3>Zerar os pontos de "${esc(b.name)}"?</h3><p style="text-align:center">Volta para 0 pontos, sem vitórias nem derrotas. Vale na hora.</p>
       <div class="mod-foot"><button class="pill" data-act="closeModal">Cancelar</button><button class="btn-main" data-act="botResetOk" data-i="${d.i}">Zerar</button></div></div>`);
   },
   botResetOk: async d => {
     const b = DEV.d.bots[+d.i]; closeModal(); if (!b || !b.id) return;
     try { const { error } = await withTimeout(SB.rpc('bot_reset', { p_id: b.id }), 10000); if (error) throw error;
-      Object.assign(b, { rating: 1000, rank_w: 0, rank_l: 0 }); toast('Pontos zerados'); rerender(); } catch (e) { toast(botErr(e)); }
+      Object.assign(b, { rating: 0, rank_w: 0, rank_l: 0 }); toast('Pontos zerados'); rerender(); } catch (e) { toast(botErr(e)); }
   },
   botDel: d => {
     const b = DEV.d.bots[+d.i]; if (!b) return;

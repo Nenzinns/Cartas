@@ -211,7 +211,7 @@ Object.assign(SCREENS, {
       ${pageHead(`Fila`, '', 'data-act="go" data-to="battle"')}
       <div class="col-panel pvp">
         <p class="pvp-intro">Jogue contra alguém que também está procurando partida. <b>Vale pontos de ranking:</b> vencer dá pontos, perder tira.</p>
-        <div class="li rk-li" data-act="go" data-to="ranking" style="margin-top:0">${icon('star')}<div class="grow"><b>Sua pontuação</b><small id="rkmine">Todos começam com 1000 pontos</small></div>${icon('chev')}</div>
+        <div class="li rk-li" data-act="go" data-to="ranking" style="margin-top:0">${icon('star')}<div class="grow"><b>Sua pontuação</b><small id="rkmine">Todos começam com 0 pontos</small></div>${icon('chev')}</div>
         ${pvpDeckRow()}
         <div class="pvp-btns"><button class="btn-main" data-act="pvpQueue">Procurar adversário</button></div>
         <h3 class="pvp-h">Partidas da fila em andamento</h3>
@@ -354,7 +354,7 @@ async function pvpMyTurns() {
 }
 
 /* ---------------- Ranking (supabase/ranking.sql) ----------------
-   Só partidas da fila valem pontos (Elo, começa em 1000). Faixas pela posição entre todas as contas (supabase/ranking-faixas-2026-12.sql):
+   Só partidas da fila valem pontos (começa em 0; vitória e derrota valem os pontos do Ranking da aba Economia; nunca fica negativo). Faixas pela posição entre todas as contas (supabase/ranking-faixas-2026-12.sql):
    1º Colorido · do 2º até 2/10 Ouro · os 3/10 seguintes Prata · os 5/10 restantes Bronze. Quem nunca jogou fica no fim.
    [nome, cor, até que fração (a última posição da faixa = arredondado para cima de n × fração; o Colorido é só o 1º)] */
 const TIERS = [['Colorido', '#c04fe0', 0], ['Ouro', '#e9a91f', 0.2], ['Prata', '#8f9bab', 0.5], ['Bronze', '#c9824a', 1]];
@@ -381,7 +381,7 @@ Object.assign(SCREENS, {
     const tab = rkTab, r = await rankLoad(tab); if (current !== 'ranking' || tab !== rkTab) return;
     const me = $('#rkme', el), list = $('#rklist', el);
     if (!r || r.error) { me.innerHTML = `<p class="empty-msg">${/ranking/.test(String(r && r.error && r.error.message)) ? 'O servidor ainda não tem o ranking (rode o supabase/ranking.sql).' : esc(pvpErr(r && r.error))}</p>`; return; }
-    const m = r.me || { rating: 1000, w: 0, l: 0 };
+    const m = r.me || { rating: 0, w: 0, l: 0 };
     // emblema da faixa: hexágono com a faixa e a posição, barra até a próxima faixa e o resumo das partidas
     // barra: quanto já subiu dentro da faixa (do fim dela até o começo) · "faltam X posições" para a faixa de cima
     const n = r.n || m.total || 1, t = tierOf(m.gpos, n), ti = TIERS.indexOf(t), up = TIERS[ti - 1], games = m.w + m.l;
@@ -393,7 +393,7 @@ Object.assign(SCREENS, {
         <div class="rk-bar"><i style="width:${pct}%"></i></div>
         <div class="rk-nx">${up ? `Faltam <b>${gap}</b> ${gap === 1 ? 'posição' : 'posições'} para <b class="rk-tn${tierCls(up)}" style="color:${up[1]}">${up[0]}</b>` : 'Você está na faixa mais alta'}</div>
         <div class="rk-chips"><div><b>${m.w}</b><small>Vitórias</small></div><div><b>${m.l}</b><small>Derrotas</small></div><div><b>${games ? Math.round(m.w / games * 100) + '%' : '—'}</b><small>Aproveit.</small></div></div></div>
-      <p class="pvp-intro small">Só as partidas da <b>Fila</b> valem pontos. Vencer quem tem mais pontos dá mais.
+      <p class="pvp-intro small">Só as partidas da <b>Fila</b> valem pontos: vitória <b>+${ECONOMY.rankWinPts}</b>, derrota <b>−${ECONOMY.rankLosePts}</b> (nunca abaixo de 0).
         Faixas pela posição entre todos os jogadores: 1º Colorido · até 2/10 Ouro · os 3/10 seguintes Prata · o resto Bronze.</p>`;
     list.innerHTML = (r.top || []).map(x => `<div class="li rk-row ${x.me ? 'on' : ''}${tierCls(tierOf(x.gpos, r.n))}" style="--tc:${tierOf(x.gpos, r.n)[1]}"><span class="rk-n l${String(x.pos).length}">${x.pos}</span><div class="rk-av"><i></i><div>${avatarHTML(x.me ? S.avatar : x.avatar)}</div></div>
         <div class="grow"><b>${esc(x.name)}</b><small>${tierOf(x.gpos, r.n)[0]} · ${x.w}V · ${x.l}D</small></div><b class="rk-pts">${x.rating}</b></div>`).join('')
