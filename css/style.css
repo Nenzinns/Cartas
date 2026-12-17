@@ -1509,7 +1509,7 @@ select.fi{padding:8px 6px}
 .rk-row .rk-n.p3{background:linear-gradient(#e4a370,#c9824a);color:#fff}
 .rk-row .rk-n.l3{font-size:10.5px}.rk-row .rk-n.l4{font-size:9.5px}   /* posições de 3 e 4 algarismos */
 /* Área do desenvolvedor: Bots */
-.bot-dif{display:inline-block;font-size:10.5px;font-weight:900;color:#fff;border-radius:6px;padding:1px 6px;margin-right:3px}
+.bot-dif,.dev-li .grow small b.bot-dif{display:inline-block;width:auto;font-size:10.5px;font-weight:900;color:#fff;border-radius:6px;padding:1px 6px;margin-right:3px}
 .bot-pend{color:#d2385a}
 .dev-li .rk-av{flex:none}
 .bot-avs{grid-template-columns:repeat(4,52px);gap:8px;justify-content:start}
@@ -1517,3 +1517,4 @@ select.fi{padding:8px 6px}
 .bot-seg button{font:900 12.5px Nunito,system-ui;padding:8px 2px;border-radius:12px;border:2px solid #dde3ec;background:#fff;color:#7d889a;cursor:pointer}
 .bot-seg button.on{background:var(--dc);border-color:transparent;color:#fff}
 .bot-chips{margin:0 0 10px}
+.dragging{cursor:grabbing;user-select:none}.dragging *{cursor:grabbing}

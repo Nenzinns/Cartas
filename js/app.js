@@ -259,6 +259,9 @@ function go(name, params = {}) {
   const old = $('#screen'), el = old.cloneNode(false); old.replaceWith(el); el.scrollTop = 0;
   el.innerHTML = scr.render(params);
   if (!scr.nonav) renderNav(scr.tab || name);
+  // faixa de abas que rola de lado: a aba escolhida aparece no meio (senão "Bots" ou "Missões" ficavam escondidas)
+  el.querySelectorAll('.dev-tabs > .on, .chips > .on').forEach(b => { const s = b.parentElement, r = b.getBoundingClientRect(), q = s.getBoundingClientRect();
+    if (s.scrollWidth > s.clientWidth) s.scrollLeft += r.left - q.left - (q.width - r.width) / 2; });
   scr.bind && scr.bind(el, params);
 }
 const rerender = () => { const y = $('#screen').scrollTop; go(current, currentParams); $('#screen').scrollTop = y; };
@@ -1175,6 +1178,40 @@ function confirmBattle(o) {
     <p style="text-align:center;color:#7d889a;margin:14px 0 6px">Escolha o baralho:</p>
     <div class="list dk-pickb" style="padding:0">${S.decks.map(d => `<div class="li ${d.id === S.deckSel ? 'on' : ''}" data-act="battleDeck" data-id="${d.id}">${icon('box')}<div class="grow"><b>${esc(d.name)}</b><small>${d.ids.length} cartas · ${deckPersonagens(d)} personagens${deckProblem(d.ids) ? ` · <span style="color:#e2445c">${esc(deckProblem(d.ids))}</span>` : ''}</small></div>${d.id === S.deckSel ? '✓' : ''}</div>`).join('')}</div>
     <div class="mod-foot"><button class="pill" data-act="go" data-to="decks">Editar baralho</button><button class="btn-main" style="min-width:150px;padding:12px 28px;font-size:17px" data-act="startFight">Batalhar</button></div></div>`);
+}
+
+/* faixas que rolam de lado (abas da Área do desenvolvedor, filtros, baralhos…): no computador, arrastar com o mouse
+   e a rodinha também rolam. No celular o dedo já rola sozinho. O carrossel da loja (.bn-track) tem o seu próprio arrasto. */
+const sideStrip = el => {
+  for (; el && el !== document.body; el = el.parentElement) {
+    if (el.matches('input, textarea, select, .bn-track, #bt')) return null;
+    const cs = getComputedStyle(el);
+    if (/auto|scroll/.test(cs.overflowX) && el.scrollWidth > el.clientWidth + 2 && el.scrollHeight <= el.clientHeight + 2) return el;   // rola de lado e não para baixo
+  }
+  return null;
+};
+{
+  let drag = null;
+  document.addEventListener('pointerdown', e => {
+    if (e.pointerType !== 'mouse' || e.button) return;
+    const s = sideStrip(e.target); if (s) drag = { s, x: e.clientX, left: s.scrollLeft, moved: false };
+  });
+  addEventListener('pointermove', e => {
+    if (!drag) return;
+    const dx = e.clientX - drag.x;
+    if (!drag.moved && Math.abs(dx) < 6) return;
+    drag.moved = true; drag.s.scrollLeft = drag.left - dx; drag.s.classList.add('dragging');
+  });
+  addEventListener('pointerup', () => { if (!drag) return; drag.s.classList.remove('dragging'); const m = drag.moved; drag = m ? { done: true } : null; if (m) setTimeout(() => { drag = null; }, 0); });
+  // depois de arrastar, soltar o botão não conta como toque na aba
+  document.addEventListener('click', e => { if (drag && drag.done) { e.stopPropagation(); e.preventDefault(); drag = null; } }, true);
+  document.addEventListener('wheel', e => {
+    if (!e.deltaY || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return;
+    const s = sideStrip(e.target); if (!s) return;
+    const max = s.scrollWidth - s.clientWidth;
+    if ((e.deltaY < 0 && s.scrollLeft <= 0) || (e.deltaY > 0 && s.scrollLeft >= max - 1)) return;   // chegou na ponta: a rodinha volta a rolar a tela
+    s.scrollLeft += e.deltaY; e.preventDefault();
+  }, { passive: false });
 }
 
 document.addEventListener('click', e => {
