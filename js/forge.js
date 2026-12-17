@@ -824,8 +824,7 @@ function convertItems() {
 
 /* ---------------- telas ---------------- */
 function devLockedHTML() {
-  return `<div class="col forge"><div class="top-back"><button class="round" data-act="go" data-to="menu">${icon('back')}</button></div>
-    <h1 class="sec-title">Área do desenvolvedor</h1><div class="rainbow"></div>
+  return `<div class="col forge">${pageHead(`Desenvolvedor`, '', 'data-act="go" data-to="menu"')}
     <div class="col-panel"><p class="ff-intro">${icon('lock')} Só para contas de desenvolvedor. A permissão é dada no servidor (tabela <b>devs</b>).</p></div></div>`;
 }
 
@@ -1096,8 +1095,7 @@ Object.assign(SCREENS, {
     if (!isDev()) return devLockedHTML();
     const cols = [...new Set([...CUSTOM, ...Object.keys(BASE_CARDS).map(id => baseDef(id))].map(d => d.collection).filter(Boolean))];
     return `<div class="col forge">
-      <div class="top-back"><button class="round" data-act="go" data-to="menu">${icon('back')}</button></div>
-      <h1 class="sec-title">Área do desenvolvedor</h1><div class="rainbow"></div>
+      ${pageHead(`Desenvolvedor`, '', 'data-act="go" data-to="menu"')}
       ${devTabsHTML('forge')}
       <div class="col-panel">
         <p class="ff-intro">Crie uma carta nova ou toque em qualquer carta abaixo para editar, inclusive as originais do jogo. <b>Salvar</b> guarda só neste aparelho (rascunho); <b>Publicar</b> manda para o servidor e ela passa a valer para todos os jogadores.</p>
@@ -1129,8 +1127,7 @@ Object.assign(SCREENS, {
   forgeEdit: { tab: 'menu', render() {
     const d = ED.def; if (!d || !isDev()) return SCREENS.forge.render();
     return `<div class="col forge">
-      <div class="top-back"><button class="round" data-act="forgeBack">${icon('back')}</button></div>
-      <h1 class="sec-title">${ED.isNew ? 'Nova carta' : 'Editar carta'}</h1><div class="rainbow"></div>
+      ${pageHead(`${ED.isNew ? 'Nova carta' : 'Editar carta'}`, '', 'data-act="forgeBack"')}
       <div class="ff-top">
         <div class="ff-pv" id="fpv" title="Arraste a arte para enquadrar">${cardHTML(previewCard())}</div>
         <div class="ff-tools">

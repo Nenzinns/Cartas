@@ -76,8 +76,7 @@ function personHTML(p, right = '', act = '') {
     <div class="grow"><b>${esc(p.name)}${p.role === 'leader' ? ' <span class="soc-lead">Líder</span>' : ''}</b>
       <small>Nv. ${p.level}${p.ranked ? ` · ${tierHTML(p.gpos, p.n)} ${p.rating}` : ''}${p.guild && !p.role ? ` · ${esc(p.guild)}` : ''} · ${seenTxt(p)}</small></div>${right}</div>`;
 }
-const sHead = (title, back = 'social') => `<div class="top-back"><button class="round" data-act="go" data-to="${back}">${icon('back')}</button></div>
-  <h1 class="sec-title">${title}</h1><div class="rainbow"></div>`;
+const sHead = (title, back = 'social') => `${pageHead(`${title}`, '', `data-act="go" data-to="${back}"`)}`;
 const sLoading = '<p class="empty-msg">Carregando…</p>';
 const offlineHTML = '<p class="empty-msg">Entre na sua conta para usar o Espaço Social.</p>';
 const emblemHTML = g => (g.icon ? `<span class="soc-emb img"><img src="${g.icon}" alt=""></span>`

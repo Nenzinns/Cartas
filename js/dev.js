@@ -58,10 +58,8 @@ function devTabsHTML(cur) {
   const cards = typeof forgePending === 'function' ? forgePending() : 0;   // cartas com algo para publicar
   return `<div class="dev-tabs">${T.map(([s, n, k, k2]) => `<button class="${cur === s ? 'on' : ''}" data-act="go" data-to="${s}">${n}${s === 'forge' && cards ? `<b class="dev-cnt" title="${cards} ${cards === 1 ? 'carta' : 'cartas'} para publicar">${cards}</b>` : (k && DEV.dirty[k]) || (k2 && DEV.dirty[k2]) ? '<i></i>' : ''}</button>`).join('')}</div>`;
 }
-const devHead = cur => `<div class="top-back"><button class="round" data-act="go" data-to="menu">${icon('back')}</button></div>
-  <h1 class="sec-title">Área do desenvolvedor</h1><div class="rainbow"></div>${devTabsHTML(cur)}`;
-const devSubHead = (back, title) => `<div class="top-back"><button class="round" data-act="go" data-to="${back}">${icon('back')}</button></div>
-  <h1 class="sec-title">${title}</h1><div class="rainbow"></div>`;
+const devHead = cur => `${pageHead(`Desenvolvedor`, '', 'data-act="go" data-to="menu"')}${devTabsHTML(cur)}`;
+const devSubHead = (back, title) => `${pageHead(`${title}`, '', `data-act="go" data-to="${back}"`)}`;
 // k pode juntar assuntos publicados juntos ('map+opponents', no editor do mapa)
 const devDirty = k => k.split('+').some(x => DEV.dirty[x]);
 function devPubHTML(k) {

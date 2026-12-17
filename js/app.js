@@ -262,12 +262,20 @@ function go(name, params = {}) {
   // faixa de abas que rola de lado: a aba escolhida aparece no meio (senão "Bots" ou "Missões" ficavam escondidas)
   el.querySelectorAll('.dev-tabs > .on, .chips > .on').forEach(b => { const s = b.parentElement, r = b.getBoundingClientRect(), q = s.getBoundingClientRect();
     if (s.scrollWidth > s.clientWidth) s.scrollLeft += r.left - q.left - (q.width - r.width) / 2; });
+  fitTitle(el);
   scr.bind && scr.bind(el, params);
 }
 const rerender = () => { const y = $('#screen').scrollTop; go(current, currentParams); $('#screen').scrollTop = y; };
 
 // topo padrão das telas: título no meio, faixa colorida e (se houver) o botão de ajuda à direita
-const pageHead = (title, help = '') => `<div class="col-head"><h1 class="sec-title">${title}</h1>${help ? `<button class="help" data-act="${help}" aria-label="Ajuda">${icon('help')}</button>` : ''}</div><div class="rainbow"></div>`;
+// cabeçalho padrão de todas as telas (menos a Home): uma linha com o botão de voltar à esquerda (back = os atributos do botão,
+// por exemplo 'data-act="go" data-to="shop"'), o título no meio e a ajuda à direita (help = a ação), e a faixa colorida embaixo
+const pageHead = (title, help = '', back = '') => `<div class="pg-head">${back ? `<button class="round" ${back} aria-label="Voltar">${icon('back')}</button>` : '<span></span>'}<h1 class="sec-title">${title}</h1>${help ? `<button class="help" data-act="${help}" aria-label="Ajuda">${icon('help')}</button>` : '<span></span>'}</div><div class="rainbow"></div>`;
+// título longo diminui até caber numa linha (de 28 px até 16 px), como "Área do desenvolvedor" num celular estreito
+function fitTitle(root) {
+  root.querySelectorAll('.pg-head .sec-title').forEach(t => { t.style.fontSize = '';
+    for (let f = 28; f > 16 && t.scrollWidth > t.clientWidth; f -= 1) t.style.fontSize = f - 1 + 'px'; });
+}
 // cartas de vitrine (tela de título, Batalha): as mais raras que existem no jogo (nenhuma = sem decoração)
 const showcase = n => CARDS.filter(c => c.active !== false).sort((a, b) => (b.rarity || 0) - (a.rarity || 0)).slice(0, n);
 function modal(html, cls = '') {
@@ -705,10 +713,9 @@ const SCREENS = {
 
   packs: { tab: 'home', render(p) {
     const list = shopPacks();
-    if (!list.length) return `<div class="col"><div class="top-back"><button class="round" data-act="go" data-to="shop">${icon('back')}</button></div>${pageHead('Pacotes')}<div class="col-panel"><p class="ff-intro">Nenhum pacote à venda no momento.</p></div></div>`;
+    if (!list.length) return `<div class="col">${pageHead('Pacotes', '', 'data-act="go" data-to="shop"')}<div class="col-panel"><p class="ff-intro">Nenhum pacote à venda no momento.</p></div></div>`;
     const n = list.length, i = Math.max(0, Math.min(n - 1, +(p.i || 0) || 0)), pk = list[i];
-    return `<div class="psel"><div class="top-back"><button class="round" data-act="go" data-to="shop" aria-label="Voltar">${icon('back')}</button></div>
-      ${pageHead('Pacotes')}
+    return `<div class="psel">${pageHead('Pacotes', '', 'data-act="go" data-to="shop"')}
       <div class="psel-body"><div class="psel-bg" style="${pselBg(pk)}"></div>
       <div class="feat-strip">${pselFeat(pk)}</div>
       <div class="psel-stage${n > 1 ? ' swipe' : ''}">${list.map((q, k) => `<div class="ps-slide${k === i ? ' on' : ''}" data-act="packTap" data-i="${k}"><div class="ps-bob">${packHTML(q)}</div></div>`).join('')}</div>
@@ -825,8 +832,8 @@ const SCREENS = {
     const tab = p.tab || 'dia', per = MISSION_PERIOD[tab];
     const list = MISSIONS.filter(m => m.tab === tab);
     const done = MISSIONS.filter(m => S.claimed[claimKey(m)]).length;
-    return `<div class="miss">
-      <div class="miss-head"><h2>Missões</h2><div class="miss-prog"><i style="width:${done / MISSIONS.length * 100}%"></i></div><div class="miss-done">Missões completadas: ${done}/${MISSIONS.length}</div>
+    return `<div class="miss">${pageHead('Missões')}
+      <div class="miss-head"><div class="miss-prog"><i style="width:${done / MISSIONS.length * 100}%"></i></div><div class="miss-done">Missões completadas: ${done}/${MISSIONS.length}</div>
         <div class="miss-renew">${per ? `Renovam em ${renewIn(per)}` : 'Conquistas: valem uma vez'}</div></div>
       ${list.map(m => { const rk = m.stat === 'rank_pos', raw = statOf(m), v = rk ? raw : Math.min(raw, m.goal), rd = missionReady(m), cl = S.claimed[claimKey(m)];
         const pct = rk ? (raw ? Math.min(100, m.goal / raw * 100) : 0) : v / m.goal * 100, txt = rk ? `${raw ? '#' + raw : '—'} · top ${m.goal}` : `${v}/${m.goal}`;
@@ -858,8 +865,7 @@ const SCREENS = {
       <div class="grid" id="colgrid">${colGridHTML(p)}</div>`;
     else body = deckEditorHTML(p);
     return `<div class="col">
-      <div class="col-head"><h1 class="sec-title">${title}</h1><button class="help" data-act="news">${icon('help')}</button></div>
-      <div class="rainbow"></div>
+      ${pageHead(title, 'news')}
       <div class="col-panel${view === 'deck' ? '' : ' col-fix'}">
         <div class="col-btns">${tabs.map(([k, ic, n]) => `<button class="${view === k ? 'on' : ''}" data-act="colView" data-v="${k}">${icon(ic)}${n}${k === 'deck' ? `<small>${deckIds().length}/${deckMax()}</small>` : k === 'fav' ? `<small>${favIds().length}</small>` : `<small>${uniqueCount()}</small>`}</button>`).join('')}</div>
         ${body}
@@ -907,8 +913,7 @@ const SCREENS = {
 
   prog: { tab: 'battle', render() {
     const left = OPPONENTS.filter(o => !S.progress[o.id]).length;
-    return `<div class="prog"><div class="top-back"><button class="round" data-act="go" data-to="battle" aria-label="Voltar">${icon('back')}</button></div>
-      ${pageHead('Progressão')}
+    return `<div class="prog">${pageHead('Progressão', '', 'data-act="go" data-to="battle"')}
       <div class="prog-sub"><span class="prog-badge">${left ? `${OPPONENTS.length - left} de ${OPPONENTS.length} vencidos` : 'Todos vencidos!'}</span></div>
       ${mapHTML(OPPONENTS, MAP, { beaten: S.progress, level: S.level })}
       <p class="cmap-tip">Toque num ponto do mapa para ver o oponente. Vencer um oponente abre os caminhos que saem dele.</p>
@@ -925,15 +930,13 @@ const SCREENS = {
   }},
 
   wonder: { nonav: true, render() {
-    return `<div class="wp"><h2>Escolha do dia</h2><div class="wp-sub" id="wps">Memorize as cartas…</div><div class="wp-board" id="wpb"></div><div class="wp-foot" id="wpf"></div>
-      <div class="top-back"><button class="round" data-act="go" data-to="shop">${icon('back')}</button></div></div>`;
+    return `<div class="wp">${pageHead('Escolha do dia', '', 'data-act="go" data-to="shop"')}<div class="wp-sub" id="wps">Memorize as cartas…</div><div class="wp-board" id="wpb"></div><div class="wp-foot" id="wpf"></div></div>`;
   }, bind(el) { wonderStart(el); }},
 
   shop: { tab: 'home', render() {
     tickStamina();
     const got = S.giftDay === today(), list = shopPacks();
-    return `<div class="col"><div class="top-back"><button class="round" data-act="go" data-to="home">${icon('back')}</button></div>
-      <h1 class="sec-title">Loja</h1><div class="rainbow" style="margin-bottom:16px"></div>
+    return `<div class="col">${pageHead('Loja', '', 'data-act="go" data-to="home"')}<div style="height:16px"></div>
       <div class="shop-sec">
         <div class="pack-panel shop-pk">
           ${list.length ? `<div class="pp-row">${list.map((p, i) => `<div data-act="go" data-to="packs" data-i="${i}">${packHTML(p)}</div>`).join('')}</div>` : '<p class="empty-msg">Nenhum pacote à venda no momento.</p>'}
@@ -948,7 +951,7 @@ const SCREENS = {
 
   menu: { tab: 'menu', render() {
     const items = [['account','user','Conta',accountLine()],['profile','user','Perfil',`${esc(S.name)} · Nv. ${S.level}`],...(isDev() ? [['go:forge','frame','Área do desenvolvedor','Cartas, pacotes, progressão, missões e economia']] : []),['reset','reset','Redefinir dados','Apaga a coleção e o progresso']];
-    return `<div class="col"><h1 class="sec-title">Menu</h1><div class="rainbow" style="margin-bottom:16px"></div>
+    return `<div class="col">${pageHead('Menu')}<div style="height:16px"></div>
       <div class="list">${items.map(([a, ic, t, s]) => { const [act, to] = a.split(':'); return `<div class="li" data-act="${act}" ${to ? `data-to="${to}"` : ''}>${icon(ic)}<div class="grow"><b>${t}</b>${s ? `<small>${s}</small>` : ''}</div>${icon('chev')}</div>`; }).join('')}
         <h3 class="pvp-h">Tela</h3>
         <div class="li" data-act="toggleDark">${icon('moon')}<div class="grow"><b>Modo noturno</b><small>Cores escuras, mais confortáveis à noite</small></div><span class="sw ${DISP.dark ? 'on' : ''}"><i></i></span></div>

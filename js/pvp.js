@@ -195,8 +195,7 @@ Object.assign(SCREENS, {
   // Contra: partida com um amigo, por código de convite (não vale pontos)
   pvp: { tab: 'battle', render() {
     return `<div class="col">
-      <div class="top-back"><button class="round" data-act="go" data-to="battle">${icon('back')}</button></div>
-      <h1 class="sec-title">Contra</h1><div class="rainbow"></div>
+      ${pageHead(`Contra`, '', 'data-act="go" data-to="battle"')}
       <div class="col-panel pvp">
         <p class="pvp-intro">Jogue com um amigo, por turnos: um cria a partida e envia o código; o outro entra com o código. Partidas por convite não valem pontos de ranking.</p>
         ${pvpDeckRow()}
@@ -209,8 +208,7 @@ Object.assign(SCREENS, {
   // Fila: jogadores aleatórios, vale pontos de ranking
   fila: { tab: 'battle', render() {
     return `<div class="col">
-      <div class="top-back"><button class="round" data-act="go" data-to="battle">${icon('back')}</button></div>
-      <h1 class="sec-title">Fila</h1><div class="rainbow"></div>
+      ${pageHead(`Fila`, '', 'data-act="go" data-to="battle"')}
       <div class="col-panel pvp">
         <p class="pvp-intro">Jogue contra alguém que também está procurando partida. <b>Vale pontos de ranking:</b> vencer dá pontos, perder tira.</p>
         <div class="li rk-li" data-act="go" data-to="ranking" style="margin-top:0">${icon('star')}<div class="grow"><b>Sua pontuação</b><small id="rkmine">Todos começam com 1000 pontos</small></div>${icon('chev')}</div>
@@ -227,8 +225,7 @@ Object.assign(SCREENS, {
 
   pvpWait: { tab: 'battle', render(p) {
     return `<div class="col">
-      <div class="top-back"><button class="round" data-act="go" data-to="pvp">${icon('back')}</button></div>
-      <h1 class="sec-title">Esperando adversário</h1><div class="rainbow"></div>
+      ${pageHead(`Esperando adversário`, '', 'data-act="go" data-to="pvp"')}
       <div class="col-panel pvp">
         <p class="pvp-intro">Envie este código para o seu amigo. Ele entra em <b>Batalha → Contra → Entrar com código</b>.</p>
         <div class="pvp-code">${esc(p.code || '')}</div>
@@ -253,8 +250,7 @@ Object.assign(SCREENS, {
 Object.assign(SCREENS, {
   pvpSearch: { tab: 'battle', render() {
     return `<div class="col">
-      <div class="top-back"><button class="round" data-act="pvpQueueCancel">${icon('back')}</button></div>
-      <h1 class="sec-title">Procurando adversário</h1><div class="rainbow"></div>
+      ${pageHead(`Procurando adversário`, '', 'data-act="pvpQueueCancel"')}
       <div class="col-panel pvp">
         <div class="pvp-radar"><i></i><i></i><i></i>${icon('people')}</div>
         <p class="pvp-intro">Esperando alguém que também esteja procurando… <b id="pvpsecs">0:00</b></p>
@@ -377,8 +373,7 @@ Object.assign(ACT, { rkTab: d => { rkTab = d.tab; go('ranking'); } });
 Object.assign(SCREENS, {
   ranking: { tab: 'battle', render() {
     return `<div class="col">
-      <div class="top-back"><button class="round" data-act="go" data-to="battle">${icon('back')}</button></div>
-      <h1 class="sec-title">Ranking</h1><div class="rainbow"></div>
+      ${pageHead(`Ranking`, '', 'data-act="go" data-to="battle"')}
       <div id="rkme"><p class="empty-msg">Carregando…</p></div>
       <div class="rk-tabs">${RK_TABS.map(([k, n]) => `<button class="${rkTab === k ? 'on' : ''}" data-act="rkTab" data-tab="${k}">${n}</button>`).join('')}</div>
       <div class="list" id="rklist"></div></div>`;

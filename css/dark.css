@@ -26,7 +26,7 @@ html.dark .mc .claim{background:#2a3240}
 html.dark .miss-bar{background:#1c222c}
 html.dark .tabs button{background:#232a36;color:#98a3b4}
 html.dark .tabs button.on{color:#e6ebf2}
-html.dark .col-head .help{color:#b2bccb}
+html.dark .col-head .help,html.dark .pg-head .help{color:#b2bccb}
 html.dark .col-panel{background:#232a36}
 html.dark .col-btns button{background:#1e2430;color:#c4ccd8}
 html.dark .col-btns button small{color:#7f8a9b}

@@ -51,6 +51,11 @@ button:disabled{cursor:default}
 .red-dot{position:absolute;top:2px;right:2px;width:11px;height:11px;border-radius:50%;background:var(--pink);box-shadow:0 0 0 2px #fff}
 .sec-title{font-size:30px;font-weight:900;text-align:center;margin:26px 0 12px;color:#3a4558}
 .rainbow{height:4px;background:linear-gradient(90deg,#ff7aa8,#c08cff,#5fd6ff,#62e0c8)}
+/* cabeçalho padrão (pageHead em app.js): voltar · título no meio · ajuda, numa linha só */
+.pg-head{display:grid;grid-template-columns:44px minmax(0,1fr) 44px;align-items:center;gap:6px;padding:18px 12px 12px;position:relative;z-index:3}
+.pg-head .sec-title{margin:0;font-size:28px;line-height:1.15;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pg-head .round{width:44px;height:44px}
+.pg-head .help{justify-self:center;color:#6d7787}
 
 /* ---------- CARTA ---------- */
 .card{position:relative;display:block;width:100%;aspect-ratio:63/88;border-radius:6%/4.3%;background:linear-gradient(145deg,#eef1f5,#b9c1cc 40%,#f1f3f6 60%,#a9b2be);container-type:inline-size;box-shadow:0 2px 6px rgba(40,50,70,.28);user-select:none}
@@ -310,10 +315,10 @@ button:disabled{cursor:default}
 
 /* ---------- MISSÕES ---------- */
 .miss{min-height:100%;background:#eef2f7;padding-bottom:150px}
-.miss-head{position:relative;height:210px;background:linear-gradient(160deg,#fff5cc,#ffd98a 55%,#ffb85c);overflow:hidden}
+.miss-head{position:relative;padding:4px 0 18px;background:linear-gradient(160deg,#fff5cc,#ffd98a 55%,#ffb85c);overflow:hidden}
 .miss-head::before{content:'';position:absolute;inset:0;opacity:.18;background:radial-gradient(circle,#d99b18 18%,transparent 20%) 0 0/42px 42px}
 .miss-head h2{position:relative;margin:0;padding-top:40px;text-align:center;color:#fff;font-size:28px;font-weight:900;text-shadow:0 2px 6px rgba(180,120,20,.5)}
-.miss-prog{position:relative;margin:22px 30px 0;height:16px;border-radius:999px;background:#6b6f78;overflow:hidden}
+.miss-prog{position:relative;margin:16px 30px 0;height:16px;border-radius:999px;background:#6b6f78;overflow:hidden}
 .miss-prog i{display:block;height:100%;background:linear-gradient(90deg,#ffe066,#ffb21f)}
 .miss-done{position:relative;width:max-content;margin:12px auto 0;background:rgba(80,80,90,.55);color:#fff;font-weight:700;padding:6px 18px;border-radius:999px;font-size:14px}
 .mc{position:relative;display:flex;align-items:center;gap:14px;background:#f8fafc;border-radius:18px;padding:14px;margin:14px;box-shadow:var(--shadow)}
@@ -912,7 +917,7 @@ select.fi{padding:8px 6px}
 .ff-foot{display:flex;align-items:center;justify-content:center;gap:12px;padding:20px 14px 30px}
 .ff-foot .btn-main{margin:0;min-width:0;padding:14px 30px;font-size:18px}
 .ff-del{color:#e0435f}
-.forge .sec-title{margin-top:20px;padding:0 60px;font-size:26px}
+
 .ff-imp{font-size:16px;padding:12px 22px}
 .fi[type=number]{-moz-appearance:textfield;text-align:center;padding:9px 4px}
 .fi[type=number]::-webkit-inner-spin-button,.fi[type=number]::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
