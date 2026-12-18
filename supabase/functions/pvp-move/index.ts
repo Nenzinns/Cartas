@@ -1,6 +1,6 @@
 // @ts-nocheck
 // GERADO por supabase/build-function.js a partir de js/data.js, js/cards-core.js, js/engine.js e supabase/function-handler.js.
-// Não edite à mão: mude os arquivos do jogo e gere de novo. (tamanho das regras: 204227)
+// Não edite à mão: mude os arquivos do jogo e gere de novo. (tamanho das regras: 206152)
 import { createClient } from 'npm:@supabase/supabase-js@2.45.4';
 
 // ===== js/data.js =====
@@ -507,6 +507,17 @@ const CONTO_REQ = {
   negativos: { n:'Personagens seus com estados negativos', def:2, text: n => `Ter ${n} ${n === 1 ? 'personagem seu' : 'personagens seus'} com estados negativos.` },
 };
 const reqText = r => (CONTO_REQ[r.k] || CONTO_REQ.meus).text(+r.n || 1, r);
+/* Movimento de cada personagem no tabuleiro (modo Tático). Andar é a ação do personagem no turno.
+   raio = até d casas em volta, podendo fazer curva, desde que o caminho esteja livre;
+   as outras andam em linha reta (reta = frente, trás e lados; diag = diagonais), parando na primeira casa ocupada. */
+const MOVES = {
+  soldado:   { n: 'Soldado',   how: ['raio'],         d: 1, txt: '1 casa em qualquer direção' },
+  cavaleiro: { n: 'Cavaleiro', how: ['raio'],         d: 2, txt: 'até 2 casas em qualquer direção' },
+  escudeiro: { n: 'Escudeiro', how: ['reta'],         d: 3, txt: 'até 3 casas em linha reta' },
+  clerigo:   { n: 'Clérigo',   how: ['diag'],         d: 3, txt: 'até 3 casas na diagonal' },
+  realeza:   { n: 'Realeza',   how: ['reta', 'diag'], d: 4, txt: 'até 4 casas em linha reta ou na diagonal' },
+};
+const movKey = k => (MOVES[k] ? k : 'soldado');
 const EQUIP_SLOTS = { runa: 'Runa' };
 // as Runas: k = a passiva que dão a quem as usa (vidaMax = Vida máxima a mais, contada em hpMax no motor)
 /* Runas por etiquetas: cada Runa tem até RUNE_MAX etiquetas { q, k, n, s, t, qn } = Quando (q) + Efeito (k).
@@ -1425,6 +1436,7 @@ function normalizeDef(d) {
     const tags = d.pass.filter(x => x && (x.q || x.k === 'sombra' || RUNE_Q.sempre.fx.includes(x.k))).slice(0, RUNE_MAX).map(normalizeTag);
     d.pass = tags.length ? tags : [newRune()]; if (typeof d.rtxt !== 'string') delete d.rtxt; }
   else { delete d.slot; delete d.rtxt; d.pass = d.kind === 'item' ? [] : d.pass.map(normalizePassive); }
+  if (d.kind === 'criatura') d.mov = movKey(d.mov); else delete d.mov;   // Movimento: quem não escolheu anda como Soldado
   delete d.ex;
   if (d.use) d.use = normalizeUse(d.use); else delete d.use;
   const old = ITEM_LEGACY[d.effect]; if (old) { d.effect = old[0]; d.effN = old[1]; }
@@ -1486,7 +1498,7 @@ function customToCard(d) {
     use: d.use ? cardUse(normalizeUse(d.use)) : itemUse(d.effect, d.effN, d.effT), text: d.use ? useText(d.use) : itemText(d.effect, d.effN, d.effT) };
   // habilidades feitas de Traços: Raça, Classe e Elemento da carta montam a habilidade (traitAbil)
   return { ...base, kind: 'criatura', type: I.type,
-    hp: I.hp, weak: null, race: I.race, cls: I.cls,
+    hp: I.hp, weak: null, race: I.race, cls: I.cls, mov: movKey(d.mov),
     passives: I.passives.map(p => ({ k: p.k, n: +p.n || 0, name: p.name || '', ...(p.w ? { w: p.w } : {}) })),
     attacks: I.abilities.map(a0 => {
       const a = withTraits(a0, I), tr = Array.isArray(a0.tr) ? { tr: a0.tr } : {};
@@ -2323,11 +2335,23 @@ const E = (() => {
     if (RULES.endTurnOnAct && off && g.phase === 'main' && (s.acts >= actLimit(s, a) || !s.field.includes(a) || !canAnyAttack(g, who, s.field.indexOf(a)))) { if (g.strikes) g.strikes[who] = 0; ev.push(...passTurn(g, who)); }
     return ok(ev);
   }
-  /* Tático: andar 1 casa (8 direções) é a ação do personagem no turno. Só quem luta anda (Missões ficam paradas), não dá para entrar
-     numa casa ocupada (personagem ou terreno) e quem está de costas não anda. */
+  /* Tático: andar é a ação do personagem no turno, do jeito do Movimento dele (MOVES em data.js). Só quem luta anda (Missões
+     ficam paradas), ninguém entra numa casa ocupada (personagem ou terreno) nem passa por cima dela, e quem está de costas não anda. */
+  const MOV_DIRS = { reta: [[1, 0], [-1, 0], [0, 1], [0, -1]], diag: [[1, 1], [1, -1], [-1, 1], [-1, -1]] };
+  function moveSqs(g, from, mv) {
+    const M = MOVES[movKey(mv)], out = new Set();
+    if (M.how.includes('raio')) {   // em volta, com curva: passo a passo por casas livres
+      let edge = [from];
+      for (let k = 0; k < M.d; k++) edge = edge.flatMap(i => near8(i).filter(j => j !== from && !out.has(j) && freeSq(g, j)).map(j => (out.add(j), j)));
+    }
+    M.how.filter(h => MOV_DIRS[h]).forEach(h => MOV_DIRS[h].forEach(([dr, dc]) => {   // em linha: para na primeira casa ocupada
+      for (let k = 1; k <= M.d; k++) { const j = sqOf(sqR(from) + dr * k, sqC(from) + dc * k); if (j < 0 || !freeSq(g, j)) break; out.add(j); }
+    }));
+    return [...out];
+  }
   const moveTargets = (g, who, from) => {
     const x = g[who].field[from]; if (!isTac(g) || !x || !fighter(x) || x.down || !tacLeft(g[who], x)) return [];
-    return near8(from).filter(i => freeSq(g, i));
+    return moveSqs(g, from, C(x).mov);
   };
   function move(g, who, from, to) {
     if (!isTac(g)) return fail('Só no modo Tático');
@@ -2337,7 +2361,7 @@ const E = (() => {
     if (x.down) return fail('Está de costas: desvira no seu próximo turno');
     if (!fighter(x)) return fail('Missões não andam');
     if (!tacLeft(s, x)) return fail('Já agiu neste turno');
-    if (!moveTargets(g, who, from).includes(to)) return fail('Só dá para andar 1 casa, para uma casa vazia');
+    if (!moveTargets(g, who, from).includes(to)) return fail(`${MOVES[movKey(C(x).mov)].n}: anda ${MOVES[movKey(C(x).mov)].txt}, para uma casa vazia e sem passar por cima de ninguém`);
     s.field[to] = x; s.field[from] = null; x.acts = (x.acts || 0) + 1;
     applyAura(g);
     const ev = [{ t: 'move', who, uid: x.uid, from, to }, ...histAll(g)];

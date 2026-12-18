@@ -742,8 +742,8 @@ function editorFormHTML() {
   </div>
 
   ${isCr ? `<div class="ff-sec"><h4>Números</h4>
-    <div class="ff-row">${fld('❤ Pontos de Vida', numIn(Lk('hp'), L.hp, 1, 200))}</div>
-    <p class="ff-hint">Vida em torno de 50 (de 40 a 65 nas cartas de teste). O alcance é escolhido em cada habilidade.</p>
+    <div class="ff-row">${fld('❤ Pontos de Vida', numIn(Lk('hp'), L.hp, 1, 200))}${fld('Movimento', sel('data-g="mov"', movKey(d.mov), Object.entries(MOVES).map(([k, m]) => [k, m.n])))}</div>
+    <p class="ff-hint">Vida em torno de 50 (de 40 a 65 nas cartas de teste). O alcance é escolhido em cada habilidade. Movimento: ${Object.values(MOVES).map(m => `<b>${m.n}</b> ${m.txt}`).join(' · ')}. Ninguém passa por cima de outra carta.</p>
   </div>
 
   <div class="ff-sec"><h4>Habilidades</h4>

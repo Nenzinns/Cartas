@@ -501,6 +501,17 @@ const CONTO_REQ = {
   negativos: { n:'Personagens seus com estados negativos', def:2, text: n => `Ter ${n} ${n === 1 ? 'personagem seu' : 'personagens seus'} com estados negativos.` },
 };
 const reqText = r => (CONTO_REQ[r.k] || CONTO_REQ.meus).text(+r.n || 1, r);
+/* Movimento de cada personagem no tabuleiro (modo Tático). Andar é a ação do personagem no turno.
+   raio = até d casas em volta, podendo fazer curva, desde que o caminho esteja livre;
+   as outras andam em linha reta (reta = frente, trás e lados; diag = diagonais), parando na primeira casa ocupada. */
+const MOVES = {
+  soldado:   { n: 'Soldado',   how: ['raio'],         d: 1, txt: '1 casa em qualquer direção' },
+  cavaleiro: { n: 'Cavaleiro', how: ['raio'],         d: 2, txt: 'até 2 casas em qualquer direção' },
+  escudeiro: { n: 'Escudeiro', how: ['reta'],         d: 3, txt: 'até 3 casas em linha reta' },
+  clerigo:   { n: 'Clérigo',   how: ['diag'],         d: 3, txt: 'até 3 casas na diagonal' },
+  realeza:   { n: 'Realeza',   how: ['reta', 'diag'], d: 4, txt: 'até 4 casas em linha reta ou na diagonal' },
+};
+const movKey = k => (MOVES[k] ? k : 'soldado');
 const EQUIP_SLOTS = { runa: 'Runa' };
 // as Runas: k = a passiva que dão a quem as usa (vidaMax = Vida máxima a mais, contada em hpMax no motor)
 /* Runas por etiquetas: cada Runa tem até RUNE_MAX etiquetas { q, k, n, s, t, qn } = Quando (q) + Efeito (k).

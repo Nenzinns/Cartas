@@ -101,6 +101,26 @@ const ai = (g, w, sq, name) => (E.card(g[w].field[sq]).attacks || []).findIndex(
   E.move(g, 'me', 12, 16);
   ok('andar: todos agiram, a vez passa', g.cur === 'op', g.cur); }
 
+// Movimento: cada tipo anda do seu jeito, sem passar por cima de ninguém
+for (const k of Object.keys(vm.runInContext('MOVES', ctx))) CARD['__m_' + k] = { ...CARD.__perto, id: '__m_' + k, mov: k };
+{ const mt = (k, sq, extra) => { const { g, put } = setup(); put('me', '__m_' + k, sq); (extra || []).forEach(([w, q]) => put(w, '__alvo', q));
+    return E.moveTargets(g, 'me', sq).sort((a, b) => a - b); };
+  const eq = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+  // casa 9 = fila 2, coluna 1 (o meio do tabuleiro)
+  ok('Soldado: as 8 vizinhas', eq(mt('soldado', 9), [4, 5, 6, 8, 10, 12, 13, 14]), mt('soldado', 9));
+  ok('Cavaleiro: tudo até 2 casas em volta', mt('cavaleiro', 9).length === 19, mt('cavaleiro', 9));
+  ok('Escudeiro: linha reta até 3', eq(mt('escudeiro', 9), [1, 5, 8, 10, 11, 13, 17]), mt('escudeiro', 9));
+  ok('Clérigo: diagonais até 3', eq(mt('clerigo', 9), [3, 4, 6, 12, 14, 19]), mt('clerigo', 9));
+  ok('Realeza: reta e diagonal até 4', eq(mt('realeza', 17), [1, 5, 9, 11, 12, 13, 14, 16, 18, 19]), mt('realeza', 17));
+  ok('Realeza: para na primeira casa ocupada', eq(mt('realeza', 17, [['op', 9]]), [11, 12, 13, 14, 16, 18, 19]), mt('realeza', 17, [['op', 9]]));
+  ok('Escudeiro: não passa por cima de aliado', !mt('escudeiro', 17, [['me', 13]]).includes(9), mt('escudeiro', 17, [['me', 13]]));
+  // Cavaleiro faz curva: com a casa da frente ocupada, chega nela por fora
+  ok('Cavaleiro: contorna quem está na frente', mt('cavaleiro', 17, [['op', 13]]).includes(9), mt('cavaleiro', 17, [['op', 13]]));
+  ok('Cavaleiro: cercado não sai', mt('cavaleiro', 16, [['me', 12], ['me', 13], ['me', 17]]).length === 0, mt('cavaleiro', 16, [['me', 12], ['me', 13], ['me', 17]]));
+  { const { g, put } = setup(); put('me', '__m_realeza', 17); put('me', '__perto', 19);
+    ok('Realeza: anda 4 casas de uma vez', E.move(g, 'me', 17, 1).ok && g.me.field[1] && !E.tacLeft(g.me, g.me.field[1])); }
+  ok('carta sem Movimento anda como Soldado', E.card({ id: '__perto' }).mov === undefined && mt('soldado', 9).length === 8); }
+
 // Missões não andam; terreno bloqueia
 { const { g, put, hand } = setup();
   put('me', '__mis', 17); put('me', '__perto', 12);

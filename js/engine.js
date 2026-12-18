@@ -792,11 +792,23 @@ const E = (() => {
     if (RULES.endTurnOnAct && off && g.phase === 'main' && (s.acts >= actLimit(s, a) || !s.field.includes(a) || !canAnyAttack(g, who, s.field.indexOf(a)))) { if (g.strikes) g.strikes[who] = 0; ev.push(...passTurn(g, who)); }
     return ok(ev);
   }
-  /* Tático: andar 1 casa (8 direções) é a ação do personagem no turno. Só quem luta anda (Missões ficam paradas), não dá para entrar
-     numa casa ocupada (personagem ou terreno) e quem está de costas não anda. */
+  /* Tático: andar é a ação do personagem no turno, do jeito do Movimento dele (MOVES em data.js). Só quem luta anda (Missões
+     ficam paradas), ninguém entra numa casa ocupada (personagem ou terreno) nem passa por cima dela, e quem está de costas não anda. */
+  const MOV_DIRS = { reta: [[1, 0], [-1, 0], [0, 1], [0, -1]], diag: [[1, 1], [1, -1], [-1, 1], [-1, -1]] };
+  function moveSqs(g, from, mv) {
+    const M = MOVES[movKey(mv)], out = new Set();
+    if (M.how.includes('raio')) {   // em volta, com curva: passo a passo por casas livres
+      let edge = [from];
+      for (let k = 0; k < M.d; k++) edge = edge.flatMap(i => near8(i).filter(j => j !== from && !out.has(j) && freeSq(g, j)).map(j => (out.add(j), j)));
+    }
+    M.how.filter(h => MOV_DIRS[h]).forEach(h => MOV_DIRS[h].forEach(([dr, dc]) => {   // em linha: para na primeira casa ocupada
+      for (let k = 1; k <= M.d; k++) { const j = sqOf(sqR(from) + dr * k, sqC(from) + dc * k); if (j < 0 || !freeSq(g, j)) break; out.add(j); }
+    }));
+    return [...out];
+  }
   const moveTargets = (g, who, from) => {
     const x = g[who].field[from]; if (!isTac(g) || !x || !fighter(x) || x.down || !tacLeft(g[who], x)) return [];
-    return near8(from).filter(i => freeSq(g, i));
+    return moveSqs(g, from, C(x).mov);
   };
   function move(g, who, from, to) {
     if (!isTac(g)) return fail('Só no modo Tático');
@@ -806,7 +818,7 @@ const E = (() => {
     if (x.down) return fail('Está de costas: desvira no seu próximo turno');
     if (!fighter(x)) return fail('Missões não andam');
     if (!tacLeft(s, x)) return fail('Já agiu neste turno');
-    if (!moveTargets(g, who, from).includes(to)) return fail('Só dá para andar 1 casa, para uma casa vazia');
+    if (!moveTargets(g, who, from).includes(to)) return fail(`${MOVES[movKey(C(x).mov)].n}: anda ${MOVES[movKey(C(x).mov)].txt}, para uma casa vazia e sem passar por cima de ninguém`);
     s.field[to] = x; s.field[from] = null; x.acts = (x.acts || 0) + 1;
     applyAura(g);
     const ev = [{ t: 'move', who, uid: x.uid, from, to }, ...histAll(g)];
