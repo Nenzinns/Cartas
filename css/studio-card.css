@@ -613,7 +613,7 @@
    faixa do título e faixa de Raça com 45px cada; o meio do nome fica no topo da faixa do título (metade dele sobre a arte)
    e o texto da Raça fica no meio da faixa */
 .lorcana-card.dd .dd-nm { z-index: 32; }
-.lorcana-card.dd .dd-namew { bottom: calc(45px - var(--name-size, 72px) * .45); }
+.lorcana-card.dd .dd-namew { bottom: var(--name-mid, calc(45px - var(--name-size, 72px) * .45)); }
 .lorcana-card.dd .classification-bar { flex: none; z-index: 31; height: 45px; align-items: center; padding-top: 0; padding-bottom: 0; }
 .lorcana-card.dd .parchment-box { flex: none; position: relative; z-index: 31; height: auto; max-height: none; min-height: 44px; border-radius: 0 0 12px 12px; }
 

@@ -211,7 +211,12 @@ function scNameFit(title, sub) {
   if (minX + w > max) { px = Math.max(18, Math.floor(px * (max - minX) / w)); w = scTextW(`400 ${px}px '${NAME_FONT}'`, title); }
   // drop: o pé das letras fica no mesmo ponto da faixa em qualquer tamanho (a faixa de Raça fica na frente do contorno)
   const x = sub ? Math.max(max - w, minX) : Math.max(minX, (STRIP_W - w) / 2);   // sem título: centralizado
-  return `--name-size:${px}px;--name-x:${Math.round(x)}px;--name-drop:${(px * .085 - 2).toFixed(1)}px`;
+  // --name-mid: onde fica o pé da caixa do nome para o meio das letras minúsculas (a, o, e…: o corpo do nome, sem as hastes do
+  // L e do d nem as pernas do g e do j) ficar no topo da faixa do título (45px). Usa as medidas da fonte: linha de .9em.
+  scTextW(`400 ${px}px '${NAME_FONT}'`, ''); const m = scCtx.measureText(title || 'a'), xh = scCtx.measureText('xaeo').actualBoundingBoxAscent || px * .45;
+  const fa = m.fontBoundingBoxAscent || px * .9, fd = m.fontBoundingBoxDescent || px * .3, base = fd + (px * .9 - fa - fd) / 2;
+  const mid = 45 - base - xh / 2;
+  return `--name-size:${px}px;--name-x:${Math.round(x)}px;--name-drop:${(px * .085 - 2).toFixed(1)}px;--name-mid:${mid.toFixed(1)}px`;
 }
 const scNameReady = document.fonts ? document.fonts.load(`${NAME_PX}px '${NAME_FONT}'`).catch(() => {}) : Promise.resolve();
 function scFitNames(root = document) {
