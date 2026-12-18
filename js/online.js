@@ -57,7 +57,7 @@ function errText(e) {
   if (/password.*(6|characters|short)/i.test(m)) return 'A senha precisa ter pelo menos 6 caracteres.';
   if (/email.*not.*confirmed/i.test(m)) return 'Confirme o seu e-mail (veja a caixa de entrada) e depois entre.';
   if (/invalid.*email|email.*invalid/i.test(m)) return 'E-mail inválido.';
-  if (/rate limit|too many/i.test(m)) return 'Muitas tentativas. Espere um pouco e tente de novo.';
+  if (/rate limit|too many|only request this after/i.test(m)) return 'Muitas tentativas. Espere um pouco e tente de novo.';
   if (/PGRST205|42P01|relation .* does not exist|schema cache/i.test(m)) return 'O banco ainda não foi configurado (rode o supabase/schema.sql).';
   if (/failed to fetch|network/i.test(m)) return 'Sem internet ou servidor fora do ar.';
   return m || 'Algo deu errado.';
@@ -317,6 +317,7 @@ const loginFormHTML = (msg = '', user = '') => `
     <input class="inp" id="accpass" type="password" autocomplete="current-password" placeholder="Senha" style="margin-top:8px">
     <p class="acc-msg" id="accmsg" ${msg ? '' : 'hidden'}>${esc(msg)}</p>
     <div class="login-btns"><button class="btn-next" data-act="accSignIn">Entrar</button><button class="pill" data-act="accSignUpForm">Criar conta</button></div>
+    <button class="qk-back" data-act="accForgot">Esqueci a senha</button>
     ${isApp() ? '' : `<button class="app-get" data-act="install">${icon('download')} Instalar aplicativo</button>`}`;
 const quickHTML = (l, msg = '') => `
     <div class="qk-list">${l.map(p => `<div class="qk"><button class="qk-go" data-act="quickIn" data-id="${esc(p.id)}"><span class="av-img">${avatarHTML(p.avatar)}</span><span class="qk-n"><b>${esc(p.name || p.login)}</b><small>${esc(p.login || '')}${p.rt ? '' : ' · pede a senha'}</small></span></button>
@@ -372,6 +373,29 @@ function signUpModal(msg = '') {
     <div class="acc-form">${regFields()}</div>${msgP(msg)}
     <div class="login-btns"><button class="btn-next" data-act="accSignUp">Criar conta</button><button class="pill" data-act="closeModal">Voltar</button></div></div>`);
 }
+/* esqueci a senha: o Supabase manda um e-mail com um link que volta para o jogo já com a conta aberta (evento
+   PASSWORD_RECOVERY); aí o jogo pede a senha nova. Só a conta com e-mail recupera assim; o login da família pede
+   à conta principal (Família → Senha). */
+function forgotModal(msg = '', mail = '') {
+  modal(`<div class="mod acc">${MOD_X}<h3>Esqueci a senha</h3>
+    <p class="acc-note">Digite o e-mail da sua conta. Vamos mandar um link para você criar uma senha nova.</p>
+    <p class="acc-note small">Login da família (sem e-mail)? Peça a senha nova para a conta principal, em Menu → Conta → Família.</p>
+    <div class="acc-form"><input class="inp" id="fgmail" type="email" value="${esc(mail)}" autocomplete="email" autocapitalize="none" spellcheck="false" placeholder="E-mail"></div>${msgP(msg)}
+    <div class="login-btns"><button class="btn-next" data-act="accForgotGo">Enviar link</button><button class="pill" data-act="closeModal">Voltar</button></div></div>`);
+}
+function newPassModal(msg = '') {
+  modal(`<div class="mod acc">${MOD_X}<h3>Nova senha</h3>
+    <p class="acc-note">Escolha a senha nova da sua conta.</p>
+    <div class="acc-form"><input class="inp" id="rgpass" type="password" autocomplete="new-password" placeholder="Senha (mínimo 6 caracteres)">
+    <input class="inp" id="rgpass2" type="password" autocomplete="new-password" placeholder="Confirmar senha"></div>${msgP(msg)}
+    <div class="login-btns"><button class="btn-next" data-act="accNewPass">Salvar senha</button></div></div>`);
+}
+// voltou pelo link do e-mail: mostra a tela da senha nova assim que o jogo abrir (a abertura fecha as janelas)
+if (SB) SB.auth.onAuthStateChange(ev => {
+  if (ev !== 'PASSWORD_RECOVERY') return;
+  ONLINE.recovery = true;
+  if (typeof current !== 'undefined' && current) { ONLINE.recovery = false; setTimeout(() => newPassModal(), 0); }
+});
 
 /* ---------------- conta e Família ---------------- */
 const isKidMail = m => String(m || '').toLowerCase().endsWith(KID_DOMAIN);
@@ -491,6 +515,28 @@ Object.assign(ACT, {
     } catch (e) { accSay(errText(e)); }
   }),
   accSignUpForm: () => signUpModal(),
+  accForgot: () => { const id = val('accmail'); forgotModal('', id.includes('@') ? id : ''); },
+  accForgotGo: async (d, el) => busy(el, async () => {
+    const email = val('fgmail').toLowerCase();
+    if (!email.includes('@')) { accSay('Digite o e-mail da conta (não o login).'); return; }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { accSay('E-mail inválido.'); return; }
+    if (isKidMail(email)) { accSay('Login da família: peça a senha nova para a conta principal.'); return; }
+    accSay('Enviando…');
+    try {
+      const { error } = await withTimeout(SB.auth.resetPasswordForEmail(email, { redirectTo: location.origin + location.pathname }), 15000);
+      if (error) throw error;
+      forgotModal(`Pronto! Se existir uma conta com ${email}, o link chega em alguns minutos. Veja também a caixa de spam.`, email);
+    } catch (e) { accSay(errText(e)); }
+  }),
+  accNewPass: async (d, el) => busy(el, async () => {
+    const why = regProblem(); if (why) { accSay(why); return; }
+    accSay('Salvando…');
+    try {
+      const { error } = await withTimeout(SB.auth.updateUser({ password: $('#rgpass').value }), 15000);
+      if (error) throw error;
+      closeModal(); toast('Senha trocada!');
+    } catch (e) { accSay(errText(e)); }
+  }),
   accSignUp: async (d, el) => busy(el, async () => {
     const login = val('rglogin'), why = regProblem({ login });
     if (why) { accSay(why); return; }
@@ -680,7 +726,11 @@ async function kidGuard(reload) {
 }
 setInterval(() => kidGuard(true).catch(() => {}), 60000);
 const goBase = go;
-go = (name, params) => (name !== 'kidLock' && name !== 'login' && name !== 'title' && ONLINE.acc && ONLINE.acc.kid && ONLINE.acc.block) ? goBase('kidLock') : goBase(name, params);
+go = (name, params) => {
+  const r = (name !== 'kidLock' && name !== 'login' && name !== 'title' && ONLINE.acc && ONLINE.acc.kid && ONLINE.acc.block) ? goBase('kidLock') : goBase(name, params);
+  if (ONLINE.recovery) { ONLINE.recovery = false; newPassModal(); }   // voltou pelo link de "esqueci a senha"
+  return r;
+};
 /* nome de perfil único (supabase/nomes-unicos-2026-12.sql): ao entrar, o servidor dá o nome a quem ainda não tem
    (pelo e-mail; login da Família, pelo login) e o jogo passa a usar o nome do servidor; no Perfil, um nome em uso é recusado */
 async function nameSync() {
