@@ -1,6 +1,6 @@
 // @ts-nocheck
 // GERADO por supabase/build-function.js a partir de js/data.js, js/cards-core.js, js/engine.js e supabase/function-handler.js.
-// Não edite à mão: mude os arquivos do jogo e gere de novo. (tamanho das regras: 190484)
+// Não edite à mão: mude os arquivos do jogo e gere de novo. (tamanho das regras: 203525)
 import { createClient } from 'npm:@supabase/supabase-js@2.45.4';
 
 // ===== js/data.js =====
@@ -450,14 +450,15 @@ const atksOf = c => c.kind !== 'criatura' ? [] : c.attacks;
    com as mesmas frases: o nome (name) é livre, e sem ele a carta mostra só "Passiva". */
 const PASSIVES = {
   couraca:  { n:'Armadura', def:3, text: n => `Recebe −${n} de dano.` },
-  espinhos: { n:'Espinhos', def:4, text: n => `Quem o ataca recebe ${n} de dano.` },
+  espinhos: { n:'Refletir', def:4, text: n => `Quem o ataca recebe ${n} de dano.` },
   vigor:    { n:'Vigor', def:4, text: n => `Recupera ${n} de Vida por turno.` },
   lider:    { n:'Liderança', def:3, only:true, text: (n, w) => `Seus outros personagens${onlyText(w)} causam +${n} de dano.` },
   forca:    { n:'Força', def:3, text: n => `Causa +${n} de dano.` },
   fragil:   { n:'Frágil', def:2, text: n => `Recebe +${n} de dano.` },
 };
-/* Equipamentos: itens que ficam num personagem até ele cair e dão as passivas da carta enquanto estiverem nele.
-   Um por parte: um novo na mesma parte troca o antigo (que vai para o descarte). Os outros itens são Consumíveis. */
+/* Itens: Consumíveis (fazem o efeito uma vez e vão para o descarte) ou Runas. A Runa fica num personagem até ele cair e
+   dá a ele o bônus dela enquanto estiver nele. Uma por personagem: uma nova troca a antiga (que vai para o descarte).
+   Na carta: slot 'runa' e pass = as etiquetas da Runa (Quando + Efeito; RUNE_Q, RUNE_FX). Os Equipamentos saíram do jogo. */
 /* Histórias: Contos e Missões, com uma narrativa (o texto de ambientação).
    Conto: faz um efeito uma vez (como um Consumível: o efeito é um `use` de item) e vai para o descarte. Só pode ser
    jogado com o pré-requisito cumprido (CONTO_REQ).
@@ -473,7 +474,7 @@ const HIST_MIS = {
                text: (n, m) => `${n} ${n === 1 ? 'personagem' : 'personagens'}${grpText(m.w)} ${n === 1 ? 'seu' : 'seus'} ${n === 1 ? 'deve ser derrotado ou sacrificado' : 'devem ser derrotados ou sacrificados'}.` },
   dano:      { n:'Causar dano', def:40, w:true, text: (n, m) => `Cause ${n} de dano${m.w ? ` com personagens${grpText(m.w)}` : ''}.` },
   cura:      { n:'Curar Vida', def:25, text: n => `Cure ${n} de Vida dos seus personagens.` },
-  equipar:   { n:'Equipar personagens', def:3, text: n => `Equipe seus personagens ${n} ${n === 1 ? 'vez' : 'vezes'}.` },
+  equipar:   { n:'Equipar Runas', def:3, text: n => `Equipe ${n} ${n === 1 ? 'Runa' : 'Runas'} nos seus personagens.` },
   consumir:  { n:'Usar Consumíveis', def:3, text: n => `Use ${n} ${n === 1 ? 'Consumível' : 'Consumíveis'}.` },
   semPerder: { n:'Turnos seguidos sem perder personagens', def:3, end:true, text: n => `Passe ${n} turnos seguidos sem perder personagens.` },
   sacrificar:{ n:'Sacrificar personagens', def:1, w:true,
@@ -491,7 +492,7 @@ const REWARDS = {
   forca:    { n:'Força', def:2, w:true, text: (n, w) => `Seus personagens${grpText(w)} causam +${n} de dano.` },
   couraca:  { n:'Armadura', def:2, w:true, text: (n, w) => `Seus personagens${grpText(w)} recebem −${n} de dano.` },
   vigor:    { n:'Vigor', def:2, w:true, text: (n, w) => `Seus personagens${grpText(w)} recuperam ${n} de Vida por turno.` },
-  espinhos: { n:'Espinhos', def:2, w:true, text: (n, w) => `Quem ataca seus personagens${grpText(w)} recebe ${n} de dano.` },
+  espinhos: { n:'Refletir', def:2, w:true, text: (n, w) => `Quem ataca seus personagens${grpText(w)} recebe ${n} de dano.` },
   vidaMax:  { n:'Vida máxima', def:5, w:true, text: (n, w) => `Seus personagens${grpText(w)} ganham +${n} de Vida máxima.` },
   compra:   { n:'Comprar cartas', def:1, text: n => `Compre +${n} ${n === 1 ? 'carta' : 'cartas'} por turno.` },
   campo:    { n:'Limite em campo', def:1, text: n => `+${n} no limite de personagens em campo.` },
@@ -506,8 +507,98 @@ const CONTO_REQ = {
   negativos: { n:'Personagens seus com estados negativos', def:2, text: n => `Ter ${n} ${n === 1 ? 'personagem seu' : 'personagens seus'} com estados negativos.` },
 };
 const reqText = r => (CONTO_REQ[r.k] || CONTO_REQ.meus).text(+r.n || 1, r);
-const EQUIP_SLOTS = { arma: 'Arma', escudo: 'Escudo', cabeca: 'Cabeça', corpo: 'Corpo', pes: 'Pés' };
-const passiveText = p => (PASSIVES[p.k] || PASSIVES.couraca).text(+p.n || 0, p.w);
+const EQUIP_SLOTS = { runa: 'Runa' };
+// as Runas: k = a passiva que dão a quem as usa (vidaMax = Vida máxima a mais, contada em hpMax no motor)
+/* Runas por etiquetas: cada Runa tem até RUNE_MAX etiquetas { q, k, n, s, t, qn } = Quando (q) + Efeito (k).
+   q: RUNE_Q (quando vale) · k: RUNE_FX (o que faz) · n = quanto · s = o estado (nos efeitos de estado) · t = turnos ·
+   qn = os N turnos de "Após N turnos sem atacar". O texto da carta sai das etiquetas (runeText). */
+const RUNE_MAX = 2;
+const RUNE_Q = {
+  sempre:  { n:'Sempre',                     say: '',                          fx: ['forca', 'couraca', 'vidaMax', 'vigor', 'espinhos'] },
+  inicio:  { n:'No início do seu turno',     say: 'No início do seu turno',    fx: ['self', 'cura', 'compra'] },
+  atacar:  { n:'Ao atacar',                  say: 'Ao atacar',                 fx: ['hit', 'self', 'cura'] },
+  atacado: { n:'Ao ser atacado',             say: 'Ao ser atacado',            fx: ['hit', 'dano', 'self'] },
+  calmo:   { n:'Após N turnos sem atacar',   qn: 2, say: n => `Após ${n} ${n === 1 ? 'turno' : 'turnos'} sem atacar`, fx: ['self', 'cura'] },
+  cair:    { n:'Ao cair',                    say: 'Ao cair',                   fx: ['compra', 'allies'] },
+};
+const nTurns = t => `${t} ${t === 1 ? 'turno' : 'turnos'}`;
+// st = efeito de estado ('pos' ou 'neg'); def = quanto sugerido; say(n, tag) = o pedaço da frase
+const stPart = (x, tg) => { const S = STATUS[x.s] || {}; return `${S.n || '…'}${S.pow && +x.n && +x.n !== S.pow ? ` (${+x.n})` : ''}${tg.q === 'calmo' ? ' até voltar a atacar' : ` por ${nTurns(Math.max(1, +x.t || 1))}`}`; };
+const RUNE_FX = {
+  forca:    { n:'Mais dano',            def:3,  ic:'⚔️', say: x => `causa +${x.n} de dano` },
+  couraca:  { n:'Menos dano recebido',  def:3,  ic:'🛡️', say: x => `recebe −${x.n} de dano` },
+  vidaMax:  { n:'Vida máxima',          def:10, ic:'❤️', say: x => `ganha +${x.n} de Vida máxima` },
+  vigor:    { n:'Cura por turno',       def:4,  ic:'✚',  say: x => `recupera ${x.n} de Vida por turno` },
+  espinhos: { n:'Espinhos',             def:3,  ic:'🌵', say: x => `quem o ataca recebe ${x.n} de dano` },
+  self:     { n:'Estado em si',         st:'pos', s:'protegido', ic:'✨', say: x => `ganha ${stPart(x, x)}` },
+  hit:      { n:'Estado no outro',      st:'neg', s:'veneno', ic:'☠️', say: x => `aplica ${stPart(x, x)} ${x.q === 'atacado' ? 'em quem atacou' : 'no alvo'}` },
+  allies:   { n:'Estado nos seus',      st:'pos', s:'escudo', ic:'✨', say: x => `seus personagens ganham ${stPart(x, x)}` },
+  cura:     { n:'Cura',                 def:5,  ic:'✚',  say: x => `recupera ${x.n} de Vida` },
+  dano:     { n:'Dano em quem atacou',  def:4,  ic:'🌵', say: x => `quem atacou recebe ${x.n} de dano` },
+  compra:   { n:'Comprar cartas',       def:1,  ic:'🂠', say: x => `compre ${x.n} ${+x.n === 1 ? 'carta' : 'cartas'}` },
+};
+// modelos prontos (as Runas de sempre), para começar uma Runa no Editor
+const RUNE_PRESETS = {
+  ataque: { n:'Ataque', tag: { q:'sempre', k:'forca', n:3 } },
+  defesa: { n:'Defesa', tag: { q:'sempre', k:'couraca', n:3 } },
+  vida:   { n:'Vida',   tag: { q:'sempre', k:'vidaMax', n:10 } },
+  cura:   { n:'Cura',   tag: { q:'sempre', k:'vigor', n:4 } },
+  sombra: { n:'Sombra', tag: { q:'calmo', qn:2, k:'self', s:'oculto', t:1 } },
+};
+// etiqueta arrumada: Quando e Efeito que combinam, números no limite; as Runas antigas ({ k, n }) viram etiqueta
+function normalizeTag(x) {
+  x = { ...(x || {}) };
+  if (x.k === 'sombra') x = { q:'calmo', qn: +x.n || 2, k:'self', s:'oculto', t:1 };   // a Runa de Sombra antiga
+  if (!RUNE_Q[x.q]) x.q = 'sempre';
+  const Q = RUNE_Q[x.q]; if (!Q.fx.includes(x.k)) x.k = Q.fx[0];
+  const F = RUNE_FX[x.k], out = { q: x.q, k: x.k };
+  if (Q.qn) out.qn = Math.min(9, Math.max(1, Math.round(+x.qn || Q.qn)));
+  if (F.st) { const ok = k => STATUS_KEYS.includes(k) && !STATUS[k].neg === (F.st === 'pos');
+    out.s = ok(x.s) ? x.s : F.s; if (STATUS[out.s].pow) out.n = Math.min(99, Math.max(1, Math.round(+x.n || STATUS[out.s].pow)));
+    if (x.q !== 'calmo') out.t = Math.min(9, Math.max(1, Math.round(+x.t || 1))); }
+  else out.n = Math.min(99, Math.max(0, Math.round(x.n == null || x.n === '' ? F.def : +x.n)));
+  return out;
+}
+const runeText = x => { x = normalizeTag(x); const Q = RUNE_Q[x.q], w = RUNE_FX[x.k].say(x), q = typeof Q.say === 'function' ? Q.say(x.qn) : Q.say;
+  return q ? `${q}: ${w}.` : `${cap1(w)}.`; };
+const runeIc = x => RUNE_FX[normalizeTag(x).k].ic;
+/* lê o texto da Runa (Editor, opção "frase"): cada frase é uma etiqueta, "Quando: efeito." (sem Quando = Sempre).
+   Devolve { tags, bad: [{ t, why }] } — as frases que o jogo não entendeu ficam em bad; mais de RUNE_MAX etiquetas também. */
+const rnorm = t => String(t || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[−–]/g, '-').replace(/\s+/g, ' ').trim();
+const RUNE_WHEN = [[/^ao ser atacad[oa]\s*[:,]?\s*/, 'atacado'], [/^ao atacar\s*[:,]?\s*/, 'atacar'], [/^(no )?(inicio|comeco) do (seu )?turno\s*[:,]?\s*/, 'inicio'],
+  [/^apos (\d+) turnos? sem atacar\s*[:,]?\s*/, 'calmo'], [/^ao cair\s*[:,]?\s*/, 'cair'], [/^sempre\s*[:,]?\s*/, 'sempre']];
+const runeStatus = t => STATUS_KEYS.map(k => [k, rnorm(STATUS[k].n)]).filter(([, n]) => t.includes(n)).sort((a, b) => b[1].length - a[1].length).map(x => x[0])[0];
+function parseRune(text) {
+  const tags = [], bad = [];
+  String(text || '').split(/\n+|(?<=\.)\s+/).map(x => x.trim()).filter(x => x.replace(/[.\s]/g, '')).forEach(raw => {
+    let t = rnorm(raw).replace(/\.+$/, ''), q = 'sempre', qn;
+    for (const [re, k] of RUNE_WHEN) { const m = t.match(re); if (m) { q = k; if (k === 'calmo') qn = +m[1]; t = t.slice(m[0].length); break; } }
+    const num = re => { const m = t.match(re); return m ? +m[m.length - 1] : undefined; };
+    const st = runeStatus(t), turns = num(/por (\d+) turnos?/), pw = num(/\((\d+)\)/);
+    let x = null;
+    if (/quem (o |a )?atac(a|ou) recebe (\d+) de dano/.test(t)) x = { k: q === 'sempre' ? 'espinhos' : 'dano', n: num(/recebe (\d+) de dano/) };
+    else if (st && /\baplica\b/.test(t)) x = { k: 'hit', s: st, t: turns, n: pw };
+    else if (st && /seus personagens ganham/.test(t)) x = { k: 'allies', s: st, t: turns, n: pw };
+    else if (/(\d+) de vida maxima/.test(t)) x = { k: 'vidaMax', n: num(/(\d+) de vida maxima/) };
+    else if (st && /\bganha\b/.test(t)) x = { k: 'self', s: st, t: turns, n: pw };
+    else if (/recupera (\d+) de vida por turno/.test(t)) x = { k: 'vigor', n: num(/recupera (\d+)/) };
+    else if (/(recupera|cura) (\d+)( de vida)?/.test(t)) x = { k: 'cura', n: num(/(recupera|cura) (\d+)/) };
+    else if (/recebe -(\d+) de dano/.test(t)) x = { k: 'couraca', n: num(/recebe -(\d+)/) };
+    else if (/causa \+?(\d+) de dano/.test(t)) x = { k: 'forca', n: num(/causa \+?(\d+)/) };
+    else if (/compr\w* (\d+) cartas?/.test(t)) x = { k: 'compra', n: num(/compr\w* (\d+)/) };
+    if (!x) { bad.push({ t: raw, why: 'não entendi o efeito' }); return; }
+    if (!RUNE_Q[q].fx.includes(x.k)) { bad.push({ t: raw, why: `“${RUNE_FX[x.k].n}” não combina com “${RUNE_Q[q].n}”` }); return; }
+    if (RUNE_FX[x.k].st && STATUS[x.s].neg !== (RUNE_FX[x.k].st === 'neg')) { bad.push({ t: raw, why: `${STATUS[x.s].n} é um estado ${STATUS[x.s].neg ? 'negativo' : 'positivo'}` }); return; }
+    if (tags.length >= RUNE_MAX) { bad.push({ t: raw, why: `a Runa tem no máximo ${RUNE_MAX} etiquetas` }); return; }
+    tags.push(normalizeTag({ q, qn, ...x }));
+  });
+  return { tags, bad };
+}
+// o nome curto da Runa (faixa da carta): o do modelo, se for um; senão, o efeito da primeira etiqueta
+const runeName = tags => { const t = normalizeTag((tags || [])[0]);
+  const P = Object.values(RUNE_PRESETS).find(p => (tags || []).length === 1 && JSON.stringify(normalizeTag(p.tag)) === JSON.stringify(t));
+  return P ? P.n : RUNE_FX[t.k].st ? STATUS[t.s].n : RUNE_FX[t.k].n; };
+const passiveText = p => p.k === 'vidaMax' ? `Ganha +${+p.n || 0} de Vida máxima.` : (PASSIVES[p.k] || PASSIVES.couraca).text(+p.n || 0, p.w);
 /* Itens (cartas utilizáveis): efeito + quantidade. O texto da carta sai do efeito.
    aim = em quem se usa ('me' = um personagem seu, 'op' = um do adversário, sem aim = sem escolher alvo);
    two = segundo alvo ('me' = um espaço do seu campo, 'op' = um personagem do adversário).
@@ -604,10 +695,17 @@ function packCodes() {
 const packCode = id => (!id || id === 'todos' ? 'TD' : packCodes()[id] || 'TD');
 const nextPackCode = list => { let n = 1; while ((list || PACKS).some(p => String(p.code || '').toUpperCase() === 'A' + n)) n++; return 'A' + n; };
 // valores gerais (o servidor usa os mesmos quando nada foi publicado)
-const ECONOMY = { giftGold: 6, packGold: 12, winExp: 25, loseExp: 10, pvpWinExp: 25, pvpLoseExp: 10,
+const ECONOMY = { giftGold: 6, packGold: 12, winExp: 25, loseExp: 10, pvpWinExp: 25, pvpLoseExp: 10, rankWinPts: 25, rankLosePts: 10,   // EXP do nível ≠ pontos do Ranking
   guildGoal: 50, guildGold: 20, guildMax: 20,
   deckMin: 20, deckMax: 20, copiesMax: 3,   // baralho do jogador: mínimo e máximo de cartas, cópias de uma mesma carta
+  levelExp: 100, levelGrow: 25,   // EXP para subir do nível 1; cada nível seguinte pede levelGrow % a mais (arredondado)
+  // Ranking (supabase/ranking-premios-2026-12.sql): moedas e pacote de prêmio por partida da Fila
+  rankWinGold: 0, rankLoseGold: 0, rankWinPack: '', rankWinPackN: 0, rankLosePack: '', rankLosePackN: 0,
+  // temporada: último dia (AAAA-MM-DD) e prêmio de cada faixa (c Colorido · o Ouro · p Prata · b Bronze)
+  season: { end: '', c: { gold: 0, pack: '', n: 0 }, o: { gold: 0, pack: '', n: 0 }, p: { gold: 0, pack: '', n: 0 }, b: { gold: 0, pack: '', n: 0 } },
   event: null };   // banner de evento da tela inicial: { on, title, text, type, card, to, from, until }
+// EXP para subir do nível lv para o seguinte: base × (1 + crescimento)^(lv − 1), arredondado (igual a game.level_need no servidor)
+const levelExp = (lv = (typeof S !== 'undefined' && S.level) || 1) => Math.max(1, Math.round(Math.max(1, +ECONOMY.levelExp || 100) * Math.pow(1 + Math.max(0, +ECONOMY.levelGrow || 0) / 100, Math.max(0, lv - 1))));
 
 const DECK_TYPES = ELEMENTS;
 const DECK_NAMES = { fogo:'Baralho Chamas', ar:'Baralho Ventos', eletricidade:'Baralho Trovão', agua:'Baralho Marés', planta:'Baralho Floresta', terra:'Baralho Rocha', vazio:'Baralho Vazio' };
@@ -838,6 +936,7 @@ const noFx = () => ({ hit: '', hitT: 2, hitN: 0, hitC: 0, self: '', selfT: 1, se
   bane: '', baneT: 1, baneN: 0, act: '', actN: 0, actT: 1, pierce: false });
 const newAbility = (range = 'melee') => ({ name: 'Habilidade', kind: 'attack', lvl: 1, area: 'single', range, dmg: 2, ...noFx(), note: '' });
 const newPassive = () => ({ k: 'couraca', n: PASSIVES.couraca.def, name: '' });
+const newRune = (k = 'ataque') => normalizeTag((RUNE_PRESETS[k] || RUNE_PRESETS.ataque).tag);
 function normalizePassive(p) {
   p = { ...newPassive(), ...(p || {}) };
   if (!PASSIVES[p.k]) p.k = 'couraca';
@@ -1319,9 +1418,13 @@ function normalizeDef(d) {
   if (upgrade) upgradeV5(d);
   d.abil.forEach(a => delete a.plus);
   ['acts', 'act', 'react'].forEach(k => delete d.look[k]);
-  d.pass = (Array.isArray(d.pass) ? d.pass : []).map(normalizePassive);
-  // item: Equipamento (slot = a parte do corpo; as passivas em d.pass) ou Consumível (sem slot)
-  if (d.kind === 'item' && EQUIP_SLOTS[d.slot]) { if (!d.pass.length) d.pass = [newPassive()]; } else { delete d.slot; if (d.kind === 'item') d.pass = []; }
+  d.pass = Array.isArray(d.pass) ? d.pass : [];
+  // item: Runa (slot 'runa'; o bônus em d.pass, um só) ou Consumível (sem slot: faz o efeito uma vez).
+  // Os Equipamentos antigos (slot = parte do corpo) viram Runa com a primeira passiva que uma Runa dá.
+  if (d.kind === 'item' && d.slot) { d.slot = 'runa';
+    const tags = d.pass.filter(x => x && (x.q || x.k === 'sombra' || RUNE_Q.sempre.fx.includes(x.k))).slice(0, RUNE_MAX).map(normalizeTag);
+    d.pass = tags.length ? tags : [newRune()]; if (typeof d.rtxt !== 'string') delete d.rtxt; }
+  else { delete d.slot; delete d.rtxt; d.pass = d.kind === 'item' ? [] : d.pass.map(normalizePassive); }
   delete d.ex;
   if (d.use) d.use = normalizeUse(d.use); else delete d.use;
   const old = ITEM_LEGACY[d.effect]; if (old) { d.effect = old[0]; d.effN = old[1]; }
@@ -1349,10 +1452,10 @@ function syncLook(d) {
   L.rarityType = RARITY_LOOK[d.rarity] || RARITY_LOOK[1];
   return d;
 }
-// texto de um equipamento: o que ele dá a quem o usa
-const equipText = pass => (pass || []).map(p => `[{passiva}${p.name || (PASSIVES[p.k] || PASSIVES.couraca).n}] ${passiveText(p)}`).join('\n');
-// a faixa do item: "Equipamento • Arma" ou "Consumível"
-const itemClass = slot => (EQUIP_SLOTS[slot] ? `Equipamento • ${EQUIP_SLOTS[slot]}` : 'Consumível');
+// texto de uma Runa: o que ela dá a quem a usa
+const equipText = pass => (pass || []).map(runeText).join('\n');
+// a faixa do item: "Runa • Ataque" ou "Consumível"
+const itemClass = (slot, pass) => (EQUIP_SLOTS[slot] ? `Runa • ${runeName(pass)}` : 'Consumível');
 // numeração automática dentro da coleção: "003/012 • PT • A1"
 // tudo o que o jogo precisa saber de uma carta
 function cardInfo(d) {
@@ -1369,7 +1472,7 @@ function customToCard(d) {
   if (d.kind === 'criatura') learnClass(d.look && d.look.cardClass);   // Raça ou Classe nova: o jogo passa a conhecer
   const I = cardInfo(d), cr = d.kind === 'criatura';
   // numeração: no navegador vem da posição na coleção (setInfoOf em js/custom.js); no servidor, a gravada na carta
-  const studio = { ...d.look, cardClass: cr || d.kind === 'terreno' || d.kind === 'historia' ? d.look.cardClass : itemClass(d.slot), setInfo: typeof setInfoOf === 'function' ? setInfoOf(d) : (d.look.setInfo || '') };
+  const studio = { ...d.look, cardClass: cr || d.kind === 'terreno' || d.kind === 'historia' ? d.look.cardClass : itemClass(d.slot, d.pass), setInfo: typeof setInfoOf === 'function' ? setInfoOf(d) : (d.look.setInfo || '') };
   const base = { id: d.id, name: I.name, rarity: +d.rarity || 1, pack: d.pack || 'todos', img: null, custom: !BASE_CARDS[d.id], studio, studioOv: null };
   if (d.kind === 'terreno') return { ...base, kind: 'terreno', hp: I.hp, aura: terAura(d.ter), text: terText(d.ter) };
   if (d.kind === 'historia') { const H = normalizeHist(d.hist), lore = String(d.look.flavorText || '');
@@ -1378,7 +1481,7 @@ function customToCard(d) {
     return { ...base, kind: 'historia', sub: 'missao', hp: I.hp, type: '', race: '', cls: '', attacks: [], passives: [], mis: H.mis, rew: H.rew, lore,
       text: `Missão: ${misText(H.mis)} Recompensa: ${H.rew.map(rewText).join(' ')}` }; }
   if (!cr && d.slot) return { ...base, kind: 'item', effect: '', n: 0, t: 0, use: null, text: equipText(d.pass),
-    equip: { slot: d.slot, pass: d.pass.map(p => ({ k: p.k, n: +p.n || 0, name: p.name || '', ...(p.w ? { w: p.w } : {}) })) } };
+    equip: { slot: d.slot, pass: d.pass.map(normalizeTag) } };
   if (!cr) return { ...base, kind: 'item', effect: d.use ? '' : d.effect, n: +d.effN || 0, t: +d.effT || 0,
     use: d.use ? cardUse(normalizeUse(d.use)) : itemUse(d.effect, d.effN, d.effT), text: d.use ? useText(d.use) : itemText(d.effect, d.effN, d.effT) };
   // habilidades feitas de Traços: Raça, Classe e Elemento da carta montam a habilidade (traitAbil)
@@ -1403,7 +1506,7 @@ function lookFromCard(c, num, total) {
   return { ...defaultLook(),
     activeInks: [cr ? INK_OF_TYPE[c.type] || 'steel' : 'steel'], borderStyle: 'default',
     cardTitle: c.name, cardSubtitle: cr ? 'Personagem' : 'Item',
-    cardClass: cr ? [RACES[c.race], CLASSES[c.cls], TYPES[c.type].n].join(' • ') : c.kind === 'terreno' ? 'Terreno' : c.kind === 'historia' ? histClass(c) : itemClass(c.equip && c.equip.slot),
+    cardClass: cr ? [RACES[c.race], CLASSES[c.cls], TYPES[c.type].n].join(' • ') : c.kind === 'terreno' ? 'Terreno' : c.kind === 'historia' ? histClass(c) : itemClass(c.equip && c.equip.slot, c.equip && c.equip.pass),
     char: cr, hp: String(c.hp || ''),
     rulesText: cr ? [...(c.passives || []).map(passiveLine), ...c.attacks.map(a => abilityLine(abilFromAtk(a)))].join('\n') : c.text,
     setInfo: `${String(num).padStart(3, '0')}/${String(total).padStart(3, '0')} • PT • ${packCode(c.pack)}`,
@@ -1507,7 +1610,9 @@ const E = (() => {
   const rowDist = (s, idx, o, t) => (frontRow(s).includes(idx) ? 1 : 2) + (frontRow(o).includes(t) ? 0 : 1);
   const allyDist = (idx, t) => ((idx < 3) === (t < 3) ? 1 : 2);
   // Vida máxima (Ferir a Vida máxima tira cut dela) e Vida que falta
-  const hpMax = x => C(x).hp - (x.cut || 0) + (x.hv || 0);   // hv = Vida máxima a mais (recompensa de História)
+  // Runa de Vida: Vida máxima a mais enquanto estiver no personagem (vale mesmo com ele sem passivas, para ninguém cair por isso)
+  const runeHp = x => Object.values((x && x.eq) || {}).reduce((v, e) => v + ((C(e) && C(e).equip && C(e).equip.pass) || []).reduce((t, p) => t + (p.k === 'vidaMax' && (!p.q || p.q === 'sempre') ? +p.n || 0 : 0), 0), 0);
+  const hpMax = x => C(x).hp - (x.cut || 0) + (x.hv || 0) + runeHp(x);   // hv = Vida máxima a mais (recompensa de História)
   const hpLeft = x => hpMax(x) - x.dmg;
   const hasSt = (x, k) => !!(x.st[k] > 0);
   // força do efeito k em x (0 = não tem) e a soma com sinal de um campo ('out' ou 'inc') de todos os estados
@@ -1515,12 +1620,22 @@ const E = (() => {
   const modOf = (x, f) => Object.keys(x.st).reduce((v, k) => v + (STATUS[k][f] || 0) * stPow(x, k), 0);
   // o efeito k não pega em x agora? (Rastreado: Oculto)
   const immune = (x, k) => Object.keys(x.st).some(j => hasSt(x, j) && STATUS[j].blocks === k);
-  // soma das passivas k da carta de x (Couraça, Espinhos, Vigor, Liderança)
+  // soma das passivas k da carta de x (Couraça, Refletir, Vigor, Liderança)
   const stFlag = (x, f) => Object.keys(x.st).find(k => hasSt(x, k) && STATUS[k] && STATUS[k][f]);
   // os equipamentos que x usa (x.eq = { parte: carta }) e as passivas deles somadas às da carta
   const eqOf = x => (x && x.down ? [] : Object.values((x && x.eq) || {}).filter(e => C(e)));
-  const pasList = x => x && x.down ? [] : [...((C(x) && C(x).passives) || []), ...eqOf(x).flatMap(e => C(e).equip.pass || []), ...(x.hb || [])];   // hb = passivas da História
+  const pasList = x => x && x.down ? [] : [...((C(x) && C(x).passives) || []), ...eqOf(x).flatMap(e => (C(e).equip.pass || []).filter(p => !p.q || p.q === 'sempre')), ...(x.hb || [])];   // hb = passivas da História
   const pasOf = (x, k, to) => (stFlag(x, 'nopas') ? 0 : pasList(x).reduce((v, p) => v + (p.k === k && (!p.w || !to || isOf(C(to), p.w)) ? +p.n || 0 : 0), 0));
+  /* Runas: as etiquetas de x que valem no momento q (RUNE_Q). Sem passivas (Isolado) ou de costas, nenhuma vale.
+     runeDo faz os efeitos que não pedem outro personagem (estado em si, nos seus, cura, comprar); hit e dano ficam no ataque. */
+  const tagsOf = (x, q) => (!x || stFlag(x, 'nopas') ? [] : eqOf(x).flatMap(e => C(e).equip.pass || []).filter(p => p.q === q));
+  function runeDo(s, x, tg, pops) {
+    const st = y => { const had = hasSt(y, tg.s); if (addStatus(y, tg.s, tg.q === 'calmo' ? 1 : +tg.t || 1, tg.n) && !had) pops[y.uid] = { txt: STATUS[tg.s].ic, heal: true }; };
+    if (tg.k === 'self') st(x);
+    if (tg.k === 'allies') s.field.forEach(y => { if (y && y !== x && isChar(y) && !isMis(y) && hpLeft(y) > 0) st(y); });
+    if (tg.k === 'cura') { const v = stFlag(x, 'noheal') ? 0 : Math.min(x.dmg, +tg.n || 0); if (v) { x.dmg -= v; pops[x.uid] = { txt: `+${v}`, heal: true }; } }
+    if (tg.k === 'compra') drawN(s, +tg.n || 0);
+  }
   // Manto: o adversário não consegue mirar nele
   const fits = (x, w) => !w || isOf(C(x), w);   // o efeito "só para" uma Raça, Classe ou Elemento vale em x?
   const fitFx = (l, x) => fxL(l).filter(e => fits(x, e[4]));
@@ -1683,7 +1798,7 @@ const E = (() => {
   }
   function itemTargets(g, who, c) {
     const s = g[who], o = g[other(who)], u = useOf(c), mine = occupied(s), foes = visible(o), two = itemTwo(c), k2 = twoOf(u);
-    if (isEquip(c)) return mine;   // equipamento: em qualquer personagem seu (na mesma parte, troca o que ele usa)
+    if (isEquip(c)) return mine.filter(i => isChar(s.field[i]) && !isMis(s.field[i]));   // Runa: em qualquer personagem seu que luta (troca a que ele usa)
     if (u.area !== 'single' && u.area !== 'line' && !(isTac(g) && u.area === 'front')) return null;   // no Tático a linha de frente também pede o alvo
     const ill = i => negOf(s.field[i]).length > 0;
     if (two === 'op') return foes.length && min2Ok(g, who, u) ? (k2 === 'transferir' ? mine.filter(ill) : mine) : [];
@@ -1961,9 +2076,9 @@ const E = (() => {
     }
     return okH(g, ev);
   }
-  // o personagem sai do campo: os equipamentos dele vão para o descarte
+  // o personagem sai do campo: a Runa dele vai para o descarte
   const dropEq = (s, x) => { eqOf(x).forEach(e => s.discard.push(e)); delete x.eq; };
-  const fresh = x => (delete x.hb, delete x.hv, Object.assign(x, { dmg: 0, st: {}, sv: {}, cd: {}, used: [], cut: 0, fd: 0 }));
+  const fresh = x => (delete x.hb, delete x.hv, Object.assign(x, { dmg: 0, st: {}, sv: {}, cd: {}, used: [], cut: 0, fd: 0, calm: 0, hit: 0 }));
   /* aplica uma habilidade ou um item — as mesmas regras para os dois.
      a = personagem que usa (null = item) · u = { support, area, dmg, fx } · t = alvo · t2 = 2º alvo (itens com dois alvos)
      head = acontecimento que vem depois da moeda (o "usou" da habilidade). Devolve { ev, off } (off = foi ataque). */
@@ -2020,11 +2135,17 @@ const E = (() => {
       if (dk) { delete d.st[dk]; fx[d.uid] = ''; pops[d.uid] = { txt: 'Esquivou' }; return; }   // Esquivo: o golpe erra e o efeito acaba
       const dmg = land ? calcDmg(g, who, a, u, d) : 0;
       d.dmg += dmg; dealt += dmg;
-      if (a && dmg) thorns += pasOf(d, 'espinhos');   // passiva Espinhos: quem acertou recebe dano de volta
+      if (a && dmg) thorns += pasOf(d, 'espinhos');   // passiva Refletir: quem acertou recebe dano de volta
       const rk = a && dmg ? stFlag(d, 'reflect') : '';   // Refletir 1/n: quem acertou leva 1/n do dano no lugar dele
       if (rk) { const v = Math.round(dmg / Math.max(2, stPow(d, rk))); d.dmg -= v; dealt -= v; thorns += v; }
       if (land && stFlag(d, 'taunt')) Object.keys(d.st).forEach(j => { if (STATUS[j] && STATUS[j].taunt) { delete d.st[j]; delete d.sv[j]; } });   // Provocação: vale só para o próximo ataque
       const stuck = land ? fitFx(f.hit, d).filter(e => giveSt(d, e, atk)) : [];
+      if (land && a) tagsOf(a, 'atacar').forEach(tg => { if (tg.k === 'hit' && addStatus(d, tg.s, +tg.t || 1, tg.n)) stuck.push([tg.s]); });   // Runa: Ao atacar
+      if (a && dmg) tagsOf(d, 'atacado').forEach(tg => {   // Runa: Ao ser atacado (por um golpe que causou dano)
+        if (tg.k === 'dano') thorns += +tg.n || 0;
+        if (tg.k === 'hit') addStatus(a, tg.s, (+tg.t || 1) + 1, tg.n);   // +1: o turno de quem atacou acaba já (e os estados negativos dele diminuem)
+        if (tg.k === 'self') addStatus(d, tg.s, +tg.t || 1, tg.n);
+      });
       fx[d.uid] = dmg ? 'shake' : '';
       pops[d.uid] = { txt: dmg ? `-${dmg}` : (stuck.length ? ics(stuck) : land && f.hit ? 'Imune' : land && A2 ? A2.n : 'Errou') };
       if (!land) return;
@@ -2118,6 +2239,7 @@ const E = (() => {
       x.dmg += dmg; dealt += dmg; fx[x.uid] = dmg ? 'shake' : '';
       pops[x.uid] = { txt: dmg ? `-${dmg}` : land ? '0' : 'Errou' };
     });
+    if (a && !u.support && land && hits.length) tagsOf(a, 'atacar').forEach(tg => runeDo(s, a, tg, pops));   // Runa: Ao atacar (em si)
     if (thorns) { a.dmg += thorns; selfHurt = true; }
     // Drenar vida (da habilidade) e Presa de vampiro (do item): cura metade do dano causado
     if (land && dealt && AL.some(x => x[0] === 'drenar')) { const x = a || s.field.filter(Boolean).sort((p, q) => q.dmg - p.dmg)[0]; if (x) heal(x, Math.floor(dealt / 2)); }   // item: o mais ferido
@@ -2152,10 +2274,11 @@ const E = (() => {
     const t2 = tt && itemTargets2(g, who, c, slot);
     if (t2 && !t2.includes(slot2)) return fail('Alvo inválido');
     s.hand.splice(hi, 1);
-    if (isEquip(c)) {   // fica no personagem; o que ele usava na mesma parte vai para o descarte
-      const x = s.field[slot], k = c.equip.slot, old = (x.eq = x.eq || {})[k];
-      if (old) s.discard.push(old);
-      x.eq[k] = h; track(g, who, 'equipar');
+    if (isEquip(c)) {   // Runa: fica no personagem; a que ele usava vai para o descarte
+      const x = s.field[slot], k = c.equip.slot, was = hpLeft(x);
+      Object.values(x.eq || {}).forEach(e => s.discard.push(e));
+      x.eq = { [k]: h }; track(g, who, 'equipar');
+      if (hpLeft(x) <= 0 && was > 0) x.dmg = hpMax(x) - 1;   // trocar a Runa de Vida não derruba ninguém
       return okH(g, [{ t: 'item', who, name: c.name, pops: { [x.uid]: { txt: EQUIP_SLOTS[k] } } }]);
     }
     const u = useOf(c); if (c.kind === 'item') track(g, who, 'consumir');
@@ -2181,6 +2304,7 @@ const E = (() => {
     const off = isOffense(atk);
     if (isTac(g)) s.ap--;   // Tático: toda habilidade custa 1 ponto de ação
     else if (off) { s.acts = (s.acts || 0) + 1; s.acted = a.uid; }
+    if (off) a.hit = 1;   // atacou neste turno (Runa de Sombra)
     (a.used = a.used || []).push(ai);
     const cd = lvlOf(atk) + (stFlag(a, 'slow') ? 1 : 0);   // recarga: volta daqui a "nível" turnos do jogador (Congelado: 1 a mais)
     const tg = t != null ? g[other(who)].field[t] : null;   // o alvo, antes do golpe (para Clonar habilidade)
@@ -2226,7 +2350,9 @@ const E = (() => {
     const ev = [{ t: 'ko', side: w, uids: dead.map(i => s.field[i].uid), names: dead.map(i => C(s.field[i]).name),
       ghosts: dead.map(i => [i, JSON.parse(JSON.stringify(s.field[i]))]) }];
     dead.forEach(i => { const x = s.field[i]; if (!isMis(x)) { track(g, w, 'perder', 1, x); s.lost = true; } track(g, other(w), 'derrotar', 1, x);
-      dropEq(s, x); delete x.hb; delete x.hv; s.discard.push(x); s.field[i] = null; });
+      const fall = tagsOf(x, 'cair');   // Runa: Ao cair (depois que ele sai do campo)
+      dropEq(s, x); delete x.hb; delete x.hv; s.discard.push(x); s.field[i] = null;
+      fall.forEach(tg => runeDo(s, x, tg, {})); });
     if (!occupied(s).length) { g.phase = 'over'; g.winner = killer; ev.push({ t: 'empty', side: w }, { t: 'over', winner: killer }); }
     return ev;
   }
@@ -2260,6 +2386,7 @@ const E = (() => {
       }
       const vg = pasOf(x, 'vigor');   // passiva Vigor
       if (vg && x.dmg > 0 && !stFlag(x, 'noheal')) { const v = Math.min(x.dmg, vg); x.dmg -= v; if (!hurt.length) pops[x.uid] = { txt: `+${v}`, heal: true }; }
+      if (isChar(x) && !isMis(x)) tagsOf(x, 'inicio').forEach(tg => runeDo(s, x, tg, pops));   // Runa: No início do seu turno
     });
     if (Object.keys(pops).length) ev.push({ t: 'ticks', pops });
     ev.push(...removeKOs(g, who, other(who)));
@@ -2281,7 +2408,13 @@ const E = (() => {
   function passTurn(g, who) {
     const hev = histCheck(g, who, true);   // missões que contam no fim do turno
     g[who].field.forEach(x => { if (x) for (const k in x.st) if (STATUS[k].neg && --x.st[k] <= 0) delete x.st[k]; });
-    return [...hev, ...beginTurn(g, other(who))];
+    const pops = {};
+    g[who].field.forEach(x => {   // Runa "Após N turnos sem atacar": conta os turnos seguidos sem atacar; chegando a N, faz o efeito (de novo a cada turno)
+      if (!x || !isChar(x) || isMis(x)) return;
+      x.calm = x.hit ? 0 : (x.calm || 0) + 1; delete x.hit;
+      tagsOf(x, 'calmo').forEach(tg => { if (x.calm >= (+tg.qn || 1)) runeDo(g[who], x, tg, pops); });
+    });
+    return [...hev, ...(Object.keys(pops).length ? [{ t: 'ticks', pops }] : []), ...beginTurn(g, other(who))];
   }
   // tempo esgotado (partidas online; o servidor confere o relógio antes de aceitar).
   // No turno: passa a vez; quem deixar o tempo acabar RULES.strikesToLose vezes seguidas perde.
@@ -2387,10 +2520,10 @@ function scoreAttack(g, who, idx, ai, t) {
   if (atk.fx.healAll) s.field.forEach(x => { if (x && E.fits(x, atk.fx.healAllW)) v += Math.min(x.dmg, atk.fx.healAll); });
   return v;
 }
-/* IA: em quem pôr o equipamento. Só em quem ainda não usa nada nessa parte; arma em quem causa mais dano,
-   Vigor em quem perdeu mais Vida, o resto (Armadura) em quem tem mais Vida (vai durar mais). */
+/* IA: em quem pôr a Runa. Só em quem ainda não usa Runa; Ataque em quem causa mais dano,
+   Cura em quem perdeu mais Vida, Defesa e Vida em quem tem mais Vida (vai durar mais). */
 function aiEquip(g, who, c) {
-  const s = g[who], k = c.equip.slot, free = (E.itemTargets(g, who, c) || []).filter(i => !(s.field[i].eq && s.field[i].eq[k]));
+  const s = g[who], free = (E.itemTargets(g, who, c) || []).filter(i => !E.eqOf(s.field[i]).length);
   if (!free.length) return null;
   const has = p => c.equip.pass.some(x => x.k === p), hit = x => Math.max(0, ...atksOf(C(x)).map(a => +a.dmg || 0));
   const score = x => has('forca') ? hit(x) * 100 + E.hpLeft(x) : has('vigor') ? x.dmg : E.hpLeft(x);

@@ -36,7 +36,7 @@ no Menu e o botão "＋ Editor" na Coleção. Cartas publicadas pelo Editor vão
 
 Tudo num só lugar, dentro do jogo (sem programas à parte). O formulário segue esta ordem:
 
-1. **Tipo de carta**: Personagem ou Item (carta utilizável). Numa carta nova dá para **começar de um modelo** (uma carta de teste).
+1. **Tipo de carta**: Personagem, Item (Consumível ou Runa), Terreno ou História. Numa carta nova dá para **começar de um modelo** (uma carta de teste).
 2. **Carta**: nome, subtítulo, Raça • Classe • Elemento (botões, na ordem do ciclo), tintas (cor),
    formato **Padrão** ou **Full art** (a arte ocupa a carta inteira, com qualquer borda; escolha a faixa do nome e o fundo do texto), borda,
    brilho (independente da borda).
@@ -54,7 +54,8 @@ Tudo num só lugar, dentro do jogo (sem programas à parte). O formulário segue
    receber menos dano, devolver dano, ganhar vida por turno ou os outros causarem mais dano, com valor e nome opcional
    (sem nome, a carta mostra "Passiva").
 5. **Coleção** e numeração "003/040 • PT • A2": cada carta guarda o seu número na coleção (`num`), dado ao salvar (o próximo livre) e trocado só se ela mudar de coleção; o total é contado na hora. As cartas originais começam na **Coleção Base** (na ordem de `data.js`). O código no fim é o do pacote (`packCode` em `js/data.js`; TD = todos os pacotes; códigos repetidos ganham o próximo livre).
-5. **Efeito do item** (item): área e texto, com os efeitos dentro da frase, como nas habilidades. É a mesma base das habilidades: `FX_LIST` em `js/data.js` (estados, ações, dano com condição, Ignora defesa, cura em todos…), montada por `joinFx` em `js/cards-core.js` e usada pelas habilidades e pelos itens. Um efeito é `{ k, t, n, c, w }` (o que é, turnos, força, chance de espalhar, só para qual Raça, Classe ou Elemento: `race:bestiais`, `cls:furtivos`, `type:fogo`) em `def.use.fxs` ou `def.abil[i].fxs`. Para criar um efeito novo, basta pôr o estado em `STATUS`, a ação em `ACTIONS` ou a condição em `COND` e a regra em `js/engine.js`: ele aparece nos dois lugares. Só ficam fora dos itens os efeitos que falam de "este personagem"; Transferir, Igualar e Puxar estados pedem um segundo alvo, e Drenar cura o seu personagem mais ferido. Os itens antigos (`ITEM_FX`, com `effect` e `effN`) continuam valendo e passam para a lista quando são editados ou em **Converter itens antigos**.
+5. **Efeito do item** (Consumível): área e texto, com os efeitos dentro da frase, como nas habilidades. É a mesma base das habilidades: `FX_LIST` em `js/data.js` (estados, ações, dano com condição, Ignora defesa, cura em todos…), montada por `joinFx` em `js/cards-core.js` e usada pelas habilidades e pelos itens. Um efeito é `{ k, t, n, c, w }` (o que é, turnos, força, chance de espalhar, só para qual Raça, Classe ou Elemento: `race:bestiais`, `cls:furtivos`, `type:fogo`) em `def.use.fxs` ou `def.abil[i].fxs`. Para criar um efeito novo, basta pôr o estado em `STATUS`, a ação em `ACTIONS` ou a condição em `COND` e a regra em `js/engine.js`: ele aparece nos dois lugares. Só ficam fora dos itens os efeitos que falam de "este personagem"; Transferir, Igualar e Puxar estados pedem um segundo alvo, e Drenar cura o seu personagem mais ferido. Os itens antigos (`ITEM_FX`, com `effect` e `effN`) continuam valendo e passam para a lista quando são editados ou em **Converter itens antigos**.
+   **Runa** (item com slot `runa`): Ataque, Defesa, Vida ou Cura e o bônus (`RUNES` em `js/data.js`). Equipada num personagem seu, fica nele até ele cair; cada personagem usa uma Runa (outra troca a antiga). Os Equipamentos antigos (slot = parte do corpo) saíram do jogo e viram Runa ao abrir no Editor.
    Logo depois vem o **Flavor** (texto de ambientação, um por carta).
 6. **Teste em batalha**: escolha uma carta e veja o dano de cada habilidade contra ela (a passiva que reduz dano já contada), o
    golpe mais forte dela em você e um medidor de **força** comparado com a média das cartas de teste da mesma raridade.
@@ -165,7 +166,7 @@ refeita pelas jogadas do servidor). Lados no motor: quem cria = `me`, quem entra
    **Sempre que mudar regras, cartas de teste ou o motor, gere e publique de novo.**
    Se a função responder "permission denied for table matches", rode `supabase/pvp-grants.sql` (dá à chave de
    serviço acesso às tabelas das partidas; bancos novos já recebem isso pelo `pvp.sql` e `economy.sql`).
-Testes: `node tests/engine-test.js` (motor), `node tests/tracos-test.js` (conversão das cartas antigas com Traços e regra de Vida), `node tests/efeitos-test.js` (cada efeito num item e numa habilidade, e todas as combinações de Traços), `node supabase/build-function.js && node tests/function-test.mjs`
+Testes: `node tests/engine-test.js` (motor), `node tests/runas-test.js` (Runas), `node tests/tracos-test.js` (conversão das cartas antigas com Traços e regra de Vida), `node tests/efeitos-test.js` (cada efeito num item e numa habilidade, e todas as combinações de Traços), `node supabase/build-function.js && node tests/function-test.mjs`
 (a função do servidor com um banco simulado, incluindo jogadas trapaceadas) e `tests/fake-pvp-server.js`
 (simula o servidor e o tempo real para testar com duas abas).
 SQL do servidor num Postgres de verdade, sem o Supabase: `npm install --no-save @electric-sql/pglite@0.2.17` e

@@ -444,14 +444,15 @@ const atksOf = c => c.kind !== 'criatura' ? [] : c.attacks;
    com as mesmas frases: o nome (name) é livre, e sem ele a carta mostra só "Passiva". */
 const PASSIVES = {
   couraca:  { n:'Armadura', def:3, text: n => `Recebe −${n} de dano.` },
-  espinhos: { n:'Espinhos', def:4, text: n => `Quem o ataca recebe ${n} de dano.` },
+  espinhos: { n:'Refletir', def:4, text: n => `Quem o ataca recebe ${n} de dano.` },
   vigor:    { n:'Vigor', def:4, text: n => `Recupera ${n} de Vida por turno.` },
   lider:    { n:'Liderança', def:3, only:true, text: (n, w) => `Seus outros personagens${onlyText(w)} causam +${n} de dano.` },
   forca:    { n:'Força', def:3, text: n => `Causa +${n} de dano.` },
   fragil:   { n:'Frágil', def:2, text: n => `Recebe +${n} de dano.` },
 };
-/* Equipamentos: itens que ficam num personagem até ele cair e dão as passivas da carta enquanto estiverem nele.
-   Um por parte: um novo na mesma parte troca o antigo (que vai para o descarte). Os outros itens são Consumíveis. */
+/* Itens: Consumíveis (fazem o efeito uma vez e vão para o descarte) ou Runas. A Runa fica num personagem até ele cair e
+   dá a ele o bônus dela enquanto estiver nele. Uma por personagem: uma nova troca a antiga (que vai para o descarte).
+   Na carta: slot 'runa' e pass = as etiquetas da Runa (Quando + Efeito; RUNE_Q, RUNE_FX). Os Equipamentos saíram do jogo. */
 /* Histórias: Contos e Missões, com uma narrativa (o texto de ambientação).
    Conto: faz um efeito uma vez (como um Consumível: o efeito é um `use` de item) e vai para o descarte. Só pode ser
    jogado com o pré-requisito cumprido (CONTO_REQ).
@@ -467,7 +468,7 @@ const HIST_MIS = {
                text: (n, m) => `${n} ${n === 1 ? 'personagem' : 'personagens'}${grpText(m.w)} ${n === 1 ? 'seu' : 'seus'} ${n === 1 ? 'deve ser derrotado ou sacrificado' : 'devem ser derrotados ou sacrificados'}.` },
   dano:      { n:'Causar dano', def:40, w:true, text: (n, m) => `Cause ${n} de dano${m.w ? ` com personagens${grpText(m.w)}` : ''}.` },
   cura:      { n:'Curar Vida', def:25, text: n => `Cure ${n} de Vida dos seus personagens.` },
-  equipar:   { n:'Equipar personagens', def:3, text: n => `Equipe seus personagens ${n} ${n === 1 ? 'vez' : 'vezes'}.` },
+  equipar:   { n:'Equipar Runas', def:3, text: n => `Equipe ${n} ${n === 1 ? 'Runa' : 'Runas'} nos seus personagens.` },
   consumir:  { n:'Usar Consumíveis', def:3, text: n => `Use ${n} ${n === 1 ? 'Consumível' : 'Consumíveis'}.` },
   semPerder: { n:'Turnos seguidos sem perder personagens', def:3, end:true, text: n => `Passe ${n} turnos seguidos sem perder personagens.` },
   sacrificar:{ n:'Sacrificar personagens', def:1, w:true,
@@ -485,7 +486,7 @@ const REWARDS = {
   forca:    { n:'Força', def:2, w:true, text: (n, w) => `Seus personagens${grpText(w)} causam +${n} de dano.` },
   couraca:  { n:'Armadura', def:2, w:true, text: (n, w) => `Seus personagens${grpText(w)} recebem −${n} de dano.` },
   vigor:    { n:'Vigor', def:2, w:true, text: (n, w) => `Seus personagens${grpText(w)} recuperam ${n} de Vida por turno.` },
-  espinhos: { n:'Espinhos', def:2, w:true, text: (n, w) => `Quem ataca seus personagens${grpText(w)} recebe ${n} de dano.` },
+  espinhos: { n:'Refletir', def:2, w:true, text: (n, w) => `Quem ataca seus personagens${grpText(w)} recebe ${n} de dano.` },
   vidaMax:  { n:'Vida máxima', def:5, w:true, text: (n, w) => `Seus personagens${grpText(w)} ganham +${n} de Vida máxima.` },
   compra:   { n:'Comprar cartas', def:1, text: n => `Compre +${n} ${n === 1 ? 'carta' : 'cartas'} por turno.` },
   campo:    { n:'Limite em campo', def:1, text: n => `+${n} no limite de personagens em campo.` },
@@ -500,8 +501,98 @@ const CONTO_REQ = {
   negativos: { n:'Personagens seus com estados negativos', def:2, text: n => `Ter ${n} ${n === 1 ? 'personagem seu' : 'personagens seus'} com estados negativos.` },
 };
 const reqText = r => (CONTO_REQ[r.k] || CONTO_REQ.meus).text(+r.n || 1, r);
-const EQUIP_SLOTS = { arma: 'Arma', escudo: 'Escudo', cabeca: 'Cabeça', corpo: 'Corpo', pes: 'Pés' };
-const passiveText = p => (PASSIVES[p.k] || PASSIVES.couraca).text(+p.n || 0, p.w);
+const EQUIP_SLOTS = { runa: 'Runa' };
+// as Runas: k = a passiva que dão a quem as usa (vidaMax = Vida máxima a mais, contada em hpMax no motor)
+/* Runas por etiquetas: cada Runa tem até RUNE_MAX etiquetas { q, k, n, s, t, qn } = Quando (q) + Efeito (k).
+   q: RUNE_Q (quando vale) · k: RUNE_FX (o que faz) · n = quanto · s = o estado (nos efeitos de estado) · t = turnos ·
+   qn = os N turnos de "Após N turnos sem atacar". O texto da carta sai das etiquetas (runeText). */
+const RUNE_MAX = 2;
+const RUNE_Q = {
+  sempre:  { n:'Sempre',                     say: '',                          fx: ['forca', 'couraca', 'vidaMax', 'vigor', 'espinhos'] },
+  inicio:  { n:'No início do seu turno',     say: 'No início do seu turno',    fx: ['self', 'cura', 'compra'] },
+  atacar:  { n:'Ao atacar',                  say: 'Ao atacar',                 fx: ['hit', 'self', 'cura'] },
+  atacado: { n:'Ao ser atacado',             say: 'Ao ser atacado',            fx: ['hit', 'dano', 'self'] },
+  calmo:   { n:'Após N turnos sem atacar',   qn: 2, say: n => `Após ${n} ${n === 1 ? 'turno' : 'turnos'} sem atacar`, fx: ['self', 'cura'] },
+  cair:    { n:'Ao cair',                    say: 'Ao cair',                   fx: ['compra', 'allies'] },
+};
+const nTurns = t => `${t} ${t === 1 ? 'turno' : 'turnos'}`;
+// st = efeito de estado ('pos' ou 'neg'); def = quanto sugerido; say(n, tag) = o pedaço da frase
+const stPart = (x, tg) => { const S = STATUS[x.s] || {}; return `${S.n || '…'}${S.pow && +x.n && +x.n !== S.pow ? ` (${+x.n})` : ''}${tg.q === 'calmo' ? ' até voltar a atacar' : ` por ${nTurns(Math.max(1, +x.t || 1))}`}`; };
+const RUNE_FX = {
+  forca:    { n:'Mais dano',            def:3,  ic:'⚔️', say: x => `causa +${x.n} de dano` },
+  couraca:  { n:'Menos dano recebido',  def:3,  ic:'🛡️', say: x => `recebe −${x.n} de dano` },
+  vidaMax:  { n:'Vida máxima',          def:10, ic:'❤️', say: x => `ganha +${x.n} de Vida máxima` },
+  vigor:    { n:'Cura por turno',       def:4,  ic:'✚',  say: x => `recupera ${x.n} de Vida por turno` },
+  espinhos: { n:'Espinhos',             def:3,  ic:'🌵', say: x => `quem o ataca recebe ${x.n} de dano` },
+  self:     { n:'Estado em si',         st:'pos', s:'protegido', ic:'✨', say: x => `ganha ${stPart(x, x)}` },
+  hit:      { n:'Estado no outro',      st:'neg', s:'veneno', ic:'☠️', say: x => `aplica ${stPart(x, x)} ${x.q === 'atacado' ? 'em quem atacou' : 'no alvo'}` },
+  allies:   { n:'Estado nos seus',      st:'pos', s:'escudo', ic:'✨', say: x => `seus personagens ganham ${stPart(x, x)}` },
+  cura:     { n:'Cura',                 def:5,  ic:'✚',  say: x => `recupera ${x.n} de Vida` },
+  dano:     { n:'Dano em quem atacou',  def:4,  ic:'🌵', say: x => `quem atacou recebe ${x.n} de dano` },
+  compra:   { n:'Comprar cartas',       def:1,  ic:'🂠', say: x => `compre ${x.n} ${+x.n === 1 ? 'carta' : 'cartas'}` },
+};
+// modelos prontos (as Runas de sempre), para começar uma Runa no Editor
+const RUNE_PRESETS = {
+  ataque: { n:'Ataque', tag: { q:'sempre', k:'forca', n:3 } },
+  defesa: { n:'Defesa', tag: { q:'sempre', k:'couraca', n:3 } },
+  vida:   { n:'Vida',   tag: { q:'sempre', k:'vidaMax', n:10 } },
+  cura:   { n:'Cura',   tag: { q:'sempre', k:'vigor', n:4 } },
+  sombra: { n:'Sombra', tag: { q:'calmo', qn:2, k:'self', s:'oculto', t:1 } },
+};
+// etiqueta arrumada: Quando e Efeito que combinam, números no limite; as Runas antigas ({ k, n }) viram etiqueta
+function normalizeTag(x) {
+  x = { ...(x || {}) };
+  if (x.k === 'sombra') x = { q:'calmo', qn: +x.n || 2, k:'self', s:'oculto', t:1 };   // a Runa de Sombra antiga
+  if (!RUNE_Q[x.q]) x.q = 'sempre';
+  const Q = RUNE_Q[x.q]; if (!Q.fx.includes(x.k)) x.k = Q.fx[0];
+  const F = RUNE_FX[x.k], out = { q: x.q, k: x.k };
+  if (Q.qn) out.qn = Math.min(9, Math.max(1, Math.round(+x.qn || Q.qn)));
+  if (F.st) { const ok = k => STATUS_KEYS.includes(k) && !STATUS[k].neg === (F.st === 'pos');
+    out.s = ok(x.s) ? x.s : F.s; if (STATUS[out.s].pow) out.n = Math.min(99, Math.max(1, Math.round(+x.n || STATUS[out.s].pow)));
+    if (x.q !== 'calmo') out.t = Math.min(9, Math.max(1, Math.round(+x.t || 1))); }
+  else out.n = Math.min(99, Math.max(0, Math.round(x.n == null || x.n === '' ? F.def : +x.n)));
+  return out;
+}
+const runeText = x => { x = normalizeTag(x); const Q = RUNE_Q[x.q], w = RUNE_FX[x.k].say(x), q = typeof Q.say === 'function' ? Q.say(x.qn) : Q.say;
+  return q ? `${q}: ${w}.` : `${cap1(w)}.`; };
+const runeIc = x => RUNE_FX[normalizeTag(x).k].ic;
+/* lê o texto da Runa (Editor, opção "frase"): cada frase é uma etiqueta, "Quando: efeito." (sem Quando = Sempre).
+   Devolve { tags, bad: [{ t, why }] } — as frases que o jogo não entendeu ficam em bad; mais de RUNE_MAX etiquetas também. */
+const rnorm = t => String(t || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[−–]/g, '-').replace(/\s+/g, ' ').trim();
+const RUNE_WHEN = [[/^ao ser atacad[oa]\s*[:,]?\s*/, 'atacado'], [/^ao atacar\s*[:,]?\s*/, 'atacar'], [/^(no )?(inicio|comeco) do (seu )?turno\s*[:,]?\s*/, 'inicio'],
+  [/^apos (\d+) turnos? sem atacar\s*[:,]?\s*/, 'calmo'], [/^ao cair\s*[:,]?\s*/, 'cair'], [/^sempre\s*[:,]?\s*/, 'sempre']];
+const runeStatus = t => STATUS_KEYS.map(k => [k, rnorm(STATUS[k].n)]).filter(([, n]) => t.includes(n)).sort((a, b) => b[1].length - a[1].length).map(x => x[0])[0];
+function parseRune(text) {
+  const tags = [], bad = [];
+  String(text || '').split(/\n+|(?<=\.)\s+/).map(x => x.trim()).filter(x => x.replace(/[.\s]/g, '')).forEach(raw => {
+    let t = rnorm(raw).replace(/\.+$/, ''), q = 'sempre', qn;
+    for (const [re, k] of RUNE_WHEN) { const m = t.match(re); if (m) { q = k; if (k === 'calmo') qn = +m[1]; t = t.slice(m[0].length); break; } }
+    const num = re => { const m = t.match(re); return m ? +m[m.length - 1] : undefined; };
+    const st = runeStatus(t), turns = num(/por (\d+) turnos?/), pw = num(/\((\d+)\)/);
+    let x = null;
+    if (/quem (o |a )?atac(a|ou) recebe (\d+) de dano/.test(t)) x = { k: q === 'sempre' ? 'espinhos' : 'dano', n: num(/recebe (\d+) de dano/) };
+    else if (st && /\baplica\b/.test(t)) x = { k: 'hit', s: st, t: turns, n: pw };
+    else if (st && /seus personagens ganham/.test(t)) x = { k: 'allies', s: st, t: turns, n: pw };
+    else if (/(\d+) de vida maxima/.test(t)) x = { k: 'vidaMax', n: num(/(\d+) de vida maxima/) };
+    else if (st && /\bganha\b/.test(t)) x = { k: 'self', s: st, t: turns, n: pw };
+    else if (/recupera (\d+) de vida por turno/.test(t)) x = { k: 'vigor', n: num(/recupera (\d+)/) };
+    else if (/(recupera|cura) (\d+)( de vida)?/.test(t)) x = { k: 'cura', n: num(/(recupera|cura) (\d+)/) };
+    else if (/recebe -(\d+) de dano/.test(t)) x = { k: 'couraca', n: num(/recebe -(\d+)/) };
+    else if (/causa \+?(\d+) de dano/.test(t)) x = { k: 'forca', n: num(/causa \+?(\d+)/) };
+    else if (/compr\w* (\d+) cartas?/.test(t)) x = { k: 'compra', n: num(/compr\w* (\d+)/) };
+    if (!x) { bad.push({ t: raw, why: 'não entendi o efeito' }); return; }
+    if (!RUNE_Q[q].fx.includes(x.k)) { bad.push({ t: raw, why: `“${RUNE_FX[x.k].n}” não combina com “${RUNE_Q[q].n}”` }); return; }
+    if (RUNE_FX[x.k].st && STATUS[x.s].neg !== (RUNE_FX[x.k].st === 'neg')) { bad.push({ t: raw, why: `${STATUS[x.s].n} é um estado ${STATUS[x.s].neg ? 'negativo' : 'positivo'}` }); return; }
+    if (tags.length >= RUNE_MAX) { bad.push({ t: raw, why: `a Runa tem no máximo ${RUNE_MAX} etiquetas` }); return; }
+    tags.push(normalizeTag({ q, qn, ...x }));
+  });
+  return { tags, bad };
+}
+// o nome curto da Runa (faixa da carta): o do modelo, se for um; senão, o efeito da primeira etiqueta
+const runeName = tags => { const t = normalizeTag((tags || [])[0]);
+  const P = Object.values(RUNE_PRESETS).find(p => (tags || []).length === 1 && JSON.stringify(normalizeTag(p.tag)) === JSON.stringify(t));
+  return P ? P.n : RUNE_FX[t.k].st ? STATUS[t.s].n : RUNE_FX[t.k].n; };
+const passiveText = p => p.k === 'vidaMax' ? `Ganha +${+p.n || 0} de Vida máxima.` : (PASSIVES[p.k] || PASSIVES.couraca).text(+p.n || 0, p.w);
 /* Itens (cartas utilizáveis): efeito + quantidade. O texto da carta sai do efeito.
    aim = em quem se usa ('me' = um personagem seu, 'op' = um do adversário, sem aim = sem escolher alvo);
    two = segundo alvo ('me' = um espaço do seu campo, 'op' = um personagem do adversário).

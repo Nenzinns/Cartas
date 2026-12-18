@@ -69,6 +69,7 @@ const noFx = () => ({ hit: '', hitT: 2, hitN: 0, hitC: 0, self: '', selfT: 1, se
   bane: '', baneT: 1, baneN: 0, act: '', actN: 0, actT: 1, pierce: false });
 const newAbility = (range = 'melee') => ({ name: 'Habilidade', kind: 'attack', lvl: 1, area: 'single', range, dmg: 2, ...noFx(), note: '' });
 const newPassive = () => ({ k: 'couraca', n: PASSIVES.couraca.def, name: '' });
+const newRune = (k = 'ataque') => normalizeTag((RUNE_PRESETS[k] || RUNE_PRESETS.ataque).tag);
 function normalizePassive(p) {
   p = { ...newPassive(), ...(p || {}) };
   if (!PASSIVES[p.k]) p.k = 'couraca';
@@ -550,9 +551,13 @@ function normalizeDef(d) {
   if (upgrade) upgradeV5(d);
   d.abil.forEach(a => delete a.plus);
   ['acts', 'act', 'react'].forEach(k => delete d.look[k]);
-  d.pass = (Array.isArray(d.pass) ? d.pass : []).map(normalizePassive);
-  // item: Equipamento (slot = a parte do corpo; as passivas em d.pass) ou Consumível (sem slot)
-  if (d.kind === 'item' && EQUIP_SLOTS[d.slot]) { if (!d.pass.length) d.pass = [newPassive()]; } else { delete d.slot; if (d.kind === 'item') d.pass = []; }
+  d.pass = Array.isArray(d.pass) ? d.pass : [];
+  // item: Runa (slot 'runa'; o bônus em d.pass, um só) ou Consumível (sem slot: faz o efeito uma vez).
+  // Os Equipamentos antigos (slot = parte do corpo) viram Runa com a primeira passiva que uma Runa dá.
+  if (d.kind === 'item' && d.slot) { d.slot = 'runa';
+    const tags = d.pass.filter(x => x && (x.q || x.k === 'sombra' || RUNE_Q.sempre.fx.includes(x.k))).slice(0, RUNE_MAX).map(normalizeTag);
+    d.pass = tags.length ? tags : [newRune()]; if (typeof d.rtxt !== 'string') delete d.rtxt; }
+  else { delete d.slot; delete d.rtxt; d.pass = d.kind === 'item' ? [] : d.pass.map(normalizePassive); }
   delete d.ex;
   if (d.use) d.use = normalizeUse(d.use); else delete d.use;
   const old = ITEM_LEGACY[d.effect]; if (old) { d.effect = old[0]; d.effN = old[1]; }
@@ -580,10 +585,10 @@ function syncLook(d) {
   L.rarityType = RARITY_LOOK[d.rarity] || RARITY_LOOK[1];
   return d;
 }
-// texto de um equipamento: o que ele dá a quem o usa
-const equipText = pass => (pass || []).map(p => `[{passiva}${p.name || (PASSIVES[p.k] || PASSIVES.couraca).n}] ${passiveText(p)}`).join('\n');
-// a faixa do item: "Equipamento • Arma" ou "Consumível"
-const itemClass = slot => (EQUIP_SLOTS[slot] ? `Equipamento • ${EQUIP_SLOTS[slot]}` : 'Consumível');
+// texto de uma Runa: o que ela dá a quem a usa
+const equipText = pass => (pass || []).map(runeText).join('\n');
+// a faixa do item: "Runa • Ataque" ou "Consumível"
+const itemClass = (slot, pass) => (EQUIP_SLOTS[slot] ? `Runa • ${runeName(pass)}` : 'Consumível');
 // numeração automática dentro da coleção: "003/012 • PT • A1"
 // tudo o que o jogo precisa saber de uma carta
 function cardInfo(d) {
@@ -600,7 +605,7 @@ function customToCard(d) {
   if (d.kind === 'criatura') learnClass(d.look && d.look.cardClass);   // Raça ou Classe nova: o jogo passa a conhecer
   const I = cardInfo(d), cr = d.kind === 'criatura';
   // numeração: no navegador vem da posição na coleção (setInfoOf em js/custom.js); no servidor, a gravada na carta
-  const studio = { ...d.look, cardClass: cr || d.kind === 'terreno' || d.kind === 'historia' ? d.look.cardClass : itemClass(d.slot), setInfo: typeof setInfoOf === 'function' ? setInfoOf(d) : (d.look.setInfo || '') };
+  const studio = { ...d.look, cardClass: cr || d.kind === 'terreno' || d.kind === 'historia' ? d.look.cardClass : itemClass(d.slot, d.pass), setInfo: typeof setInfoOf === 'function' ? setInfoOf(d) : (d.look.setInfo || '') };
   const base = { id: d.id, name: I.name, rarity: +d.rarity || 1, pack: d.pack || 'todos', img: null, custom: !BASE_CARDS[d.id], studio, studioOv: null };
   if (d.kind === 'terreno') return { ...base, kind: 'terreno', hp: I.hp, aura: terAura(d.ter), text: terText(d.ter) };
   if (d.kind === 'historia') { const H = normalizeHist(d.hist), lore = String(d.look.flavorText || '');
@@ -609,7 +614,7 @@ function customToCard(d) {
     return { ...base, kind: 'historia', sub: 'missao', hp: I.hp, type: '', race: '', cls: '', attacks: [], passives: [], mis: H.mis, rew: H.rew, lore,
       text: `Missão: ${misText(H.mis)} Recompensa: ${H.rew.map(rewText).join(' ')}` }; }
   if (!cr && d.slot) return { ...base, kind: 'item', effect: '', n: 0, t: 0, use: null, text: equipText(d.pass),
-    equip: { slot: d.slot, pass: d.pass.map(p => ({ k: p.k, n: +p.n || 0, name: p.name || '', ...(p.w ? { w: p.w } : {}) })) } };
+    equip: { slot: d.slot, pass: d.pass.map(normalizeTag) } };
   if (!cr) return { ...base, kind: 'item', effect: d.use ? '' : d.effect, n: +d.effN || 0, t: +d.effT || 0,
     use: d.use ? cardUse(normalizeUse(d.use)) : itemUse(d.effect, d.effN, d.effT), text: d.use ? useText(d.use) : itemText(d.effect, d.effN, d.effT) };
   // habilidades feitas de Traços: Raça, Classe e Elemento da carta montam a habilidade (traitAbil)
@@ -634,7 +639,7 @@ function lookFromCard(c, num, total) {
   return { ...defaultLook(),
     activeInks: [cr ? INK_OF_TYPE[c.type] || 'steel' : 'steel'], borderStyle: 'default',
     cardTitle: c.name, cardSubtitle: cr ? 'Personagem' : 'Item',
-    cardClass: cr ? [RACES[c.race], CLASSES[c.cls], TYPES[c.type].n].join(' • ') : c.kind === 'terreno' ? 'Terreno' : c.kind === 'historia' ? histClass(c) : itemClass(c.equip && c.equip.slot),
+    cardClass: cr ? [RACES[c.race], CLASSES[c.cls], TYPES[c.type].n].join(' • ') : c.kind === 'terreno' ? 'Terreno' : c.kind === 'historia' ? histClass(c) : itemClass(c.equip && c.equip.slot, c.equip && c.equip.pass),
     char: cr, hp: String(c.hp || ''),
     rulesText: cr ? [...(c.passives || []).map(passiveLine), ...c.attacks.map(a => abilityLine(abilFromAtk(a)))].join('\n') : c.text,
     setInfo: `${String(num).padStart(3, '0')}/${String(total).padStart(3, '0')} • PT • ${packCode(c.pack)}`,

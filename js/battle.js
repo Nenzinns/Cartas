@@ -242,10 +242,10 @@ function scoreAttack(g, who, idx, ai, t) {
   if (atk.fx.healAll) s.field.forEach(x => { if (x && E.fits(x, atk.fx.healAllW)) v += Math.min(x.dmg, atk.fx.healAll); });
   return v;
 }
-/* IA: em quem pôr o equipamento. Só em quem ainda não usa nada nessa parte; arma em quem causa mais dano,
-   Vigor em quem perdeu mais Vida, o resto (Armadura) em quem tem mais Vida (vai durar mais). */
+/* IA: em quem pôr a Runa. Só em quem ainda não usa Runa; Ataque em quem causa mais dano,
+   Cura em quem perdeu mais Vida, Defesa e Vida em quem tem mais Vida (vai durar mais). */
 function aiEquip(g, who, c) {
-  const s = g[who], k = c.equip.slot, free = (E.itemTargets(g, who, c) || []).filter(i => !(s.field[i].eq && s.field[i].eq[k]));
+  const s = g[who], free = (E.itemTargets(g, who, c) || []).filter(i => !E.eqOf(s.field[i]).length);
   if (!free.length) return null;
   const has = p => c.equip.pass.some(x => x.k === p), hit = x => Math.max(0, ...atksOf(C(x)).map(a => +a.dmg || 0));
   const score = x => has('forca') ? hit(x) * 100 + E.hpLeft(x) : has('vigor') ? x.dmg : E.hpLeft(x);
@@ -508,10 +508,10 @@ function onTerrain() {
     <div class="prev-stat">PV ${Math.max(0, E.hpLeft(x))}/${c.hp} · ${x.own === myK() ? 'Seu terreno' : `Terreno de ${esc(oppName())}`} · ${esc(c.text)}</div>
     <div class="prev-act col"><button class="bt-x" data-b="close" aria-label="Fechar">✕</button></div>`, 'clear');
 }
-// o que o personagem tem equipado (ao tocar nele)
-const EQUIP_IC = { arma: '🗡️', escudo: '🛡️', cabeca: '⛑️', corpo: '🥋', pes: '👢' };
-const eqLine = x => E.eqOf(x).length ? `<div class="prev-stat prev-eq">${Object.keys(x.eq).map(k => { const e = C(x.eq[k]);
-  return `${EQUIP_IC[k]} <b>${esc(e.name)}</b>: ${esc(e.equip.pass.map(passiveText).join(' '))}`; }).join('<br>')}</div>` : '';
+// a Runa que o personagem usa (ao tocar nele)
+const runeIcOf = h => runeIc((C(h).equip.pass || [])[0]);
+const eqLine = x => E.eqOf(x).length ? `<div class="prev-stat prev-eq">${E.eqOf(x).map(h => { const e = C(h);
+  return `${runeIcOf(h)} <b>${esc(e.name)}</b>: ${esc(e.equip.pass.map(runeText).join(' '))}`; }).join('<br>')}</div>` : '';
 function statusLine(x) {
   const sts = Object.keys(x.st).map(k => `${STATUS[k].ic} ${stText([k, x.st[k], E.stPow(x, k), x.sv[k] && x.sv[k].c])}`).join(' · ');
   const cds = atksOf(C(x)).map((a, ai) => [a, E.cdOf(x, ai)]).filter(([, n]) => n > 0).map(([a, n]) => `${esc(a.name)} volta em ${n === 1 ? '1 turno' : n + ' turnos'}`).join(' · ');
@@ -576,7 +576,7 @@ function slotHTML(view, pos, tg) {
     <div class="hp">${hp}<span class="bar ${pct <= 25 ? 'low' : pct <= 50 ? 'mid' : ''}"><i style="width:${pct}%"></i></span></div>
     ${cardHTML(c)}
     ${E.isMis(inst) ? `<div class="misp" title="Missão">📜 ${misProg(inst).join('/')}</div>` : ''}
-    ${E.eqOf(inst).length ? `<div class="eqs">${Object.keys(inst.eq).map(k2 => `<i title="${esc(C(inst.eq[k2]).name)}">${EQUIP_IC[k2]}</i>`).join('')}</div>` : ''}
+    ${E.eqOf(inst).length ? `<div class="eqs">${E.eqOf(inst).map(h => `<i title="${esc(C(h).name)}">${runeIcOf(h)}</i>`).join('')}</div>` : ''}
     <div class="sts">${Object.keys(inst.st).map(k2 => `<i class="${STATUS[k2].neg ? 'neg' : 'pos'}" title="${stText([k2, inst.st[k2], E.stPow(inst, k2), inst.sv[k2] && inst.sv[k2].c])}">${STATUS[k2].ic}<b>${inst.st[k2]}</b></i>`).join('')}</div>
     ${pop ? `<div class="pop" ${pop.heal ? 'style="color:#2fd08a"' : ''}>${pop.txt}</div>` : ''}
     ${wait ? '<div class="zz" title="Acabou de entrar: age no próximo turno">💤</div>' : ''}

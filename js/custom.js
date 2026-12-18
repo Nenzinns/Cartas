@@ -1,7 +1,7 @@
 /* =========================================================
    CARTAS CRIADAS NO EDITOR
    Cada carta guarda o DESENHO (`look`, os mesmos campos do CardStudio) e o que só
-   existe no jogo (alcance, pacote, efeitos das habilidades…). Tipos: Personagem, Item (Equipamento ou Consumível) ou Terreno.
+   existe no jogo (alcance, pacote, efeitos das habilidades…). Tipos: Personagem, Item (Consumível ou Runa), Terreno ou História.
    Os números de jogo saem do desenho: PV, Raça • Classe • Elemento, passivas e as
    habilidades escritas no texto de regras. Tudo fica no navegador; as artes ficam no
    IndexedDB (cabe muito mais que no localStorage).

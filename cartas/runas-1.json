@@ -1,0 +1,238 @@
+{
+  "app": "OpenTCG",
+  "exportType": "cards",
+  "version": 3,
+  "cards": [
+    {
+      "id": "u_runadeataque",
+      "kind": "item",
+      "collection": "Coleção Principal",
+      "num": 0,
+      "rarity": 1,
+      "pack": "todos",
+      "review": true,
+      "updatedAt": "2026-12-18T01:05:49.391Z",
+      "abil": [],
+      "slot": "runa",
+      "pass": [
+        {
+          "q": "sempre",
+          "k": "forca",
+          "n": 3
+        }
+      ],
+      "look": {
+        "activeInks": [
+          "ruby"
+        ],
+        "borderStyle": "default",
+        "cardTitle": "Runa de Ataque",
+        "cardSubtitle": "Runa",
+        "cardClass": "",
+        "char": false,
+        "hp": "50",
+        "rulesText": "Causa +3 de dano.",
+        "flavorText": "",
+        "artistName": "",
+        "setInfo": "",
+        "rarityType": "triangle-bronze",
+        "artSrc": "",
+        "artZoom": 100,
+        "artX": 0,
+        "artY": 0,
+        "chkSubtitle": true,
+        "chkFlavor": false,
+        "chkArtist": false,
+        "chkArt": true
+      },
+      "effect": "draw",
+      "effN": 2,
+      "v": 5
+    },
+    {
+      "id": "u_runadedefesa",
+      "kind": "item",
+      "collection": "Coleção Principal",
+      "num": 0,
+      "rarity": 1,
+      "pack": "todos",
+      "review": true,
+      "updatedAt": "2026-12-18T01:05:49.391Z",
+      "abil": [],
+      "slot": "runa",
+      "pass": [
+        {
+          "q": "sempre",
+          "k": "couraca",
+          "n": 3
+        }
+      ],
+      "look": {
+        "activeInks": [
+          "steel"
+        ],
+        "borderStyle": "default",
+        "cardTitle": "Runa de Defesa",
+        "cardSubtitle": "Runa",
+        "cardClass": "",
+        "char": false,
+        "hp": "50",
+        "rulesText": "Recebe −3 de dano.",
+        "flavorText": "",
+        "artistName": "",
+        "setInfo": "",
+        "rarityType": "triangle-bronze",
+        "artSrc": "",
+        "artZoom": 100,
+        "artX": 0,
+        "artY": 0,
+        "chkSubtitle": true,
+        "chkFlavor": false,
+        "chkArtist": false,
+        "chkArt": true
+      },
+      "effect": "draw",
+      "effN": 2,
+      "v": 5
+    },
+    {
+      "id": "u_runadevida",
+      "kind": "item",
+      "collection": "Coleção Principal",
+      "num": 0,
+      "rarity": 1,
+      "pack": "todos",
+      "review": true,
+      "updatedAt": "2026-12-18T01:05:49.391Z",
+      "abil": [],
+      "slot": "runa",
+      "pass": [
+        {
+          "q": "sempre",
+          "k": "vidaMax",
+          "n": 10
+        }
+      ],
+      "look": {
+        "activeInks": [
+          "emerald"
+        ],
+        "borderStyle": "default",
+        "cardTitle": "Runa de Vida",
+        "cardSubtitle": "Runa",
+        "cardClass": "",
+        "char": false,
+        "hp": "50",
+        "rulesText": "Ganha +10 de Vida máxima.",
+        "flavorText": "",
+        "artistName": "",
+        "setInfo": "",
+        "rarityType": "triangle-bronze",
+        "artSrc": "",
+        "artZoom": 100,
+        "artX": 0,
+        "artY": 0,
+        "chkSubtitle": true,
+        "chkFlavor": false,
+        "chkArtist": false,
+        "chkArt": true
+      },
+      "effect": "draw",
+      "effN": 2,
+      "v": 5
+    },
+    {
+      "id": "u_runadecura",
+      "kind": "item",
+      "collection": "Coleção Principal",
+      "num": 0,
+      "rarity": 1,
+      "pack": "todos",
+      "review": true,
+      "updatedAt": "2026-12-18T01:05:49.391Z",
+      "abil": [],
+      "slot": "runa",
+      "pass": [
+        {
+          "q": "sempre",
+          "k": "vigor",
+          "n": 4
+        }
+      ],
+      "look": {
+        "activeInks": [
+          "amber"
+        ],
+        "borderStyle": "default",
+        "cardTitle": "Runa de Cura",
+        "cardSubtitle": "Runa",
+        "cardClass": "",
+        "char": false,
+        "hp": "50",
+        "rulesText": "Recupera 4 de Vida por turno.",
+        "flavorText": "",
+        "artistName": "",
+        "setInfo": "",
+        "rarityType": "triangle-bronze",
+        "artSrc": "",
+        "artZoom": 100,
+        "artX": 0,
+        "artY": 0,
+        "chkSubtitle": true,
+        "chkFlavor": false,
+        "chkArtist": false,
+        "chkArt": true
+      },
+      "effect": "draw",
+      "effN": 2,
+      "v": 5
+    },
+    {
+      "id": "u_mantodassombras",
+      "kind": "item",
+      "collection": "Coleção Principal",
+      "num": 0,
+      "rarity": 3,
+      "pack": "todos",
+      "review": true,
+      "updatedAt": "2026-12-18T01:05:49.391Z",
+      "abil": [],
+      "slot": "runa",
+      "pass": [
+        {
+          "q": "calmo",
+          "k": "self",
+          "qn": 2,
+          "s": "oculto"
+        }
+      ],
+      "look": {
+        "activeInks": [
+          "steel"
+        ],
+        "borderStyle": "default",
+        "cardTitle": "Manto das Sombras",
+        "cardSubtitle": "Runa",
+        "cardClass": "",
+        "char": false,
+        "hp": "50",
+        "rulesText": "Após 2 turnos sem atacar: ganha Invisibilidade até voltar a atacar.",
+        "flavorText": "",
+        "artistName": "",
+        "setInfo": "",
+        "rarityType": "pentagon-gold",
+        "artSrc": "",
+        "artZoom": 100,
+        "artX": 0,
+        "artY": 0,
+        "chkSubtitle": true,
+        "chkFlavor": false,
+        "chkArtist": false,
+        "chkArt": true
+      },
+      "effect": "draw",
+      "effN": 2,
+      "v": 5
+    }
+  ]
+}

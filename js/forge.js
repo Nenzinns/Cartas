@@ -259,7 +259,7 @@ function atkValue(a) {
   const dmg = (a.dmg || 0) * m * (f.pierce ? 1.2 : 1);
   return ((dmg + 2 * stValue(f.hit) * m + actValue(f, m)) * c + stValue(f.self) + 2 * stValue(f.allies) + (f.heal || 0) / 5 + (f.healAll || 0) * 2 / 5) / cd;
 }
-const PAS_VALUE = { couraca: 1, espinhos: .6, vigor: .4, lider: 1, forca: 1, fragil: -1 };
+const PAS_VALUE = { couraca: 1, espinhos: .6, vigor: .4, lider: 1, forca: 1, fragil: -1, vidaMax: .25 };
 // estimativa simples para comparar cartas (não é regra do jogo). Item: o efeito de um uso, na mesma escala.
 const cardPower = c => c.kind === 'historia' ? 0 : c.equip ? Math.round(4 * c.equip.pass.reduce((s, p) => s + (PAS_VALUE[p.k] || 1) * (+p.n || 0), 0))   // equipamento: as passivas, que valem o jogo todo
   : c.kind !== 'criatura' ? Math.round(4 * atkValue({ ...E.useOf(c), lvl: 1 }))
@@ -381,7 +381,7 @@ function warningsOf(d, c) {
   // problemas e dicas dos efeitos em lista (habilidades e itens): partes que se anulam ou que não adiantam
   const fxNotes = (J, n) => { J.err.forEach(e => w.push(`${n}: ${e}`)); J.tip.forEach(e => w.push(`${n} (dica): ${e}`)); };
   if (d.kind === 'terreno') { const R = TER_HP(d.rarity); if (I.hp !== R) w.push(`Vida ${I.hp}: pela regra de balanceamento um terreno ${RARITY_NAMES[d.rarity]} tem ${R}.`); return w; }
-  if (d.kind !== 'criatura' && d.slot) return w;   // equipamento: só passivas
+  if (d.kind !== 'criatura' && d.slot) { parseRune(runeTxtOf(d)).bad.forEach(b => w.push(`Runa: “${b.t}” — ${b.why}.`)); return w; }   // Runa: as frases que o jogo não entendeu
   if (d.kind === 'historia') { const m = d.hist && d.hist.mis; if (m && HIST_MIS[m.k] && HIST_MIS[m.k].ter && !m.ter) w.push('Escolha o mapa (terreno) da missão.');
     if (d.hist && d.hist.sub === 'conto' && d.use) { const u0 = normalizeUse(d.use); if (u0.fxs) fxNotes(joinRows(u0, true), 'O Conto'); } return w; }
   if (d.kind !== 'criatura') { const u0 = itemUseOf(d), u = cardUse(u0); if (u0.fxs) fxNotes(joinRows(u0, true), 'O item'); txtMissing(u0, true).forEach(t => w.push(`O texto do item não fala de: ${t}.`)); readSkill(u0, skillText(u0, true), true).bad.forEach(b => w.push(`O item: “${b.t}” ${b.why}.`)); if (!u.dmg && !Object.keys(u.fx).filter(k => k !== 'coin').length) w.push('O item não faz nada: dê dano, um estado ou uma ação.');
@@ -692,6 +692,21 @@ function terrainFormHTML(d, flavor) {
 
   <div class="ff-sec"><h4>Teste em batalha</h4><div id="edtest">${testHTML()}</div></div>`;
 }
+/* ---------- Runa (opção frase): o texto escrito, o que o jogo entendeu e o menu ☰ Etiquetas ---------- */
+const runeTxtOf = d => (typeof d.rtxt === 'string' ? d.rtxt : equipText(d.pass));
+function runeReadHTML(d) {
+  const R = parseRune(runeTxtOf(d)), when = x => (x.q === 'calmo' ? RUNE_Q.calmo.n.replace('N', x.qn) : RUNE_Q[x.q].n);
+  return `<small class="ff-lbl">O que o jogo entendeu</small>${R.tags.length ? `<ul class="ff-read">${R.tags.map(x => `<li><b>${esc(when(x))}</b><span>${runeIc(x)} ${esc(cap1(RUNE_FX[x.k].say(x)))}</span></li>`).join('')}</ul>`
+    : '<p class="ff-hint">Ainda não faz nada no jogo: escreva uma frase (“Ao atacar: aplica Silenciado no alvo.”) ou toque numa etiqueta do menu.</p>'}
+    ${R.bad.map(b => `<p class="ff-bad">⚠ “${esc(b.t)}”: ${esc(b.why)}.</p>`).join('')}`;
+}
+function runeMenuHTML() {
+  const body = Object.entries(RUNE_Q).map(([q, Q]) => { const g = 'r:' + q;
+    const rows = Q.fx.map(k => { const F = RUNE_FX[k];
+      return `<tr data-act="edRuneAdd" data-q="${q}" data-k="${k}"><td><button type="button">${F.ic} ${esc(runeText({ q, k }))}</button></td><td>${esc(F.n)}</td></tr>`; });
+    return `<details data-grp="${g}" ${(ED.grp || []).includes(g) ? 'open' : ''}><summary>${esc(Q.n)} <small>${Q.fx.length}</small></summary><table class="ff-fxt">${rows.join('')}</table></details>`; }).join('');
+  return `<p class="ff-hint">Toque numa etiqueta para pôr a frase dela no texto. Depois mude os números e o estado na frase (“aplica Silenciado por 2 turnos no alvo”).</p>${body}`;
+}
 function editorFormHTML() {
   const d = ED.def, L = d.look, I = cardInfo(d), isCr = d.kind === 'criatura';
   const Lk = k => `data-l="${k}"`, G = k => `data-g="${k}"`;
@@ -743,15 +758,14 @@ function editorFormHTML() {
 
   <div class="ff-sec"><h4>Teste em batalha</h4><div id="edtest">${testHTML()}</div></div>`
   : d.kind === 'terreno' ? terrainFormHTML(d, flavor) : d.kind === 'historia' ? histFormHTML(d, flavor) : `<div class="ff-sec"><h4>Tipo de item</h4>
-    <div class="ff-seg">${[['', 'Consumível', 'usado uma vez'], ['eq', 'Equipamento', 'fica no personagem']].map(([k, n, h]) => `<button type="button" class="${(d.slot ? 'eq' : '') === k ? 'on' : ''}" data-act="edSlot" data-k="${k}">${n}<small>${h}</small></button>`).join('')}</div>
-    ${d.slot ? `<small class="ff-lbl">Parte do corpo</small>
-    <div class="ff-seg">${Object.entries(EQUIP_SLOTS).map(([k, n]) => `<button type="button" class="${d.slot === k ? 'on' : ''}" data-act="edSlot" data-k="${k}">${n}</button>`).join('')}</div>` : ''}
+    <div class="ff-seg">${[['', 'Consumível', 'usado uma vez'], ['runa', 'Runa', 'fica no personagem']].map(([k, n, h]) => `<button type="button" class="${(d.slot ? 'runa' : '') === k ? 'on' : ''}" data-act="edItemType" data-k="${k}">${n}<small>${h}</small></button>`).join('')}</div>
   </div>
-  ${d.slot ? `<div class="ff-sec"><h4>O que o equipamento dá</h4>
-    ${(d.pass || []).map((p, i, L) => passiveHTML(p, i, L.length)).join('')}
-    <div class="ff-row"><button type="button" class="pill ff-add" data-act="edPasAdd">＋ Passiva</button></div>
-    <p class="ff-hint">Você equipa um personagem seu; o equipamento fica nele até ele cair (e vai para o descarte junto). Um por parte do corpo: outro na mesma parte troca o antigo.
-      Passivas: ${Object.values(PASSIVES).map(p => `<b>${p.n}</b> (${esc(p.text('N').replace(/\.$/, ''))})`).join(' · ')}</p>
+  ${d.slot ? `<div class="ff-sec"><h4>Runa</h4>
+    <small class="ff-lbl">Texto da Runa (cada frase é uma etiqueta: “Quando: efeito.”; sem Quando, vale sempre)</small>
+    <textarea class="fi ff-ta" rows="4" data-rt="1" placeholder="Ex.: Ao atacar: aplica Silenciado por 1 turno no alvo.">${esc(runeTxtOf(d))}</textarea>
+    <div id="edrread">${runeReadHTML(d)}</div>
+    <details class="ff-menu" data-menu="r" ${ED.menu === 'r' ? 'open' : ''}><summary>☰ Etiquetas</summary>${runeMenuHTML()}</details>
+    <p class="ff-hint">Você equipa um personagem seu; a Runa fica nele até ele cair (e vai para o descarte junto). Cada personagem usa uma Runa: outra troca a antiga. No máximo ${RUNE_MAX} etiquetas.</p>
   </div>` : `<div class="ff-sec"><h4>Efeito do item</h4>
     ${abilityHTML(itemUseOf(d), 'u')}
     <p class="ff-hint" id="edfxhint">${esc(fxHint(d))}</p>
@@ -1188,6 +1202,7 @@ Object.assign(SCREENS, {
       if (t.dataset.tr) { edSnap('tr:' + t.dataset.tr, typing); d.ter = d.ter || newTer(); d.ter[t.dataset.tr] = val(t);
         if (t.dataset.tr === 'st') d.ter.n = 0;   // trocou o efeito: começa com a força sugerida dele
         return true; }
+      if (t.dataset.rt) { edSnap('rt', typing); d.rtxt = t.value; const R = parseRune(t.value); if (R.tags.length) d.pass = R.tags; return true; }
       if (t.dataset.pv != null) { const p = (d.pass || [])[+t.dataset.pv]; if (!p) return false; edSnap('pv:' + t.dataset.pv + t.dataset.k, typing); p[t.dataset.k] = val(t);
         if (t.dataset.k === 'k') p.n = PASSIVES[p.k].def;   // trocou a passiva: começa com o valor sugerido dela
         return true; }
@@ -1208,6 +1223,7 @@ Object.assign(SCREENS, {
         edChanged(false);
         // só o que foi lido do texto muda: refazer o formulário aqui tiraria o cursor do lugar (e o clique no botão se perderia)
         if (t.dataset.k === 'txt') skillRefresh(t.dataset.ab, el);
+        if (t.dataset.rt) { const r = $('#edrread', el); if (r) r.innerHTML = runeReadHTML(ED.def); }
         const h = $('#edfxhint', el); if (h && t.dataset.ab === 'u') h.textContent = fxHint(ED.def);
       }
     });
@@ -1222,6 +1238,7 @@ Object.assign(SCREENS, {
       }
       if (t.dataset.newax != null) return;   // nome de Raça/Classe nova: só entra no "+ Nova"
       if (t.id === 'edvs') { ED.vs = t.value; refreshPreview(); return; }
+      if (t.dataset.rt) { if (!parseRune(t.value).bad.length) delete ED.def.rtxt; edChanged(true); return; }   // tudo entendido: fica o texto padrão
       if (t.tagName === 'SELECT' || t.type === 'checkbox') { if (!apply(t, false)) return; }
       edChanged(FULL.includes(t.dataset.g) || t.dataset.tr === 'st' || t.dataset.hm != null || t.dataset.hq != null || (t.dataset.hr != null && t.dataset.k === 'k') || (t.dataset.ab != null && (t.dataset.fx != null || /^dmg$|^mend$/.test(t.dataset.k))) || (t.dataset.pv != null && t.dataset.k === 'k'));
     });
@@ -1366,7 +1383,7 @@ Object.assign(ACT, {
   edDraftDiscard: () => { const id = ED.def.id, isNew = ED.isNew; clearDraft(); ED.hist = []; ED.fut = [];
     if (isNew) ED.def = blankDef(); else { const o = CUSTOM.find(x => x.id === id); ED.def = o ? normalizeDef(clone(o)) : baseDef(id); }
     rerender(); toast(isNew ? 'Rascunho descartado' : 'Mudanças descartadas'); },
-  edKind: d => { if (ED.def.kind === d.k) return; edSnap('kind', false); ED.def.kind = d.k;
+  edKind: d => { if (ED.def.kind === d.k) return; edSnap('kind', false); if (ED.def.kind === 'item') { delete ED.def.slot; delete ED.def.rtxt; ED.def.pass = []; } ED.def.kind = d.k;
     if (d.k === 'terreno') { ED.def.ter = normalizeTer(ED.def.ter); ED.def.look.hp = String(TER_HP(ED.def.rarity)); }
     if (d.k === 'historia') { ED.def.hist = normalizeHist(ED.def.hist); ED.def.look.chkFlavor = true; if (ED.def.hist.sub === 'missao') ED.def.look.hp = String(TER_HP(ED.def.rarity)); }
     edChanged(true); },
@@ -1376,10 +1393,18 @@ Object.assign(ACT, {
     edChanged(true); },
   edRewAdd: () => { const H = ED.def.hist = normalizeHist(ED.def.hist); if (H.rew.length >= 3) return; edSnap('rewadd', false); H.rew.push({ k: 'couraca', n: REWARDS.couraca.def }); edChanged(true); },
   edRewDel: d => { const H = ED.def.hist = normalizeHist(ED.def.hist); if (H.rew.length <= 1) return; edSnap('rewdel', false); H.rew.splice(+d.i, 1); edChanged(true); },
-  // item: Consumível (k = '') ou Equipamento ('eq' = a primeira parte, ou a parte escolhida)
-  edSlot: d => { const D = ED.def, k = d.k === 'eq' ? D.slot || Object.keys(EQUIP_SLOTS)[0] : d.k; if ((D.slot || '') === k) return;
-    edSnap('slot', false); if (k) { D.slot = k; if (!(D.pass || []).length) D.pass = [newPassive()]; } else { delete D.slot; D.pass = []; }
-    edChanged(true); },
+  // item: Consumível (k = '') ou Runa (k = 'runa', começa de Ataque)
+  edItemType: d => { const D = ED.def; if ((D.slot ? 'runa' : '') === d.k) return; edSnap('slot', false);
+    delete D.rtxt; if (d.k) { D.slot = 'runa'; D.pass = [newRune()]; } else { delete D.slot; D.pass = []; } edChanged(true); },
+  // Runa: põe no texto a frase padrão da etiqueta escolhida no menu ☰ (Quando + Efeito)
+  edRuneAdd: d => { const D = ED.def, R = parseRune(runeTxtOf(D));
+    if (R.tags.length >= RUNE_MAX) { toast(`A Runa tem no máximo ${RUNE_MAX} etiquetas`); return; }
+    edSnap('rt', false); const txt = runeTxtOf(D).trim(); D.pass = [...R.tags, normalizeTag({ q: d.q, k: d.k })];
+    if (R.bad.length) D.rtxt = `${txt}${txt ? '\n' : ''}${runeText({ q: d.q, k: d.k })}`; else delete D.rtxt;
+    ED.menu = 'r'; edChanged(true); },
+  // Runa: o tipo (k = a passiva que ela dá); o bônus volta ao padrão do tipo
+  edRune: d => { const D = ED.def;
+    edSnap('rune', false); D.slot = 'runa'; D.pass = [newRune(d.k)]; delete D.use; delete D.rtxt; edChanged(true); },
   edTerHp: () => { edSnap('l:hp', false); ED.def.look.hp = String(TER_HP(ED.def.rarity)); edChanged(true); },
   edInk: d => {
     const L = ED.def.look, i = L.activeInks.indexOf(d.k);

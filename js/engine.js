@@ -79,7 +79,9 @@ const E = (() => {
   const rowDist = (s, idx, o, t) => (frontRow(s).includes(idx) ? 1 : 2) + (frontRow(o).includes(t) ? 0 : 1);
   const allyDist = (idx, t) => ((idx < 3) === (t < 3) ? 1 : 2);
   // Vida máxima (Ferir a Vida máxima tira cut dela) e Vida que falta
-  const hpMax = x => C(x).hp - (x.cut || 0) + (x.hv || 0);   // hv = Vida máxima a mais (recompensa de História)
+  // Runa de Vida: Vida máxima a mais enquanto estiver no personagem (vale mesmo com ele sem passivas, para ninguém cair por isso)
+  const runeHp = x => Object.values((x && x.eq) || {}).reduce((v, e) => v + ((C(e) && C(e).equip && C(e).equip.pass) || []).reduce((t, p) => t + (p.k === 'vidaMax' && (!p.q || p.q === 'sempre') ? +p.n || 0 : 0), 0), 0);
+  const hpMax = x => C(x).hp - (x.cut || 0) + (x.hv || 0) + runeHp(x);   // hv = Vida máxima a mais (recompensa de História)
   const hpLeft = x => hpMax(x) - x.dmg;
   const hasSt = (x, k) => !!(x.st[k] > 0);
   // força do efeito k em x (0 = não tem) e a soma com sinal de um campo ('out' ou 'inc') de todos os estados
@@ -87,12 +89,22 @@ const E = (() => {
   const modOf = (x, f) => Object.keys(x.st).reduce((v, k) => v + (STATUS[k][f] || 0) * stPow(x, k), 0);
   // o efeito k não pega em x agora? (Rastreado: Oculto)
   const immune = (x, k) => Object.keys(x.st).some(j => hasSt(x, j) && STATUS[j].blocks === k);
-  // soma das passivas k da carta de x (Couraça, Espinhos, Vigor, Liderança)
+  // soma das passivas k da carta de x (Couraça, Refletir, Vigor, Liderança)
   const stFlag = (x, f) => Object.keys(x.st).find(k => hasSt(x, k) && STATUS[k] && STATUS[k][f]);
   // os equipamentos que x usa (x.eq = { parte: carta }) e as passivas deles somadas às da carta
   const eqOf = x => (x && x.down ? [] : Object.values((x && x.eq) || {}).filter(e => C(e)));
-  const pasList = x => x && x.down ? [] : [...((C(x) && C(x).passives) || []), ...eqOf(x).flatMap(e => C(e).equip.pass || []), ...(x.hb || [])];   // hb = passivas da História
+  const pasList = x => x && x.down ? [] : [...((C(x) && C(x).passives) || []), ...eqOf(x).flatMap(e => (C(e).equip.pass || []).filter(p => !p.q || p.q === 'sempre')), ...(x.hb || [])];   // hb = passivas da História
   const pasOf = (x, k, to) => (stFlag(x, 'nopas') ? 0 : pasList(x).reduce((v, p) => v + (p.k === k && (!p.w || !to || isOf(C(to), p.w)) ? +p.n || 0 : 0), 0));
+  /* Runas: as etiquetas de x que valem no momento q (RUNE_Q). Sem passivas (Isolado) ou de costas, nenhuma vale.
+     runeDo faz os efeitos que não pedem outro personagem (estado em si, nos seus, cura, comprar); hit e dano ficam no ataque. */
+  const tagsOf = (x, q) => (!x || stFlag(x, 'nopas') ? [] : eqOf(x).flatMap(e => C(e).equip.pass || []).filter(p => p.q === q));
+  function runeDo(s, x, tg, pops) {
+    const st = y => { const had = hasSt(y, tg.s); if (addStatus(y, tg.s, tg.q === 'calmo' ? 1 : +tg.t || 1, tg.n) && !had) pops[y.uid] = { txt: STATUS[tg.s].ic, heal: true }; };
+    if (tg.k === 'self') st(x);
+    if (tg.k === 'allies') s.field.forEach(y => { if (y && y !== x && isChar(y) && !isMis(y) && hpLeft(y) > 0) st(y); });
+    if (tg.k === 'cura') { const v = stFlag(x, 'noheal') ? 0 : Math.min(x.dmg, +tg.n || 0); if (v) { x.dmg -= v; pops[x.uid] = { txt: `+${v}`, heal: true }; } }
+    if (tg.k === 'compra') drawN(s, +tg.n || 0);
+  }
   // Manto: o adversário não consegue mirar nele
   const fits = (x, w) => !w || isOf(C(x), w);   // o efeito "só para" uma Raça, Classe ou Elemento vale em x?
   const fitFx = (l, x) => fxL(l).filter(e => fits(x, e[4]));
@@ -255,7 +267,7 @@ const E = (() => {
   }
   function itemTargets(g, who, c) {
     const s = g[who], o = g[other(who)], u = useOf(c), mine = occupied(s), foes = visible(o), two = itemTwo(c), k2 = twoOf(u);
-    if (isEquip(c)) return mine;   // equipamento: em qualquer personagem seu (na mesma parte, troca o que ele usa)
+    if (isEquip(c)) return mine.filter(i => isChar(s.field[i]) && !isMis(s.field[i]));   // Runa: em qualquer personagem seu que luta (troca a que ele usa)
     if (u.area !== 'single' && u.area !== 'line' && !(isTac(g) && u.area === 'front')) return null;   // no Tático a linha de frente também pede o alvo
     const ill = i => negOf(s.field[i]).length > 0;
     if (two === 'op') return foes.length && min2Ok(g, who, u) ? (k2 === 'transferir' ? mine.filter(ill) : mine) : [];
@@ -533,9 +545,9 @@ const E = (() => {
     }
     return okH(g, ev);
   }
-  // o personagem sai do campo: os equipamentos dele vão para o descarte
+  // o personagem sai do campo: a Runa dele vai para o descarte
   const dropEq = (s, x) => { eqOf(x).forEach(e => s.discard.push(e)); delete x.eq; };
-  const fresh = x => (delete x.hb, delete x.hv, Object.assign(x, { dmg: 0, st: {}, sv: {}, cd: {}, used: [], cut: 0, fd: 0 }));
+  const fresh = x => (delete x.hb, delete x.hv, Object.assign(x, { dmg: 0, st: {}, sv: {}, cd: {}, used: [], cut: 0, fd: 0, calm: 0, hit: 0 }));
   /* aplica uma habilidade ou um item — as mesmas regras para os dois.
      a = personagem que usa (null = item) · u = { support, area, dmg, fx } · t = alvo · t2 = 2º alvo (itens com dois alvos)
      head = acontecimento que vem depois da moeda (o "usou" da habilidade). Devolve { ev, off } (off = foi ataque). */
@@ -592,11 +604,17 @@ const E = (() => {
       if (dk) { delete d.st[dk]; fx[d.uid] = ''; pops[d.uid] = { txt: 'Esquivou' }; return; }   // Esquivo: o golpe erra e o efeito acaba
       const dmg = land ? calcDmg(g, who, a, u, d) : 0;
       d.dmg += dmg; dealt += dmg;
-      if (a && dmg) thorns += pasOf(d, 'espinhos');   // passiva Espinhos: quem acertou recebe dano de volta
+      if (a && dmg) thorns += pasOf(d, 'espinhos');   // passiva Refletir: quem acertou recebe dano de volta
       const rk = a && dmg ? stFlag(d, 'reflect') : '';   // Refletir 1/n: quem acertou leva 1/n do dano no lugar dele
       if (rk) { const v = Math.round(dmg / Math.max(2, stPow(d, rk))); d.dmg -= v; dealt -= v; thorns += v; }
       if (land && stFlag(d, 'taunt')) Object.keys(d.st).forEach(j => { if (STATUS[j] && STATUS[j].taunt) { delete d.st[j]; delete d.sv[j]; } });   // Provocação: vale só para o próximo ataque
       const stuck = land ? fitFx(f.hit, d).filter(e => giveSt(d, e, atk)) : [];
+      if (land && a) tagsOf(a, 'atacar').forEach(tg => { if (tg.k === 'hit' && addStatus(d, tg.s, +tg.t || 1, tg.n)) stuck.push([tg.s]); });   // Runa: Ao atacar
+      if (a && dmg) tagsOf(d, 'atacado').forEach(tg => {   // Runa: Ao ser atacado (por um golpe que causou dano)
+        if (tg.k === 'dano') thorns += +tg.n || 0;
+        if (tg.k === 'hit') addStatus(a, tg.s, (+tg.t || 1) + 1, tg.n);   // +1: o turno de quem atacou acaba já (e os estados negativos dele diminuem)
+        if (tg.k === 'self') addStatus(d, tg.s, +tg.t || 1, tg.n);
+      });
       fx[d.uid] = dmg ? 'shake' : '';
       pops[d.uid] = { txt: dmg ? `-${dmg}` : (stuck.length ? ics(stuck) : land && f.hit ? 'Imune' : land && A2 ? A2.n : 'Errou') };
       if (!land) return;
@@ -690,6 +708,7 @@ const E = (() => {
       x.dmg += dmg; dealt += dmg; fx[x.uid] = dmg ? 'shake' : '';
       pops[x.uid] = { txt: dmg ? `-${dmg}` : land ? '0' : 'Errou' };
     });
+    if (a && !u.support && land && hits.length) tagsOf(a, 'atacar').forEach(tg => runeDo(s, a, tg, pops));   // Runa: Ao atacar (em si)
     if (thorns) { a.dmg += thorns; selfHurt = true; }
     // Drenar vida (da habilidade) e Presa de vampiro (do item): cura metade do dano causado
     if (land && dealt && AL.some(x => x[0] === 'drenar')) { const x = a || s.field.filter(Boolean).sort((p, q) => q.dmg - p.dmg)[0]; if (x) heal(x, Math.floor(dealt / 2)); }   // item: o mais ferido
@@ -724,10 +743,11 @@ const E = (() => {
     const t2 = tt && itemTargets2(g, who, c, slot);
     if (t2 && !t2.includes(slot2)) return fail('Alvo inválido');
     s.hand.splice(hi, 1);
-    if (isEquip(c)) {   // fica no personagem; o que ele usava na mesma parte vai para o descarte
-      const x = s.field[slot], k = c.equip.slot, old = (x.eq = x.eq || {})[k];
-      if (old) s.discard.push(old);
-      x.eq[k] = h; track(g, who, 'equipar');
+    if (isEquip(c)) {   // Runa: fica no personagem; a que ele usava vai para o descarte
+      const x = s.field[slot], k = c.equip.slot, was = hpLeft(x);
+      Object.values(x.eq || {}).forEach(e => s.discard.push(e));
+      x.eq = { [k]: h }; track(g, who, 'equipar');
+      if (hpLeft(x) <= 0 && was > 0) x.dmg = hpMax(x) - 1;   // trocar a Runa de Vida não derruba ninguém
       return okH(g, [{ t: 'item', who, name: c.name, pops: { [x.uid]: { txt: EQUIP_SLOTS[k] } } }]);
     }
     const u = useOf(c); if (c.kind === 'item') track(g, who, 'consumir');
@@ -753,6 +773,7 @@ const E = (() => {
     const off = isOffense(atk);
     if (isTac(g)) s.ap--;   // Tático: toda habilidade custa 1 ponto de ação
     else if (off) { s.acts = (s.acts || 0) + 1; s.acted = a.uid; }
+    if (off) a.hit = 1;   // atacou neste turno (Runa de Sombra)
     (a.used = a.used || []).push(ai);
     const cd = lvlOf(atk) + (stFlag(a, 'slow') ? 1 : 0);   // recarga: volta daqui a "nível" turnos do jogador (Congelado: 1 a mais)
     const tg = t != null ? g[other(who)].field[t] : null;   // o alvo, antes do golpe (para Clonar habilidade)
@@ -798,7 +819,9 @@ const E = (() => {
     const ev = [{ t: 'ko', side: w, uids: dead.map(i => s.field[i].uid), names: dead.map(i => C(s.field[i]).name),
       ghosts: dead.map(i => [i, JSON.parse(JSON.stringify(s.field[i]))]) }];
     dead.forEach(i => { const x = s.field[i]; if (!isMis(x)) { track(g, w, 'perder', 1, x); s.lost = true; } track(g, other(w), 'derrotar', 1, x);
-      dropEq(s, x); delete x.hb; delete x.hv; s.discard.push(x); s.field[i] = null; });
+      const fall = tagsOf(x, 'cair');   // Runa: Ao cair (depois que ele sai do campo)
+      dropEq(s, x); delete x.hb; delete x.hv; s.discard.push(x); s.field[i] = null;
+      fall.forEach(tg => runeDo(s, x, tg, {})); });
     if (!occupied(s).length) { g.phase = 'over'; g.winner = killer; ev.push({ t: 'empty', side: w }, { t: 'over', winner: killer }); }
     return ev;
   }
@@ -832,6 +855,7 @@ const E = (() => {
       }
       const vg = pasOf(x, 'vigor');   // passiva Vigor
       if (vg && x.dmg > 0 && !stFlag(x, 'noheal')) { const v = Math.min(x.dmg, vg); x.dmg -= v; if (!hurt.length) pops[x.uid] = { txt: `+${v}`, heal: true }; }
+      if (isChar(x) && !isMis(x)) tagsOf(x, 'inicio').forEach(tg => runeDo(s, x, tg, pops));   // Runa: No início do seu turno
     });
     if (Object.keys(pops).length) ev.push({ t: 'ticks', pops });
     ev.push(...removeKOs(g, who, other(who)));
@@ -853,7 +877,13 @@ const E = (() => {
   function passTurn(g, who) {
     const hev = histCheck(g, who, true);   // missões que contam no fim do turno
     g[who].field.forEach(x => { if (x) for (const k in x.st) if (STATUS[k].neg && --x.st[k] <= 0) delete x.st[k]; });
-    return [...hev, ...beginTurn(g, other(who))];
+    const pops = {};
+    g[who].field.forEach(x => {   // Runa "Após N turnos sem atacar": conta os turnos seguidos sem atacar; chegando a N, faz o efeito (de novo a cada turno)
+      if (!x || !isChar(x) || isMis(x)) return;
+      x.calm = x.hit ? 0 : (x.calm || 0) + 1; delete x.hit;
+      tagsOf(x, 'calmo').forEach(tg => { if (x.calm >= (+tg.qn || 1)) runeDo(g[who], x, tg, pops); });
+    });
+    return [...hev, ...(Object.keys(pops).length ? [{ t: 'ticks', pops }] : []), ...beginTurn(g, other(who))];
   }
   // tempo esgotado (partidas online; o servidor confere o relógio antes de aceitar).
   // No turno: passa a vez; quem deixar o tempo acabar RULES.strikesToLose vezes seguidas perde.

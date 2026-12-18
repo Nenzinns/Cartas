@@ -116,7 +116,7 @@ function tacSq(sq, M) {
         <div class="hp">${hp}<span class="bar ${pct <= 25 ? 'low' : pct <= 50 ? 'mid' : ''}"><i style="width:${pct}%"></i></span></div>
         ${theirs ? '<div class="mk op">ADV</div>' : ''}${cardHTML(c)}
         ${E.isMis(x) ? `<div class="misp" title="Missão">📜 ${misProg(x).join('/')}</div>` : ''}
-        ${E.eqOf(x).length ? `<div class="eqs">${Object.keys(x.eq).map(k2 => `<i title="${esc(C(x.eq[k2]).name)}">${EQUIP_IC[k2]}</i>`).join('')}</div>` : ''}
+        ${E.eqOf(x).length ? `<div class="eqs">${E.eqOf(x).map(h => `<i title="${esc(C(h).name)}">${runeIcOf(h)}</i>`).join('')}</div>` : ''}
         <div class="sts">${Object.keys(x.st).map(k2 => `<i class="${STATUS[k2].neg ? 'neg' : 'pos'}" title="${stText([k2, x.st[k2], E.stPow(x, k2), x.sv[k2] && x.sv[k2].c])}">${STATUS[k2].ic}<b>${x.st[k2]}</b></i>`).join('')}</div>
         ${pop ? `<div class="pop" ${pop.heal ? 'style="color:#2fd08a"' : ''}>${pop.txt}</div>` : ''}
         ${x.down ? '<div class="zz" title="De costas: desvira no seu próximo turno">↻</div>' : ''}
