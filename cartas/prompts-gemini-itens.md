@@ -127,3 +127,21 @@ Copie uma linha por vez.
 ```
 27. Battle Pass: a golden medal with two crossed swords on a red ribbon. Accent color: gold. Background: arena gate with banners.
 ```
+
+## Runas (dez/2026)
+
+As 4 Runas novas usam o mesmo estilo acima. Para elas parecerem da mesma família, peça a primeira e,
+nas outras três, mande a imagem dela de volta com: `same art style and same stone shape as this image`.
+
+```
+28. Rune of Attack: a flat dark runestone, rough and palm-sized, with a sword-shaped rune carved deep into its face and glowing from inside, tiny embers rising from the carving. Accent color: ruby red. Background: ancient forge with a glowing anvil.
+```
+```
+29. Rune of Defense: a flat dark runestone, rough and palm-sized, with a shield-shaped rune carved deep into its face and glowing from inside, a faint hexagonal barrier of light around the stone. Accent color: steel blue. Background: fortress wall at dusk.
+```
+```
+30. Rune of Life: a flat dark runestone, rough and palm-sized, with a heart-shaped rune carved deep into its face and glowing from inside, small leaves and vines growing around the stone. Accent color: emerald green. Background: mossy forest shrine.
+```
+```
+31. Rune of Healing: a flat dark runestone, rough and palm-sized, with a cross-shaped rune carved deep into its face and glowing from inside, warm drops of light floating up from it. Accent color: warm amber. Background: quiet temple with sunlight through a window.
+```
