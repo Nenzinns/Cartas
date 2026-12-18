@@ -685,7 +685,7 @@ function terrainFormHTML(d, flavor) {
     <div class="ff-row">${fld('Área', sel(T_('area'), T.area || 'r1', Object.entries(TER_AREA).map(([k, a]) => [k, a.n])), { w: 'w2' })}</div>
     ${base ? '' : `<div class="ff-row">${fld('Quem recebe', sel(T_('who'), T.who, Object.entries(TER_WHO).map(([k, n]) => [k, cap1(n)])), { w: 'w2' })}${fld('Elemento', sel(T_('el'), T.el, [['', 'Qualquer um'], ...ELEMENTS.map(k => [k, TYPES[k].n])]), { w: 'w2' })}</div>`}
     <p class="ff-hint">${s.ic} ${cap1(s.d)}. O efeito vale enquanto o terreno estiver em jogo, só na área dele: casas vizinhas, até 2 casas ao redor, a fila dele (a coluna, de cima a baixo) ou a linha dele (de um lado ao outro)${base ? '' : ' ("seus" = de quem jogou o terreno)'}.
-      O terreno vai numa casa vazia da primeira fila de quem joga (1 por jogador de cada vez), ocupa a casa e pode ser atacado por habilidades de alvo único e de área "todos". Jogar um terreno não gasta pontos de ação.</p>
+      O terreno vai numa casa vazia da primeira fila de quem joga (1 por jogador de cada vez), ocupa a casa e pode ser atacado por habilidades de alvo único e de área "todos". Jogar um terreno não gasta a ação de nenhum personagem.</p>
   </div>
 
   ${flavor}

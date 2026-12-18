@@ -36,7 +36,7 @@ CARD.__pot = customToCard(normalizeDef({ id: '__pot', kind: 'item', effect: 'hea
 function setup(seed = 7) {
   const g = E.create({ seed, mode: 'tatico', me: { ids: buildDeck('fogo') }, op: { ids: buildDeck('agua') } });
   g.me.field.fill(null); g.op.field.fill(null); g.me.hand = []; g.op.hand = [];
-  g.cur = 'me'; g.phase = 'main'; g.turn = 6; g.me.ap = 3;
+  g.cur = 'me'; g.phase = 'main'; g.turn = 6;
   const put = (w, id, sq) => (g[w].field[sq] = { uid: g.uid++, id, dmg: 0, st: {}, sv: {}, cd: {}, used: [], played: 0 });
   const hand = (w, id) => { g[w].hand.push({ uid: g.uid++, id, dmg: 0, st: {}, sv: {}, cd: {}, used: [] }); return g[w].hand.length - 1; };
   return { g, put, hand };
@@ -46,11 +46,11 @@ const ai = (g, w, sq, name) => (E.card(g[w].field[sq]).attacks || []).findIndex(
 // a partida nova
 { const g = E.create({ seed: 2, mode: 'tatico', me: { ids: buildDeck('fogo') }, op: { ids: buildDeck('agua') } });
   ok('cria: tabuleiro de 20 casas', g.me.field.length === 20 && g.op.field.length === 20 && E.isTac(g));
-  ok('cria: 3 pontos para quem começa', g[g.first].ap === 3, g[g.first].ap);
+  ok('cria: sem pontos de ação', g[g.first].ap === undefined && E.TAC.ap === undefined, g[g.first].ap);
   const n = E.create({ seed: 2, me: { ids: buildDeck('fogo') }, op: { ids: buildDeck('agua') } });
   ok('modo de hoje: 6 espaços', n.me.field.length === 6 && !E.isTac(n)); }
 
-// colocar: só na primeira fila, de costas, sem gastar pontos
+// colocar: só na primeira fila, de costas, sem gastar a ação de ninguém
 { const { g, hand } = setup();
   const i = hand('me', '__perto');
   ok('colocar: fora da primeira fila não', !E.place(g, 'me', i, 12).ok);
@@ -58,10 +58,10 @@ const ai = (g, w, sq, name) => (E.card(g[w].field[sq]).attacks || []).findIndex(
   const r = E.place(g, 'me', i, 17); ok('colocar: na primeira fila', r.ok, r.why);
   const x = g.me.field[17];
   ok('colocar: entra de costas', x && x.down === true);
-  ok('colocar: não gasta pontos', g.me.ap === 3, g.me.ap);
+  ok('colocar: não passa a vez', g.cur === 'me', g.cur);
   ok('de costas: não anda', !E.move(g, 'me', 17, 13).ok && !E.moveTargets(g, 'me', 17).length);
   ok('de costas: não age', !E.canAnyAttack(g, 'me', 17));
-  const j = hand('op', '__perto'); g.cur = 'op'; g.op.ap = 3;
+  const j = hand('op', '__perto'); g.cur = 'op';
   ok('colocar (op): na primeira fila dele', E.place(g, 'op', j, 2).ok && g.op.field[2]);
   ok('colocar: casa ocupada não', !E.place(g, 'me', hand('me', '__perto'), 17).ok); }
 
@@ -71,7 +71,7 @@ const ai = (g, w, sq, name) => (E.card(g[w].field[sq]).attacks || []).findIndex(
   const r = E.attack(g, 'me', 9, ai(g, 'me', 9, 'Soco'), 5);
   ok('de costas: pode ser atacada', r.ok, r.why);
   ok('de costas: a Couraça não conta', d.dmg === 10, d.dmg);
-  d.down = false; d.dmg = 0; g.me.ap = 3; a.used = []; a.cd = {};
+  d.down = false; d.dmg = 0; g.cur = 'me'; a.acts = 0; a.used = []; a.cd = {};
   E.attack(g, 'me', 9, ai(g, 'me', 9, 'Soco'), 5);
   ok('desvirada: a Couraça conta', d.dmg === 6, d.dmg); }
 
@@ -81,21 +81,25 @@ const ai = (g, w, sq, name) => (E.card(g[w].field[sq]).attacks || []).findIndex(
   E.endTurn(g, 'me');
   ok('desvira: ainda de costas no turno do adversário', g.me.field[9].down === true);
   E.endTurn(g, 'op');
-  ok('desvira: no seu turno seguinte', g.me.field[9].down === false && g.me.ap === 3, [g.me.field[9].down, g.me.ap]); }
+  ok('desvira: no seu turno seguinte', g.me.field[9].down === false && E.tacLeft(g.me, g.me.field[9]), [g.me.field[9].down, g.me.field[9].acts]); }
 
-// andar: 8 direções, 1 ponto por casa, bloqueio e borda
+// andar: 8 direções, 1 casa, é a ação do personagem; bloqueio e borda
 { const { g, put } = setup();
   put('me', '__perto', 13); put('op', '__perto', 0); put('me', '__perto', 12);
   const tg = E.moveTargets(g, 'me', 13).sort((a, b) => a - b);
   ok('andar: 8 vizinhas menos a ocupada', JSON.stringify(tg) === JSON.stringify([8, 9, 10, 14, 16, 17, 18]), tg);
   ok('andar: diagonal', E.move(g, 'me', 13, 8).ok && g.me.field[8] && !g.me.field[13]);
-  ok('andar: gasta 1 ponto', g.me.ap === 2, g.me.ap);
+  ok('andar: gasta a ação dele', !E.tacLeft(g.me, g.me.field[8]) && g.cur === 'me', [g.me.field[8].acts, g.cur]);
+  ok('andar: o mesmo personagem de novo não', !E.move(g, 'me', 8, 9).ok && !E.moveTargets(g, 'me', 8).length);
+  g.me.field[8].acts = 0;
   ok('andar: 2 casas de uma vez não', !E.move(g, 'me', 8, 0 + 16).ok);
   put('op', '__perto', 4);
   ok('andar: não entra na casa de outro personagem', !E.move(g, 'me', 8, 4).ok);
   ok('andar: fora do tabuleiro não', !E.move(g, 'me', 12, 11).ok);   // 12 é a coluna 0; 11 é a coluna 3 da fila de cima
-  E.move(g, 'me', 8, 9); E.move(g, 'me', 9, 10);
-  ok('andar: sem pontos, a vez passa', g.cur === 'op', g.cur); }
+  E.move(g, 'me', 8, 9);
+  ok('andar: outro personagem ainda age, a vez fica', g.cur === 'me', g.cur);
+  E.move(g, 'me', 12, 16);
+  ok('andar: todos agiram, a vez passa', g.cur === 'op', g.cur); }
 
 // Missões não andam; terreno bloqueia
 { const { g, put, hand } = setup();
@@ -103,7 +107,7 @@ const ai = (g, w, sq, name) => (E.card(g[w].field[sq]).attacks || []).findIndex(
   ok('Missão: não anda', !E.move(g, 'me', 17, 13).ok);
   const r = E.playTerrain(g, 'me', hand('me', '__ter'), 16);
   ok('terreno: na primeira fila', r.ok, r.why);
-  ok('terreno: não gasta pontos', g.me.ap === 3);
+  ok('terreno: não gasta ação', E.tacLeft(g.me, g.me.field[12]) && g.cur === 'me');
   ok('terreno: bloqueia a casa', !E.freeSq(g, 16) && !E.moveTargets(g, 'me', 12).includes(16), E.moveTargets(g, 'me', 12));
   ok('terreno: fora da primeira fila não', !E.playTerrain(g, 'me', hand('me', '__ter'), 13).ok);
   ok('terreno: na fila do adversário não', !E.playTerrain(g, 'me', hand('me', '__ter'), 0).ok);
@@ -157,7 +161,7 @@ const ai = (g, w, sq, name) => (E.card(g[w].field[sq]).attacks || []).findIndex(
 
 // terreno pode ser atacado e, sem Vida, vai para o descarte de quem jogou
 { const { g, put, hand } = setup();
-  g.cur = 'op'; g.op.ap = 3; E.playTerrain(g, 'op', hand('op', '__ter'), 3); g.cur = 'me';
+  g.cur = 'op'; E.playTerrain(g, 'op', hand('op', '__ter'), 3); g.cur = 'me';
   put('me', '__longe', 15); put('op', '__alvo', 1);
   const ter = E.terAt(g, 3);
   ok('terreno: é alvo de alvo único', (E.clickTargets(g, 'me', 15, 0) || []).includes(3), E.clickTargets(g, 'me', 15, 0));
@@ -178,24 +182,32 @@ const ai = (g, w, sq, name) => (E.card(g[w].field[sq]).attacks || []).findIndex(
   ok('alcance: distância acerta a 3 casas', E.clickTargets(g, 'me', 19, 0).includes(6), E.clickTargets(g, 'me', 19, 0));
   ok('alcance: distância não acerta a 4', !E.clickTargets(g, 'me', 19, 0).includes(1), E.clickTargets(g, 'me', 19, 0)); }
 
-// pontos de ação: 1 por habilidade, cada habilidade 1 vez por turno, a vez passa sem pontos
+// uma ação por personagem: ou anda ou usa uma habilidade; a vez passa quando ninguém mais pode agir
 { const { g, put } = setup();
-  put('me', '__perto', 13); put('op', '__alvo', 9);
+  put('me', '__perto', 13); put('me', '__perto', 17); put('op', '__alvo', 9);
   const r1 = E.attack(g, 'me', 13, ai(g, 'me', 13, 'Soco'), 9);
-  ok('atacar: gasta 1 ponto e não passa a vez', r1.ok && g.me.ap === 2 && g.cur === 'me', [r1.why, g.me.ap, g.cur]);
-  ok('atacar: a mesma habilidade de novo não', !E.attack(g, 'me', 13, ai(g, 'me', 13, 'Soco'), 9).ok);
-  const r2 = E.attack(g, 'me', 13, ai(g, 'me', 13, 'Chute'), 9);
-  ok('atacar: outra habilidade do mesmo personagem', r2.ok && g.me.ap === 1, [r2.why, g.me.ap]);
-  E.move(g, 'me', 13, 14);
-  ok('3 pontos: andar depois de atacar e a vez passa', g.cur === 'op', g.cur); }
+  ok('atacar: gasta a ação dele e não passa a vez', r1.ok && !E.tacLeft(g.me, g.me.field[13]) && g.cur === 'me', [r1.why, g.me.field[13].acts, g.cur]);
+  ok('atacar: outra habilidade do mesmo personagem não', E.whyNot(g, 'me', 13, ai(g, 'me', 13, 'Chute')) === 'Já agiu neste turno', E.whyNot(g, 'me', 13, ai(g, 'me', 13, 'Chute')));
+  ok('atacar: depois de atacar não anda', !E.move(g, 'me', 13, 14).ok);
+  E.move(g, 'me', 17, 18);
+  ok('cada um uma ação: todos agiram e a vez passa', g.cur === 'op', g.cur);
+  E.endTurn(g, 'op');
+  ok('no turno seguinte age de novo', E.tacLeft(g.me, g.me.field[13]) && E.canAnyAttack(g, 'me', 13), g.me.field[13].acts); }
+// Ação extra: o personagem que ganhou faz mais uma coisa
+{ const { g, put } = setup();
+  const x = put('me', '__perto', 13); put('op', '__alvo', 9); g.me.extraUid = x.uid; g.me.extra = 1;
+  E.attack(g, 'me', 13, ai(g, 'me', 13, 'Soco'), 9);
+  ok('Ação extra: ainda age', E.tacLeft(g.me, x) && g.cur === 'me', [x.acts, g.cur]);
+  ok('Ação extra: usa outra habilidade', E.attack(g, 'me', 13, ai(g, 'me', 13, 'Chute'), 9).ok && g.cur === 'op', g.cur); }
 
-// suporte também gasta 1 ponto; itens não
+// suporte também é a ação do personagem; itens não gastam ação
 { const { g, put, hand } = setup();
-  const x = put('me', '__cura', 13); x.dmg = 20;
-  const r = E.attack(g, 'me', 13, 0, 13);
-  ok('suporte: gasta 1 ponto', r.ok && g.me.ap === 2 && x.dmg === 10, [r.why, g.me.ap, x.dmg]);
+  const x = put('me', '__cura', 13); x.dmg = 20; put('me', '__perto', 17);
   const ri = E.useItem(g, 'me', hand('me', '__pot'), 13);
-  ok('item: não gasta pontos', ri.ok && g.me.ap === 2 && x.dmg === 0, [ri.why, g.me.ap, x.dmg]); }
+  ok('item: não gasta ação', ri.ok && E.tacLeft(g.me, x) && x.dmg === 0, [ri.why, x.acts, x.dmg]);
+  x.dmg = 20;
+  const r = E.attack(g, 'me', 13, 0, 13);
+  ok('suporte: gasta a ação dele', r.ok && !E.tacLeft(g.me, x) && x.dmg === 10 && g.cur === 'me', [r.why, x.acts, x.dmg, g.cur]); }
 
 // áreas: fila (o alvo e a casa atrás dele) e linha (a fila inteira do alvo)
 { const { g, put } = setup();
@@ -222,7 +234,7 @@ const ai = (g, w, sq, name) => (E.card(g[w].field[sq]).attacks || []).findIndex(
   E.attack(g, 'me', 13, 0, 9);
   ok('empurrar: 1 casa para longe', g.op.field[5] === d && !g.op.field[9], g.op.field.map((x, i) => x ? i : -1).filter(i => i >= 0));
   // com a casa de trás ocupada, o empurrado não sai do lugar
-  g.me.ap = 3; g.me.field[13].used = []; g.me.field[13].cd = {}; const d2 = put('op', '__alvo', 9);
+  g.cur = 'me'; g.me.field[13].acts = 0; g.me.field[13].used = []; g.me.field[13].cd = {}; const d2 = put('op', '__alvo', 9);
   E.attack(g, 'me', 13, 0, 9);
   ok('empurrar: casa ocupada, não sai do lugar', g.op.field[9] === d2); }
 

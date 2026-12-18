@@ -69,8 +69,8 @@ function botTurn(g, who, diff, rnd = Math.random) {
       const pk = aiItem(g, who, E.card(h)); if (!pk || rnd() >= D.items) continue;
       if (play('useItem', [i, ...pk])) { i = s.hand.length; n++; }
     }
-    // 4. habilidades e andar, um ponto de ação de cada vez
-    for (let k = 0; k < 12 && botLive(g, who) && s.ap > 0; k++) {
+    // 4. habilidades e andar: cada personagem faz uma coisa (anda ou usa habilidade)
+    for (let k = 0; k < 12 && botLive(g, who) && E.tacBusy(g, who); k++) {
       const m = botPick(g, who, D, rnd); if (!m || !play(m.a, m.args)) break;
     }
     if (botLive(g, who)) play('endTurn', []);

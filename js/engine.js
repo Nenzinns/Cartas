@@ -41,10 +41,10 @@ const E = (() => {
      coluna i % cols; as listas s.field dos dois lados usam os mesmos números de casa, cada uma só com as cartas daquele
      jogador. A primeira fila de 'me' é a de baixo (rows − 1); a de 'op', a de cima (0); a do meio é neutra.
      Terrenos: g.ters (cada um com own = quem jogou e sq = a casa), numa casa da primeira fila de quem jogou (até TAC.terMax cada; Missões, até TAC.misMax).
-     Pontos de ação: s.ap (TAC.ap por turno). Andar 1 casa (8 direções) e usar uma habilidade custam 1; colocar cartas,
-     usar itens e Contos e equipar não custam. Carta que acabou de entrar fica de costas (x.down) até o próximo turno do
+     Uma ação por personagem: no seu turno, cada personagem ou anda ou usa uma habilidade (x.acts conta; com Ação extra,
+     s.extra a mais para o personagem s.extraUid). Colocar cartas, usar itens e Contos e equipar Runas não contam. Carta que acabou de entrar fica de costas (x.down) até o próximo turno do
      dono: não anda, não age e nada dela conta. Ao chegar ao turno TAC.lastTurn, a partida termina empatada. */
-  const TAC = { cols: 4, rows: 5, ap: 3, lastTurn: 99, terMax: 1, misMax: 1 };   // terMax / misMax = terrenos / Missões de cada jogador na mesa
+  const TAC = { cols: 4, rows: 5, lastTurn: 99, terMax: 1, misMax: 1 };   // terMax / misMax = terrenos / Missões de cada jogador na mesa
   const tac = s => !!(s && s.cols);
   const isTac = g => !!g && g.mode === 'tatico';
   const sqR = i => Math.floor(i / TAC.cols), sqC = i => i % TAC.cols;
@@ -225,7 +225,7 @@ const E = (() => {
     const atk = atkOf(a, ai); if (!atk) return 'Habilidade inexistente';
     if (g.phase !== 'main' || g.cur !== who) return 'Não é o seu turno';
     if (justIn(g, a)) return isTac(g) ? 'Está de costas: desvira no seu próximo turno' : 'Acabou de entrar: age no próximo turno';
-    if (isTac(g) && !(s.ap > 0)) return 'Sem pontos de ação';
+    if (isTac(g) && !tacLeft(s, a)) return 'Já agiu neste turno';
     if (!isTac(g) && isOffense(atk) && s.acted && s.acted !== a.uid) return 'Outro personagem já atacou neste turno';
     if (!isTac(g) && isOffense(atk) && (s.acts || 0) >= actLimit(s, a)) return 'Já atacou neste turno';
     if ((a.used || []).includes(ai)) return 'Já usada neste turno';
@@ -240,6 +240,10 @@ const E = (() => {
     return '';
   }
   const canAttack = (g, who, idx, ai) => !whyNot(g, who, idx, ai);
+  // Tático: o personagem x ainda tem ação neste turno? (1, mais as de Ação extra que ele ganhou)
+  const tacLeft = (s, x) => !!x && (x.acts || 0) < 1 + (s.extraUid === x.uid ? s.extra || 0 : 0);
+  // Tático: algum personagem seu ainda pode fazer alguma coisa (andar ou usar habilidade)? Se não, a vez passa sozinha
+  const tacBusy = (g, who) => occupied(g[who]).some(i => tacLeft(g[who], g[who].field[i]) && (canAnyAttack(g, who, i) || moveTargets(g, who, i).length > 0));
   // habilidades que o personagem a pode usar neste turno (Pote de Energia dá +1 ao personagem escolhido)
   const actLimit = (s, a) => (RULES.actionsPerTurn || 1) + (a && s.extraUid === a.uid ? s.extra || 0 : 0);
   // dano de uma carta em outra, sem partida (para o Editor): habilidade + afinidade − Couraça
@@ -326,7 +330,7 @@ const E = (() => {
   function newSide(g, p, who) {
     const s = { name: p.name || '', type: p.type || '', deck: shuffle(g, (p.ids || []).filter(id => cardOf(id)).map(id => mkInst(g, id))),
       hand: [], field: Array(6).fill(null), discard: [], turns: 0, acts: 0, acted: null, buff: 0, extra: 0, extraUid: null, vamp: 0, trap: 0 };
-    if (isTac(g)) Object.assign(s, { field: Array(ALL_SQ.length).fill(null), cols: TAC.cols, who, ap: 0 });
+    if (isTac(g)) Object.assign(s, { field: Array(ALL_SQ.length).fill(null), cols: TAC.cols, who });
     return s;
   }
   const drawN = (s, n) => { let k = 0; for (; k < n && s.deck.length; k++) s.hand.push(s.deck.shift()); return k; };
@@ -771,7 +775,7 @@ const E = (() => {
     const s = g[who], a = s.field[idx], atk = atkOf(a, ai), ct = clickTargets(g, who, idx, ai);
     if (ct) { if (t == null) t = ct[0]; if (!ct.includes(t)) return fail('Alvo fora de alcance'); }
     const off = isOffense(atk);
-    if (isTac(g)) s.ap--;   // Tático: toda habilidade custa 1 ponto de ação
+    if (isTac(g)) a.acts = (a.acts || 0) + 1;   // Tático: usar habilidade é a ação do personagem
     else if (off) { s.acts = (s.acts || 0) + 1; s.acted = a.uid; }
     if (off) a.hit = 1;   // atacou neste turno (Runa de Sombra)
     (a.used = a.used || []).push(ai);
@@ -784,14 +788,14 @@ const E = (() => {
     // atacar é a última coisa do turno: a vez passa sozinha (e conta como ter jogado a tempo). Cura e defesa não passam a vez
     // (com Pote de Energia, o personagem ainda pode atacar de novo: a vez passa depois disso ou se não tiver mais o que usar)
     ev.push(...histAll(g));   // antes de passar a vez (a do adversário é vista no fim do turno dele)
-    if (isTac(g)) { if (g.phase === 'main' && s.ap <= 0) { if (g.strikes) g.strikes[who] = 0; ev.push(...passTurn(g, who)); } return ok(ev); }
+    if (isTac(g)) { if (g.phase === 'main' && !tacBusy(g, who)) { if (g.strikes) g.strikes[who] = 0; ev.push(...passTurn(g, who)); } return ok(ev); }
     if (RULES.endTurnOnAct && off && g.phase === 'main' && (s.acts >= actLimit(s, a) || !s.field.includes(a) || !canAnyAttack(g, who, s.field.indexOf(a)))) { if (g.strikes) g.strikes[who] = 0; ev.push(...passTurn(g, who)); }
     return ok(ev);
   }
-  /* Tático: andar 1 casa (8 direções) custa 1 ponto de ação. Só quem luta anda (Missões ficam paradas), não dá para entrar
+  /* Tático: andar 1 casa (8 direções) é a ação do personagem no turno. Só quem luta anda (Missões ficam paradas), não dá para entrar
      numa casa ocupada (personagem ou terreno) e quem está de costas não anda. */
   const moveTargets = (g, who, from) => {
-    const x = g[who].field[from]; if (!isTac(g) || !x || !fighter(x) || x.down || !(g[who].ap > 0)) return [];
+    const x = g[who].field[from]; if (!isTac(g) || !x || !fighter(x) || x.down || !tacLeft(g[who], x)) return [];
     return near8(from).filter(i => freeSq(g, i));
   };
   function move(g, who, from, to) {
@@ -801,12 +805,12 @@ const E = (() => {
     if (!x) return fail('Sem personagem');
     if (x.down) return fail('Está de costas: desvira no seu próximo turno');
     if (!fighter(x)) return fail('Missões não andam');
-    if (!(s.ap > 0)) return fail('Sem pontos de ação');
+    if (!tacLeft(s, x)) return fail('Já agiu neste turno');
     if (!moveTargets(g, who, from).includes(to)) return fail('Só dá para andar 1 casa, para uma casa vazia');
-    s.field[to] = x; s.field[from] = null; s.ap--;
+    s.field[to] = x; s.field[from] = null; x.acts = (x.acts || 0) + 1;
     applyAura(g);
     const ev = [{ t: 'move', who, uid: x.uid, from, to }, ...histAll(g)];
-    if (g.phase === 'main' && s.ap <= 0) { if (g.strikes) g.strikes[who] = 0; ev.push(...passTurn(g, who)); }
+    if (g.phase === 'main' && !tacBusy(g, who)) { if (g.strikes) g.strikes[who] = 0; ev.push(...passTurn(g, who)); }
     return ok(ev);
   }
   // tira do campo quem chegou a 0 PV; perde quem ficar sem cartas na mesa
@@ -832,7 +836,7 @@ const E = (() => {
     g.cur = who; g.turn++; s.turns++; s.buff = 0; s.acts = 0; s.acted = null; s.extra = 0; s.extraUid = null;
     if (isTac(g)) {
       if (g.turn >= TAC.lastTurn) { g.phase = 'over'; g.winner = null; return [{ t: 'over', winner: null, draw: true }]; }   // turno 99: empate
-      s.ap = TAC.ap;
+      s.field.forEach(x => { if (x) x.acts = 0; });   // cada personagem volta a ter a sua ação
       s.field.forEach(x => { if (x && x.down) { x.down = false; stampRew(s, x); } });   // as cartas de costas desviram
     }
     if (s.vamp > 0) s.vamp--;
@@ -912,7 +916,7 @@ const E = (() => {
     setCards, card: C, rand, shuffle, newSeed,
     other, side, isOffense, occupied, frontRow, rowDist, allyDist, reachOf, inReach, hpLeft, hpMax, actsOf, condBonus, stPow, modOf, immune, pasOf, fits, fitFx, cdOf, lvlOf, hasSt, negOf, isChar, atkOf, aimSide, fieldLimit, canPlaceMore, justIn,
     TER, isTer, terHit, auraOn, clickTargets, hitsFor, calcDmg, previewDmg, whyNot, canAttack, canAnyAttack, canDoAnything, itemTargets, itemTargets2, itemSide, itemTwo, itemOk, useOf, actOf, twoOf, canPlay, hidden, actLimit,
-    TAC, isTac, sqR, sqC, sqOf, sqDist, homeSq, cornerSq, freeSq, terAt, terIn, placeSq, terSq, moveTargets, move,
+    TAC, isTac, sqR, sqC, sqOf, sqDist, homeSq, cornerSq, freeSq, terAt, terIn, placeSq, terSq, moveTargets, move, tacLeft, tacBusy,
     create, place, playTerrain, sacrifice, sacTargets, isMis, isConto, fighter, reqOk, misList, rewN, useItem, isEquip, eqOf, pasList, attack, endTurn, timeout, concede, waitingFor,
   };
 })();
