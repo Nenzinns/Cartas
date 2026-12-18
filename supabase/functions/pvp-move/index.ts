@@ -1,6 +1,6 @@
 // @ts-nocheck
 // GERADO por supabase/build-function.js a partir de js/data.js, js/cards-core.js, js/engine.js e supabase/function-handler.js.
-// Não edite à mão: mude os arquivos do jogo e gere de novo. (tamanho das regras: 206152)
+// Não edite à mão: mude os arquivos do jogo e gere de novo. (tamanho das regras: 206591)
 import { createClient } from 'npm:@supabase/supabase-js@2.45.4';
 
 // ===== js/data.js =====
@@ -208,8 +208,8 @@ const RULES = {
 const STATUS = {
   veneno:    { n:'Perda de Vida', ic:'💔', neg:true,  pow:4, tick:-1, spread:true, lbl:'Vida perdida', sg:'−', say: n => `perde ${n} de Vida no começo de cada turno` },
   sangrando: { n:'Sangrando', ic:'🩸', neg:true,  pow:4, bleed:true, lbl:'Vida perdida', sg:'−', say: n => `perde ${n} de Vida cada vez que usa uma habilidade` },
-  fraco:     { n:'Menos dano', ic:'⬇', neg:true, pow:6, out:-1, lbl:'Dano a menos', sg:'−', say: n => `causa −${n} de dano` },
-  exposto:   { n:'Menos escudo', ic:'🎯', neg:true,  pow:6, late:true, inc:+1, lbl:'Escudo a menos', sg:'−', say: n => `recebe +${n} de dano` },
+  fraco:     { n:'Menos dano', ic:'⬇', neg:true, pow:3, out:-1, lbl:'Dano a menos', sg:'−', say: n => `causa −${n} de dano` },
+  exposto:   { n:'Menos escudo', ic:'🎯', neg:true,  pow:3, late:true, inc:+1, lbl:'Escudo a menos', sg:'−', say: n => `recebe +${n} de dano` },
   amaldicoado: { n:'Amaldiçoado', ic:'🚫', neg:true, noheal:true, say: () => 'não pode ser curado' },
   congelado: { n:'Lento', ic:'⏳', neg:true,  slow:true, say: () => 'as habilidades levam 1 turno a mais para recarregar' },
   enlameado: { n:'Travado', ic:'⏸', neg:true,  freeze:true, say: () => 'as habilidades não recarregam' },
@@ -217,8 +217,8 @@ const STATUS = {
   isolado:   { n:'Isolado', ic:'⛓', neg:true,  stun:true, nopas:true, say: () => 'não usa habilidades e perde as passivas' },
   desorientado:{ n:'Desorientado', ic:'😵', neg:true, daze:true, say: () => 'ao atacar, joga uma moeda: se der coroa, erra' },
   rastreado: { n:'Rastreado', ic:'👁', neg:true,  blocks:'oculto', say: () => 'perde Invisibilidade e não pode recebê-la' },
-  furia:     { n:'Mais dano', ic:'⚔', neg:false, pow:6, late:true, out:+1, lbl:'Dano a mais', sg:'+', say: n => `causa +${n} de dano` },
-  escudo:    { n:'Mais escudo', ic:'🛡', neg:false, pow:6, inc:-1, lbl:'Escudo a mais', sg:'+', say: n => `recebe −${n} de dano` },
+  furia:     { n:'Mais dano', ic:'⚔', neg:false, pow:3, late:true, out:+1, lbl:'Dano a mais', sg:'+', say: n => `causa +${n} de dano` },
+  escudo:    { n:'Mais escudo', ic:'🛡', neg:false, pow:3, inc:-1, lbl:'Escudo a mais', sg:'+', say: n => `recebe −${n} de dano` },
   protegido: { n:'Barreira', ic:'◐', neg:false, pow:2, half:true, lbl:'Fração (1/n)', sg:'1/', say: n => `recebe só 1/${n} do dano` },
   regen:     { n:'Ganho de Vida', ic:'✚', neg:false, pow:8, tick:+1, lbl:'Vida ganha', sg:'+', say: n => `recupera ${n} de Vida no começo de cada turno` },
   vampirismo:{ n:'Vampirismo', ic:'💞', neg:false, pow:4, late:true, leech:true, lbl:'Vida ganha', sg:'+', say: n => `recupera ${n} de Vida a cada ataque que acerta` },
@@ -299,7 +299,7 @@ const ACTIONS = {
   efusao:      { n:'Itens de cura voltam', say: (n, item) => 'devolve os itens de cura do descarte ao baralho', text: () => 'Os itens de cura da sua pilha de descarte voltam para o baralho.' },
   limparTudo:  { n:'Encerrar todos os estados', say: (n, item) => 'remove todos os estados em campo', text: () => 'Encerra todos os estados (positivos e negativos) dos personagens em campo.' },
   vampiro:     { n:'Ganhar vida ao causar dano (todos os seus)', turns:2, def:2, lbl:'Fração (1/n)', say: (n, item) => `todos recuperam 1/${n} do dano que causam`, text: (n, t) => `Por ${turns(t)}, seus personagens curam 1/${n} do dano que causam com habilidades.` },
-  buff:        { n:'Mais dano neste turno', def:6, say: (n, item) => `todos causam +${n} de dano neste turno`, text: n => `Durante este turno, os ataques dos seus personagens causam +${n} de dano.` },
+  buff:        { n:'Mais dano neste turno', def:3, say: (n, item) => `todos causam +${n} de dano neste turno`, text: n => `Durante este turno, os ataques dos seus personagens causam +${n} de dano.` },
   // ações dos Traços (cartas/matriz-habilidades.md). self = acontece em quem usa a habilidade
   fileira:     { n:'Recuar 1 casa (este personagem)', char:true, say: (n, item) => 'recua 1 casa', text: () => 'Este personagem recua 1 casa, se ela estiver livre.' },
   empurrar:    { n:'Empurrar 1 casa', on:'op', say: (n, item) => 'empurra o alvo 1 casa', text: (n, t, a) => `Empurra ${a.s} 1 casa para longe ${a.item ? 'do seu lado' : 'de quem usou'}, se ela estiver livre.` },
@@ -373,7 +373,7 @@ function whoText(area, support, item) {
   if (item) {
     if (support) return one ? { s: 'um personagem seu', de: 'de um personagem seu', a: 'a um personagem seu', item } : { s: 'seus personagens', de: 'dos seus personagens', a: 'aos seus personagens', item };
     if (one) return { s: 'um personagem do adversário', de: 'de um personagem do adversário', a: 'a um personagem do adversário', item };
-    if (area === 'front' || area === 'line') { const w = area === 'front' ? 'quem está ao lado dele' : 'quem está atrás dele';
+    if (area === 'front' || area === 'line' || area === 'all') { const w = area === 'front' ? 'quem está ao lado dele' : area === 'all' ? 'quem está em volta dele' : 'quem está entre você e ele';
       return { s: `um personagem do adversário e ${w}`, de: `de um personagem do adversário e de ${w}`, a: `a um personagem do adversário e a ${w}`, item }; }
     return { s: 'os personagens do adversário', de: 'dos personagens do adversário', a: 'aos personagens do adversário', item };
   }
@@ -507,15 +507,16 @@ const CONTO_REQ = {
   negativos: { n:'Personagens seus com estados negativos', def:2, text: n => `Ter ${n} ${n === 1 ? 'personagem seu' : 'personagens seus'} com estados negativos.` },
 };
 const reqText = r => (CONTO_REQ[r.k] || CONTO_REQ.meus).text(+r.n || 1, r);
-/* Movimento de cada personagem no tabuleiro (modo Tático). Andar é a ação do personagem no turno.
-   raio = até d casas em volta, podendo fazer curva, desde que o caminho esteja livre;
-   as outras andam em linha reta (reta = frente, trás e lados; diag = diagonais), parando na primeira casa ocupada. */
+/* Movimento de cada personagem no tabuleiro (modo Tático). Andar custa 1 ponto de ação.
+   ways = os jeitos de andar, cada um { how, d }: raio = até d casas em volta, podendo fazer curva, desde que o caminho esteja livre;
+   os outros andam em linha (reta = frente, trás e lados; diag = diagonais; todas = as 8 direções), parando na primeira casa ocupada.
+   hp = quanto o Movimento desconta da Vida da carta (regra de balanceamento, js/forge.js). */
 const MOVES = {
-  soldado:   { n: 'Soldado',   how: ['raio'],         d: 1, txt: '1 casa em qualquer direção' },
-  cavaleiro: { n: 'Cavaleiro', how: ['raio'],         d: 2, txt: 'até 2 casas em qualquer direção' },
-  escudeiro: { n: 'Escudeiro', how: ['reta'],         d: 3, txt: 'até 3 casas em linha reta' },
-  clerigo:   { n: 'Clérigo',   how: ['diag'],         d: 3, txt: 'até 3 casas na diagonal' },
-  realeza:   { n: 'Realeza',   how: ['reta', 'diag'], d: 4, txt: 'até 4 casas em linha reta ou na diagonal' },
+  soldado:   { n: 'Soldado',   ways: [{ how: 'todas', d: 2 }],                         hp: 0, txt: 'até 2 casas em qualquer direção' },
+  escudeiro: { n: 'Escudeiro', ways: [{ how: 'reta', d: 3 }, { how: 'todas', d: 2 }],   hp: 1, txt: 'até 3 casas em linha reta ou até 2 em qualquer direção' },
+  clerigo:   { n: 'Clérigo',   ways: [{ how: 'diag', d: 3 }, { how: 'todas', d: 2 }],   hp: 1, txt: 'até 3 casas na diagonal ou até 2 em qualquer direção' },
+  cavaleiro: { n: 'Cavaleiro', ways: [{ how: 'raio', d: 3 }],                          hp: 2, txt: 'até 3 casas em qualquer direção, podendo fazer curva' },
+  realeza:   { n: 'Realeza',   ways: [{ how: 'reta', d: 4 }, { how: 'diag', d: 4 }],    hp: 3, txt: 'até 4 casas em linha reta ou na diagonal' },
 };
 const movKey = k => (MOVES[k] ? k : 'soldado');
 const EQUIP_SLOTS = { runa: 'Runa' };
@@ -641,7 +642,7 @@ const ITEM_FX = {
   vampiro:    { n:'Presa de vampiro',           turns:2 },
   passe:      { n:'Passe de Batalha' },
   draw:       { n:'Comprar cartas',     def:2 },
-  buff:       { n:'Mais dano neste turno', def:6 },
+  buff:       { n:'Mais dano neste turno', def:3 },
   ready:      { n:'Recarregar habilidades', aim:'me' },
 };
 /* Os efeitos de item acima nas peças comuns (as mesmas das habilidades): { support, area, dmg, fx }.
@@ -1584,10 +1585,10 @@ const E = (() => {
      coluna i % cols; as listas s.field dos dois lados usam os mesmos números de casa, cada uma só com as cartas daquele
      jogador. A primeira fila de 'me' é a de baixo (rows − 1); a de 'op', a de cima (0); a do meio é neutra.
      Terrenos: g.ters (cada um com own = quem jogou e sq = a casa), numa casa da primeira fila de quem jogou (até TAC.terMax cada; Missões, até TAC.misMax).
-     Uma ação por personagem: no seu turno, cada personagem ou anda ou usa uma habilidade (x.acts conta; com Ação extra,
-     s.extra a mais para o personagem s.extraUid). Colocar cartas, usar itens e Contos e equipar Runas não contam. Carta que acabou de entrar fica de costas (x.down) até o próximo turno do
+     Pontos de ação: s.ap (TAC.ap por turno). Andar (do jeito do Movimento) e usar uma habilidade (ataque, cura ou bônus) custam 1;
+     um personagem pode gastar todos, mas cada habilidade só uma vez por turno. Ação extra dá +1 ponto. Colocar cartas, usar itens e Contos e equipar Runas não custam. Carta que acabou de entrar fica de costas (x.down) até o próximo turno do
      dono: não anda, não age e nada dela conta. Ao chegar ao turno TAC.lastTurn, a partida termina empatada. */
-  const TAC = { cols: 4, rows: 5, lastTurn: 99, terMax: 1, misMax: 1 };   // terMax / misMax = terrenos / Missões de cada jogador na mesa
+  const TAC = { cols: 4, rows: 5, ap: 3, lastTurn: 99, terMax: 1, misMax: 1 };   // terMax / misMax = terrenos / Missões de cada jogador na mesa
   const tac = s => !!(s && s.cols);
   const isTac = g => !!g && g.mode === 'tatico';
   const sqR = i => Math.floor(i / TAC.cols), sqC = i => i % TAC.cols;
@@ -1692,7 +1693,7 @@ const E = (() => {
   function clickTargets(g, who, idx, ai) {
     const a = g[who].field[idx]; if (!a) return [];
     const atk = atkOf(a, ai), o = aimSide(g, who, atk);
-    if (atk.area !== 'single' && atk.area !== 'line' && !(isTac(g) && atk.area === 'front')) return null;
+    if (atk.area !== 'single' && atk.area !== 'line' && !(isTac(g) && (atk.area === 'front' || atk.area === 'all'))) return null;   // no Tático toda área pede o alvo
     const list = inReach(g, who, idx, atk).filter(i => o.field[i] && (atk.support || (!hidden(o.field[i]) && !sheltered(atk, o.field[i]))));
     if (atk.support) return list;
     const l = atk.fx && atk.fx.notaunt ? list : taunted(o, list);   // Ignora Provocando (Traço)
@@ -1705,14 +1706,21 @@ const E = (() => {
   // quem é atingido de fato (no lado `o`, a partir do alvo t). reach = espaços ao alcance (sem reach = todos: itens)
   function hitsFor(atk, o, t, reach, from) {
     const ok = i => o.field[i] && (atk.support || (!hidden(o.field[i]) && !sheltered(atk, o.field[i]))) && (!reach || reach.includes(i));
-    if (tac(o)) {   // Tático: fila = o alvo e a casa logo atrás dele (na direção do golpe); linha de frente = o alvo e os vizinhos à esquerda e à direita
+    if (tac(o)) {   // Tático: fila = todos no caminho até o alvo, o alvo incluído; linha de frente = o alvo e quem está ao lado dele (esquerda e direita);
+                    // todos = o alvo e as 8 casas em volta dele. Só o alvo precisa estar ao alcance: quem está ao lado ou em volta dele é atingido junto
+      const near = i => o.field[i] && (atk.support || (!hidden(o.field[i]) && !sheltered(atk, o.field[i])));
       if (atk.area === 'single') return t == null ? [] : [t];
+      if (atk.area === 'front') { if (t == null) return [];
+        return [t, sqOf(sqR(t), sqC(t) - 1), sqOf(sqR(t), sqC(t) + 1)].filter(i => i >= 0 && (i === t ? ok(i) : near(i))); }
       if (atk.area === 'line') { if (t == null) return [];
-        const dr = from != null ? sgn(sqR(t) - sqR(from)) : -fwd(o.who), dc = from != null ? sgn(sqC(t) - sqC(from)) : 0;
-        return [t, sqOf(sqR(t) + dr, sqC(t) + dc)].filter(i => i >= 0 && (i === t || ok(i))); }
-      if (atk.area === 'front') { if (t == null) return [];   // linha de frente = o alvo e quem está à esquerda e à direita dele
-        return [t, sqOf(sqR(t), sqC(t) - 1), sqOf(sqR(t), sqC(t) + 1)].filter(i => i >= 0 && ok(i)); }
-      if (atk.area === 'all') return occupied(o).filter(ok);
+        // de quem usou até o alvo, uma casa por vez (em reta ou na diagonal); sem quem usou (item): o alvo e a coluna dele até a ponta do lado de quem usa
+        const out = [t];
+        if (from != null) { let r = sqR(from), c = sqC(from); const tr = sqR(t), tc = sqC(t);
+          while (r !== tr || c !== tc) { r += sgn(tr - r); c += sgn(tc - c); out.push(sqOf(r, c)); } }
+        else for (let r = sqR(t) + fwd(o.who); sqOf(r, sqC(t)) >= 0; r += fwd(o.who)) out.push(sqOf(r, sqC(t)));
+        return [...new Set(out)].filter(i => i >= 0 && ok(i)); }
+      if (atk.area === 'all') { if (t == null) return [];
+        return [t, ...near8(t)].filter(i => i >= 0 && (i === t ? ok(i) : near(i))); }
       return [];
     }
     if (atk.area === 'single') return t == null ? [] : [t];
@@ -1768,7 +1776,7 @@ const E = (() => {
     const atk = atkOf(a, ai); if (!atk) return 'Habilidade inexistente';
     if (g.phase !== 'main' || g.cur !== who) return 'Não é o seu turno';
     if (justIn(g, a)) return isTac(g) ? 'Está de costas: desvira no seu próximo turno' : 'Acabou de entrar: age no próximo turno';
-    if (isTac(g) && !tacLeft(s, a)) return 'Já agiu neste turno';
+    if (isTac(g) && !tacLeft(s, a)) return 'Sem pontos de ação';
     if (!isTac(g) && isOffense(atk) && s.acted && s.acted !== a.uid) return 'Outro personagem já atacou neste turno';
     if (!isTac(g) && isOffense(atk) && (s.acts || 0) >= actLimit(s, a)) return 'Já atacou neste turno';
     if ((a.used || []).includes(ai)) return 'Já usada neste turno';
@@ -1783,9 +1791,9 @@ const E = (() => {
     return '';
   }
   const canAttack = (g, who, idx, ai) => !whyNot(g, who, idx, ai);
-  // Tático: o personagem x ainda tem ação neste turno? (1, mais as de Ação extra que ele ganhou)
-  const tacLeft = (s, x) => !!x && (x.acts || 0) < 1 + (s.extraUid === x.uid ? s.extra || 0 : 0);
-  // Tático: algum personagem seu ainda pode fazer alguma coisa (andar ou usar habilidade)? Se não, a vez passa sozinha
+  // Tático: ainda há ponto de ação para o personagem x agir neste turno? (os pontos são do jogador, não de cada personagem)
+  const tacLeft = (s, x) => !!x && (s.ap || 0) > 0;
+  // Tático: ainda há pontos e algum personagem seu pode fazer alguma coisa (andar ou usar habilidade)? Se não, a vez passa sozinha
   const tacBusy = (g, who) => occupied(g[who]).some(i => tacLeft(g[who], g[who].field[i]) && (canAnyAttack(g, who, i) || moveTargets(g, who, i).length > 0));
   // habilidades que o personagem a pode usar neste turno (Pote de Energia dá +1 ao personagem escolhido)
   const actLimit = (s, a) => (RULES.actionsPerTurn || 1) + (a && s.extraUid === a.uid ? s.extra || 0 : 0);
@@ -1809,13 +1817,13 @@ const E = (() => {
     if (f.mend) why.push(x.dmg > 0);
     if (f.healAll) why.push(s.field.some(y => y && y.dmg > 0));
     actsOf(u).forEach(([k, , , w]) => { if (w && !fits(x, w)) return; if (!ACTIONS[k].on && !ACTIONS[k].cost) why.push(true); if (ACTIONS[k].on === 'me') why.push(k === 'limpar' || k === 'absorver' ? negOf(x).length > 0 : k === 'recarregar' ? Object.values(x.cd || {}).some(v => v > 0)
-      : k === 'energia' ? (!s.acted || s.acted === x.uid) : true); });
+      : k === 'energia' ? (tac(s) || !s.acted || s.acted === x.uid) : true); });
     return why.length ? why.some(Boolean) : true;
   }
   function itemTargets(g, who, c) {
     const s = g[who], o = g[other(who)], u = useOf(c), mine = occupied(s), foes = visible(o), two = itemTwo(c), k2 = twoOf(u);
     if (isEquip(c)) return mine.filter(i => isChar(s.field[i]) && !isMis(s.field[i]));   // Runa: em qualquer personagem seu que luta (troca a que ele usa)
-    if (u.area !== 'single' && u.area !== 'line' && !(isTac(g) && u.area === 'front')) return null;   // no Tático a linha de frente também pede o alvo
+    if (u.area !== 'single' && u.area !== 'line' && !(isTac(g) && (u.area === 'front' || u.area === 'all'))) return null;   // no Tático toda área pede o alvo
     const ill = i => negOf(s.field[i]).length > 0;
     if (two === 'op') return foes.length && min2Ok(g, who, u) ? (k2 === 'transferir' ? mine.filter(ill) : mine) : [];
     const pick = u.fx.notaunt ? foes : taunted(o, foes);
@@ -1873,7 +1881,7 @@ const E = (() => {
   function newSide(g, p, who) {
     const s = { name: p.name || '', type: p.type || '', deck: shuffle(g, (p.ids || []).filter(id => cardOf(id)).map(id => mkInst(g, id))),
       hand: [], field: Array(6).fill(null), discard: [], turns: 0, acts: 0, acted: null, buff: 0, extra: 0, extraUid: null, vamp: 0, trap: 0 };
-    if (isTac(g)) Object.assign(s, { field: Array(ALL_SQ.length).fill(null), cols: TAC.cols, who });
+    if (isTac(g)) Object.assign(s, { field: Array(ALL_SQ.length).fill(null), cols: TAC.cols, who, ap: 0 });
     return s;
   }
   const drawN = (s, n) => { let k = 0; for (; k < n && s.deck.length; k++) s.hand.push(s.deck.shift()); return k; };
@@ -2134,7 +2142,7 @@ const E = (() => {
         if (k === 'limpar') { negOf(x).forEach(j => delete x.st[j]); pops[x.uid] = { txt: 'Curado', heal: true }; }
         if (k === 'recarregar') { x.cd = {}; pops[x.uid] = { txt: '↻', heal: true }; }
         if (k === 'absorver' && mate && x !== mate) negOf(x).forEach(j => { addStatus(mate, j, x.st[j], x.sv[j] && x.sv[j].n, x.sv[j] && x.sv[j].c); delete x.st[j]; delete x.sv[j]; pops[x.uid] = { txt: 'Curado', heal: true }; });
-        if (k === 'energia') { if (s.extraUid !== x.uid) s.extra = 0; s.extraUid = x.uid; s.extra++; pops[x.uid] = { txt: '+1 ação', heal: true }; }
+        if (k === 'energia') { if (isTac(g)) s.ap = (s.ap || 0) + 1; else { if (s.extraUid !== x.uid) s.extra = 0; s.extraUid = x.uid; s.extra++; } pops[x.uid] = { txt: '+1 ação', heal: true }; }   // Tático: +1 ponto de ação
         if (k === 'igualar' && mate && x !== mate) {   // Igualar a vida: os dois ficam com a média (cada um até a própria Vida máxima)
           const m = Math.floor((hpLeft(mate) + hpLeft(x)) / 2);
           [mate, x].forEach(y => { y.dmg = hpMax(y) - Math.min(m, hpMax(y)); pops[y.uid] = { txt: `${hpLeft(y)} PV`, heal: true }; });
@@ -2242,7 +2250,7 @@ const E = (() => {
           if (!y || !stFlag(y, 'firm')) { s.field[j] = a; s.field[ai] = y; pops[a.uid] = { txt: '⇅', heal: true }; } } break;
         case 'recarregarSi': a.cd = {}; pops[a.uid] = { txt: '↻', heal: true }; break;
         case 'limparSi': negOf(a).forEach(j => delete a.st[j]); pops[a.uid] = { txt: 'Curado', heal: true }; break;
-        case 'energiaSi': if (s.extraUid !== a.uid) s.extra = 0; s.extraUid = a.uid; s.extra++; break;
+        case 'energiaSi': if (isTac(g)) { s.ap = (s.ap || 0) + 1; break; } if (s.extraUid !== a.uid) s.extra = 0; s.extraUid = a.uid; s.extra++; break;
         case 'sacrificio': a.dmg += an; selfHurt = true; break;
       }
     });
@@ -2318,7 +2326,7 @@ const E = (() => {
     const s = g[who], a = s.field[idx], atk = atkOf(a, ai), ct = clickTargets(g, who, idx, ai);
     if (ct) { if (t == null) t = ct[0]; if (!ct.includes(t)) return fail('Alvo fora de alcance'); }
     const off = isOffense(atk);
-    if (isTac(g)) a.acts = (a.acts || 0) + 1;   // Tático: usar habilidade é a ação do personagem
+    if (isTac(g)) s.ap--;   // Tático: toda habilidade custa 1 ponto de ação
     else if (off) { s.acts = (s.acts || 0) + 1; s.acted = a.uid; }
     if (off) a.hit = 1;   // atacou neste turno (Runa de Sombra)
     (a.used = a.used || []).push(ai);
@@ -2335,18 +2343,22 @@ const E = (() => {
     if (RULES.endTurnOnAct && off && g.phase === 'main' && (s.acts >= actLimit(s, a) || !s.field.includes(a) || !canAnyAttack(g, who, s.field.indexOf(a)))) { if (g.strikes) g.strikes[who] = 0; ev.push(...passTurn(g, who)); }
     return ok(ev);
   }
-  /* Tático: andar é a ação do personagem no turno, do jeito do Movimento dele (MOVES em data.js). Só quem luta anda (Missões
+  /* Tático: andar custa 1 ponto de ação e vai do jeito do Movimento do personagem (MOVES em data.js). Só quem luta anda (Missões
      ficam paradas), ninguém entra numa casa ocupada (personagem ou terreno) nem passa por cima dela, e quem está de costas não anda. */
   const MOV_DIRS = { reta: [[1, 0], [-1, 0], [0, 1], [0, -1]], diag: [[1, 1], [1, -1], [-1, 1], [-1, -1]] };
+  MOV_DIRS.todas = [...MOV_DIRS.reta, ...MOV_DIRS.diag];
   function moveSqs(g, from, mv) {
-    const M = MOVES[movKey(mv)], out = new Set();
-    if (M.how.includes('raio')) {   // em volta, com curva: passo a passo por casas livres
-      let edge = [from];
-      for (let k = 0; k < M.d; k++) edge = edge.flatMap(i => near8(i).filter(j => j !== from && !out.has(j) && freeSq(g, j)).map(j => (out.add(j), j)));
-    }
-    M.how.filter(h => MOV_DIRS[h]).forEach(h => MOV_DIRS[h].forEach(([dr, dc]) => {   // em linha: para na primeira casa ocupada
-      for (let k = 1; k <= M.d; k++) { const j = sqOf(sqR(from) + dr * k, sqC(from) + dc * k); if (j < 0 || !freeSq(g, j)) break; out.add(j); }
-    }));
+    const out = new Set();
+    MOVES[movKey(mv)].ways.forEach(({ how, d }) => {
+      if (how === 'raio') {   // em volta, com curva: passo a passo por casas livres
+        let edge = [from];
+        for (let k = 0; k < d; k++) edge = edge.flatMap(i => near8(i).filter(j => j !== from && !out.has(j) && freeSq(g, j)).map(j => (out.add(j), j)));
+        return;
+      }
+      MOV_DIRS[how].forEach(([dr, dc]) => {   // em linha: para na primeira casa ocupada
+        for (let k = 1; k <= d; k++) { const j = sqOf(sqR(from) + dr * k, sqC(from) + dc * k); if (j < 0 || !freeSq(g, j)) break; out.add(j); }
+      });
+    });
     return [...out];
   }
   const moveTargets = (g, who, from) => {
@@ -2360,9 +2372,9 @@ const E = (() => {
     if (!x) return fail('Sem personagem');
     if (x.down) return fail('Está de costas: desvira no seu próximo turno');
     if (!fighter(x)) return fail('Missões não andam');
-    if (!tacLeft(s, x)) return fail('Já agiu neste turno');
+    if (!tacLeft(s, x)) return fail('Sem pontos de ação');
     if (!moveTargets(g, who, from).includes(to)) return fail(`${MOVES[movKey(C(x).mov)].n}: anda ${MOVES[movKey(C(x).mov)].txt}, para uma casa vazia e sem passar por cima de ninguém`);
-    s.field[to] = x; s.field[from] = null; x.acts = (x.acts || 0) + 1;
+    s.field[to] = x; s.field[from] = null; s.ap--;
     applyAura(g);
     const ev = [{ t: 'move', who, uid: x.uid, from, to }, ...histAll(g)];
     if (g.phase === 'main' && !tacBusy(g, who)) { if (g.strikes) g.strikes[who] = 0; ev.push(...passTurn(g, who)); }
@@ -2391,7 +2403,7 @@ const E = (() => {
     g.cur = who; g.turn++; s.turns++; s.buff = 0; s.acts = 0; s.acted = null; s.extra = 0; s.extraUid = null;
     if (isTac(g)) {
       if (g.turn >= TAC.lastTurn) { g.phase = 'over'; g.winner = null; return [{ t: 'over', winner: null, draw: true }]; }   // turno 99: empate
-      s.field.forEach(x => { if (x) x.acts = 0; });   // cada personagem volta a ter a sua ação
+      s.ap = TAC.ap;   // os pontos de ação do turno
       s.field.forEach(x => { if (x && x.down) { x.down = false; stampRew(s, x); } });   // as cartas de costas desviram
     }
     if (s.vamp > 0) s.vamp--;
@@ -2765,7 +2777,7 @@ function botTurn(g, who, diff, rnd = Math.random) {
       const pk = aiItem(g, who, E.card(h)); if (!pk || rnd() >= D.items) continue;
       if (play('useItem', [i, ...pk])) { i = s.hand.length; n++; }
     }
-    // 4. habilidades e andar: cada personagem faz uma coisa (anda ou usa habilidade)
+    // 4. habilidades e andar, um ponto de ação de cada vez
     for (let k = 0; k < 12 && botLive(g, who) && E.tacBusy(g, who); k++) {
       const m = botPick(g, who, D, rnd); if (!m || !play(m.a, m.args)) break;
     }

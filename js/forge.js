@@ -264,33 +264,37 @@ const PAS_VALUE = { couraca: 1, espinhos: .6, vigor: .4, lider: 1, forca: 1, fra
 const cardPower = c => c.kind === 'historia' ? 0 : c.equip ? Math.round(4 * c.equip.pass.reduce((s, p) => s + (PAS_VALUE[p.k] || 1) * (+p.n || 0), 0))   // equipamento: as passivas, que valem o jogo todo
   : c.kind !== 'criatura' ? Math.round(4 * atkValue({ ...E.useOf(c), lvl: 1 }))
   : Math.round(c.hp / 5 + 2 * c.attacks.reduce((s, a) => s + atkValue(a), 0) + (c.passives || []).reduce((s, p) => s + (PAS_VALUE[p.k] || 1) * (+p.n || 0), 0));
-/* Regra da Vida (cartas/regras-de-balanceamento.md): o personagem começa com a Vida base da raridade e a habilidade
-   mais cara desconta Vida pelo que ela faz; as outras não custam nada. As passivas também descontam.
-   Os valores saíram de partidas simuladas entre cartas sorteadas (tools/lab-balanceamento.js): 1 de Vida na tabela vale o
-   mesmo que 1 de Vida na carta. O custo é linear: o dobro da força ou dos turnos custa o dobro. */
-const HP_BASE = r => 50 + 5 * (r || 1);                                 // Bronze 55, Prata 60, Ouro 65, Colorido 70
-const HP_DIST = { melee: 0, mid: 3, ranged: 6 };                        // alcance de cada habilidade: corpo a corpo 0, meia distância −3, distância −6
-const HP_DMG = { single: 1, line: 2, front: 3, all: 6, none: 0 };      // custo da área do dano (mais 1 a cada 3 de dano)
-/* GRAU = quantos efeitos a habilidade tem: 1 efeito grau 1, 2 efeitos grau 2, 3 ou mais grau 3. O dano (ou a cura principal)
-   conta como um. O que só atrapalha quem usa (moeda, custo no aliado, sacrifício) não conta. */
+/* Regra da Vida (dezembro de 2026): o personagem começa com a Vida base da raridade e desconta o Movimento (HP_MOV) e o que a
+   habilidade mais cara faz: o alcance (HP_DIST), o dano (1 a cada 3), a cura (2 por ponto) e os bônus (1 a cada 3). As outras
+   habilidades não custam nada. A área não custa Vida: ela define o grau (a recarga). Passivas e os outros efeitos (estados que não
+   são bônus, ações) seguem as tabelas antigas. O custo é linear: o dobro da força custa o dobro. */
+const HP_BASE = r => 27 + 3 * (r || 1);                                 // Bronze 30, Prata 33, Ouro 36, Colorida 39
+const HP_MOV = k => MOVES[movKey(k)].hp || 0;                           // Soldado 0, Escudeiro −1, Clérigo −1, Cavaleiro −2, Realeza −3
+const HP_DIST = { melee: 0, mid: 6, ranged: 9 };                        // alcance de cada habilidade: corpo a corpo 0, meia distância −6, distância −9
+const HP_ATK = 1 / 3, HP_CURE = 2, HP_BONUS = 1 / 3;                    // por ponto: dano −1 a cada 3, cura −2 por ponto, bônus (buff e debuff) −1 a cada 3
+const BONUS_ST = ['furia', 'escudo', 'fraco', 'exposto'];               // os bônus: +dano, −dano recebido, −dano, +dano recebido
+/* As tabelas antigas (estados que não são bônus, ações, dano com condição, Ignorar defesa / Provocação e passivas) foram medidas
+   com Vida base 55 a 70 e dano base 15; HP_OLD as traz para a escala nova pelo mesmo fator do dano (base 15 → 6 = 0,4). */
+const HP_OLD = 6 / 15;
+// número de efeitos (o dano ou a cura principal conta como um); serve só para avisos
 const fxCount = (a, item) => (a.kind === 'support' ? +a.mend > 0 : a.area !== 'none' && +a.dmg > 0) + rowsOf(a, item)
   .filter(e => !/^bane:|^act:sacrificio$/.test(e.k)).length;
 // grau mínimo dos efeitos que travam o adversário (regra C6), mesmo quando vêm sozinhos
 const GRAU_MIN = { banir: 3, devolver: 3, isolado: 3, atordoado: 2, energia: 2, energiaSi: 2, recarregar: 2, recarregarSi: 2, inabalavel: 2 };
 const grauMin = a => rowsOf(a).filter(e => !e.k.startsWith('bane:')).reduce((v, e) => Math.max(v, GRAU_MIN[e.k.split(':')[1]] || 1), 1);
-const grauOf = a => Math.min(3, Math.max(1, fxCount(a), grauMin(a)));
-/* VELOCIDADE: a recarga pode ser maior que a dos efeitos (a.slow = turnos a mais, escolhidos no Editor). No ataque, bater mais devagar
-   aumenta o dano base (HP_GRAU), que vira dano ou Vida; no Suporte, cada turno a mais devolve HP_SLOW_SUP de Vida.
+/* GRAU pela área: grau 1 = ataque básico (alvo único), grau 2 = em linha ou fila, grau 3 = em área (todos). Alguns efeitos que travam
+   o adversário pedem um grau mínimo (GRAU_MIN). */
+const GRAU_AREA = { single: 1, none: 1, line: 2, front: 2, all: 3 };
+const grauOf = a => Math.min(3, Math.max(1, GRAU_AREA[a.area] || 1, grauMin(a)));
+/* VELOCIDADE: a recarga pode ser maior que a do grau (a.slow = turnos a mais, escolhidos no Editor). No Suporte, cada turno a mais
+   devolve HP_SLOW_SUP de Vida; no ataque, não muda a Vida.
    Nenhuma Raça ou Classe muda essas contas (a regra dos Titânicos saiu em dezembro de 2026). */
 const HP_SLOW_SUP = 5;
 const grauRule = a => grauOf(a);
-/* Dano base: [corpo a corpo, meia distância, à distância] no grau 1; grau 2 ×1,2 e grau 3 ×1,3. Nunca menos que DMG_MIN.
-   O dano é livre: cada ponto acima da base tira HP_PT de Vida, cada ponto abaixo devolve. */
+/* Ataque base: DMG_MIN (6), que também é o mínimo, em qualquer área, alcance e grau. Cura base: CURE_BASE (3). Bônus base: ±3 (STATUS.pow). */
 const AREA_TXT = { single: 'alvo único', line: 'fila', front: 'linha de frente', all: 'todos' };
-const DMG_MIN = 3, HP_GRAU = [1, 1, 1.2, 1.3];
-const DMG_BASE = { single: [15, 12, 12], line: [12, 9, 7], front: [6, 5, 5], all: [6, 3, 3] };
-const HP_PT = { single: 2.5, line: 3.5, front: 5.5, all: 7 };
-const dmgBase = (area, lvl, range, race) => (DMG_BASE[area] ? Math.max(DMG_MIN, Math.round(DMG_BASE[area][Math.max(0, RANGES.indexOf(rangeKey(range)))] * HP_GRAU[Math.min(3, Math.max(1, +lvl || 1))])) : 0);
+const DMG_MIN = 6, CURE_BASE = 3;
+const dmgBase = (area, lvl, range, race) => (area && area !== 'none' ? DMG_MIN : 0);
 /* Estados: Vida por turno, num alvo, na força padrão. No aliado escolhido (Suporte) custa ×1,5 e em todos os seus ×3,5;
    no alvo, a área multiplica (HP_HITS). */
 const HP_ST = { veneno: 6, sangrando: 1.5, fraco: 1.5, exposto: 3, amaldicoado: 1, congelado: 1, enlameado: 1.5, atordoado: 3, isolado: 3, desorientado: 2, rastreado: 1,
@@ -301,41 +305,40 @@ const HP_HITS = { single: 1, line: 2, front: 4, all: 5, none: 1 };      // estad
 const HP_AIDS = { single: 1, line: 1, front: 1.5, all: 2, none: 1 };    // estado ou ação em aliados, por área
 // ações: custo de uma vez; [valor por unidade] quando a ação tem quantidade (carta, ponto de dano…) ou turnos
 const HP_ACT = { banir: 55, devolver: 12, trocar: 30, energia: 10, energiaSi: 12, drenar: 9, efusao: 25, dissipar: 3, recarregar: 3, recarregarSi: 3,
-  comprar: [2], reabastecer: [10], buff: [.8], ferir: [.8], armadilha: [.75], vampiro: [6], sacrificio: 0 };   // as outras: 2
+  comprar: [2], reabastecer: [10], buff: [HP_BONUS], ferir: [.8], armadilha: [.75], vampiro: [6], sacrificio: 0 };   // as outras: 2
 // dano a mais com condição: Vida por ponto (por personagem em campo, ao lado ou a cada 10 de Vida perdida: quase sempre vale mais de uma vez)
 const HP_COND = { aliados: 11, vizinhos: 3.5, perdido: 3, maisFerido: 2, estreia: .8, ferido: .7, tras: 1 };   // as outras: 0,5
-const HP_SUP = { single: 4, line: 5, front: 6, all: 12, none: 4 };     // Suporte: custo da área (não gasta o ataque do turno)
-const HP_MEND = { single: 2.5, line: 2.5, front: 3.5, all: 4, none: 2.5 };     // cura principal, por ponto
-const HP_HEAL = 2, HP_HEALALL = 6;                                      // cura em si e em todos os seus, por ponto
 const HP_ONLY = .5;                                                     // efeito só para uma Raça, Classe ou Elemento: metade
 const HP_PIERCE = 3, HP_NOTAUNT = 1;
 const ABIL_BY_RARITY = { 1: [1, 1], 2: [1, 2], 3: [2, 3], 4: [3, 3] };   // Bronze 1 · Prata 1 ou 2 · Ouro 2 ou 3 · Colorido 3
 const HP_PAS = { couraca: 3, espinhos: 4, vigor: 4, lider: 12, forca: 4, fragil: -3 };        // passiva: por ponto (vale o tempo todo)
-const HP_MIN = 9;                                                       // cura sugerida no menu
+const HP_MIN = CURE_BASE;                                               // cura sugerida no menu
 const TER_HP = r => 15 + 5 * (+r || 1);                                 // Vida do terreno: Bronze 20, Prata 25, Ouro 30, Colorido 35
 const hpFx = (l, place, m) => fxL(l).reduce((v, e) => { const S2 = STATUS[e[0]] || {};
-  return v + (HP_ST[e[0]] ?? 2) * HP_PLACE[place] * m * Math.max(1, +e[1] || 1) * (S2.pow ? (+e[2] || S2.pow) / S2.pow : 1) * (e[4] ? HP_ONLY : 1); }, 0);
+  if (BONUS_ST.includes(e[0])) return v + (+e[2] || S2.pow || 0) * HP_BONUS * (e[4] ? HP_ONLY : 1);   // bônus: −1 de Vida a cada 3 pontos
+  return v + HP_OLD * (HP_ST[e[0]] ?? 2) * HP_PLACE[place] * m * Math.max(1, +e[1] || 1) * (S2.pow ? (+e[2] || S2.pow) / S2.pow : 1) * (e[4] ? HP_ONLY : 1); }, 0);
 const hpAct = a => fxL((a.fx || {}).act).reduce((v, x) => { const A2 = ACTIONS[x[0]] || {}, p = HP_ACT[x[0]] ?? 2;
-  return v + (Array.isArray(p) ? p[0] * (A2.turns ? actT(x) : actN(x)) : p) * (A2.on && !A2.one ? HP_AIDS[a.area] || 1 : 1) * (x[3] ? HP_ONLY : 1); }, 0);
+  return v + (x[0] === 'buff' ? 1 : HP_OLD) * (Array.isArray(p) ? p[0] * (A2.turns ? actT(x) : actN(x)) : p) * (A2.on && !A2.one ? HP_AIDS[a.area] || 1 : 1) * (x[3] ? HP_ONLY : 1); }, 0);
 // o que uma habilidade desconta: { hit: o golpe (área, dano e alcance), pt: dano acima (+) ou abaixo (−) da base, fx: os outros efeitos }
 function hpCost(a, race) {
   const f = a.fx || {}, r = rangeKey(a.range), coin = f.coin ? .5 : 1, dist = HP_DIST[r];
-  const all = hpFx(f.allies, 'allies', 1) + (+f.healAll || 0) * HP_HEALALL * (f.healAllW ? HP_ONLY : 1) + hpAct(a);
-  if (a.support) return { hit: HP_SUP[a.area] + dist, pt: -HP_SLOW_SUP * Math.max(0, (+a.lvl || 1) - grauOf(abilFromAtk(a))), fx: ((+f.mend || 0) * HP_MEND[a.area] + hpFx(f.aid, 'aid', HP_AIDS[a.area]) + all) * coin };
+  const all = hpFx(f.allies, 'allies', 1) + (+f.healAll || 0) * HP_CURE * (f.healAllW ? HP_ONLY : 1) + hpAct(a);
+  if (a.support) return { hit: dist + (+f.mend || 0) * HP_CURE * coin, pt: -HP_SLOW_SUP * Math.max(0, (+a.lvl || 1) - grauOf(abilFromAtk(a))), fx: (hpFx(f.aid, 'aid', HP_AIDS[a.area]) + all) * coin };
   const d = +a.dmg || 0, c = f.cond;
-  return { hit: HP_DMG[a.area] + d / 3 + dist, pt: (d * coin - dmgBase(a.area, a.lvl || a.pa, r, race)) * HP_PT[a.area],
-    fx: (hpFx(f.hit, 'hit', HP_HITS[a.area]) + hpFx(f.self, 'self', 1) + (+f.heal || 0) * HP_HEAL + all + (f.pierce ? HP_PIERCE : 0) + (f.notaunt ? HP_NOTAUNT : 0)
-      + (c ? (+c[1] || 0) * (HP_COND[c[0]] ?? .5) * (['front', 'all'].includes(a.area) ? 2 : 1) * (c[2] && c[0] !== 'alvoDe' ? HP_ONLY : 1) : 0)) * coin };
+  return { hit: dist + d * coin * HP_ATK, pt: 0,
+    fx: (hpFx(f.hit, 'hit', HP_HITS[a.area]) + hpFx(f.self, 'self', 1) + (+f.heal || 0) * HP_CURE + all + HP_OLD * ((f.pierce ? HP_PIERCE : 0) + (f.notaunt ? HP_NOTAUNT : 0))
+      + (c ? HP_OLD * (+c[1] || 0) * (HP_COND[c[0]] ?? .5) * (['front', 'all'].includes(a.area) ? 2 : 1) * (c[2] && c[0] !== 'alvoDe' ? HP_ONLY : 1) : 0)) * coin };
 }
 // a Vida que a carta deveria ter e o que custou cada parte
 function hpRule(c) {
   const parts = [], add = (n, v) => { if (Math.abs(v) > .05) parts.push([n, v]); };
-  (c.passives || []).forEach(p => add(p.name || PASSIVES[p.k].n, HP_PAS[p.k] * (+p.n || 0) * (p.w ? HP_ONLY : 1)));
+  (c.passives || []).forEach(p => add(p.name || PASSIVES[p.k].n, HP_OLD * HP_PAS[p.k] * (+p.n || 0) * (p.w ? HP_ONLY : 1)));
   const ab = c.attacks.map(a => { const k = hpCost(a, c.race), r = rangeKey(a.range);
     return { n: HP_DIST[r] ? `${a.name} (com ${REACH_NAMES[r].toLowerCase()})` : a.name, name: a.name, k, v: k.hit + k.pt + k.fx }; });
   // só a habilidade mais cara desconta Vida; as outras não custam nada
   ab.sort((x, y) => y.v - x.v);
-  if (ab[0]) { const { n, k } = ab[0]; add(n, k.hit); add(c.attacks.find(a => a.name === ab[0].name).support ? 'recarga maior' : k.pt > 0 ? 'dano acima da base' : 'dano abaixo da base', k.pt); add('outros efeitos', k.fx); }
+  if (ab[0]) { const { n, k } = ab[0]; add(n, k.hit); add('recarga maior', k.pt); add('outros efeitos', k.fx); }
+  add(`Movimento ${MOVES[movKey(c.mov)].n}`, HP_MOV(c.mov));
   const base = HP_BASE(c.rarity), total = parts.reduce((s, p) => s + p[1], 0);
   return { base, rar: base, parts, free: ab.slice(1).map(x => x.name), hp: Math.round(base - total) };
 }
@@ -368,8 +371,8 @@ function textOverflows() {
 }
 // por que a habilidade tem esse grau: "2 efeitos", ou o efeito que exige um grau maior
 function grauWhy(a) {
-  const n = fxCount(a), m = grauMin(a), k = m > n && rowsOf(a).map(e => e.k.split(':')[1]).find(x => (GRAU_MIN[x] || 1) === m);
-  return k ? `${(STATUS[k] || ACTIONS[k]).n.split(' (')[0]} exige no mínimo grau ${m}` : `${n} ${n === 1 ? 'efeito' : 'efeitos'}`;
+  const n = GRAU_AREA[a.area] || 1, m = grauMin(a), k = m > n && rowsOf(a).map(e => e.k.split(':')[1]).find(x => (GRAU_MIN[x] || 1) === m);
+  return k ? `${(STATUS[k] || ACTIONS[k]).n.split(' (')[0]} exige no mínimo grau ${m}` : a.area === 'all' ? 'ataque em área' : n === 2 ? 'ataque em linha ou fila' : 'ataque básico';
 }
 function warningsOf(d, c) {
   const w = [], I = cardInfo(d), nm = nrm(d.look.cardTitle || '');
@@ -405,7 +408,7 @@ function warningsOf(d, c) {
     const extra = fxL(abilFx(a).act).map(x => x[0]), others = d.abil.filter((x, j) => j !== i);   // ações que só servem com outra habilidade na carta
     if (extra.includes('energiaSi') && !others.some(x => x.kind !== 'support')) w.push(`${n}: “mais uma habilidade” só ajuda se a carta tiver outra habilidade de ataque.`);
     if (extra.includes('recarregarSi') && !others.length) w.push(`${n}: recarregar só ajuda se a carta tiver outra habilidade.`);
-    if (d.kind === 'criatura') {   // regra de balanceamento: dano mínimo e grau pelo número de efeitos
+    if (d.kind === 'criatura') {   // regra de balanceamento: dano mínimo e grau pela área
       if (a.kind !== 'support' && +a.dmg > 0 && +a.dmg < DMG_MIN) w.push(`${n}: ${+a.dmg} de dano; o mínimo é ${DMG_MIN}.`);
       const G = grauRule(a, I.race), l = +a.lvl || 1; if (l < G) w.push(`${n}: grau ${l}; pela regra é ${G} (${grauWhy(a)}).`);   // mais lenta pode: ganha dano base ou Vida
     }
@@ -529,7 +532,7 @@ function readHTML(a, i, item) {
 // a tabela de efeitos: tocar numa linha põe o efeito no texto, onde está o cursor
 const FX_GROUPS = [['Dano e cura', k => ['DANO', 'CURA', 'heal', 'healAll'].includes(k)], ['No alvo', 'hit'], ['No aliado', 'aid'], ['Neste personagem', 'self'], ['Em todos os seus', 'allies'],
   ['Dano a mais', 'cond'], ['Golpe', k => ['pierce', 'notaunt', 'MOEDA'].includes(k)], ['Ações', 'act'], ['Custo no aliado', 'bane']];
-const basePhrase = (k, a) => (k === 'DANO' ? `Causa ${(a.area !== 'none' && dmgBase(a.area, a.lvl, a.range, edRace())) || DMG_MIN + 6} de dano` : k === 'CURA' ? `Cura ${HP_MIN}` : '');
+const basePhrase = (k, a) => (k === 'DANO' ? `Causa ${(a.area !== 'none' && dmgBase(a.area, a.lvl, a.range, edRace())) || DMG_MIN} de dano` : k === 'CURA' ? `Cura ${HP_MIN}` : '');
 // a mira em que o efeito cabe junto com o que a habilidade já faz ('' = não cabe)
 function fxKind(k, a, item) {
   const none = a.area === 'none', fit = kind => (k === 'DANO' ? kind === 'attack' && !none && !+a.dmg : k === 'CURA' ? kind === 'support' && !none && !+a.mend : k === 'MOEDA' ? !a.coin : fxFits(k, kind, a.area, item));
@@ -590,13 +593,13 @@ function grauHTML(a, i) {
   const why = grauWhy(a);
   return `<small class="ff-lbl">Recarga</small>
     <div class="ff-seg">${[1, 2, 3].map(v => `<button type="button" class="${v === l ? 'on' : ''}" data-act="edLvl" data-i="${i}" data-v="${v}" ${v < g ? 'disabled' : ''}>${v === 1 ? 'Todo turno' : `${v} turnos`}</button>`).join('')}</div>
-    <p class="ff-hint ff-grau"><b style="background:${LEVELS[l].c}">Grau ${l}</b> ${l === g ? why : l < g ? `pela regra é ${g} (${why})` : `mais lenta que o mínimo (${g}): ${sup ? `devolve ${HP_SLOW_SUP * (l - g)} de Vida` : 'o dano base sobe'}`}</p>`;
+    <p class="ff-hint ff-grau"><b style="background:${LEVELS[l].c}">Grau ${l}</b> ${l === g ? why : l < g ? `pela regra é ${g} (${why})` : `mais lenta que o mínimo (${g})${sup ? `: devolve ${HP_SLOW_SUP * (l - g)} de Vida` : ''}`}</p>`;
 }
 // quanto a habilidade sozinha desconta de Vida
 const numBR = n => String(n).replace('.', ',');
 function costHTML(a) {
   let cost = 0; try { const c = customToCard({ ...ED.def, abil: [a], pass: [] }); cost = Math.round(HP_BASE(c.rarity) - hpRule(c).hp); } catch (e) { /* carta incompleta */ }
-  return `<p class="ff-hint">${cost < 0 ? `Devolve ${-cost}` : `Desconta ${cost}`} de Vida (só a habilidade mais cara da carta conta).${a.kind !== 'support' && a.area !== 'none' ? ` Dano base no grau ${+a.lvl || 1}: ${dmgBase(a.area, a.lvl, a.range, edRace())}. Cada 1 de dano acima tira ${numBR(HP_PT[a.area])} de Vida; cada 1 abaixo devolve.` : ''}</p>`;
+  return `<p class="ff-hint">${cost < 0 ? `Devolve ${-cost}` : `Desconta ${cost}`} de Vida (só a habilidade mais cara da carta conta).${a.kind !== 'support' && a.area !== 'none' ? ` Dano base (e mínimo): ${DMG_MIN}. Cada 3 de dano tiram 1 de Vida.` : a.kind === 'support' ? ` Cura base: ${CURE_BASE}. Cada 1 de cura tira ${HP_CURE} de Vida.` : ''} Alcance: meia distância −${HP_DIST.mid}, distância −${HP_DIST.ranged}. Bônus (±${STATUS.furia.pow}): cada 3 tiram 1 de Vida.</p>`;
 }
 // uma habilidade de personagem (i = posição) ou o efeito de um item (i = 'u': sem nome, nível nem alcance; pode ser sem alvo)
 function abilityHTML(a, i, n) {
@@ -685,7 +688,7 @@ function terrainFormHTML(d, flavor) {
     <div class="ff-row">${fld('Área', sel(T_('area'), T.area || 'r1', Object.entries(TER_AREA).map(([k, a]) => [k, a.n])), { w: 'w2' })}</div>
     ${base ? '' : `<div class="ff-row">${fld('Quem recebe', sel(T_('who'), T.who, Object.entries(TER_WHO).map(([k, n]) => [k, cap1(n)])), { w: 'w2' })}${fld('Elemento', sel(T_('el'), T.el, [['', 'Qualquer um'], ...ELEMENTS.map(k => [k, TYPES[k].n])]), { w: 'w2' })}</div>`}
     <p class="ff-hint">${s.ic} ${cap1(s.d)}. O efeito vale enquanto o terreno estiver em jogo, só na área dele: casas vizinhas, até 2 casas ao redor, a fila dele (a coluna, de cima a baixo) ou a linha dele (de um lado ao outro)${base ? '' : ' ("seus" = de quem jogou o terreno)'}.
-      O terreno vai numa casa vazia da primeira fila de quem joga (1 por jogador de cada vez), ocupa a casa e pode ser atacado por habilidades de alvo único e de área "todos". Jogar um terreno não gasta a ação de nenhum personagem.</p>
+      O terreno vai numa casa vazia da primeira fila de quem joga (1 por jogador de cada vez), ocupa a casa e pode ser atacado por habilidades de alvo único e de área "todos". Jogar um terreno não gasta pontos de ação.</p>
   </div>
 
   ${flavor}
@@ -743,7 +746,7 @@ function editorFormHTML() {
 
   ${isCr ? `<div class="ff-sec"><h4>Números</h4>
     <div class="ff-row">${fld('❤ Pontos de Vida', numIn(Lk('hp'), L.hp, 1, 200))}${fld('Movimento', sel('data-g="mov"', movKey(d.mov), Object.entries(MOVES).map(([k, m]) => [k, m.n])))}</div>
-    <p class="ff-hint">Vida em torno de 50 (de 40 a 65 nas cartas de teste). O alcance é escolhido em cada habilidade. Movimento: ${Object.values(MOVES).map(m => `<b>${m.n}</b> ${m.txt}`).join(' · ')}. Ninguém passa por cima de outra carta.</p>
+    <p class="ff-hint">Vida base: Bronze ${HP_BASE(1)}, Prata ${HP_BASE(2)}, Ouro ${HP_BASE(3)}, Colorida ${HP_BASE(4)}, menos o Movimento (${Object.values(MOVES).map(m => `${m.n} −${m.hp}`).join(', ')}) e a habilidade mais cara. O alcance é escolhido em cada habilidade. Movimento: ${Object.values(MOVES).map(m => `<b>${m.n}</b> ${m.txt}`).join(' · ')}. Ninguém passa por cima de outra carta.</p>
   </div>
 
   <div class="ff-sec"><h4>Habilidades</h4>

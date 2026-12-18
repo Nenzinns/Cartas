@@ -58,20 +58,22 @@ const rarityTrio = r => `<span class="rar trio" title="${RARITY_NAMES[r]}">${scR
 const cardStudioHTML = c => studioCardHTML(c.studio, { ...(c.studioOv || {}), rarity: c.rarity, ...(c.kind === 'criatura' ? { mov: movKey(c.mov) } : {}) });
 /* ícone da habilidade: a cor é o grau, a forma é o alcance e os pontos pretos são a área
    forma: 1 hexágono = corpo a corpo · 2 losango = meia distância · 3 círculo = distância
-   área: alvo único = ponto no centro · linha de frente = 3 na horizontal · fila = 3 na vertical · todos = 4 pontos
+   área: alvo único = ponto no centro · linha de frente = barra na horizontal · fila = barra na vertical · todos = quadrado vazado com o ponto do alvo
    passiva = círculo cinza sem ponto */
-const TARGET_DOTS = { alvo: ['c'], fileira: ['l', 'c', 'r'], coluna: ['t', 'c', 'b'], todos: ['t', 'l', 'r', 'b'], nada: [] };
 const TARGET_NAMES = { alvo: 'Alvo único', fileira: 'Linha de frente', coluna: 'Fila', todos: 'Todos', nada: 'Sem área', passiva: 'Passiva' };
-const DOT_AT = { c: [15, 15], t: [15, 7], b: [15, 23], l: [7, 15], r: [23, 15] };
 const RANGE_TITLE = { 1: 'Corpo a corpo', 2: 'Meia distância', 3: 'Distância' };
 function scTargetSVG(kind, color, n) {
   const st = `fill="${color}" stroke="#f5ecd8" stroke-width="1.6" stroke-linejoin="round"`;
   const shape = n == 2 ? `<rect x="5" y="5" width="20" height="20" rx="2.5" transform="rotate(45 15 15)" ${st}/>`
     : n == 1 ? `<polygon points="15,1.5 26.7,8.25 26.7,21.75 15,28.5 3.3,21.75 3.3,8.25" ${st}/>`
     : `<circle cx="15" cy="15" r="13" ${st}/>`;
-  const s = n == 1 || n == 2 ? .85 : 1;   // no losango e no hexágono os pontos ficam um pouco mais juntos
-  const dots = (TARGET_DOTS[kind] || []).map(k => `<circle cx="${15 + (DOT_AT[k][0] - 15) * s}" cy="${15 + (DOT_AT[k][1] - 15) * s}" r="${3 * s}" fill="#0b0d14"/>`).join('');
-  return `<svg viewBox="0 0 30 30" width="100%" height="100%" overflow="visible">${shape}${dots}</svg>`;
+  const s = n == 2 ? .62 : n == 1 ? .85 : 1;   // no losango e no hexágono a marca fica menor, para não passar da borda
+  const ink = '#0b0d14', w = 3.4 * Math.max(s, .8), L = 2 * 9 * s, q = 2 * 7 * s;
+  const bar = (vert) => vert ? `<rect x="${15 - w / 2}" y="${15 - L / 2}" width="${w}" height="${L}" rx="${w / 2}" fill="${ink}"/>`
+    : `<rect x="${15 - L / 2}" y="${15 - w / 2}" width="${L}" height="${w}" rx="${w / 2}" fill="${ink}"/>`;
+  const mark = { alvo: `<circle cx="15" cy="15" r="${3 * (n == 3 ? 1 : .85)}" fill="${ink}"/>`, coluna: bar(true), fileira: bar(false),
+    todos: `<rect x="${15 - q / 2}" y="${15 - q / 2}" width="${q}" height="${q}" rx="1" fill="none" stroke="${ink}" stroke-width="${2.6 * s}"/><circle cx="15" cy="15" r="${2.4 * s}" fill="${ink}"/>` }[kind] || '';
+  return `<svg viewBox="0 0 30 30" width="100%" height="100%" overflow="visible">${shape}${mark}</svg>`;
 }
 const targetIcon = (kind, color, n) => `<span class="inline-symbol target-icon" title="${[TARGET_NAMES[kind], RANGE_TITLE[n]].filter(Boolean).join(' · ')}">${scTargetSVG(kind, color, n)}</span>`;
 // recebe texto JÁ escapado (sem < >) e troca os códigos {…} pelos símbolos: habilidade {alvo ruby 2} (área, nível e alcance 1 a 3),

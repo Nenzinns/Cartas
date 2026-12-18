@@ -732,6 +732,9 @@ button:disabled{cursor:default}
 .tbar>*{pointer-events:auto}
 .tbar .bt-menu,.tbar .auto,.tbar .endb{position:static;flex:none}
 .bt.tac .tbar .bt-menu{width:34px;height:34px;box-shadow:none}
+.tacap{display:flex;gap:4px;flex:none}
+.tacap i{width:10px;height:10px;border-radius:50%;background:#ffd23f;box-shadow:0 0 0 2px #fff3}
+.tacap i.off{background:#fff3;box-shadow:none}
 .tdeck{display:flex;align-items:center;gap:4px;color:#fff;font-size:13px;font-weight:900;flex:none}
 .tdeck .cback{width:16px;display:block}
 .bt.tac .bt-hand{bottom:52px}

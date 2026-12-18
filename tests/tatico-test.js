@@ -1,4 +1,4 @@
-/* Teste do modo Tático em js/engine.js (tabuleiro 4 × 5, pontos de ação, cartas de costas, terrenos na primeira fila).
+/* Teste do modo Tático em js/engine.js (tabuleiro 4 × 5, 3 pontos de ação, cartas de costas, terrenos na primeira fila).
    Rode com:  node tests/tatico-test.js
    Casas: número = fila × 4 + coluna. A primeira fila de 'me' é a de baixo (16 a 19); a de 'op', a de cima (0 a 3);
    a fila do meio (8 a 11) é neutra. */
@@ -36,7 +36,7 @@ CARD.__pot = customToCard(normalizeDef({ id: '__pot', kind: 'item', effect: 'hea
 function setup(seed = 7) {
   const g = E.create({ seed, mode: 'tatico', me: { ids: buildDeck('fogo') }, op: { ids: buildDeck('agua') } });
   g.me.field.fill(null); g.op.field.fill(null); g.me.hand = []; g.op.hand = [];
-  g.cur = 'me'; g.phase = 'main'; g.turn = 6;
+  g.cur = 'me'; g.phase = 'main'; g.turn = 6; g.me.ap = g.op.ap = E.TAC.ap;
   const put = (w, id, sq) => (g[w].field[sq] = { uid: g.uid++, id, dmg: 0, st: {}, sv: {}, cd: {}, used: [], played: 0 });
   const hand = (w, id) => { g[w].hand.push({ uid: g.uid++, id, dmg: 0, st: {}, sv: {}, cd: {}, used: [] }); return g[w].hand.length - 1; };
   return { g, put, hand };
@@ -46,7 +46,7 @@ const ai = (g, w, sq, name) => (E.card(g[w].field[sq]).attacks || []).findIndex(
 // a partida nova
 { const g = E.create({ seed: 2, mode: 'tatico', me: { ids: buildDeck('fogo') }, op: { ids: buildDeck('agua') } });
   ok('cria: tabuleiro de 20 casas', g.me.field.length === 20 && g.op.field.length === 20 && E.isTac(g));
-  ok('cria: sem pontos de ação', g[g.first].ap === undefined && E.TAC.ap === undefined, g[g.first].ap);
+  ok('cria: 3 pontos de ação para quem começa', E.TAC.ap === 3 && g[g.first].ap === 3, g[g.first].ap);
   const n = E.create({ seed: 2, me: { ids: buildDeck('fogo') }, op: { ids: buildDeck('agua') } });
   ok('modo de hoje: 6 espaços', n.me.field.length === 6 && !E.isTac(n)); }
 
@@ -71,7 +71,7 @@ const ai = (g, w, sq, name) => (E.card(g[w].field[sq]).attacks || []).findIndex(
   const r = E.attack(g, 'me', 9, ai(g, 'me', 9, 'Soco'), 5);
   ok('de costas: pode ser atacada', r.ok, r.why);
   ok('de costas: a Couraça não conta', d.dmg === 10, d.dmg);
-  d.down = false; d.dmg = 0; g.cur = 'me'; a.acts = 0; a.used = []; a.cd = {};
+  d.down = false; d.dmg = 0; g.cur = 'me'; g.me.ap = 3; a.used = []; a.cd = {};
   E.attack(g, 'me', 9, ai(g, 'me', 9, 'Soco'), 5);
   ok('desvirada: a Couraça conta', d.dmg === 6, d.dmg); }
 
@@ -81,25 +81,27 @@ const ai = (g, w, sq, name) => (E.card(g[w].field[sq]).attacks || []).findIndex(
   E.endTurn(g, 'me');
   ok('desvira: ainda de costas no turno do adversário', g.me.field[9].down === true);
   E.endTurn(g, 'op');
-  ok('desvira: no seu turno seguinte', g.me.field[9].down === false && E.tacLeft(g.me, g.me.field[9]), [g.me.field[9].down, g.me.field[9].acts]); }
+  ok('desvira: no seu turno seguinte', g.me.field[9].down === false && E.tacLeft(g.me, g.me.field[9]), [g.me.field[9].down, g.me.ap]);
+  ok('desvira: e só então age', E.moveTargets(g, 'me', 9).length > 0); }
+// de costas: não age (nem com pontos sobrando)
+{ const { g, put } = setup();
+  put('me', '__perto', 13).down = true; put('op', '__alvo', 9);
+  ok('de costas: não ataca', /costas/.test(E.whyNot(g, 'me', 13, 0)), E.whyNot(g, 'me', 13, 0)); }
 
-// andar: 8 direções, 1 casa, é a ação do personagem; bloqueio e borda
+// andar: do jeito do Movimento (Soldado = até 2 em linha, nas 8 direções), custa 1 ponto de ação; bloqueio e borda
 { const { g, put } = setup();
   put('me', '__perto', 13); put('op', '__perto', 0); put('me', '__perto', 12);
   const tg = E.moveTargets(g, 'me', 13).sort((a, b) => a - b);
-  ok('andar: 8 vizinhas menos a ocupada', JSON.stringify(tg) === JSON.stringify([8, 9, 10, 14, 16, 17, 18]), tg);
+  ok('andar: Soldado até 2 casas, parando em quem está no caminho', JSON.stringify(tg) === JSON.stringify([5, 7, 8, 9, 10, 14, 15, 16, 17, 18]), tg);
   ok('andar: diagonal', E.move(g, 'me', 13, 8).ok && g.me.field[8] && !g.me.field[13]);
-  ok('andar: gasta a ação dele', !E.tacLeft(g.me, g.me.field[8]) && g.cur === 'me', [g.me.field[8].acts, g.cur]);
-  ok('andar: o mesmo personagem de novo não', !E.move(g, 'me', 8, 9).ok && !E.moveTargets(g, 'me', 8).length);
-  g.me.field[8].acts = 0;
-  ok('andar: 2 casas de uma vez não', !E.move(g, 'me', 8, 0 + 16).ok);
+  ok('andar: gasta 1 ponto', g.me.ap === 2 && g.cur === 'me', [g.me.ap, g.cur]);
   put('op', '__perto', 4);
   ok('andar: não entra na casa de outro personagem', !E.move(g, 'me', 8, 4).ok);
   ok('andar: fora do tabuleiro não', !E.move(g, 'me', 12, 11).ok);   // 12 é a coluna 0; 11 é a coluna 3 da fila de cima
-  E.move(g, 'me', 8, 9);
-  ok('andar: outro personagem ainda age, a vez fica', g.cur === 'me', g.cur);
+  ok('andar: casa fora do Movimento não', !E.move(g, 'me', 8, 14).ok);   // 8 → 14 não é linha reta nem diagonal
+  ok('andar: o mesmo personagem anda de novo', E.move(g, 'me', 8, 9).ok && g.me.ap === 1 && g.cur === 'me', [g.me.ap, g.cur]);
   E.move(g, 'me', 12, 16);
-  ok('andar: todos agiram, a vez passa', g.cur === 'op', g.cur); }
+  ok('andar: sem pontos, a vez passa', g.cur === 'op', g.cur); }
 
 // Movimento: cada tipo anda do seu jeito, sem passar por cima de ninguém
 for (const k of Object.keys(vm.runInContext('MOVES', ctx))) CARD['__m_' + k] = { ...CARD.__perto, id: '__m_' + k, mov: k };
@@ -107,10 +109,12 @@ for (const k of Object.keys(vm.runInContext('MOVES', ctx))) CARD['__m_' + k] = {
     return E.moveTargets(g, 'me', sq).sort((a, b) => a - b); };
   const eq = (a, b) => JSON.stringify(a) === JSON.stringify(b);
   // casa 9 = fila 2, coluna 1 (o meio do tabuleiro)
-  ok('Soldado: as 8 vizinhas', eq(mt('soldado', 9), [4, 5, 6, 8, 10, 12, 13, 14]), mt('soldado', 9));
-  ok('Cavaleiro: tudo até 2 casas em volta', mt('cavaleiro', 9).length === 19, mt('cavaleiro', 9));
-  ok('Escudeiro: linha reta até 3', eq(mt('escudeiro', 9), [1, 5, 8, 10, 11, 13, 17]), mt('escudeiro', 9));
-  ok('Clérigo: diagonais até 3', eq(mt('clerigo', 9), [3, 4, 6, 12, 14, 19]), mt('clerigo', 9));
+  ok('Soldado: até 2 em linha, nas 8 direções', eq(mt('soldado', 9), [1, 3, 4, 5, 6, 8, 10, 11, 12, 13, 14, 17, 19]), mt('soldado', 9));
+  // casa 16 = canto de baixo à esquerda
+  ok('Soldado: do canto', eq(mt('soldado', 16), [8, 10, 12, 13, 17, 18]), mt('soldado', 16));
+  ok('Escudeiro: 3 em linha reta ou 2 em qualquer direção', eq(mt('escudeiro', 16), [4, 8, 10, 12, 13, 17, 18, 19]), mt('escudeiro', 16));
+  ok('Clérigo: 3 na diagonal ou 2 em qualquer direção', eq(mt('clerigo', 16), [7, 8, 10, 12, 13, 17, 18]), mt('clerigo', 16));
+  ok('Cavaleiro: tudo até 3 casas em volta', mt('cavaleiro', 16).length === 15 && mt('cavaleiro', 9).length === 19, mt('cavaleiro', 16));
   ok('Realeza: reta e diagonal até 4', eq(mt('realeza', 17), [1, 5, 9, 11, 12, 13, 14, 16, 18, 19]), mt('realeza', 17));
   ok('Realeza: para na primeira casa ocupada', eq(mt('realeza', 17, [['op', 9]]), [11, 12, 13, 14, 16, 18, 19]), mt('realeza', 17, [['op', 9]]));
   ok('Escudeiro: não passa por cima de aliado', !mt('escudeiro', 17, [['me', 13]]).includes(9), mt('escudeiro', 17, [['me', 13]]));
@@ -118,8 +122,8 @@ for (const k of Object.keys(vm.runInContext('MOVES', ctx))) CARD['__m_' + k] = {
   ok('Cavaleiro: contorna quem está na frente', mt('cavaleiro', 17, [['op', 13]]).includes(9), mt('cavaleiro', 17, [['op', 13]]));
   ok('Cavaleiro: cercado não sai', mt('cavaleiro', 16, [['me', 12], ['me', 13], ['me', 17]]).length === 0, mt('cavaleiro', 16, [['me', 12], ['me', 13], ['me', 17]]));
   { const { g, put } = setup(); put('me', '__m_realeza', 17); put('me', '__perto', 19);
-    ok('Realeza: anda 4 casas de uma vez', E.move(g, 'me', 17, 1).ok && g.me.field[1] && !E.tacLeft(g.me, g.me.field[1])); }
-  ok('carta sem Movimento anda como Soldado', E.card({ id: '__perto' }).mov === undefined && mt('soldado', 9).length === 8); }
+    ok('Realeza: anda 4 casas de uma vez', E.move(g, 'me', 17, 1).ok && g.me.field[1] && g.me.ap === 2); }
+  ok('carta sem Movimento anda como Soldado', E.card({ id: '__perto' }).mov === undefined && mt('soldado', 9).length === 13); }
 
 // Missões não andam; terreno bloqueia
 { const { g, put, hand } = setup();
@@ -127,7 +131,7 @@ for (const k of Object.keys(vm.runInContext('MOVES', ctx))) CARD['__m_' + k] = {
   ok('Missão: não anda', !E.move(g, 'me', 17, 13).ok);
   const r = E.playTerrain(g, 'me', hand('me', '__ter'), 16);
   ok('terreno: na primeira fila', r.ok, r.why);
-  ok('terreno: não gasta ação', E.tacLeft(g.me, g.me.field[12]) && g.cur === 'me');
+  ok('terreno: não gasta ponto', g.me.ap === 3 && g.cur === 'me');
   ok('terreno: bloqueia a casa', !E.freeSq(g, 16) && !E.moveTargets(g, 'me', 12).includes(16), E.moveTargets(g, 'me', 12));
   ok('terreno: fora da primeira fila não', !E.playTerrain(g, 'me', hand('me', '__ter'), 13).ok);
   ok('terreno: na fila do adversário não', !E.playTerrain(g, 'me', hand('me', '__ter'), 0).ok);
@@ -202,51 +206,62 @@ for (const k of Object.keys(vm.runInContext('MOVES', ctx))) CARD['__m_' + k] = {
   ok('alcance: distância acerta a 3 casas', E.clickTargets(g, 'me', 19, 0).includes(6), E.clickTargets(g, 'me', 19, 0));
   ok('alcance: distância não acerta a 4', !E.clickTargets(g, 'me', 19, 0).includes(1), E.clickTargets(g, 'me', 19, 0)); }
 
-// uma ação por personagem: ou anda ou usa uma habilidade; a vez passa quando ninguém mais pode agir
+// pontos de ação: 3 por turno para andar, atacar, curar e usar bônus; um personagem pode gastar todos, cada habilidade uma vez por turno
 { const { g, put } = setup();
   put('me', '__perto', 13); put('me', '__perto', 17); put('op', '__alvo', 9);
   const r1 = E.attack(g, 'me', 13, ai(g, 'me', 13, 'Soco'), 9);
-  ok('atacar: gasta a ação dele e não passa a vez', r1.ok && !E.tacLeft(g.me, g.me.field[13]) && g.cur === 'me', [r1.why, g.me.field[13].acts, g.cur]);
-  ok('atacar: outra habilidade do mesmo personagem não', E.whyNot(g, 'me', 13, ai(g, 'me', 13, 'Chute')) === 'Já agiu neste turno', E.whyNot(g, 'me', 13, ai(g, 'me', 13, 'Chute')));
-  ok('atacar: depois de atacar não anda', !E.move(g, 'me', 13, 14).ok);
-  E.move(g, 'me', 17, 18);
-  ok('cada um uma ação: todos agiram e a vez passa', g.cur === 'op', g.cur);
+  ok('atacar: gasta 1 ponto e não passa a vez', r1.ok && g.me.ap === 2 && g.cur === 'me', [r1.why, g.me.ap, g.cur]);
+  ok('atacar: a mesma habilidade de novo não', E.whyNot(g, 'me', 13, ai(g, 'me', 13, 'Soco')) === 'Já usada neste turno', E.whyNot(g, 'me', 13, ai(g, 'me', 13, 'Soco')));
+  ok('atacar: outra habilidade do mesmo personagem sim', E.attack(g, 'me', 13, ai(g, 'me', 13, 'Chute'), 9).ok && g.me.ap === 1, g.me.ap);
+  ok('depois de atacar ainda anda', E.move(g, 'me', 13, 14).ok);
+  ok('sem pontos: a vez passa', g.cur === 'op' && E.whyNot(g, 'me', 14, 0) !== '', g.cur);
   E.endTurn(g, 'op');
-  ok('no turno seguinte age de novo', E.tacLeft(g.me, g.me.field[13]) && E.canAnyAttack(g, 'me', 13), g.me.field[13].acts); }
-// Ação extra: o personagem que ganhou faz mais uma coisa
+  ok('no turno seguinte: 3 pontos de novo', g.me.ap === 3 && E.canAnyAttack(g, 'me', 14), g.me.ap); }
+// Ação extra: +1 ponto de ação
 { const { g, put } = setup();
-  const x = put('me', '__perto', 13); put('op', '__alvo', 9); g.me.extraUid = x.uid; g.me.extra = 1;
-  E.attack(g, 'me', 13, ai(g, 'me', 13, 'Soco'), 9);
-  ok('Ação extra: ainda age', E.tacLeft(g.me, x) && g.cur === 'me', [x.acts, g.cur]);
-  ok('Ação extra: usa outra habilidade', E.attack(g, 'me', 13, ai(g, 'me', 13, 'Chute'), 9).ok && g.cur === 'op', g.cur); }
+  ch('__pressa', [atk({ name: 'Pressa', area: 'none', dmg: 0, fx: { act: ['energiaSi', 0, 1] } })]);
+  put('me', '__pressa', 13); put('op', '__alvo', 1); g.me.ap = 1;
+  const r = E.attack(g, 'me', 13, 0);
+  ok('Ação extra: devolve o ponto', r.ok && g.me.ap === 1 && g.cur === 'me', [r.why, g.me.ap, g.cur]); }
 
-// suporte também é a ação do personagem; itens não gastam ação
+// suporte também custa 1 ponto; itens não custam
 { const { g, put, hand } = setup();
   const x = put('me', '__cura', 13); x.dmg = 20; put('me', '__perto', 17);
   const ri = E.useItem(g, 'me', hand('me', '__pot'), 13);
-  ok('item: não gasta ação', ri.ok && E.tacLeft(g.me, x) && x.dmg === 0, [ri.why, x.acts, x.dmg]);
+  ok('item: não gasta ponto', ri.ok && g.me.ap === 3 && x.dmg === 0, [ri.why, g.me.ap, x.dmg]);
   x.dmg = 20;
   const r = E.attack(g, 'me', 13, 0, 13);
-  ok('suporte: gasta a ação dele', r.ok && !E.tacLeft(g.me, x) && x.dmg === 10 && g.cur === 'me', [r.why, x.acts, x.dmg, g.cur]); }
+  ok('suporte: gasta 1 ponto', r.ok && g.me.ap === 2 && x.dmg === 10 && g.cur === 'me', [r.why, g.me.ap, x.dmg, g.cur]); }
 
-// áreas: fila (o alvo e a casa atrás dele) e linha (a fila inteira do alvo)
-{ const { g, put } = setup();
-  put('me', '__fila', 17); const d1 = put('op', '__alvo', 13), d2 = put('op', '__alvo', 9), d3 = put('op', '__alvo', 5);
-  E.attack(g, 'me', 17, 0, 13);
-  ok('fila: o alvo e quem está atrás', d1.dmg === 10 && d2.dmg === 10 && d3.dmg === 0, [d1.dmg, d2.dmg, d3.dmg]); }
+// áreas: linha de frente (o alvo e quem está à esquerda e à direita) e fila (todos no caminho até o alvo)
 { const { g, put } = setup();
   put('me', '__linha', 17); const d1 = put('op', '__alvo', 9), d2 = put('op', '__alvo', 8), d3 = put('op', '__alvo', 10), d4 = put('op', '__alvo', 11), d5 = put('op', '__alvo', 5);
   E.attack(g, 'me', 17, 0, 9);
   ok('linha de frente: o alvo e quem está à esquerda e à direita', d1.dmg === 10 && d2.dmg === 10 && d3.dmg === 10 && d4.dmg === 0 && d5.dmg === 0, [d1.dmg, d2.dmg, d3.dmg, d4.dmg, d5.dmg]); }
+{ const { g, put } = setup();   // em reta: 17 → 13 → 9 → 5
+  put('me', '__fila', 17); const d1 = put('op', '__alvo', 13), d2 = put('op', '__alvo', 9), d3 = put('op', '__alvo', 5), d4 = put('op', '__alvo', 1), d5 = put('op', '__alvo', 10);
+  E.attack(g, 'me', 17, 0, 5);
+  ok('fila: todos no caminho até o alvo, e só até ele', d1.dmg === 10 && d2.dmg === 10 && d3.dmg === 10 && d4.dmg === 0 && d5.dmg === 0, [d1.dmg, d2.dmg, d3.dmg, d4.dmg, d5.dmg]); }
+{ const { g, put } = setup();   // na diagonal: 16 → 13 → 10 → 7
+  put('me', '__fila', 16); const d1 = put('op', '__alvo', 13), d2 = put('op', '__alvo', 10), d3 = put('op', '__alvo', 7), d4 = put('op', '__alvo', 9);
+  E.attack(g, 'me', 16, 0, 7);
+  ok('fila: na diagonal também', d1.dmg === 10 && d2.dmg === 10 && d3.dmg === 10 && d4.dmg === 0, [d1.dmg, d2.dmg, d3.dmg, d4.dmg]); }
 
-// item de linha de frente: escolhe o alvo e atinge também quem está à esquerda e à direita
+{ const { g, put } = setup();   // todos: o alvo (9) e as 8 casas em volta; só o alvo precisa estar ao alcance (4 está a 3 casas de quem usa e é atingido)
+  CARD.__todos = { ...CARD.__fila, id: '__todos', attacks: [{ ...CARD.__fila.attacks[0], name: 'Explosão', area: 'all', range: 'mid' }] };
+  put('me', '__todos', 17); const d1 = put('op', '__alvo', 9), d2 = put('op', '__alvo', 4), d3 = put('op', '__alvo', 14), d4 = put('op', '__alvo', 11), d5 = put('op', '__alvo', 1);
+  const ct = E.clickTargets(g, 'me', 17, 0); E.attack(g, 'me', 17, 0, 9);
+  ok('todos: pede o alvo ao alcance', Array.isArray(ct) && ct.includes(9) && !ct.includes(1), ct);
+  ok('todos: o alvo e as 8 casas em volta, mesmo fora do alcance', d1.dmg === 10 && d2.dmg === 10 && d3.dmg === 10 && d4.dmg === 0 && d5.dmg === 0, [d1.dmg, d2.dmg, d3.dmg, d4.dmg, d5.dmg]); }
+
+// item de fila: escolhe o alvo e atinge também quem está entre você e ele, na coluna do alvo
 { const { g, put, hand } = setup();
-  CARD.__bomba = customToCard(normalizeDef({ id: '__bomba', kind: 'item', use: { kind: 'attack', area: 'front', dmg: 8, fxs: [] }, look: { cardTitle: 'Bomba' }, abil: [] }));
-  put('me', '__perto', 17); const d1 = put('op', '__alvo', 5), d2 = put('op', '__alvo', 6), d3 = put('op', '__alvo', 9);
+  CARD.__bomba = customToCard(normalizeDef({ id: '__bomba', kind: 'item', use: { kind: 'attack', area: 'line', dmg: 8, fxs: [] }, look: { cardTitle: 'Bomba' }, abil: [] }));
+  put('me', '__perto', 17); const d1 = put('op', '__alvo', 5), d2 = put('op', '__alvo', 9), d3 = put('op', '__alvo', 6), d4 = put('op', '__alvo', 1);
   const hi = hand('me', '__bomba'), tt = E.itemTargets(g, 'me', E.card(g.me.hand[hi]));
   const r = E.useItem(g, 'me', hi, 5);
-  ok('item de linha de frente: pede o alvo', Array.isArray(tt) && tt.includes(5), tt);
-  ok('item de linha de frente: o alvo e o vizinho', r.ok && d1.dmg > 0 && d2.dmg > 0 && d3.dmg === 0, [r.why, d1.dmg, d2.dmg, d3.dmg]); }
+  ok('item de fila: pede o alvo', Array.isArray(tt) && tt.includes(5), tt);
+  ok('item de fila: o alvo e quem está entre você e ele', r.ok && d1.dmg > 0 && d2.dmg > 0 && d3.dmg === 0 && d4.dmg === 0, [r.why, d1.dmg, d2.dmg, d3.dmg, d4.dmg]); }
 
 // empurrar: 1 casa para longe de quem usou
 { const { g, put } = setup();
@@ -254,7 +269,7 @@ for (const k of Object.keys(vm.runInContext('MOVES', ctx))) CARD['__m_' + k] = {
   E.attack(g, 'me', 13, 0, 9);
   ok('empurrar: 1 casa para longe', g.op.field[5] === d && !g.op.field[9], g.op.field.map((x, i) => x ? i : -1).filter(i => i >= 0));
   // com a casa de trás ocupada, o empurrado não sai do lugar
-  g.cur = 'me'; g.me.field[13].acts = 0; g.me.field[13].used = []; g.me.field[13].cd = {}; const d2 = put('op', '__alvo', 9);
+  g.cur = 'me'; g.me.ap = 3; g.me.field[13].used = []; g.me.field[13].cd = {}; const d2 = put('op', '__alvo', 9);
   E.attack(g, 'me', 13, 0, 9);
   ok('empurrar: casa ocupada, não sai do lugar', g.op.field[9] === d2); }
 
@@ -280,6 +295,10 @@ for (const w of ['me', 'op']) { const g = E.create({ seed: 31, mode: 'tatico', m
 { const { g, hand } = setup();
   g.turn = 1; E.place(g, 'me', hand('me', '__perto'), 16);
   ok('limite: 1 no turno 1', !E.place(g, 'me', hand('me', '__perto'), 17).ok); }
+// quem começa: turnos 1, 3, 5, 7 com limite 1, 3, 5, 6; o outro: turnos 2, 4, 6 com 2, 4, 6
+{ const { g } = setup();
+  const lim = [1, 2, 3, 4, 5, 6, 7].map(t => (g.turn = t, E.fieldLimit(g, 'me')));
+  ok('limite: o turno, até 6', JSON.stringify(lim) === '[1,2,3,4,5,6,6]', lim); }
 
 // Conto "trocar as fileiras": a primeira com a segunda
 { const { g, put } = setup();

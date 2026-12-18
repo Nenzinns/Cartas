@@ -39,85 +39,63 @@ perto de **50%** das partidas simuladas.
 
 ## 2. Vida: a base do cálculo
 
-Todo personagem começa com a Vida base da raridade, e o que ele tem desconta Vida.
+Regra de 18 de dezembro de 2026. Todo personagem começa com a Vida base da raridade, e o que ele tem desconta Vida.
 
 | Raridade | Vida base |
 |---|---|
-| Bronze | 55 |
-| Prata | 60 |
-| Ouro | 65 |
-| Colorido | 70 |
+| Bronze | 30 |
+| Prata | 33 |
+| Ouro | 36 |
+| Colorida | 39 |
 
-## 3. Grau: o número de efeitos
+Valores base das habilidades: **ataque 6** (também é o mínimo), **cura 3** e **bônus ±3** (Mais dano, Mais escudo, Menos dano,
+Menos escudo e Mais dano neste turno).
 
-O grau (a recarga em turnos) sai sozinho do que a habilidade faz. **O dano conta como um efeito**, e a cura principal também.
+## 3. Grau: a área
 
-| Efeitos na habilidade | Grau |
+O grau (a recarga em turnos) sai da área da habilidade:
+
+| Área | Grau |
 |---|---|
-| 1 ("Causa 15 de dano.") | 1 (todo turno) |
-| 2 ("Causa 15 de dano e aplica Sangrando.") | 2 (a cada 2 turnos) |
-| 3 ou mais | 3 (a cada 3 turnos) |
+| Alvo único (ataque básico) | 1 (todo turno) |
+| Fila ou linha de frente (em linha) | 2 (a cada 2 turnos) |
+| Todos (em área) | 3 (a cada 3 turnos) |
 
-O que só atrapalha quem usa (moeda, custo no aliado, Sacrifício) não conta. Alguns efeitos têm **grau mínimo** mesmo
-sozinhos, porque travariam o jogo se pudessem ser usados todo turno: Banir, Devolver à mão e Isolado **3**; Silenciado,
-ação extra, Recarregar e Imortalidade **2**.
+Alguns efeitos têm **grau mínimo** mesmo num alvo único, porque travariam o jogo se pudessem ser usados todo turno: Banir,
+Devolver à mão e Isolado **3**; Silenciado, ação extra, Recarregar e Imortalidade **2**.
 
-### Velocidade: bater mais devagar
-
-A recarga pode ser **maior** que a dos efeitos (botões Recarga, no Editor), nunca menor. A lentidão é paga de volta:
-
-- **Ataque:** cada turno a mais aumenta o dano base (tabela abaixo). Use esse dano, ou fique abaixo dele e ganhe Vida: num alvo único,
-  cada 1 de dano a menos devolve 2,5 de Vida.
-- **Suporte:** cada turno a mais devolve **5** de Vida.
-
-**Titânicos** são os lentos: todo ataque recarrega em **3 turnos**, mesmo com um efeito só. Em troca, têm **+5 de Vida** base e o dano
-base × 1,2 (alvo único corpo a corpo: 18, contra 15 de um ataque de todo turno). O bônus de Vida só vale se todos os ataques da carta
-forem de 3 turnos.
-
-| Bronze, corpo a corpo, só dano | Recarga | Dano | Vida |
-|---|---|---|---|
-| Outra Raça | todo turno | 15 | 49 |
-| Titânico | 3 turnos | 18 | 53 |
-| Titânico com mais Vida | 3 turnos | 15 | 62 |
-| Titânico com mais dano | 3 turnos | 21 | 45 |
-
-No simulador, o Titânico pela regra ficou 2,7 de Vida mais forte que o previsto, dentro da folga de 3 do Editor. Ser lento vale pouco
-porque cada jogador só ataca uma vez por turno: enquanto ele recarrega, outro personagem ataca.
+A recarga pode ser **maior** que a do grau (botões Recarga, no Editor), nunca menor. No Suporte, cada turno a mais devolve
+**5** de Vida; no ataque, não muda a Vida.
 
 ## 4. O que desconta Vida
 
-**Só a habilidade mais cara é cobrada. As outras não são.** Os valores foram medidos com partidas simuladas
-(`node tools/lab-balanceamento.js`), então −5 na tabela vale mesmo 5 de Vida.
+**O Movimento** (vale para a carta):
 
-**O golpe:** 3 de dano = −1 de Vida, mais a área e o alcance.
+| Movimento | Como anda | Custo |
+|---|---|---|
+| Soldado | até 2 casas em qualquer direção | 0 |
+| Escudeiro | até 3 em linha reta ou até 2 em qualquer direção | −1 |
+| Clérigo | até 3 na diagonal ou até 2 em qualquer direção | −1 |
+| Cavaleiro | até 3 em qualquer direção, podendo fazer curva | −2 |
+| Realeza | até 4 em linha reta ou na diagonal | −3 |
 
-| Área | Custo | | Alcance | Custo |
-|---|---|---|---|---|
-| Alvo único | −1 | | (1) Corpo a corpo | 0 |
-| Fila | −2 | | (2) Meia distância | −3 |
-| Linha de frente | −3 | | (3) À distância | −6 |
-| Todos | −6 | | | |
+**A habilidade mais cara** (as outras não são cobradas):
 
-Imagine a mesa como uma grade de 3 colunas por 4 fileiras (a de trás e a da frente de cada jogador). O alcance é quantas
-fileiras à frente a habilidade acerta: 1 = a fileira logo à frente, 2 = até duas, 3 = até três. Da sua fileira da frente,
-a frente do adversário está a 1 e a fileira de trás dele a 2; da sua fileira de trás, some 1. Se uma fileira da frente
-estiver vazia, a de trás conta como frente. Assim, da frente: corpo a corpo acerta a frente do adversário e meia distância
-ou distância acertam qualquer um; de trás: corpo a corpo não alcança ninguém, meia distância acerta a frente e distância
-acerta qualquer um. O alcance vale para todas as áreas: quem está fora dele não é atingido (ex.: "todos" corpo a corpo
-atinge só a linha de frente do adversário). Suporte segue a mesma regra nos aliados: a própria fileira está a 1 e a outra
-fileira a 2 (corpo a corpo só alcança aliados na mesma fileira).
+| Parte | Custo |
+|---|---|
+| Corpo a corpo (acerta as casas ao redor) | 0 |
+| Meia distância (até 2 casas) | −6 |
+| À distância (até 3 casas) | −9 |
+| Ataque | −1 a cada 3 de dano |
+| Cura | −2 por ponto |
+| Bônus (buff e debuff) | −1 a cada 3 pontos |
 
-**Dano base.** É o dano equilibrado para a área e o alcance, no grau 1 / 2 / 3. O mínimo de qualquer habilidade é **3**.
+Exemplo: Bronze Soldado, "Causa 6 de dano" à distância: 30 − 9 − 2 = **19**.
 
-| Área | Corpo a corpo | Meia distância | À distância | Cada 1 de dano acima ou abaixo |
-|---|---|---|---|---|
-| Alvo único | 15 / 18 / 20 | 12 / 14 / 16 | 12 / 14 / 16 | 2,5 de Vida |
-| Fila | 12 / 14 / 16 | 9 / 11 / 12 | 7 / 8 / 9 | 3,5 de Vida |
-| Linha de frente | 6 / 7 / 8 | 5 / 6 / 7 | 5 / 6 / 7 | 5,5 de Vida |
-| Todos | 6 / 7 / 8 | 3 / 4 / 4 | 3 / 4 / 4 | 7 de Vida |
-
-O dano é livre: **acima da base tira Vida, abaixo devolve**. É assim que se paga um efeito forte: "Causa 3 de dano e bane o
-alvo" continua com Vida porque abriu mão do dano. Um ataque sem dano conta como dano 0.
+Os outros efeitos (estados que não são bônus, ações, dano com condição, Ignorar defesa e Ignorar Provocação) e as passivas
+seguem as tabelas abaixo, que foram medidas na regra antiga (Vida base 55 a 70, dano base 15). **Na regra nova, todo valor
+dessas tabelas é multiplicado por 0,4**, o mesmo fator do dano (base 15 → 6). Exemplo: Envenenado por 2 turnos custava 12 e
+agora custa 4,8; Liderança 3 custava 36 e agora custa 14,4.
 
 **Estados** (custo na força padrão, num alvo). A força e os turnos multiplicam: o dobro custa o dobro.
 
@@ -125,8 +103,8 @@ alvo" continua com Vida porque abriu mão do dano. Um ataque sem dano conta como
 |---|---|---|---|---|---|---|---|---|
 | 💔 | Negativo | **Envenenado** | perde 4 de Vida no começo de cada turno | 4 | −6 | −12 |  |  |
 | 🩸 | Negativo | **Sangrando** | perde 4 de Vida cada vez que usa uma habilidade | 4 | −1,5 | −3 |  |  |
-| ⬇ | Negativo | **Enfraquecido** | causa −6 de dano | 6 | −1,5 | −3 |  |  |
-| 🎯 | Negativo | **Exposto** | recebe +6 de dano | 6 | −3 | −6 |  |  |
+| ⬇ | Negativo | **Enfraquecido** | causa −3 de dano | 3 | bônus: −1 a cada 3 pontos |  |  |  |
+| 🎯 | Negativo | **Exposto** | recebe +3 de dano | 3 | bônus: −1 a cada 3 pontos |  |  |  |
 | 🚫 | Negativo | **Amaldiçoado** | não pode ser curado | — | −1 | −2 |  |  |
 | ⏳ | Negativo | **Lento** | as habilidades levam 1 turno a mais para recarregar | — | −1 | −2 |  |  |
 | ⏸ | Negativo | **Travado** | as habilidades não recarregam | — | −1,5 | −3 |  |  |
@@ -134,8 +112,8 @@ alvo" continua com Vida porque abriu mão do dano. Um ataque sem dano conta como
 | ⛓ | Negativo | **Isolado** | não usa habilidades e perde as passivas | — | −3 | −6 |  |  |
 | 😵 | Negativo | **Desorientado** | ao atacar, joga uma moeda: se der coroa, erra | — | −2 | −4 |  |  |
 | 👁 | Negativo | **Rastreado** | perde Invisibilidade e não pode recebê-la | — | −1 | −2 |  |  |
-| ⚔ | Positivo | **Fúria** | causa +6 de dano | 6 | −5 | −10 | −15 | −35 |
-| 🛡 | Positivo | **Escudo** | recebe −6 de dano | 6 | −5 | −10 | −15 | −35 |
+| ⚔ | Positivo | **Fúria** | causa +3 de dano | 3 | bônus: −1 a cada 3 pontos |  |  |  |
+| 🛡 | Positivo | **Escudo** | recebe −3 de dano | 3 | bônus: −1 a cada 3 pontos |  |  |  |
 | ◐ | Positivo | **Barreira** | recebe metade do dano | — | −4 | −8 | −12 | −28 |
 | ✚ | Positivo | **Regeneração** | recupera 8 de Vida no começo de cada turno | 8 | −10 | −20 | −30 | −70 |
 | 💞 | Positivo | **Vampirismo** | recupera 4 de Vida a cada ataque que acerta | 4 | −1,5 | −3 | −4,5 | −10,5 |
@@ -172,7 +150,7 @@ alvo" continua com Vida porque abriu mão do dano. Um ataque sem dano conta como
 | Reabastecer | 10 por carta (padrão 3 = 30) |
 | Itens de cura voltam | 25 |
 | Ganhar vida ao causar dano (todos os seus) | 6 por turno (padrão 2 = 12) |
-| Mais dano neste turno | 0,8 por ponto (padrão 6 = 4,8) |
+| Mais dano neste turno | bônus: 1 a cada 3 pontos (padrão 3 = 1) |
 | Ferir a Vida máxima | 0,8 por ponto (padrão 6 = 4,8) |
 | Armadilha | 0,8 por ponto (padrão 9 = 6,8) |
 | Recarregar (este personagem) | 3 |

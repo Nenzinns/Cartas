@@ -1,8 +1,8 @@
 /* Tela do modo Tático (js/engine.js com g.mode === 'tatico'): tabuleiro de 4 colunas × 5 filas que os dois dividem.
    A sua primeira fila fica sempre embaixo (quem joga pelo lado 'op' vê o tabuleiro girado, como no xadrez).
    O tabuleiro usa a largura toda; seu nome e o seu baralho ficam no canto de baixo, como os do adversário no de cima;
-   Passar (com o tempo num anel), Auto e menu ficam soltos à direita, no rodapé. O baralho do adversário fica junto do nome dele, no alto. Cada personagem faz uma coisa por turno:
-   quem já agiu fica escuro, com ✓.
+   Passar (com o tempo num anel), Auto e menu ficam soltos à direita, no rodapé. O baralho do adversário fica junto do nome dele, no alto. Os pontos de ação
+   (E.TAC.ap por turno) aparecem como bolinhas junto do nome de quem está jogando.
    Tocar num personagem seu: bolinhas = casas para onde ele anda; borda vermelha = alvos ao alcance.
    Tocar numa bolinha anda; tocar num alvo abre as habilidades que o acertam; tocar nele de novo abre todas. */
 const tacN = () => E.TAC.cols * E.TAC.rows;
@@ -112,9 +112,8 @@ function tacSq(sq, M) {
       const hp = Math.max(0, E.hpLeft(x)), pct = hp / E.hpMax(x) * 100, pop = st.pops && st.pops[x.uid];
       const can = !theirs && myMain() && !st.sel && (E.canAnyAttack(g, myK(), sq) || E.moveTargets(g, myK(), sq).length > 0);
       const picked = st.sel && st.sel.kind === 'piece' && st.sel.idx === sq;
-      const done = !x.down && E.fighter(x) && g.phase === 'main' && g.cur === at.k && !E.tacLeft(g[at.k], x);   // já fez a sua coisa neste turno
-      const tired = !done && !theirs && !x.down && E.fighter(x) && atksOf(c).length > 0 && atksOf(c).every((_, ai) => E.cdOf(x, ai) > 0);   // todas as habilidades recarregando
-      inner = `<div class="sl ${theirs ? 'foe' : ''} ${x.down ? 'wait' : ''} ${done ? 'done' : ''} ${can ? 'can' : ''} ${tired ? 'tired' : ''} ${picked ? 'picked' : ''} ${fx}" data-uid="${x.uid}">
+      const tired = !theirs && !x.down && E.fighter(x) && atksOf(c).length > 0 && atksOf(c).every((_, ai) => E.cdOf(x, ai) > 0);   // todas as habilidades recarregando
+      inner = `<div class="sl ${theirs ? 'foe' : ''} ${x.down ? 'wait' : ''} ${can ? 'can' : ''} ${tired ? 'tired' : ''} ${picked ? 'picked' : ''} ${fx}" data-uid="${x.uid}">
         <div class="hp">${hp}<span class="bar ${pct <= 25 ? 'low' : pct <= 50 ? 'mid' : ''}"><i style="width:${pct}%"></i></span></div>
         ${theirs ? '<div class="mk op">ADV</div>' : ''}${cardHTML(c)}
         ${E.isMis(x) ? `<div class="misp" title="Missão">📜 ${misProg(x).join('/')}</div>` : ''}
@@ -122,12 +121,14 @@ function tacSq(sq, M) {
         <div class="sts">${Object.keys(x.st).map(k2 => `<i class="${STATUS[k2].neg ? 'neg' : 'pos'}" title="${stText([k2, x.st[k2], E.stPow(x, k2), x.sv[k2] && x.sv[k2].c])}">${STATUS[k2].ic}<b>${x.st[k2]}</b></i>`).join('')}</div>
         ${pop ? `<div class="pop" ${pop.heal ? 'style="color:#2fd08a"' : ''}>${pop.txt}</div>` : ''}
         ${x.down ? '<div class="zz" title="De costas: desvira no seu próximo turno">↻</div>' : ''}
-        ${done ? '<div class="acted" title="Já agiu neste turno">✓</div>' : ''}
       </div>`;
     }
   }
   return `<div class="${cls}" data-b="sq" data-sq="${sq}">${inner}</div>`;
 }
+// pontos de ação: acesos só para quem está jogando
+const tacAP = k => { const g = G(), n = g.cur === k && g.phase === 'main' ? g[k].ap || 0 : 0;
+  return `<b class="tacap" title="Pontos de ação: ${n}">${[...Array(Math.max(E.TAC.ap, n)).keys()].map(i => `<i class="${i < n ? '' : 'off'}"></i>`).join('')}</b>`; };
 function renderTac(root) {
   const st = B.st, g = st.g, me = g[myK()], op = g[opK()], M = tacMarks();
   const n = me.hand.length, ov = n <= 5 ? -4 : -Math.min(30, 4 + (n - 5) * 5), f = turnFrac();
@@ -136,13 +137,13 @@ function renderTac(root) {
   else if (g.phase === 'main') end = `<div class="endb op" id="btend" style="--p:${f}">Aguarde</div>`;
   root.innerHTML = `
     <div class="bt-ohand">${op.hand.map((_, i) => `<div class="cback" style="--r:${(i - (op.hand.length - 1) / 2) * 7}deg"></div>`).join('')}</div>
-    <div class="bt-oppbar"><span>${esc(isPvp() ? op.name || 'Adversário' : 'Oponente')}</span><b class="tdeck" title="Cartas no baralho do adversário"><i class="cback"></i>${op.deck.length}</b></div>
+    <div class="bt-oppbar"><span>${esc(isPvp() ? op.name || 'Adversário' : 'Oponente')}</span>${tacAP(opK())}<b class="tdeck" title="Cartas no baralho do adversário"><i class="cback"></i>${op.deck.length}</b></div>
     <div class="tboard">${tacOrder().map(sq => tacSq(sq, M)).join('')}</div>
     <div class="bt-hand" style="--ov:${ov}px">${me.hand.map((h, i) => {
       const off = i - (n - 1) / 2, playable = myMain() && E.canPlay(g, myK(), i);
       const picked = st.sel && st.sel.hi === i && st.sel.kind !== 'attack' && st.sel.kind !== 'piece';
       return `<div class="hc ${playable ? 'playable' : ''} ${picked ? 'picked' : ''}" data-b="hand" data-i="${i}" style="--r:${off * 3}deg;--y:${Math.abs(off) * 3}px">${cardHTML(C(h))}</div>`; }).join('')}</div>
-    <div class="bt-mybar"><span>${esc(S.name)}</span><b class="tdeck" title="Cartas no seu baralho"><i class="cback"></i>${me.deck.length}</b></div>
+    <div class="bt-mybar"><span>${esc(S.name)}</span>${tacAP(myK())}<b class="tdeck" title="Cartas no seu baralho"><i class="cback"></i>${me.deck.length}</b></div>
     <div class="tbar">
       ${end}
       <button class="auto ${st.auto ? 'on' : ''}" data-b="auto">Auto</button>

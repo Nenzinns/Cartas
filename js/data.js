@@ -202,8 +202,8 @@ const RULES = {
 const STATUS = {
   veneno:    { n:'Perda de Vida', ic:'💔', neg:true,  pow:4, tick:-1, spread:true, lbl:'Vida perdida', sg:'−', say: n => `perde ${n} de Vida no começo de cada turno` },
   sangrando: { n:'Sangrando', ic:'🩸', neg:true,  pow:4, bleed:true, lbl:'Vida perdida', sg:'−', say: n => `perde ${n} de Vida cada vez que usa uma habilidade` },
-  fraco:     { n:'Menos dano', ic:'⬇', neg:true, pow:6, out:-1, lbl:'Dano a menos', sg:'−', say: n => `causa −${n} de dano` },
-  exposto:   { n:'Menos escudo', ic:'🎯', neg:true,  pow:6, late:true, inc:+1, lbl:'Escudo a menos', sg:'−', say: n => `recebe +${n} de dano` },
+  fraco:     { n:'Menos dano', ic:'⬇', neg:true, pow:3, out:-1, lbl:'Dano a menos', sg:'−', say: n => `causa −${n} de dano` },
+  exposto:   { n:'Menos escudo', ic:'🎯', neg:true,  pow:3, late:true, inc:+1, lbl:'Escudo a menos', sg:'−', say: n => `recebe +${n} de dano` },
   amaldicoado: { n:'Amaldiçoado', ic:'🚫', neg:true, noheal:true, say: () => 'não pode ser curado' },
   congelado: { n:'Lento', ic:'⏳', neg:true,  slow:true, say: () => 'as habilidades levam 1 turno a mais para recarregar' },
   enlameado: { n:'Travado', ic:'⏸', neg:true,  freeze:true, say: () => 'as habilidades não recarregam' },
@@ -211,8 +211,8 @@ const STATUS = {
   isolado:   { n:'Isolado', ic:'⛓', neg:true,  stun:true, nopas:true, say: () => 'não usa habilidades e perde as passivas' },
   desorientado:{ n:'Desorientado', ic:'😵', neg:true, daze:true, say: () => 'ao atacar, joga uma moeda: se der coroa, erra' },
   rastreado: { n:'Rastreado', ic:'👁', neg:true,  blocks:'oculto', say: () => 'perde Invisibilidade e não pode recebê-la' },
-  furia:     { n:'Mais dano', ic:'⚔', neg:false, pow:6, late:true, out:+1, lbl:'Dano a mais', sg:'+', say: n => `causa +${n} de dano` },
-  escudo:    { n:'Mais escudo', ic:'🛡', neg:false, pow:6, inc:-1, lbl:'Escudo a mais', sg:'+', say: n => `recebe −${n} de dano` },
+  furia:     { n:'Mais dano', ic:'⚔', neg:false, pow:3, late:true, out:+1, lbl:'Dano a mais', sg:'+', say: n => `causa +${n} de dano` },
+  escudo:    { n:'Mais escudo', ic:'🛡', neg:false, pow:3, inc:-1, lbl:'Escudo a mais', sg:'+', say: n => `recebe −${n} de dano` },
   protegido: { n:'Barreira', ic:'◐', neg:false, pow:2, half:true, lbl:'Fração (1/n)', sg:'1/', say: n => `recebe só 1/${n} do dano` },
   regen:     { n:'Ganho de Vida', ic:'✚', neg:false, pow:8, tick:+1, lbl:'Vida ganha', sg:'+', say: n => `recupera ${n} de Vida no começo de cada turno` },
   vampirismo:{ n:'Vampirismo', ic:'💞', neg:false, pow:4, late:true, leech:true, lbl:'Vida ganha', sg:'+', say: n => `recupera ${n} de Vida a cada ataque que acerta` },
@@ -293,7 +293,7 @@ const ACTIONS = {
   efusao:      { n:'Itens de cura voltam', say: (n, item) => 'devolve os itens de cura do descarte ao baralho', text: () => 'Os itens de cura da sua pilha de descarte voltam para o baralho.' },
   limparTudo:  { n:'Encerrar todos os estados', say: (n, item) => 'remove todos os estados em campo', text: () => 'Encerra todos os estados (positivos e negativos) dos personagens em campo.' },
   vampiro:     { n:'Ganhar vida ao causar dano (todos os seus)', turns:2, def:2, lbl:'Fração (1/n)', say: (n, item) => `todos recuperam 1/${n} do dano que causam`, text: (n, t) => `Por ${turns(t)}, seus personagens curam 1/${n} do dano que causam com habilidades.` },
-  buff:        { n:'Mais dano neste turno', def:6, say: (n, item) => `todos causam +${n} de dano neste turno`, text: n => `Durante este turno, os ataques dos seus personagens causam +${n} de dano.` },
+  buff:        { n:'Mais dano neste turno', def:3, say: (n, item) => `todos causam +${n} de dano neste turno`, text: n => `Durante este turno, os ataques dos seus personagens causam +${n} de dano.` },
   // ações dos Traços (cartas/matriz-habilidades.md). self = acontece em quem usa a habilidade
   fileira:     { n:'Recuar 1 casa (este personagem)', char:true, say: (n, item) => 'recua 1 casa', text: () => 'Este personagem recua 1 casa, se ela estiver livre.' },
   empurrar:    { n:'Empurrar 1 casa', on:'op', say: (n, item) => 'empurra o alvo 1 casa', text: (n, t, a) => `Empurra ${a.s} 1 casa para longe ${a.item ? 'do seu lado' : 'de quem usou'}, se ela estiver livre.` },
@@ -367,7 +367,7 @@ function whoText(area, support, item) {
   if (item) {
     if (support) return one ? { s: 'um personagem seu', de: 'de um personagem seu', a: 'a um personagem seu', item } : { s: 'seus personagens', de: 'dos seus personagens', a: 'aos seus personagens', item };
     if (one) return { s: 'um personagem do adversário', de: 'de um personagem do adversário', a: 'a um personagem do adversário', item };
-    if (area === 'front' || area === 'line') { const w = area === 'front' ? 'quem está ao lado dele' : 'quem está atrás dele';
+    if (area === 'front' || area === 'line' || area === 'all') { const w = area === 'front' ? 'quem está ao lado dele' : area === 'all' ? 'quem está em volta dele' : 'quem está entre você e ele';
       return { s: `um personagem do adversário e ${w}`, de: `de um personagem do adversário e de ${w}`, a: `a um personagem do adversário e a ${w}`, item }; }
     return { s: 'os personagens do adversário', de: 'dos personagens do adversário', a: 'aos personagens do adversário', item };
   }
@@ -501,15 +501,16 @@ const CONTO_REQ = {
   negativos: { n:'Personagens seus com estados negativos', def:2, text: n => `Ter ${n} ${n === 1 ? 'personagem seu' : 'personagens seus'} com estados negativos.` },
 };
 const reqText = r => (CONTO_REQ[r.k] || CONTO_REQ.meus).text(+r.n || 1, r);
-/* Movimento de cada personagem no tabuleiro (modo Tático). Andar é a ação do personagem no turno.
-   raio = até d casas em volta, podendo fazer curva, desde que o caminho esteja livre;
-   as outras andam em linha reta (reta = frente, trás e lados; diag = diagonais), parando na primeira casa ocupada. */
+/* Movimento de cada personagem no tabuleiro (modo Tático). Andar custa 1 ponto de ação.
+   ways = os jeitos de andar, cada um { how, d }: raio = até d casas em volta, podendo fazer curva, desde que o caminho esteja livre;
+   os outros andam em linha (reta = frente, trás e lados; diag = diagonais; todas = as 8 direções), parando na primeira casa ocupada.
+   hp = quanto o Movimento desconta da Vida da carta (regra de balanceamento, js/forge.js). */
 const MOVES = {
-  soldado:   { n: 'Soldado',   how: ['raio'],         d: 1, txt: '1 casa em qualquer direção' },
-  cavaleiro: { n: 'Cavaleiro', how: ['raio'],         d: 2, txt: 'até 2 casas em qualquer direção' },
-  escudeiro: { n: 'Escudeiro', how: ['reta'],         d: 3, txt: 'até 3 casas em linha reta' },
-  clerigo:   { n: 'Clérigo',   how: ['diag'],         d: 3, txt: 'até 3 casas na diagonal' },
-  realeza:   { n: 'Realeza',   how: ['reta', 'diag'], d: 4, txt: 'até 4 casas em linha reta ou na diagonal' },
+  soldado:   { n: 'Soldado',   ways: [{ how: 'todas', d: 2 }],                         hp: 0, txt: 'até 2 casas em qualquer direção' },
+  escudeiro: { n: 'Escudeiro', ways: [{ how: 'reta', d: 3 }, { how: 'todas', d: 2 }],   hp: 1, txt: 'até 3 casas em linha reta ou até 2 em qualquer direção' },
+  clerigo:   { n: 'Clérigo',   ways: [{ how: 'diag', d: 3 }, { how: 'todas', d: 2 }],   hp: 1, txt: 'até 3 casas na diagonal ou até 2 em qualquer direção' },
+  cavaleiro: { n: 'Cavaleiro', ways: [{ how: 'raio', d: 3 }],                          hp: 2, txt: 'até 3 casas em qualquer direção, podendo fazer curva' },
+  realeza:   { n: 'Realeza',   ways: [{ how: 'reta', d: 4 }, { how: 'diag', d: 4 }],    hp: 3, txt: 'até 4 casas em linha reta ou na diagonal' },
 };
 const movKey = k => (MOVES[k] ? k : 'soldado');
 const EQUIP_SLOTS = { runa: 'Runa' };
@@ -635,7 +636,7 @@ const ITEM_FX = {
   vampiro:    { n:'Presa de vampiro',           turns:2 },
   passe:      { n:'Passe de Batalha' },
   draw:       { n:'Comprar cartas',     def:2 },
-  buff:       { n:'Mais dano neste turno', def:6 },
+  buff:       { n:'Mais dano neste turno', def:3 },
   ready:      { n:'Recarregar habilidades', aim:'me' },
 };
 /* Os efeitos de item acima nas peças comuns (as mesmas das habilidades): { support, area, dmg, fx }.
