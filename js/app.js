@@ -762,15 +762,17 @@ const SCREENS = {
     place(0, false);
     new ResizeObserver(() => place(0, false)).observe(st);   // girar o celular: refaz as posições
     if (n < 2) return;
-    let x0 = null, y0 = 0, dx = 0, moved = false;
+    // pid: só o dedo/ponteiro que começou o arraste conta (um segundo dedo é ignorado)
+    let x0 = null, y0 = 0, dx = 0, moved = false, pid = null;
     const atEdge = () => (cur === 0 && dx > 0) || (cur === n - 1 && dx < 0);
-    const move = e => {
-      if (x0 === null) return;
-      dx = e.clientX - x0;
-      if (!moved && Math.abs(dx) > 8 && Math.abs(dx) > Math.abs(e.clientY - y0)) moved = true;
-      if (moved) place(atEdge() ? dx / (1 + Math.abs(dx) / 90) : dx, false);   // na ponta: resistência, o pacote quase não sai do lugar
+    // até um pacote de distância o arraste segue o dedo; passando disso fica pesado,
+    // então os pacotes nunca saem da tela (antes dava pra arrastá-los até sumirem)
+    const drag = () => {
+      if (atEdge()) return dx / (1 + Math.abs(dx) / 90);   // na ponta: resistência, o pacote quase não sai do lugar
+      const lim = st.offsetWidth * 0.5, a = Math.abs(dx);
+      return a <= lim ? dx : Math.sign(dx) * (lim + (a - lim) / (1 + (a - lim) / 60));
     };
-    const up = () => {
+    const end = () => {
       if (x0 === null) return;
       x0 = null;
       removeEventListener('pointermove', move); removeEventListener('pointerup', up); removeEventListener('pointercancel', up);
@@ -779,9 +781,18 @@ const SCREENS = {
       st.classList.toggle('pull', edge);   // volta com um quique
       if (!edge && Math.abs(dx) > 40) goTo(cur + (dx < 0 ? 1 : -1)); else place();
     };
+    const move = e => {
+      if (x0 === null || e.pointerId !== pid) return;
+      if (e.pointerType === 'mouse' && !e.buttons) { end(); return; }   // soltou o botão fora da janela: encerra o arraste
+      dx = e.clientX - x0;
+      if (!moved && Math.abs(dx) > 8 && Math.abs(dx) > Math.abs(e.clientY - y0)) moved = true;
+      if (moved) place(drag(), false);
+    };
+    const up = e => { if (e.pointerId === pid) end(); };
     st.addEventListener('pointerdown', e => {
       if (e.button) return;
-      x0 = e.clientX; y0 = e.clientY; dx = 0; moved = false; st.classList.remove('pull');
+      if (x0 !== null) { if (e.pointerType === 'touch') return; end(); }   // segundo dedo: ignora
+      x0 = e.clientX; y0 = e.clientY; dx = 0; moved = false; pid = e.pointerId; st.classList.remove('pull');
       addEventListener('pointermove', move); addEventListener('pointerup', up); addEventListener('pointercancel', up);
     });
     // depois de arrastar, o toque não abre o pacote
