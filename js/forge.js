@@ -264,12 +264,11 @@ const PAS_VALUE = { couraca: 1, espinhos: .6, vigor: .4, lider: 1, forca: 1, fra
 const cardPower = c => c.kind === 'historia' ? 0 : c.equip ? Math.round(4 * c.equip.pass.reduce((s, p) => s + (PAS_VALUE[p.k] || 1) * (+p.n || 0), 0))   // equipamento: as passivas, que valem o jogo todo
   : c.kind !== 'criatura' ? Math.round(4 * atkValue({ ...E.useOf(c), lvl: 1 }))
   : Math.round(c.hp / 5 + 2 * c.attacks.reduce((s, a) => s + atkValue(a), 0) + (c.passives || []).reduce((s, p) => s + (PAS_VALUE[p.k] || 1) * (+p.n || 0), 0));
-/* Regra da Vida (dezembro de 2026): o personagem começa com a Vida base da raridade e desconta o Movimento (HP_MOV) e o que a
+/* Regra da Vida (dezembro de 2026): o personagem começa com a Vida base da raridade e desconta o que a
    habilidade mais cara faz: o alcance (HP_DIST), o dano (1 a cada 3), a cura (2 por ponto) e os bônus (1 a cada 3). As outras
    habilidades não custam nada. A área não custa Vida: ela define o grau (a recarga). Passivas e os outros efeitos (estados que não
    são bônus, ações) seguem as tabelas antigas. O custo é linear: o dobro da força custa o dobro. */
 const HP_BASE = r => 27 + 3 * (r || 1);                                 // Bronze 30, Prata 33, Ouro 36, Colorida 39
-const HP_MOV = k => MOVES[movKey(k)].hp || 0;                           // Soldado 0, Escudeiro −1, Clérigo −1, Cavaleiro −2, Realeza −3
 const HP_DIST = { melee: 0, mid: 6, ranged: 9 };                        // alcance de cada habilidade: corpo a corpo 0, meia distância −6, distância −9
 const HP_ATK = 1 / 3, HP_CURE = 2, HP_BONUS = 1 / 3;                    // por ponto: dano −1 a cada 3, cura −2 por ponto, bônus (buff e debuff) −1 a cada 3
 const BONUS_ST = ['furia', 'escudo', 'fraco', 'exposto'];               // os bônus: +dano, −dano recebido, −dano, +dano recebido
@@ -338,7 +337,6 @@ function hpRule(c) {
   // só a habilidade mais cara desconta Vida; as outras não custam nada
   ab.sort((x, y) => y.v - x.v);
   if (ab[0]) { const { n, k } = ab[0]; add(n, k.hit); add('recarga maior', k.pt); add('outros efeitos', k.fx); }
-  add(`Movimento ${MOVES[movKey(c.mov)].n}`, HP_MOV(c.mov));
   const base = HP_BASE(c.rarity), total = parts.reduce((s, p) => s + p[1], 0);
   return { base, rar: base, parts, free: ab.slice(1).map(x => x.name), hp: Math.round(base - total) };
 }
@@ -745,8 +743,8 @@ function editorFormHTML() {
   </div>
 
   ${isCr ? `<div class="ff-sec"><h4>Números</h4>
-    <div class="ff-row">${fld('❤ Pontos de Vida', numIn(Lk('hp'), L.hp, 1, 200))}${fld('Movimento', sel('data-g="mov"', movKey(d.mov), Object.entries(MOVES).map(([k, m]) => [k, m.n])))}</div>
-    <p class="ff-hint">Vida base: Bronze ${HP_BASE(1)}, Prata ${HP_BASE(2)}, Ouro ${HP_BASE(3)}, Colorida ${HP_BASE(4)}, menos o Movimento (${Object.values(MOVES).map(m => `${m.n} −${m.hp}`).join(', ')}) e a habilidade mais cara. O alcance é escolhido em cada habilidade. Movimento: ${Object.values(MOVES).map(m => `<b>${m.n}</b> ${m.txt}`).join(' · ')}. Ninguém passa por cima de outra carta.</p>
+    <div class="ff-row">${fld('❤ Pontos de Vida', numIn(Lk('hp'), L.hp, 1, 200))}</div>
+    <p class="ff-hint">Vida base: Bronze ${HP_BASE(1)}, Prata ${HP_BASE(2)}, Ouro ${HP_BASE(3)}, Colorida ${HP_BASE(4)}, menos a habilidade mais cara. O alcance é escolhido em cada habilidade. Todos os personagens andam 1 casa.</p>
   </div>
 
   <div class="ff-sec"><h4>Habilidades</h4>

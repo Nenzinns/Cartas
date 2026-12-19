@@ -501,18 +501,6 @@ const CONTO_REQ = {
   negativos: { n:'Personagens seus com estados negativos', def:2, text: n => `Ter ${n} ${n === 1 ? 'personagem seu' : 'personagens seus'} com estados negativos.` },
 };
 const reqText = r => (CONTO_REQ[r.k] || CONTO_REQ.meus).text(+r.n || 1, r);
-/* Movimento de cada personagem no tabuleiro (modo Tático). Andar custa 1 ponto de ação.
-   ways = os jeitos de andar, cada um { how, d }: raio = até d casas em volta, podendo fazer curva, desde que o caminho esteja livre;
-   os outros andam em linha (reta = frente, trás e lados; diag = diagonais; todas = as 8 direções), parando na primeira casa ocupada.
-   hp = quanto o Movimento desconta da Vida da carta (regra de balanceamento, js/forge.js). */
-const MOVES = {
-  soldado:   { n: 'Soldado',   ways: [{ how: 'todas', d: 2 }],                         hp: 0, txt: 'até 2 casas em qualquer direção' },
-  escudeiro: { n: 'Escudeiro', ways: [{ how: 'reta', d: 3 }, { how: 'todas', d: 2 }],   hp: 1, txt: 'até 3 casas em linha reta ou até 2 em qualquer direção' },
-  clerigo:   { n: 'Clérigo',   ways: [{ how: 'diag', d: 3 }, { how: 'todas', d: 2 }],   hp: 1, txt: 'até 3 casas na diagonal ou até 2 em qualquer direção' },
-  cavaleiro: { n: 'Cavaleiro', ways: [{ how: 'raio', d: 3 }],                          hp: 2, txt: 'até 3 casas em qualquer direção, podendo fazer curva' },
-  realeza:   { n: 'Realeza',   ways: [{ how: 'reta', d: 4 }, { how: 'diag', d: 4 }],    hp: 3, txt: 'até 4 casas em linha reta ou na diagonal' },
-};
-const movKey = k => (MOVES[k] ? k : 'soldado');
 const EQUIP_SLOTS = { runa: 'Runa' };
 // as Runas: k = a passiva que dão a quem as usa (vidaMax = Vida máxima a mais, contada em hpMax no motor)
 /* Runas por etiquetas: cada Runa tem até RUNE_MAX etiquetas { q, k, n, s, t, qn } = Quando (q) + Efeito (k).

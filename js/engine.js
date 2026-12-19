@@ -41,7 +41,7 @@ const E = (() => {
      coluna i % cols; as listas s.field dos dois lados usam os mesmos números de casa, cada uma só com as cartas daquele
      jogador. A primeira fila de 'me' é a de baixo (rows − 1); a de 'op', a de cima (0); a do meio é neutra.
      Terrenos: g.ters (cada um com own = quem jogou e sq = a casa), numa casa da primeira fila de quem jogou (até TAC.terMax cada; Missões, até TAC.misMax).
-     Pontos de ação: s.ap (TAC.ap por turno). Andar (do jeito do Movimento) e usar uma habilidade (ataque, cura ou bônus) custam 1;
+     Pontos de ação: s.ap (TAC.ap por turno). Andar (1 casa) e usar uma habilidade (ataque, cura ou bônus) custam 1;
      um personagem pode gastar todos, mas cada habilidade só uma vez por turno. Ação extra dá +1 ponto. Colocar cartas, usar itens e Contos e equipar Runas não custam. Carta que acabou de entrar fica de costas (x.down) até o próximo turno do
      dono: não anda, não age e nada dela conta. Ao chegar ao turno TAC.lastTurn, a partida termina empatada. */
   const TAC = { cols: 4, rows: 5, ap: 3, lastTurn: 99, terMax: 1, misMax: 1 };   // terMax / misMax = terrenos / Missões de cada jogador na mesa
@@ -799,27 +799,11 @@ const E = (() => {
     if (RULES.endTurnOnAct && off && g.phase === 'main' && (s.acts >= actLimit(s, a) || !s.field.includes(a) || !canAnyAttack(g, who, s.field.indexOf(a)))) { if (g.strikes) g.strikes[who] = 0; ev.push(...passTurn(g, who)); }
     return ok(ev);
   }
-  /* Tático: andar custa 1 ponto de ação e vai do jeito do Movimento do personagem (MOVES em data.js). Só quem luta anda (Missões
-     ficam paradas), ninguém entra numa casa ocupada (personagem ou terreno) nem passa por cima dela, e quem está de costas não anda. */
-  const MOV_DIRS = { reta: [[1, 0], [-1, 0], [0, 1], [0, -1]], diag: [[1, 1], [1, -1], [-1, 1], [-1, -1]] };
-  MOV_DIRS.todas = [...MOV_DIRS.reta, ...MOV_DIRS.diag];
-  function moveSqs(g, from, mv) {
-    const out = new Set();
-    MOVES[movKey(mv)].ways.forEach(({ how, d }) => {
-      if (how === 'raio') {   // em volta, com curva: passo a passo por casas livres
-        let edge = [from];
-        for (let k = 0; k < d; k++) edge = edge.flatMap(i => near8(i).filter(j => j !== from && !out.has(j) && freeSq(g, j)).map(j => (out.add(j), j)));
-        return;
-      }
-      MOV_DIRS[how].forEach(([dr, dc]) => {   // em linha: para na primeira casa ocupada
-        for (let k = 1; k <= d; k++) { const j = sqOf(sqR(from) + dr * k, sqC(from) + dc * k); if (j < 0 || !freeSq(g, j)) break; out.add(j); }
-      });
-    });
-    return [...out];
-  }
+  /* Tático: andar custa 1 ponto de ação e vai 1 casa em qualquer uma das 8 direções, inclusive na diagonal. Só quem luta anda (Missões
+     ficam paradas), ninguém entra numa casa ocupada (personagem ou terreno), e quem está de costas não anda. */
   const moveTargets = (g, who, from) => {
     const x = g[who].field[from]; if (!isTac(g) || !x || !fighter(x) || x.down || !tacLeft(g[who], x)) return [];
-    return moveSqs(g, from, C(x).mov);
+    return near8(from).filter(i => freeSq(g, i));
   };
   function move(g, who, from, to) {
     if (!isTac(g)) return fail('Só no modo Tático');
@@ -829,7 +813,7 @@ const E = (() => {
     if (x.down) return fail('Está de costas: desvira no seu próximo turno');
     if (!fighter(x)) return fail('Missões não andam');
     if (!tacLeft(s, x)) return fail('Sem pontos de ação');
-    if (!moveTargets(g, who, from).includes(to)) return fail(`${MOVES[movKey(C(x).mov)].n}: anda ${MOVES[movKey(C(x).mov)].txt}, para uma casa vazia e sem passar por cima de ninguém`);
+    if (!moveTargets(g, who, from).includes(to)) return fail('Só dá para andar 1 casa, para uma casa vazia');
     s.field[to] = x; s.field[from] = null; s.ap--;
     applyAura(g);
     const ev = [{ t: 'move', who, uid: x.uid, from, to }, ...histAll(g)];

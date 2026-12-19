@@ -55,7 +55,7 @@ const rarityHTML = c => `<span class="rar" title="${RARITY_NAMES[c.rarity]}">${s
 // raridade sem uma carta específica
 const rarityTrio = r => `<span class="rar trio" title="${RARITY_NAMES[r]}">${scRaritySVG(r)}</span>`;
 // desenho da carta do jogo, com o que não fica no desenho (raridade)
-const cardStudioHTML = c => studioCardHTML(c.studio, { ...(c.studioOv || {}), rarity: c.rarity, ...(c.kind === 'criatura' ? { mov: movKey(c.mov) } : {}) });
+const cardStudioHTML = c => studioCardHTML(c.studio, { ...(c.studioOv || {}), rarity: c.rarity });
 /* ícone da habilidade: a cor é o grau, a forma é o alcance e os pontos pretos são a área
    forma: 1 hexágono = corpo a corpo · 2 losango = meia distância · 3 círculo = distância
    área: alvo único = ponto no centro · linha de frente = barra na horizontal · fila = barra na vertical · todos = quadrado vazado com o ponto do alvo
@@ -228,56 +228,6 @@ scNameReady.then(() => scFitNames());
 // nome todo em maiúsculas vira "Guardiã do Bosque" (a letra cursiva não fica boa em maiúsculas); o nome guardado não muda
 const scNameCase = t => t !== t.toUpperCase() ? t : t.toLowerCase().replace(/(^|[\s-])(\p{L})/gu, (m, sp, l) => sp + l.toUpperCase())
   .replace(/ (Da|De|Do|Das|Dos|E) /g, m => m.toLowerCase());
-/* Movimento: figurinha da peça no canto esquerdo da faixa de Raça • Classe. Desenho em 512×512 (como os exemplos do jogo):
-   nas cores da tinta da carta, cada parte com a metade esquerda clara e a direita escura; por trás, uma borda branca grossa de adesivo. */
-const scR = (x, y, w, h, r) => `M${x + r} ${y}H${x + w - r}Q${x + w} ${y} ${x + w} ${y + r}V${y + h - r}Q${x + w} ${y + h} ${x + w - r} ${y + h}H${x + r}Q${x} ${y + h} ${x} ${y + h - r}V${y + r}Q${x} ${y} ${x + r} ${y}Z`;
-const scC = (cx, cy, r) => `M${cx - r} ${cy}A${r} ${r} 0 1 0 ${cx + r} ${cy}A${r} ${r} 0 1 0 ${cx - r} ${cy}Z`;
-// [desenho, tom, 'linha' = traço sem preenchimento]. Tons da tinta da carta (metade esquerda / direita):
-// b = destaque / principal, m = principal / escura, d = escura / faixa, x = escura nas duas
-const SC_MOV = {
-  soldado: [   // peão
-    [scC(256, 88, 88), 'm'],
-    ['M204 210C204 290 180 340 150 380H362C332 340 308 290 308 210Z', 'm'],
-    [scR(152, 158, 208, 56, 28), 'b'],
-    [scR(112, 376, 288, 58, 29), 'b'],
-    [scR(96, 432, 320, 80, 28), 'm']],
-  cavaleiro: [   // cavalo
-    ['M300 0C160 0 60 90 60 210C60 290 100 340 130 372H300Z', 'x'],
-    ['M232 50L300 0L306 40C350 60 375 100 380 130L440 165C455 175 457 190 450 202L415 260C405 272 390 273 378 266L320 238C298 238 290 262 304 282C334 312 362 334 372 372H122C116 330 110 290 115 240C120 140 160 80 232 50Z', 'm'],
-    ['M220 185C238 202 262 214 290 222', 'd', 'linha'],
-    [scR(90, 368, 332, 80, 16), 'd'],
-    [scR(60, 440, 392, 72, 14), 'm']],
-  escudeiro: [   // torre
-    ['M96 14Q96 0 110 0H148Q160 0 160 14V40H222V14Q222 0 236 0H276Q290 0 290 14V40H352V14Q352 0 366 0H404Q416 0 416 14V60L355 124H157L96 60Z', 'm'],
-    ['M190 182L160 390H352L322 182Z', 'm'],
-    [scR(158, 120, 196, 64, 8), 'b'],
-    [scR(128, 386, 256, 76, 26), 'b'],
-    [scR(86, 450, 340, 62, 8), 'm']],
-  clerigo: [   // bispo (a fenda da mitra é recortada: mostra a borda branca)
-    [scC(256, 22, 22), 'b'],
-    ['M256 44C212 80 190 110 190 136C190 162 216 180 256 180C296 180 322 162 322 136C322 110 306 88 292 76Z M300 82L262 132L256 128L290 76Z', 'm'],
-    ['M214 252C214 320 205 360 198 396C198 402 204 406 212 406H300C308 406 314 402 314 396C307 360 298 320 298 252Z', 'b'],
-    [scR(152, 178, 208, 40, 20), 'b'],
-    [scR(172, 216, 168, 38, 19), 'm'],
-    [scR(160, 404, 192, 62, 20), 'm'],
-    [scR(134, 460, 244, 52, 26), 'b']],
-  realeza: [   // rei
-    [scR(240, 0, 32, 100, 16), 'm'],
-    [scR(210, 30, 92, 30, 15), 'm'],
-    ['M190 90H322C350 90 366 112 360 140L328 212H184L152 140C146 112 162 90 190 90Z', 'b'],
-    ['M210 238C210 300 150 330 150 422H362C362 330 302 300 302 238Z', 'm'],
-    [scR(180, 208, 152, 32, 16), 'b'],
-    [scR(120, 420, 272, 92, 16), 'b']],
-};
-const SC_MOV_TONE = { b: ['accent', 'primary'], m: ['primary', 'secondary'], d: ['secondary', 'subbar'], x: ['secondary', 'secondary'] };
-const scMovPart = ([d, , ln], c) => ln ? `<path d="${d}" fill="none" stroke="${c}" stroke-width="26" stroke-linecap="round"/>` : `<path d="${d}" fill="${c}" fill-rule="evenodd"/>`;
-// pal = a tinta da carta (INK_PALETTES)
-const scMovSVG = (k, pal = INK_PALETTES.steel) => { const P = SC_MOV[movKey(k)], M = MOVES[movKey(k)], solid = P.filter(p => !p[2]);
-  const tone = (p, side) => pal[SC_MOV_TONE[p[1]][side]];
-  return `<svg class="cls-mov" viewBox="-40 -40 592 592" aria-label="${M.n}"><title>${M.n}: anda ${M.txt}</title>`
-    + `<g fill="#fff" stroke="#fff" stroke-width="64" stroke-linejoin="round">${solid.map(p => `<path d="${p[0].split(' M')[0]}"/>`).join('')}</g>`
-    + P.map(p => scMovPart(p, tone(p, 0))).join('')
-    + `<svg x="256" y="-40" width="296" height="592" viewBox="256 -40 296 592" overflow="hidden">${P.map(p => scMovPart(p, tone(p, 1))).join('')}</svg></svg>`; };
 // Vida: figurinha de hexágono com cantos arredondados e borda branca
 const SC_HEX = 'M50,3 91,26.5 91,73.5 50,97 9,73.5 9,26.5Z';
 const scHpSVG = c => `<svg viewBox="0 0 100 100" aria-hidden="true"><path d="${SC_HEX}" fill="#fff" stroke="#fff" stroke-width="26" stroke-linejoin="round"/><path d="${SC_HEX}" fill="${c}" stroke="${c}" stroke-width="8" stroke-linejoin="round"/><path d="M24,30 Q38,20 52,16" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" opacity=".3"/></svg>`;
@@ -324,7 +274,7 @@ function studioCardHTML(d, ov = {}) {
         ${title ? `<div class="dd-namew" data-t="${esc(title)}" data-s="${esc(subt || '')}" style="${scNameFit(title, subt)}"><div class="dd-name dd-name-bg">${esc(title)}</div><div class="dd-name card-title-text">${esc(title)}</div></div>` : ''}
         ${subt ? `<div class="dd-sub card-subtitle-text">${esc(subt)}</div>` : ''}
       </div>` : ''}
-      ${cls0 ? `<div class="classification-bar">${card.mov ? scMovSVG(card.mov, p1) : ''}<div class="classification-label">${esc(cls0)}</div></div>` : ''}
+      ${cls0 ? `<div class="classification-bar"><div class="classification-label">${esc(cls0)}</div></div>` : ''}
       ${rules || flavor ? `<div class="parchment-box"><div class="text-fit-wrapper">
         ${rules ? `<div class="rules-content">${scRules(card.rulesText)}</div>` : ''}
         ${flavor ? `<svg class="flavor-divider" viewBox="0 0 320 12"><line x1="0" y1="6" x2="22" y2="6" stroke="#6e5a3b" stroke-width="1"/><polygon points="22,6 32,2 42,6 32,10" fill="none" stroke="#6e5a3b" stroke-width="1"/><polygon points="42,6 49,3.5 56,6 49,8.5" fill="none" stroke="#6e5a3b" stroke-width="1"/><line x1="56" y1="6" x2="315" y2="6" stroke="#6e5a3b" stroke-width="1"/></svg>` : ''}

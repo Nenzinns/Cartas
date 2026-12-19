@@ -629,6 +629,4 @@
 /* Padrão de corpo branco: rodapé escuro */
 .lorcana-card.dd-white .card-bottom-footer { color: var(--dk); --eye: #fff; }
 .lorcana-card.dd-white .card-bottom-footer * { text-shadow: none; }
-
-/* Movimento: figurinha da peça no canto esquerdo da faixa de Raça • Classe (não acompanha o nome) */
-.lorcana-card .classification-bar .cls-mov { position: absolute; left: 4px; top: 50%; transform: translateY(-50%); height: 86%; width: auto; aspect-ratio: 1; overflow: visible; filter: drop-shadow(0 1px 1.5px rgba(0, 0, 0, 0.45)); pointer-events: auto; }
+

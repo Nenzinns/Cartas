@@ -69,15 +69,8 @@ A recarga pode ser **maior** que a do grau (botões Recarga, no Editor), nunca m
 
 ## 4. O que desconta Vida
 
-**O Movimento** (vale para a carta):
-
-| Movimento | Como anda | Custo |
-|---|---|---|
-| Soldado | até 2 casas em qualquer direção | 0 |
-| Escudeiro | até 3 em linha reta ou até 2 em qualquer direção | −1 |
-| Clérigo | até 3 na diagonal ou até 2 em qualquer direção | −1 |
-| Cavaleiro | até 3 em qualquer direção, podendo fazer curva | −2 |
-| Realeza | até 4 em linha reta ou na diagonal | −3 |
+O **Movimento** não desconta Vida: desde 19/12/2026 todos os personagens andam 1 casa em qualquer direção, por 1 ponto de ação
+(cada jogador tem 3 pontos de ação por turno).
 
 **A habilidade mais cara** (as outras não são cobradas):
 

@@ -82,7 +82,7 @@ ok('175 Traços', ['race', 'cls', 'type'].reduce((v, ax) => v + Object.values(X.
 }
 
 /* ---------------- regra de Vida e grau (dezembro de 2026) ----------------
-   Vida base 30 / 33 / 36 / 39; Movimento Soldado 0, Escudeiro e Clérigo −1, Cavaleiro −2, Realeza −3;
+   Vida base 30 / 33 / 36 / 39 (o Movimento não custa mais: saiu em 19/12/2026);
    alcance corpo a corpo 0, meia distância −6, distância −9; dano −1 a cada 3, cura −2 por ponto, bônus −1 a cada 3.
    Grau pela área: alvo único 1, fila e linha de frente 2, todos 3. Só a habilidade mais cara conta. */
 const G1 = (o = {}) => ({ name: 'G', kind: 'attack', area: 'single', range: 'melee', dmg: 15, fxs: [], ...o });
@@ -106,11 +106,7 @@ V('6 de dano a meia distância: 30 − 6 − 2', R({ range: 'mid', dmg: 6 }), 22
 V('cura 3: 30 − 6', R({ kind: 'support', dmg: 0, mend: 3 }), 24);
 V('Fúria +3 em si: 30 − 2 − 1', R({ dmg: 6, fxs: [{ k: 'self:furia', t: 2 }] }), 27);
 V('Fúria +6 em si: 30 − 2 − 2', R({ dmg: 6, fxs: [{ k: 'self:furia', t: 2, n: 6 }] }), 26);
-V('Soldado não custa', R({ dmg: 6 }, 1, [], 'soldado'), 28);
-V('Escudeiro −1', R({ dmg: 6 }, 1, [], 'escudeiro'), 27);
-V('Clérigo −1', R({ dmg: 6 }, 1, [], 'clerigo'), 27);
-V('Cavaleiro −2', R({ dmg: 6 }, 1, [], 'cavaleiro'), 26);
-V('Realeza −3', R({ dmg: 6 }, 1, [], 'realeza'), 25);
+V('um Movimento antigo na carta não desconta Vida', R({ dmg: 6 }, 1, [], 'realeza'), 28);
 V('a segunda habilidade não custa nada', R({ dmg: 18 }, 2, [G1({ name: 'B', dmg: 6, lvl: 1 })]), R({ dmg: 18 }, 2));
 { const c = card('Fauna • Artífices • Fogo', [G1({ lvl: 1 })]); c.passives = [{ k: 'lider', n: 3 }]; V('Liderança 3: tabela antiga × 0,4 (36 → 14,4)', X.hpRule(c).hp, 11); }
 V('Envenenado 2 turnos: tabela antiga × 0,4 (12 → 4,8)', R({ dmg: 6, fxs: [{ k: 'hit:veneno', t: 2 }] }), 23);

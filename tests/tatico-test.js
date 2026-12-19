@@ -88,42 +88,25 @@ const ai = (g, w, sq, name) => (E.card(g[w].field[sq]).attacks || []).findIndex(
   put('me', '__perto', 13).down = true; put('op', '__alvo', 9);
   ok('de costas: não ataca', /costas/.test(E.whyNot(g, 'me', 13, 0)), E.whyNot(g, 'me', 13, 0)); }
 
-// andar: do jeito do Movimento (Soldado = até 2 em linha, nas 8 direções), custa 1 ponto de ação; bloqueio e borda
+// andar: 1 casa nas 8 direções, custa 1 ponto de ação; bloqueio e borda
 { const { g, put } = setup();
   put('me', '__perto', 13); put('op', '__perto', 0); put('me', '__perto', 12);
   const tg = E.moveTargets(g, 'me', 13).sort((a, b) => a - b);
-  ok('andar: Soldado até 2 casas, parando em quem está no caminho', JSON.stringify(tg) === JSON.stringify([5, 7, 8, 9, 10, 14, 15, 16, 17, 18]), tg);
+  ok('andar: 1 casa em volta, menos as ocupadas', JSON.stringify(tg) === JSON.stringify([8, 9, 10, 14, 16, 17, 18]), tg);
   ok('andar: diagonal', E.move(g, 'me', 13, 8).ok && g.me.field[8] && !g.me.field[13]);
   ok('andar: gasta 1 ponto', g.me.ap === 2 && g.cur === 'me', [g.me.ap, g.cur]);
   put('op', '__perto', 4);
   ok('andar: não entra na casa de outro personagem', !E.move(g, 'me', 8, 4).ok);
   ok('andar: fora do tabuleiro não', !E.move(g, 'me', 12, 11).ok);   // 12 é a coluna 0; 11 é a coluna 3 da fila de cima
-  ok('andar: casa fora do Movimento não', !E.move(g, 'me', 8, 14).ok);   // 8 → 14 não é linha reta nem diagonal
+  ok('andar: 2 casas de uma vez não', !E.move(g, 'me', 8, 14).ok);
   ok('andar: o mesmo personagem anda de novo', E.move(g, 'me', 8, 9).ok && g.me.ap === 1 && g.cur === 'me', [g.me.ap, g.cur]);
   E.move(g, 'me', 12, 16);
   ok('andar: sem pontos, a vez passa', g.cur === 'op', g.cur); }
 
-// Movimento: cada tipo anda do seu jeito, sem passar por cima de ninguém
-for (const k of Object.keys(vm.runInContext('MOVES', ctx))) CARD['__m_' + k] = { ...CARD.__perto, id: '__m_' + k, mov: k };
-{ const mt = (k, sq, extra) => { const { g, put } = setup(); put('me', '__m_' + k, sq); (extra || []).forEach(([w, q]) => put(w, '__alvo', q));
-    return E.moveTargets(g, 'me', sq).sort((a, b) => a - b); };
-  const eq = (a, b) => JSON.stringify(a) === JSON.stringify(b);
-  // casa 9 = fila 2, coluna 1 (o meio do tabuleiro)
-  ok('Soldado: até 2 em linha, nas 8 direções', eq(mt('soldado', 9), [1, 3, 4, 5, 6, 8, 10, 11, 12, 13, 14, 17, 19]), mt('soldado', 9));
-  // casa 16 = canto de baixo à esquerda
-  ok('Soldado: do canto', eq(mt('soldado', 16), [8, 10, 12, 13, 17, 18]), mt('soldado', 16));
-  ok('Escudeiro: 3 em linha reta ou 2 em qualquer direção', eq(mt('escudeiro', 16), [4, 8, 10, 12, 13, 17, 18, 19]), mt('escudeiro', 16));
-  ok('Clérigo: 3 na diagonal ou 2 em qualquer direção', eq(mt('clerigo', 16), [7, 8, 10, 12, 13, 17, 18]), mt('clerigo', 16));
-  ok('Cavaleiro: tudo até 3 casas em volta', mt('cavaleiro', 16).length === 15 && mt('cavaleiro', 9).length === 19, mt('cavaleiro', 16));
-  ok('Realeza: reta e diagonal até 4', eq(mt('realeza', 17), [1, 5, 9, 11, 12, 13, 14, 16, 18, 19]), mt('realeza', 17));
-  ok('Realeza: para na primeira casa ocupada', eq(mt('realeza', 17, [['op', 9]]), [11, 12, 13, 14, 16, 18, 19]), mt('realeza', 17, [['op', 9]]));
-  ok('Escudeiro: não passa por cima de aliado', !mt('escudeiro', 17, [['me', 13]]).includes(9), mt('escudeiro', 17, [['me', 13]]));
-  // Cavaleiro faz curva: com a casa da frente ocupada, chega nela por fora
-  ok('Cavaleiro: contorna quem está na frente', mt('cavaleiro', 17, [['op', 13]]).includes(9), mt('cavaleiro', 17, [['op', 13]]));
-  ok('Cavaleiro: cercado não sai', mt('cavaleiro', 16, [['me', 12], ['me', 13], ['me', 17]]).length === 0, mt('cavaleiro', 16, [['me', 12], ['me', 13], ['me', 17]]));
-  { const { g, put } = setup(); put('me', '__m_realeza', 17); put('me', '__perto', 19);
-    ok('Realeza: anda 4 casas de uma vez', E.move(g, 'me', 17, 1).ok && g.me.field[1] && g.me.ap === 2); }
-  ok('carta sem Movimento anda como Soldado', E.card({ id: '__perto' }).mov === undefined && mt('soldado', 9).length === 13); }
+// o Movimento por carta saiu (19/12/2026): uma carta antiga com mov ainda anda só 1 casa
+CARD.__m_velho = { ...CARD.__perto, id: '__m_velho', mov: 'realeza' };
+{ const { g, put } = setup(); put('me', '__m_velho', 9);
+  ok('carta com Movimento antigo anda só 1 casa', E.moveTargets(g, 'me', 9).length === 8, E.moveTargets(g, 'me', 9)); }
 
 // Missões não andam; terreno bloqueia
 { const { g, put, hand } = setup();
