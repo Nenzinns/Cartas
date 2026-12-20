@@ -264,11 +264,13 @@ const PAS_VALUE = { couraca: 1, espinhos: .6, vigor: .4, lider: 1, forca: 1, fra
 const cardPower = c => c.kind === 'historia' ? 0 : c.equip ? Math.round(4 * c.equip.pass.reduce((s, p) => s + (PAS_VALUE[p.k] || 1) * (+p.n || 0), 0))   // equipamento: as passivas, que valem o jogo todo
   : c.kind !== 'criatura' ? Math.round(4 * atkValue({ ...E.useOf(c), lvl: 1 }))
   : Math.round(c.hp / 5 + 2 * c.attacks.reduce((s, a) => s + atkValue(a), 0) + (c.passives || []).reduce((s, p) => s + (PAS_VALUE[p.k] || 1) * (+p.n || 0), 0));
-/* Regra da Vida (dezembro de 2026): o personagem começa com a Vida base da raridade e desconta o que a
+/* Regra da Vida (dezembro de 2026): o personagem começa com a Vida base das estrelas (19/12/2026: 1 estrela 30, 2 estrelas 40,
+   3 estrelas 50; a raridade não muda mais a Vida, só a arte), desconta o pé (HP_MOV a cada casa acima de 1) e o que a
    habilidade mais cara faz: o alcance (HP_DIST), o dano (1 a cada 3), a cura (2 por ponto) e os bônus (1 a cada 3). As outras
    habilidades não custam nada. A área não custa Vida: ela define o grau (a recarga). Passivas e os outros efeitos (estados que não
    são bônus, ações) seguem as tabelas antigas. O custo é linear: o dobro da força custa o dobro. */
-const HP_BASE = r => 27 + 3 * (r || 1);                                 // Bronze 30, Prata 33, Ouro 36, Colorida 39
+const HP_BASE = n => 20 + 10 * (n || 1);                                // 1 estrela 30, 2 estrelas 40, 3 estrelas 50
+const HP_MOV = 3;                                                       // pé: cada casa a mais que 1 tira 3 de Vida (pé 2 −3, pé 3 −6, pé 4 −9)
 const HP_DIST = { melee: 0, mid: 6, ranged: 9 };                        // alcance de cada habilidade: corpo a corpo 0, meia distância −6, distância −9
 const HP_ATK = 1 / 3, HP_CURE = 2, HP_BONUS = 1 / 3;                    // por ponto: dano −1 a cada 3, cura −2 por ponto, bônus (buff e debuff) −1 a cada 3
 const BONUS_ST = ['furia', 'escudo', 'fraco', 'exposto'];               // os bônus: +dano, −dano recebido, −dano, +dano recebido
@@ -309,7 +311,21 @@ const HP_ACT = { banir: 55, devolver: 12, trocar: 30, energia: 10, energiaSi: 12
 const HP_COND = { aliados: 11, vizinhos: 3.5, perdido: 3, maisFerido: 2, estreia: .8, ferido: .7, tras: 1 };   // as outras: 0,5
 const HP_ONLY = .5;                                                     // efeito só para uma Raça, Classe ou Elemento: metade
 const HP_PIERCE = 3, HP_NOTAUNT = 1;
-const ABIL_BY_RARITY = { 1: [1, 1], 2: [1, 2], 3: [2, 3], 4: [3, 3] };   // Bronze 1 · Prata 1 ou 2 · Ouro 2 ou 3 · Colorido 3
+/* habilidades pelas estrelas (19/12/2026). "b" = grau 1 básico (sem efeito), "e" = grau 1 com efeito, "2+" = grau 2 com efeito,
+   "2" / "3" = grau 2 / 3 com ou sem efeito. 1 estrela: 1 básico de grau 1. 2 estrelas: 1 de grau 1 com efeito, ou 1 básico de grau 1 e
+   1 de grau 2. 3 estrelas: 1 de grau 1 com efeito e 1 de grau 2 com efeito, ou 1 de grau 1 com efeito, 1 de grau 2 e 1 de grau 3. */
+const STAR_ABIL = { 1: [['b']], 2: [['e'], ['b', '2']], 3: [['e', '2+'], ['e', '2', '3']] };
+const STAR_ABIL_TXT = { 1: '1 ataque básico de grau 1', 2: '1 ataque de grau 1 com efeito, ou 1 básico de grau 1 e 1 de grau 2',
+  3: '1 ataque de grau 1 com efeito e 1 de grau 2 com efeito, ou 1 de grau 1 com efeito, 1 de grau 2 e 1 de grau 3' };
+const abilHasFx = a => rowsOf(a).some(e => !/^bane:|^act:sacrificio$/.test(e.k));
+const abilShort = a => `grau ${grauOf(a)}${abilHasFx(a) ? ' com efeito' : grauOf(a) === 1 ? ' básico' : ''}`;
+// a carta segue um dos modelos da sua estrela? (cada habilidade casa com uma vaga do modelo, sem sobrar nenhuma)
+function starFits(d) {
+  const ab = (d.abil || []).map(a => [grauOf(a), abilHasFx(a)]);
+  const fits = (slot, [g, fx]) => slot === 'b' ? g === 1 && !fx : slot === 'e' ? g === 1 && fx : slot === '2+' ? g === 2 && fx : g === +slot;
+  return STAR_ABIL[starOf(d)].some(m => m.length === ab.length && (function match(i, left) {
+    return i === ab.length || left.some((s, j) => fits(s, ab[i]) && match(i + 1, left.filter((_, k) => k !== j))); })(0, m));
+}
 const HP_PAS = { couraca: 3, espinhos: 4, vigor: 4, lider: 12, forca: 4, fragil: -3 };        // passiva: por ponto (vale o tempo todo)
 const HP_MIN = CURE_BASE;                                               // cura sugerida no menu
 const TER_HP = r => 15 + 5 * (+r || 1);                                 // Vida do terreno: Bronze 20, Prata 25, Ouro 30, Colorido 35
@@ -337,7 +353,8 @@ function hpRule(c) {
   // só a habilidade mais cara desconta Vida; as outras não custam nada
   ab.sort((x, y) => y.v - x.v);
   if (ab[0]) { const { n, k } = ab[0]; add(n, k.hit); add('recarga maior', k.pt); add('outros efeitos', k.fx); }
-  const base = HP_BASE(c.rarity), total = parts.reduce((s, p) => s + p[1], 0);
+  add(`Pé ${movOf(c)}`, HP_MOV * (movOf(c) - 1));
+  const base = HP_BASE(starOf(c)), total = parts.reduce((s, p) => s + p[1], 0);
   return { base, rar: base, parts, free: ab.slice(1).map(x => x.name), hp: Math.round(base - total) };
 }
 function ruleHTML(c) {
@@ -346,7 +363,7 @@ function ruleHTML(c) {
   const ln = R.parts.map(([n, v]) => `${esc(n)} <b>${v < 0 ? '+' : '−'}${Math.round(Math.abs(v) * 10) / 10}</b>`).join(' · ');
   return `<div class="ff-pow ${cls}"><div class="ff-pow-h"><b>Vida pela regra: ${R.hp}</b><span>Esta carta tem ${hp} · ${lbl}</span></div>
     <div class="ff-pow-bar"><i style="width:${Math.max(0, Math.min(100, 50 * hp / Math.max(1, R.hp)))}%"></i><em></em></div>
-    <p class="ff-hint">${RARITY_NAMES[c.rarity]}: Vida base <b>${R.rar}</b>${ln ? ' · ' + ln : ''}${R.free.length ? ' · ' + R.free.map(n => `${esc(n)} <b>sem custo</b>`).join(' · ') : ''}${R.hp < 12 ? '<br>Vida muito baixa: diminua o dano (devolve Vida), a força ou os turnos de algum efeito.' : ''}</p>
+    <p class="ff-hint">${starOf(c)} ${starOf(c) === 1 ? 'estrela' : 'estrelas'}: Vida base <b>${R.rar}</b>${ln ? ' · ' + ln : ''}${R.free.length ? ' · ' + R.free.map(n => `${esc(n)} <b>sem custo</b>`).join(' · ') : ''}${R.hp < 12 ? '<br>Vida muito baixa: diminua o dano (devolve Vida), a força ou os turnos de algum efeito.' : ''}</p>
     ${d ? `<div class="ff-row"><button type="button" class="pill" data-act="edRuleHp">Usar Vida ${Math.max(1, R.hp)}</button></div>` : ''}</div>`;
 }
 function powerHTML(c) {
@@ -391,10 +408,11 @@ function warningsOf(d, c) {
   if (!I.cls) w.push('Escolha a Classe.');
   if (d.kind === 'criatura') { const R = hpRule(c).hp; if (Math.abs(I.hp - R) > 3) w.push(`Vida ${I.hp}: pela regra de balanceamento esta carta deveria ter ${R} (veja "Teste em batalha").`); }
   if (!d.abil.length) w.push('A carta não pode agir: adicione uma habilidade.');
-  if (d.kind === 'criatura' && d.abil.length) {   // regra de balanceamento: quantas habilidades cada raridade tem
-    const [lo, hi] = ABIL_BY_RARITY[c.rarity] || [1, 3], n = d.abil.length;
-    if (n < lo || n > hi) w.push(`${RARITY_NAMES[c.rarity]} tem ${lo === hi ? lo : lo + ' ou ' + hi} ${hi === 1 ? 'habilidade' : 'habilidades'}; esta carta tem ${n}.`);
-  }
+  if (d.kind === 'criatura' && d.abil.length && !starFits(d)) w.push(`${starOf(d)} ${starOf(d) === 1 ? 'estrela' : 'estrelas'}: ${STAR_ABIL_TXT[starOf(d)]}. Esta carta tem ${d.abil.map(abilShort).join(', ')}.`);
+  if (d.kind === 'criatura' && starOf(d) > 1) { const p = d.evo && CARD[d.evo];
+    if (!d.evo) w.push(`Escolha de quem ela evolui: uma carta de ${starOf(d) - 1} ${starOf(d) === 2 ? 'estrela' : 'estrelas'} (sem isso ela não entra em jogo).`);
+    else if (!p) w.push('A carta de quem ela evolui não existe mais: escolha outra.');
+    else if (starOf(p) !== starOf(d) - 1) w.push(`${p.name} tem ${starOf(p)} ${starOf(p) === 1 ? 'estrela' : 'estrelas'}: esta carta de ${starOf(d)} estrelas evolui de uma de ${starOf(d) - 1}.`); }
   if (d.abil.length + (d.pass || []).length > 3) w.push('Mais de 3 habilidades e passivas: o texto pode não caber na carta.');
   (d.pass || []).forEach((p, i) => { if (!+p.n) w.push(`A passiva ${i + 1} está com valor 0.`); });
   const names = d.abil.map(a => nrm(a.name));
@@ -423,7 +441,7 @@ function warningsOf(d, c) {
 const SIM_N = 40;
 function simTurn(g, who) {
   const s = g[who], on = () => g.phase === 'main' && g.cur === who;
-  const place = () => { for (let i = s.hand.length - 1; i >= 0; i--) if (E.isChar(s.hand[i]) && E.canPlaceMore(g, who)) E.place(g, who, i, aiSlotFor(s, s.hand[i])); };
+  const place = () => { for (let i = s.hand.length - 1; i >= 0; i--) if (E.isChar(s.hand[i]) && E.canPlaceMore(g, who, s.hand[i])) E.place(g, who, i, aiSlotFor(s, s.hand[i])); };
   place();
   const ti = s.hand.findIndex(h => E.isTer(h) && aiTerrainOk(g, who, C(h)));
   if (ti >= 0 && E.canPlay(g, who, ti)) E.playTerrain(g, who, ti);
@@ -596,7 +614,7 @@ function grauHTML(a, i) {
 // quanto a habilidade sozinha desconta de Vida
 const numBR = n => String(n).replace('.', ',');
 function costHTML(a) {
-  let cost = 0; try { const c = customToCard({ ...ED.def, abil: [a], pass: [] }); cost = Math.round(HP_BASE(c.rarity) - hpRule(c).hp); } catch (e) { /* carta incompleta */ }
+  let cost = 0; try { const c = customToCard({ ...ED.def, abil: [a], pass: [] }); cost = Math.round(HP_BASE(starOf(c)) - hpRule({ ...c, mov: 1 }).hp); } catch (e) { /* carta incompleta */ }
   return `<p class="ff-hint">${cost < 0 ? `Devolve ${-cost}` : `Desconta ${cost}`} de Vida (só a habilidade mais cara da carta conta).${a.kind !== 'support' && a.area !== 'none' ? ` Dano base (e mínimo): ${DMG_MIN}. Cada 3 de dano tiram 1 de Vida.` : a.kind === 'support' ? ` Cura base: ${CURE_BASE}. Cada 1 de cura tira ${HP_CURE} de Vida.` : ''} Alcance: meia distância −${HP_DIST.mid}, distância −${HP_DIST.ranged}. Bônus (±${STATUS.furia.pow}): cada 3 tiram 1 de Vida.</p>`;
 }
 // uma habilidade de personagem (i = posição) ou o efeito de um item (i = 'u': sem nome, nível nem alcance; pode ser sem alvo)
@@ -708,6 +726,9 @@ function runeMenuHTML() {
     return `<details data-grp="${g}" ${(ED.grp || []).includes(g) ? 'open' : ''}><summary>${esc(Q.n)} <small>${Q.fx.length}</small></summary><table class="ff-fxt">${rows.join('')}</table></details>`; }).join('');
   return `<p class="ff-hint">Toque numa etiqueta para pôr a frase dela no texto. Depois mude os números e o estado na frase (“aplica Silenciado por 2 turnos no alvo”).</p>${body}`;
 }
+// de quem a carta pode evoluir: os personagens com uma estrela a menos (menos ela mesma), pelo nome
+const evoChoices = d => CARDS.filter(c => c.kind === 'criatura' && c.id !== d.id && c.active !== false && starOf(c) === starOf(d) - 1)
+  .sort((a, b) => a.name.localeCompare(b.name)).map(c => [c.id, c.name]);
 function editorFormHTML() {
   const d = ED.def, L = d.look, I = cardInfo(d), isCr = d.kind === 'criatura';
   const Lk = k => `data-l="${k}"`, G = k => `data-g="${k}"`;
@@ -743,8 +764,9 @@ function editorFormHTML() {
   </div>
 
   ${isCr ? `<div class="ff-sec"><h4>Números</h4>
-    <div class="ff-row">${fld('❤ Pontos de Vida', numIn(Lk('hp'), L.hp, 1, 200))}</div>
-    <p class="ff-hint">Vida base: Bronze ${HP_BASE(1)}, Prata ${HP_BASE(2)}, Ouro ${HP_BASE(3)}, Colorida ${HP_BASE(4)}, menos a habilidade mais cara. O alcance é escolhido em cada habilidade. Todos os personagens andam 1 casa.</p>
+    <div class="ff-row">${fld('★ Estrelas', sel(G('star'), String(starOf(d)), [1, 2, 3].map(n => [String(n), `${'★'.repeat(n)} ${n}`])))}${fld('❤ Pontos de Vida', numIn(Lk('hp'), L.hp, 1, 200))}${fld('Pé (casas)', sel(G('mov'), String(movOf(d)), Array.from({ length: MOV_MAX }, (_, i) => [String(i + 1), String(i + 1)])))}</div>
+    ${starOf(d) > 1 ? `<div class="ff-row">${fld('Evolui de', sel(G('evo'), d.evo || '', [['', '— escolha —'], ...evoChoices(d)]), { w: 'w3' })}</div>` : ''}
+    <p class="ff-hint">Vida base: 1 estrela ${HP_BASE(1)}, 2 estrelas ${HP_BASE(2)}, 3 estrelas ${HP_BASE(3)}, menos a habilidade mais cara e o pé (−${HP_MOV} por casa acima de 1). ${STAR_ABIL_TXT[starOf(d)].replace(/^./, m => m.toUpperCase())}. ${starOf(d) > 1 ? `Entra no lugar da carta de ${starOf(d) - 1} ${starOf(d) === 2 ? 'estrela' : 'estrelas'} de quem evolui, com o dano que ela tinha.` : ''} O pé é até quantas casas ela anda numa ação (1 ponto de ação).</p>
   </div>
 
   <div class="ff-sec"><h4>Habilidades</h4>
@@ -1173,6 +1195,8 @@ Object.assign(SCREENS, {
       if (t.dataset.l) { edSnap('l:' + t.dataset.l, typing); d.look[t.dataset.l] = val(t);
         if (t.type === 'checkbox') t.closest('.ff-f') && t.closest('.ff-f').classList.toggle('off', !t.checked); return true; }
       if (t.dataset.g) { edSnap('g:' + t.dataset.g, typing); d[t.dataset.g] = val(t);
+        if (['star', 'mov'].includes(t.dataset.g)) d[t.dataset.g] = +d[t.dataset.g] || 1;
+        if (!d.evo || starOf(d) === 1) delete d.evo;   // 1 estrela não evolui de ninguém
         if (t.dataset.g === 'collection') d.num = BASE_CARDS[d.id] && colOf(d) === BASE_COL ? baseNum(d.id) : colOf(d) === ED.col0 ? ED.num0 : 0;   // outra coleção: ganha o próximo número de lá ao salvar
         return true; }
       if (t.dataset.ab != null) { if (t.dataset.ab !== 'u' && !d.abil[+t.dataset.ab]) return false; const fxr = t.dataset.fx;
@@ -1217,7 +1241,7 @@ Object.assign(SCREENS, {
       if (t.dataset.menu != null) ED.menu = t.open ? t.dataset.menu : ED.menu === t.dataset.menu ? null : ED.menu;
       if (g) { const L = new Set(ED.grp || ['Dano e cura', 'No alvo']); L[t.open ? 'add' : 'delete'](g); ED.grp = [...L]; } }, true);
     // campos que mudam o próprio formulário (ex.: o efeito do item mostra ou esconde a quantidade)
-    const FULL = ['rarity', 'collection', 'pack'];
+    const FULL = ['rarity', 'collection', 'pack', 'star', 'mov', 'evo'];
     form.addEventListener('input', e => {
       const t = e.target; if (t.type === 'file' || t.tagName === 'SELECT' || t.type === 'checkbox') return;
       if (apply(t, true)) {

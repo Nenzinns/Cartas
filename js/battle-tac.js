@@ -28,7 +28,7 @@ function tacMarks() {
     });
     return M;
   }
-  if (sel.kind === 'place') M.tgt = E.canPlaceMore(g, myK(), g[myK()].hand[sel.hi]) ? E.placeSq(g, myK()) : [];
+  if (sel.kind === 'place') M.tgt = E.placeFor(g, myK(), g[myK()].hand[sel.hi]);   // 2 ou 3 estrelas: a casa da carta que ela evolui
   else if (sel.kind === 'terrain') M.tgt = E.terSq(g, myK());
   else if (sel.kind === 'item') { const c = C(me.hand[sel.hi]);
     M.tgt = (sel.first != null ? E.itemTargets2(g, myK(), c, sel.first) : E.itemTargets(g, myK(), c)) || []; }
@@ -57,7 +57,7 @@ function onSq(sq) {
   if (sel && sel.kind !== 'piece') {
     if (!tacMarks().tgt.includes(sq)) {
       if (sel.kind === 'attack' && at && at.k !== myK()) toast('Fora do alcance desta habilidade');
-      else if (sel.kind === 'place') toast('Coloque numa casa vazia marcada');
+      else if (sel.kind === 'place') toast(E.evolves(me.hand[sel.hi]) ? 'Toque na carta que ela evolui' : 'Coloque numa casa vazia marcada');
       else if (sel.kind === 'terrain') toast('O terreno vai numa casa vazia da sua primeira fila');
       return;
     }
@@ -210,6 +210,8 @@ function tacNextAct(g, who) { const c = tacCands(g, who); return c.length && c[0
 // onde colocar: quem luta no meio da primeira fila; Missões nas pontas (deixando um canto livre se há terreno na mão)
 // quem luta pode entrar mais à frente, na área de um Posto avançado seu (perto do adversário, mas não colado nele)
 function tacPlaceSq(g, who, h) {
+  // 2 ou 3 estrelas: entra no lugar da carta que ela evolui (a que mais apanhou ganha mais com a Vida a mais)
+  if (E.evolves(h)) return E.evoSq(g, who, h).sort((p, q) => E.hpLeft(g[who].field[p]) - E.hpLeft(g[who].field[q]))[0] ?? null;
   const home = E.homeSq(who), cor = E.cornerSq(who), free = home.filter(q => E.freeSq(g, q)), all = E.placeSq(g, who);
   if (!all.length) return null;
   if (E.isMis(h) && E.occupied(g[who]).some(i => E.isMis(g[who].field[i]))) return null;   // só 1 Missão na mesa

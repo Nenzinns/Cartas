@@ -501,6 +501,12 @@ const CONTO_REQ = {
   negativos: { n:'Personagens seus com estados negativos', def:2, text: n => `Ter ${n} ${n === 1 ? 'personagem seu' : 'personagens seus'} com estados negativos.` },
 };
 const reqText = r => (CONTO_REQ[r.k] || CONTO_REQ.meus).text(+r.n || 1, r);
+/* Estrelas (19/12/2026): cada personagem tem de 1 a 3 estrelas. A de 2 estrelas só entra no lugar da de 1 estrela que ela evolui
+   (c.evo = id da carta anterior), na mesma casa e com o dano que a outra já tinha levado; a de 3 estrelas, no lugar da de 2.
+   Pé (c.mov): até quantas casas o personagem anda numa ação de andar (1 ponto de ação, seja qual for a distância). */
+const STAR_MAX = 3, MOV_MAX = 4;
+const starOf = c => Math.min(STAR_MAX, Math.max(1, Math.round(+(c && c.star)) || 1));
+const movOf = c => Math.min(MOV_MAX, Math.max(1, Math.round(+(c && c.mov)) || 1));
 const EQUIP_SLOTS = { runa: 'Runa' };
 // as Runas: k = a passiva que dão a quem as usa (vidaMax = Vida máxima a mais, contada em hpMax no motor)
 /* Runas por etiquetas: cada Runa tem até RUNE_MAX etiquetas { q, k, n, s, t, qn } = Quando (q) + Efeito (k).

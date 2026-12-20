@@ -83,7 +83,7 @@ async function play(events) {
     if (B.st !== st || current !== 'battleScr') return;
     const mine = e.who === myK();
     switch (e.t) {
-      case 'place': st.fx = { [e.uid]: 'evo' }; renderBattle(); break;
+      case 'place': st.fx = { [e.uid]: 'evo' }; if (e.evo) showBanner(`${e.from} evoluiu para ${e.name}!`, 1300); renderBattle(); if (e.evo) { await sleep(900); st.fx = {}; } break;
       case 'move': await tacMoveAnim(e); break;
       case 'terrain': st.fx = { [e.uid]: 'evo' }; showBanner(`${mine ? 'Você jogou' : `${oppName()} jogou`} ${e.name}`, 1300); renderBattle(); await sleep(900); st.fx = {}; break;
       case 'hist': showBanner(`${mine ? 'Missão concluída' : `${oppName()} concluiu a missão`}: ${e.name}! A recompensa vale até o fim do jogo.`, 1800); renderBattle(); await sleep(1300); break;
@@ -175,6 +175,8 @@ function finish(winnerSide) {
 
 /* ---------------- IA ---------------- */
 function aiSlotFor(s, inst) {
+  // 2 ou 3 estrelas: entra no lugar da carta que ela evolui
+  if (E.evolves(inst)) { const j = s.field.findIndex(x => x && !x.down && x.id === C(inst).evo); return j >= 0 ? j : null; }
   if (E.isMis(inst)) return [4, 3, 5, 1, 0, 2].find(i => !s.field[i]);   // a Missão fica atrás, protegida
   // quem tem algum ataque corpo a corpo vai para a frente (de trás ele não alcança ninguém)
   const pref = atksOf(C(inst)).some(a => !a.support && a.range === 'melee') ? [1, 0, 2, 4, 3, 5] : [4, 3, 5, 1, 0, 2];
@@ -417,6 +419,8 @@ function onBattle(el) {
   if (k === 'play') {
     closeModal(); if (!myMain()) return;
     const hi = +el.dataset.i, h = g[myK()].hand[hi], c = C(h);
+    if (E.evolves(h)) { const l = E.placeFor(g, myK(), h); if (l.length === 1) { doMove('place', [hi, l[0]], { chain: false }); return; }   // só uma: evolui direto
+      return setSel({ kind: 'place', hi }, `Toque em ${(CARD[c.evo] || {}).name || 'quem ela evolui'}`); }
     if (c.kind === 'criatura' || E.isMis(h)) return setSel({ kind: 'place', hi }, E.isTac(g) ? 'Escolha uma casa vazia marcada' : 'Escolha um espaço vazio');
     if (c.kind === 'terreno') { if (E.isTac(g)) return setSel({ kind: 'terrain', hi }, 'Escolha uma casa vazia da sua primeira fila'); doMove('playTerrain', [hi], { chain: false }); return; }
     // itens são lançados por você: com alvo (dano, cura…), você sempre escolhe em quem (ou a fila); sem alvo, vale na hora
@@ -436,11 +440,13 @@ function onHand(i) {
   const c = C(h);
   const ok = myMain() && E.canPlay(g, myK(), i);
   const mis = E.isMis(h), conto = E.isConto(h);
-  const label = c.kind === 'criatura' || mis ? 'Colocar em campo' : c.kind === 'terreno' ? 'Jogar terreno' : conto ? 'Jogar Conto' : 'Usar';
+  const evo = E.evolves(h), prev = evo && CARD[c.evo];
+  const label = evo ? `Evoluir ${prev ? prev.name : ''}`.trim() : c.kind === 'criatura' || mis ? 'Colocar em campo' : c.kind === 'terreno' ? 'Jogar terreno' : conto ? 'Jogar Conto' : 'Usar';
   const swap = mis ? 'A Missão ocupa um espaço e não luta. Concluída, a recompensa vale até o fim do jogo e ela sai do campo.' : '';
   let why = '';
   const tac = E.isTac(g);
-  if (myMain() && !ok) why = c.kind === 'criatura' || mis ? ((tac && mis && E.occupied(me).some(i => E.isMis(me.field[i]))) ? 'Você já tem uma Missão na mesa: conclua ou perca a que está lá antes.' : (tac ? E.placeSq(g, myK()).length > 0 : me.field.includes(null)) ? limitMsg() : tac ? 'Não há casa vazia onde colocar.' : 'Todos os espaços estão ocupados.')
+  if (myMain() && !ok) why = evo ? (prev ? `${c.name} entra no lugar de ${prev.name}: tenha ${prev.name} em campo, virada para cima.` : `${c.name} tem ${starOf(c)} estrelas e não tem de quem evoluir.`)
+    : c.kind === 'criatura' || mis ? ((tac && mis && E.occupied(me).some(i => E.isMis(me.field[i]))) ? 'Você já tem uma Missão na mesa: conclua ou perca a que está lá antes.' : (tac ? E.placeSq(g, myK()).length > 0 : me.field.includes(null)) ? limitMsg() : tac ? 'Não há casa vazia onde colocar.' : 'Todos os espaços estão ocupados.')
     : c.kind === 'terreno' ? (tac ? (g.ters.filter(x => x.own === myK()).length >= E.TAC.terMax ? 'Você já tem um terreno na mesa: ele precisa sair antes.' : 'A sua primeira fila está cheia.') : 'Já há um terreno em jogo: ele precisa ser destruído antes.')
     : conto && !E.reqOk(g, myK(), c) ? `Falta o pré-requisito: ${reqText(c.req)}` : 'Não há efeito para usar agora.';
   modal(`<div style="width:78%;margin:0 auto">${cardHTML(c)}</div>
@@ -450,7 +456,7 @@ function onHand(i) {
 // alvos possíveis para a seleção atual, por lado da tela
 function selTargets() {
   const st = B.st, g = st.g, sel = st.sel, me = g[myK()]; if (!sel) return { me: [], op: [] };
-  if (sel.kind === 'place') return { me: E.canPlaceMore(g, myK(), me.hand[sel.hi]) ? [0, 1, 2, 3, 4, 5].filter(i => !me.field[i]) : [], op: [] };
+  if (sel.kind === 'place') return { me: E.placeFor(g, myK(), me.hand[sel.hi]), op: [] };
   if (sel.kind === 'item') { const c = C(me.hand[sel.hi]), first = sel.first != null;
     const t = (first ? E.itemTargets2(g, myK(), c, sel.first) : E.itemTargets(g, myK(), c)) || [], side = first ? E.itemTwo(c) : E.itemSide(c);
     return side === 'op' ? { me: [], op: t } : { me: t, op: [] }; }

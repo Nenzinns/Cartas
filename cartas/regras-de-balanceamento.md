@@ -28,25 +28,29 @@ perto de **50%** das partidas simuladas.
 - **Sem reações:** os efeitos não reagem entre si nem com o Elemento.
 - O custo de uma habilidade é a soma do golpe e dos efeitos dela, pelas tabelas abaixo.
 
-## 1. Número de habilidades por raridade
+## 1. Estrelas: habilidades e evolução
 
-| Raridade | Habilidades |
+Regra de 19 de dezembro de 2026. Cada personagem tem de 1 a 3 **estrelas**; a raridade ficou só para a arte.
+
+| Estrelas | Habilidades (uma das opções) |
 |---|---|
-| Bronze | 1 |
-| Prata | 1 ou 2 |
-| Ouro | 2 ou 3 |
-| Colorido | 3 |
+| ★ | 1 ataque básico de grau 1 |
+| ★★ | 1 ataque de grau 1 com efeito · ou 1 básico de grau 1 + 1 de grau 2 |
+| ★★★ | 1 de grau 1 com efeito + 1 de grau 2 com efeito · ou 1 de grau 1 com efeito + 1 de grau 2 + 1 de grau 3 |
+
+A carta de 2 estrelas aponta (no Editor, "Evolui de") a de 1 estrela de quem ela evolui; a de 3 estrelas aponta a de 2. Ela só
+entra em jogo **no lugar** dessa carta, se ela estiver em campo virada para cima: fica na mesma casa, com o dano, os estados e
+a Runa da outra (que vai para o descarte). Evoluir não gasta ponto de ação nem conta no limite de campo.
 
 ## 2. Vida: a base do cálculo
 
-Regra de 18 de dezembro de 2026. Todo personagem começa com a Vida base da raridade, e o que ele tem desconta Vida.
+Regra de 19 de dezembro de 2026. Todo personagem começa com a Vida base das estrelas, e o que ele tem desconta Vida.
 
-| Raridade | Vida base |
+| Estrelas | Vida base |
 |---|---|
-| Bronze | 30 |
-| Prata | 33 |
-| Ouro | 36 |
-| Colorida | 39 |
+| ★ | 30 |
+| ★★ | 40 |
+| ★★★ | 50 |
 
 Valores base das habilidades: **ataque 6** (também é o mínimo), **cura 3** e **bônus ±3** (Mais dano, Mais escudo, Menos dano,
 Menos escudo e Mais dano neste turno).
@@ -69,8 +73,8 @@ A recarga pode ser **maior** que a do grau (botões Recarga, no Editor), nunca m
 
 ## 4. O que desconta Vida
 
-O **Movimento** não desconta Vida: desde 19/12/2026 todos os personagens andam 1 casa em qualquer direção, por 1 ponto de ação
-(cada jogador tem 3 pontos de ação por turno).
+O **pé** (até quantas casas a carta anda numa ação de andar, por 1 ponto de ação; cada jogador tem 3 pontos por turno)
+custa **−3** de Vida a cada casa acima de 1: pé 1 0, pé 2 −3, pé 3 −6, pé 4 −9.
 
 **A habilidade mais cara** (as outras não são cobradas):
 
@@ -83,7 +87,7 @@ O **Movimento** não desconta Vida: desde 19/12/2026 todos os personagens andam 
 | Cura | −2 por ponto |
 | Bônus (buff e debuff) | −1 a cada 3 pontos |
 
-Exemplo: Bronze Soldado, "Causa 6 de dano" à distância: 30 − 9 − 2 = **19**.
+Exemplo: 1 estrela, pé 1, "Causa 6 de dano" à distância: 30 − 9 − 2 = **19**.
 
 Os outros efeitos (estados que não são bônus, ações, dano com condição, Ignorar defesa e Ignorar Provocação) e as passivas
 seguem as tabelas abaixo, que foram medidas na regra antiga (Vida base 55 a 70, dano base 15). **Na regra nova, todo valor

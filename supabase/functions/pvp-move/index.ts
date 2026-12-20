@@ -1,6 +1,6 @@
 // @ts-nocheck
 // GERADO por supabase/build-function.js a partir de js/data.js, js/cards-core.js, js/engine.js e supabase/function-handler.js.
-// Não edite à mão: mude os arquivos do jogo e gere de novo. (tamanho das regras: 204299)
+// Não edite à mão: mude os arquivos do jogo e gere de novo. (tamanho das regras: 206076)
 import { createClient } from 'npm:@supabase/supabase-js@2.45.4';
 
 // ===== js/data.js =====
@@ -507,6 +507,12 @@ const CONTO_REQ = {
   negativos: { n:'Personagens seus com estados negativos', def:2, text: n => `Ter ${n} ${n === 1 ? 'personagem seu' : 'personagens seus'} com estados negativos.` },
 };
 const reqText = r => (CONTO_REQ[r.k] || CONTO_REQ.meus).text(+r.n || 1, r);
+/* Estrelas (19/12/2026): cada personagem tem de 1 a 3 estrelas. A de 2 estrelas só entra no lugar da de 1 estrela que ela evolui
+   (c.evo = id da carta anterior), na mesma casa e com o dano que a outra já tinha levado; a de 3 estrelas, no lugar da de 2.
+   Pé (c.mov): até quantas casas o personagem anda numa ação de andar (1 ponto de ação, seja qual for a distância). */
+const STAR_MAX = 3, MOV_MAX = 4;
+const starOf = c => Math.min(STAR_MAX, Math.max(1, Math.round(+(c && c.star)) || 1));
+const movOf = c => Math.min(MOV_MAX, Math.max(1, Math.round(+(c && c.mov)) || 1));
 const EQUIP_SLOTS = { runa: 'Runa' };
 // as Runas: k = a passiva que dão a quem as usa (vidaMax = Vida máxima a mais, contada em hpMax no motor)
 /* Runas por etiquetas: cada Runa tem até RUNE_MAX etiquetas { q, k, n, s, t, qn } = Quando (q) + Efeito (k).
@@ -1425,7 +1431,9 @@ function normalizeDef(d) {
     const tags = d.pass.filter(x => x && (x.q || x.k === 'sombra' || RUNE_Q.sempre.fx.includes(x.k))).slice(0, RUNE_MAX).map(normalizeTag);
     d.pass = tags.length ? tags : [newRune()]; if (typeof d.rtxt !== 'string') delete d.rtxt; }
   else { delete d.slot; delete d.rtxt; d.pass = d.kind === 'item' ? [] : d.pass.map(normalizePassive); }
-  delete d.mov;   // o Movimento por carta saiu (19/12/2026): todos andam 1 casa
+  // estrelas, pé e de quem evolui (só personagens; o Movimento antigo, 'soldado' etc., vira pé 1)
+  if (d.kind === 'criatura') { d.star = starOf(d); d.mov = movOf(d); if (d.star > 1 && d.evo) d.evo = String(d.evo); else delete d.evo; }
+  else { delete d.star; delete d.mov; delete d.evo; }
   delete d.ex;
   if (d.use) d.use = normalizeUse(d.use); else delete d.use;
   const old = ITEM_LEGACY[d.effect]; if (old) { d.effect = old[0]; d.effN = old[1]; }
@@ -1487,7 +1495,7 @@ function customToCard(d) {
     use: d.use ? cardUse(normalizeUse(d.use)) : itemUse(d.effect, d.effN, d.effT), text: d.use ? useText(d.use) : itemText(d.effect, d.effN, d.effT) };
   // habilidades feitas de Traços: Raça, Classe e Elemento da carta montam a habilidade (traitAbil)
   return { ...base, kind: 'criatura', type: I.type,
-    hp: I.hp, weak: null, race: I.race, cls: I.cls,
+    hp: I.hp, weak: null, race: I.race, cls: I.cls, star: starOf(d), mov: movOf(d), ...(d.evo && starOf(d) > 1 ? { evo: d.evo } : {}),
     passives: I.passives.map(p => ({ k: p.k, n: +p.n || 0, name: p.name || '', ...(p.w ? { w: p.w } : {}) })),
     attacks: I.abilities.map(a0 => {
       const a = withTraits(a0, I), tr = Array.isArray(a0.tr) ? { tr: a0.tr } : {};
@@ -1668,7 +1676,14 @@ const E = (() => {
   // quantos contam no limite de campo: as Missões ficam de fora (os terrenos já ficam fora do campo, em g.ters)
   const fieldCount = s => occupied(s).filter(i => !isMis(s.field[i])).length;
   // h = a carta (uma Missão não depende do limite: só de ter casa livre e de não passar de TAC.misMax na mesa)
-  const canPlaceMore = (g, who, h) => (isTac(g) ? placeSq(g, who).length > 0 : g[who].field.includes(null)) && ((h && isMis(h)) || fieldCount(g[who]) < fieldLimit(g, who));
+  /* Estrelas: a carta de 2 ou 3 estrelas (h) entra no lugar da carta que ela evolui (C(h).evo), se ela estiver em campo e virada para
+     cima. evoSq = as casas onde ela pode entrar. Evoluir não conta no limite de campo (a casa já era dela). */
+  const evolves = h => !!h && !!C(h) && C(h).kind === 'criatura' && starOf(C(h)) > 1;
+  const evoSq = (g, who, h) => !evolves(h) ? [] : occupied(g[who]).filter(i => { const x = g[who].field[i]; return !x.down && fighter(x) && x.id === C(h).evo; });
+  const canPlaceMore = (g, who, h) => evolves(h) ? evoSq(g, who, h).length > 0
+    : (isTac(g) ? placeSq(g, who).length > 0 : g[who].field.includes(null)) && ((h && isMis(h)) || fieldCount(g[who]) < fieldLimit(g, who));
+  // onde a carta h da mão pode entrar: a casa da carta que ela evolui, ou uma casa livre
+  const placeFor = (g, who, h) => evolves(h) ? evoSq(g, who, h) : canPlaceMore(g, who, h) ? (isTac(g) ? placeSq(g, who) : g[who].field.map((x, i) => (x ? -1 : i)).filter(i => i >= 0)) : [];
   const atkOf = (x, ai) => atksOf(C(x))[ai];
   // lado que a habilidade mira: ataque = oponente, suporte = os seus personagens
   const aimSide = (g, who, atk) => (atk.support ? g[who] : g[other(who)]);
@@ -2071,6 +2086,7 @@ const E = (() => {
   function place(g, who, hi, slot) {
     const s = g[who], h = s.hand[hi];
     if (!h || !isChar(h)) return fail('Só personagens vão para o campo');
+    if (evolves(h)) return evolve(g, who, hi, slot);
     if (isTac(g) ? !placeSq(g, who).includes(slot) : !(slot >= 0 && slot < 6) || s.field[slot]) return fail(isTac(g) ? 'Coloque numa casa vazia da sua primeira fila' : 'Espaço ocupado');
     if (g.phase !== 'main') return fail('A partida acabou');
     if (g.cur !== who) return fail('Não é o seu turno');
@@ -2087,6 +2103,22 @@ const E = (() => {
       ev.push({ t: 'hits', fx: { [h.uid]: 'shake' }, pops: { [h.uid]: { txt: `🪤 -${v}` } } }, ...removeKOs(g, who, other(who)));
     }
     return okH(g, ev);
+  }
+  /* evoluir: a carta h (2 ou 3 estrelas) entra no lugar da carta que ela evolui, na mesma casa. Fica com o dano, os estados, a Runa,
+     as recargas e o que já foi usado no turno pela outra (que vai para o descarte); não entra de costas nem cai na Armadilha. */
+  function evolve(g, who, hi, slot) {
+    const s = g[who], h = s.hand[hi], x = s.field[slot], prev = cardOf(C(h).evo);
+    if (g.phase !== 'main') return fail('A partida acabou');
+    if (g.cur !== who) return fail('Não é o seu turno');
+    if (!evoSq(g, who, h).includes(slot)) return fail(prev ? `${C(h).name} entra no lugar de ${prev.name}: tenha ${prev.name} em campo, virada para cima` : `${C(h).name} não tem de quem evoluir`);
+    s.hand.splice(hi, 1);
+    ['dmg', 'st', 'sv', 'cd', 'used', 'played', 'cut', 'fd', 'calm', 'hit', 'eq', 'tera'].forEach(k => { if (k in x) h[k] = x[k]; else delete h[k]; });
+    delete h.down; delete x.eq; s.field[slot] = h; stampRew(s, h);
+    if (s.extraUid === x.uid) s.extraUid = h.uid;
+    s.discard.push(fresh(x));
+    applyAura(g);
+    track(g, who, 'jogar', 1, h);
+    return okH(g, [{ t: 'place', who, uid: h.uid, evo: x.uid, name: C(h).name, from: C(x).name }]);
   }
   // o personagem sai do campo: a Runa dele vai para o descarte
   const dropEq = (s, x) => { eqOf(x).forEach(e => s.discard.push(e)); delete x.eq; };
@@ -2210,7 +2242,7 @@ const E = (() => {
           } else [0, 1, 2].forEach(i => { const y = s.field[i]; s.field[i] = s.field[i + 3]; s.field[i + 3] = y; });
           s.field.forEach(y => { if (y) pops[y.uid] = pops[y.uid] || { txt: '⇅' }; }); break;
         case 'invocar': case 'reviver': {   // do baralho (ou do descarte, com metade da Vida) para o primeiro espaço vazio
-          const src = k === 'invocar' ? s.deck : s.discard, pool = src.filter(y => fighter(y) && fits(y, x[3])), j = isTac(g) ? placeSq(g, who)[0] : s.field.indexOf(null);
+          const src = k === 'invocar' ? s.deck : s.discard, pool = src.filter(y => fighter(y) && !evolves(y) && fits(y, x[3])), j = isTac(g) ? placeSq(g, who)[0] : s.field.indexOf(null);
           if (!pool.length || !room(g, who)) break;
           const y = pool[Math.floor(rand(g) * pool.length)]; src.splice(src.indexOf(y), 1);
           Object.assign(y, { dmg: 0, st: {}, sv: {}, cd: {}, used: [], cut: 0, fd: 0, played: g.turn }); delete y.tera;
@@ -2331,11 +2363,14 @@ const E = (() => {
     if (RULES.endTurnOnAct && off && g.phase === 'main' && (s.acts >= actLimit(s, a) || !s.field.includes(a) || !canAnyAttack(g, who, s.field.indexOf(a)))) { if (g.strikes) g.strikes[who] = 0; ev.push(...passTurn(g, who)); }
     return ok(ev);
   }
-  /* Tático: andar custa 1 ponto de ação e vai 1 casa em qualquer uma das 8 direções, inclusive na diagonal. Só quem luta anda (Missões
-     ficam paradas), ninguém entra numa casa ocupada (personagem ou terreno), e quem está de costas não anda. */
+  /* Tático: andar custa 1 ponto de ação e vai até o número do pé da carta (movOf) em casas, cada passo para uma das 8 casas em volta
+     (pode fazer curva). Só quem luta anda (Missões ficam paradas), ninguém entra numa casa ocupada (personagem ou terreno) nem passa
+     por cima dela, e quem está de costas não anda. */
   const moveTargets = (g, who, from) => {
     const x = g[who].field[from]; if (!isTac(g) || !x || !fighter(x) || x.down || !tacLeft(g[who], x)) return [];
-    return near8(from).filter(i => freeSq(g, i));
+    const out = new Set(); let edge = [from];
+    for (let k = 0; k < movOf(C(x)); k++) edge = edge.flatMap(i => near8(i).filter(j => j !== from && !out.has(j) && freeSq(g, j)).map(j => (out.add(j), j)));
+    return [...out];
   };
   function move(g, who, from, to) {
     if (!isTac(g)) return fail('Só no modo Tático');
@@ -2345,7 +2380,7 @@ const E = (() => {
     if (x.down) return fail('Está de costas: desvira no seu próximo turno');
     if (!fighter(x)) return fail('Missões não andam');
     if (!tacLeft(s, x)) return fail('Sem pontos de ação');
-    if (!moveTargets(g, who, from).includes(to)) return fail('Só dá para andar 1 casa, para uma casa vazia');
+    if (!moveTargets(g, who, from).includes(to)) { const n = movOf(C(x)); return fail(`Anda até ${n} ${n === 1 ? 'casa' : 'casas'}, para uma casa vazia e sem passar por cima de ninguém`); }
     s.field[to] = x; s.field[from] = null; s.ap--;
     applyAura(g);
     const ev = [{ t: 'move', who, uid: x.uid, from, to }, ...histAll(g)];
@@ -2453,7 +2488,7 @@ const E = (() => {
 
   return {
     setCards, card: C, rand, shuffle, newSeed,
-    other, side, isOffense, occupied, frontRow, rowDist, allyDist, reachOf, inReach, hpLeft, hpMax, actsOf, condBonus, stPow, modOf, immune, pasOf, fits, fitFx, cdOf, lvlOf, hasSt, negOf, isChar, atkOf, aimSide, fieldLimit, canPlaceMore, justIn,
+    other, side, isOffense, occupied, frontRow, rowDist, allyDist, reachOf, inReach, hpLeft, hpMax, actsOf, condBonus, stPow, modOf, immune, pasOf, fits, fitFx, cdOf, lvlOf, hasSt, negOf, isChar, atkOf, aimSide, fieldLimit, canPlaceMore, placeFor, evoSq, evolves, justIn,
     TER, isTer, terHit, auraOn, clickTargets, hitsFor, calcDmg, previewDmg, whyNot, canAttack, canAnyAttack, canDoAnything, itemTargets, itemTargets2, itemSide, itemTwo, itemOk, useOf, actOf, twoOf, canPlay, hidden, actLimit,
     TAC, isTac, sqR, sqC, sqOf, sqDist, homeSq, cornerSq, freeSq, terAt, terIn, placeSq, terSq, moveTargets, move, tacLeft, tacBusy,
     create, place, playTerrain, sacrifice, sacTargets, isMis, isConto, fighter, reqOk, misList, rewN, useItem, isEquip, eqOf, pasList, attack, endTurn, timeout, concede, waitingFor,
@@ -2465,6 +2500,8 @@ if (typeof module !== 'undefined' && module.exports) module.exports = E;
 // ===== robô: js/battle.js e js/battle-tac.js (decisões) =====
 const C = x => E.card(x);
 function aiSlotFor(s, inst) {
+  // 2 ou 3 estrelas: entra no lugar da carta que ela evolui
+  if (E.evolves(inst)) { const j = s.field.findIndex(x => x && !x.down && x.id === C(inst).evo); return j >= 0 ? j : null; }
   if (E.isMis(inst)) return [4, 3, 5, 1, 0, 2].find(i => !s.field[i]);   // a Missão fica atrás, protegida
   // quem tem algum ataque corpo a corpo vai para a frente (de trás ele não alcança ninguém)
   const pref = atksOf(C(inst)).some(a => !a.support && a.range === 'melee') ? [1, 0, 2, 4, 3, 5] : [4, 3, 5, 1, 0, 2];
@@ -2651,6 +2688,8 @@ function tacNextAct(g, who) { const c = tacCands(g, who); return c.length && c[0
 // onde colocar: quem luta no meio da primeira fila; Missões nas pontas (deixando um canto livre se há terreno na mão)
 // quem luta pode entrar mais à frente, na área de um Posto avançado seu (perto do adversário, mas não colado nele)
 function tacPlaceSq(g, who, h) {
+  // 2 ou 3 estrelas: entra no lugar da carta que ela evolui (a que mais apanhou ganha mais com a Vida a mais)
+  if (E.evolves(h)) return E.evoSq(g, who, h).sort((p, q) => E.hpLeft(g[who].field[p]) - E.hpLeft(g[who].field[q]))[0] ?? null;
   const home = E.homeSq(who), cor = E.cornerSq(who), free = home.filter(q => E.freeSq(g, q)), all = E.placeSq(g, who);
   if (!all.length) return null;
   if (E.isMis(h) && E.occupied(g[who]).some(i => E.isMis(g[who].field[i]))) return null;   // só 1 Missão na mesa
@@ -2736,7 +2775,7 @@ function botTurn(g, who, diff, rnd = Math.random) {
   try {
     // 1. personagens (primeiro quem luta; Missões só com alguém lutando)
     for (const mis of [false, true]) for (let i = s.hand.length - 1; i >= 0; i--) {
-      const h = s.hand[i]; if (!h || !E.isChar(h) || E.isMis(h) !== mis || !E.canPlaceMore(g, who)) continue;
+      const h = s.hand[i]; if (!h || !E.isChar(h) || E.isMis(h) !== mis || !E.canPlaceMore(g, who, h)) continue;
       if (mis && !s.field.some(x => x && E.isChar(x) && !E.isMis(x))) continue;
       const q = tacPlaceSq(g, who, h); if (q != null) play('place', [i, q]);
     }

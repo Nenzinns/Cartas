@@ -12,7 +12,7 @@ load('js/engine.js');
 // só a parte da regra de Vida do js/forge.js (o resto precisa da página)
 const fg = fs.readFileSync(path.join(__dirname, '..', 'js/forge.js'), 'utf8');
 vm.runInContext(fg.slice(fg.indexOf('/* Regra da Vida'), fg.indexOf('function ruleHTML(c)')), ctx, { filename: 'js/forge.js' });
-const X = vm.runInContext('({ normalizeAbil, normalizeDef, customToCard, defaultLook, hpRule, grauOf, dmgBase, FX_LIST, fxFits, newFx, traitAbil, TRACOS, E, CARD, buildDeck, fxL, supFace, supOk, abilityLine })', ctx);
+const X = vm.runInContext('({ starFits, normalizeAbil, normalizeDef, customToCard, defaultLook, hpRule, grauOf, dmgBase, FX_LIST, fxFits, newFx, traitAbil, TRACOS, E, CARD, buildDeck, fxL, supFace, supOk, abilityLine })', ctx);
 const { E, CARD } = X;
 E.setCards(id => CARD[id]);
 const fails = [];
@@ -82,7 +82,7 @@ ok('175 Traços', ['race', 'cls', 'type'].reduce((v, ax) => v + Object.values(X.
 }
 
 /* ---------------- regra de Vida e grau (dezembro de 2026) ----------------
-   Vida base 30 / 33 / 36 / 39 (o Movimento não custa mais: saiu em 19/12/2026);
+   Vida base pelas estrelas 30 / 40 / 50 (a raridade não muda a Vida); pé −3 por casa acima de 1;
    alcance corpo a corpo 0, meia distância −6, distância −9; dano −1 a cada 3, cura −2 por ponto, bônus −1 a cada 3.
    Grau pela área: alvo único 1, fila e linha de frente 2, todos 3. Só a habilidade mais cara conta. */
 const G1 = (o = {}) => ({ name: 'G', kind: 'attack', area: 'single', range: 'melee', dmg: 15, fxs: [], ...o });
@@ -99,8 +99,20 @@ V('grau: Silenciado sozinho exige 2', grau({ dmg: 0, fxs: [{ k: 'hit:atordoado',
 V('grau: Banir exige 3', grau({ fxs: [{ k: 'act:banir' }] }), 3);
 V('grau: cura em todos', grau({ kind: 'support', area: 'all', dmg: 0, mend: 3 }), 3);
 V('15 de dano corpo a corpo: 30 − 5', R(), 25);
-V('Prata: 3 a mais', R({}, 2), 28);
-V('Colorida: 39 − 5', R({}, 4), 34);
+V('a raridade não muda a Vida', R({}, 4), 25);
+const RS = (star, mov) => { const d = def('Fauna • Artífices • Fogo', [{ ...G1(), lvl: 1 }]); d.star = star; if (mov) d.mov = mov; return X.hpRule(X.customToCard(d)).hp; };
+V('2 estrelas: 40 − 5', RS(2), 35);
+V('3 estrelas: 50 − 5', RS(3), 45);
+V('pé 3: 30 − 5 − 6', RS(1, 3), 19);
+V('pé 1 não custa', RS(1, 1), 25);
+// habilidades pelas estrelas
+{ const B = { ...G1(), dmg: 6 }, Ef = { ...G1(), dmg: 6, fxs: [{ k: 'hit:veneno', t: 2 }] }, L2 = { ...G1(), area: 'line', dmg: 6 }, L2e = { ...L2, fxs: [{ k: 'hit:veneno', t: 2 }] }, A3 = { ...G1(), area: 'all', dmg: 6 };
+  const F = (star, abil) => { const d = def('Fauna • Artífices • Fogo', abil); d.star = star; return X.starFits(X.normalizeDef(d)); };
+  ok('estrelas: 1 = básico de grau 1', F(1, [B]) && !F(1, [Ef]) && !F(1, [L2]) && !F(1, [B, B]));
+  ok('estrelas: 2 = grau 1 com efeito', F(2, [Ef]) && !F(2, [B]));
+  ok('estrelas: 2 = básico + grau 2', F(2, [L2, B]) && F(2, [B, L2e]) && !F(2, [Ef, L2]));
+  ok('estrelas: 3 = grau 1 e grau 2 com efeito', F(3, [L2e, Ef]) && !F(3, [Ef, L2]));
+  ok('estrelas: 3 = grau 1 com efeito, grau 2 e grau 3', F(3, [Ef, L2, A3]) && !F(3, [B, L2, A3])); }
 V('6 de dano à distância em todos: 30 − 9 − 2', R({ area: 'all', range: 'ranged', dmg: 6 }), 19);
 V('6 de dano a meia distância: 30 − 6 − 2', R({ range: 'mid', dmg: 6 }), 22);
 V('cura 3: 30 − 6', R({ kind: 'support', dmg: 0, mend: 3 }), 24);

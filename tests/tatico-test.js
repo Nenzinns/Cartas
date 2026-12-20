@@ -103,10 +103,50 @@ const ai = (g, w, sq, name) => (E.card(g[w].field[sq]).attacks || []).findIndex(
   E.move(g, 'me', 12, 16);
   ok('andar: sem pontos, a vez passa', g.cur === 'op', g.cur); }
 
-// o Movimento por carta saiu (19/12/2026): uma carta antiga com mov ainda anda só 1 casa
+// o Movimento antigo (19/12/2026, 'realeza' etc.) vira pé 1: anda só 1 casa
 CARD.__m_velho = { ...CARD.__perto, id: '__m_velho', mov: 'realeza' };
 { const { g, put } = setup(); put('me', '__m_velho', 9);
   ok('carta com Movimento antigo anda só 1 casa', E.moveTargets(g, 'me', 9).length === 8, E.moveTargets(g, 'me', 9)); }
+
+// pé: até mov casas numa ação, com curva, sem passar por cima de ninguém; custa 1 ponto de ação
+CARD.__pe3 = { ...CARD.__perto, id: '__pe3', mov: 3 };
+{ const { g, put } = setup(); put('me', '__pe3', 16);
+  const tg = E.moveTargets(g, 'me', 16);
+  ok('pé 3: chega a 3 casas', tg.includes(4) && tg.includes(7) && !tg.includes(0), tg.sort((a, b) => a - b));
+  ok('pé 3: anda 3 casas por 1 ponto', E.move(g, 'me', 16, 4).ok && g.me.ap === 2, g.me.ap); }
+{ const { g, put } = setup(); put('me', '__pe3', 16); put('me', '__perto', 12); put('me', '__perto', 13); put('me', '__perto', 17);
+  ok('pé 3: cercado não passa por cima', E.moveTargets(g, 'me', 16).length === 0, E.moveTargets(g, 'me', 16)); }
+{ const { g, put } = setup(); put('me', '__pe3', 16); put('me', '__perto', 12); put('me', '__perto', 13);
+  const tg = E.moveTargets(g, 'me', 16);
+  ok('pé 3: faz a curva por onde está livre', tg.includes(9) && tg.includes(14) && !tg.includes(8), tg.sort((a, b) => a - b)); }
+
+// estrelas: a de 2 estrelas entra no lugar da de 1 que ela evolui, com o dano que ela tinha
+CARD.__e1 = { ...CARD.__alvo, id: '__e1', name: 'Broto', star: 1 };
+CARD.__e2 = { ...CARD.__perto, id: '__e2', name: 'Muda', hp: 40, star: 2, evo: '__e1' };
+CARD.__e3 = { ...CARD.__perto, id: '__e3', name: 'Árvore', hp: 50, star: 3, evo: '__e2' };
+{ const { g, put, hand } = setup();
+  const i2 = hand('me', '__e2');
+  ok('evoluir: sem a de 1 estrela em campo não joga', !E.canPlay(g, 'me', i2) && !E.place(g, 'me', i2, 17).ok);
+  put('me', '__e1', 17); g.me.field[17].dmg = 10; g.me.field[17].st = { veneno: 2 }; g.me.field[17].down = true;
+  ok('evoluir: de costas ainda não', !E.canPlay(g, 'me', i2));
+  delete g.me.field[17].down;
+  ok('evoluir: casa livre não', !E.place(g, 'me', i2, 18).ok);
+  ok('evoluir: só na casa dela', JSON.stringify(E.placeFor(g, 'me', g.me.hand[i2])) === '[17]', E.placeFor(g, 'me', g.me.hand[i2]));
+  const ap = g.me.ap, r = E.place(g, 'me', i2, 17), x = g.me.field[17];
+  ok('evoluir: entra no lugar', r.ok && x && x.id === '__e2', r.why);
+  ok('evoluir: o dano continua', x && x.dmg === 10 && E.hpLeft(x) === 30, x && E.hpLeft(x));
+  ok('evoluir: os estados continuam', x && x.st.veneno === 2);
+  ok('evoluir: não entra de costas e não gasta ponto', x && !x.down && g.me.ap === ap);
+  ok('evoluir: a de 1 estrela vai para o descarte', g.me.discard.some(y => y.id === '__e1' && y.dmg === 0));
+  const i3 = hand('me', '__e3');
+  ok('3 estrelas: entra no lugar da de 2', E.place(g, 'me', i3, 17).ok && g.me.field[17].id === '__e3' && E.hpLeft(g.me.field[17]) === 40); }
+{ const { g, put, hand } = setup(); g.turn = 1;
+  put('me', '__perto', 16); put('me', '__e1', 17);
+  const i2 = hand('me', '__e2');
+  ok('evoluir: não depende do limite de campo', E.place(g, 'me', i2, 17).ok); }
+{ const { g, put, hand } = setup(); put('me', '__perto', 17);
+  const i2 = hand('me', '__e2');
+  ok('evoluir: outra carta de 1 estrela não serve', !E.place(g, 'me', i2, 17).ok); }
 
 // Missões não andam; terreno bloqueia
 { const { g, put, hand } = setup();

@@ -165,7 +165,9 @@ function baseDef(id, factory) {
    Depois, ainda na v5, o alcance saiu da carta (d.range) e foi para cada habilidade (abil[i].range). */
 // o que importa para comparar a carta local com a publicada (usado no Editor). A numeração do rodapé é calculada, não entra.
 const pubKey = d => { const { setInfo, ...look } = d.look || {};
-  return JSON.stringify({ kind: d.kind, look, abil: d.abil, pass: d.pass, effect: d.effect, effN: d.effN, effT: d.effT, ...(d.use ? { use: d.use } : {}), ...(d.slot ? { slot: d.slot } : {}), ...(d.ter ? { ter: d.ter } : {}), ...(d.hist ? { hist: d.hist } : {}), rarity: d.rarity, pack: d.pack, collection: colOf(d), num: +d.num || 0 }); };
+  return JSON.stringify({ kind: d.kind, look, abil: d.abil, pass: d.pass, effect: d.effect, effN: d.effN, effT: d.effT, ...(d.use ? { use: d.use } : {}), ...(d.slot ? { slot: d.slot } : {}), ...(d.ter ? { ter: d.ter } : {}), ...(d.hist ? { hist: d.hist } : {}), ...(d.kind === 'criatura' ? starKey(d) : {}), rarity: d.rarity, pack: d.pack, collection: colOf(d), num: +d.num || 0 }); };
+// estrelas, pé e evolução só entram na comparação quando não são o padrão (1 estrela, pé 1): as cartas de antes não ficam "alteradas"
+const starKey = d => ({ ...(starOf(d) > 1 ? { star: starOf(d) } : {}), ...(movOf(d) > 1 ? { mov: movOf(d) } : {}), ...(d.evo ? { evo: d.evo } : {}) });
 // compara duas marcas sem depender da ordem dos campos (o servidor reordena os campos da carta)
 const sortedKeys = v => Array.isArray(v) ? v.map(sortedKeys) : v && typeof v === 'object' ? Object.fromEntries(Object.keys(v).sort().map(k => [k, sortedKeys(v[k])])) : v;
 const samePubKey = (a, b) => a === b || (!!a && !!b && JSON.stringify(sortedKeys(JSON.parse(a))) === JSON.stringify(sortedKeys(JSON.parse(b))));

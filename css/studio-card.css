@@ -629,4 +629,10 @@
 /* Padrão de corpo branco: rodapé escuro */
 .lorcana-card.dd-white .card-bottom-footer { color: var(--dk); --eye: #fff; }
 .lorcana-card.dd-white .card-bottom-footer * { text-shadow: none; }
-
+
+/* Estrelas (à esquerda) e pé (à direita) na faixa de Raça • Classe: figurinhas com borda branca (js/studio-card.js, scStarsHTML e scFootSVG) */
+.lorcana-card.dd .classification-bar:has(.cls-stars) { padding-left: 82px; padding-right: 82px; }   /* o nome não passa por baixo das figurinhas */
+.lorcana-card.dd .classification-bar:has(.cls-stars) .classification-label { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: block; }
+.lorcana-card .classification-bar .cls-stars { position: absolute; left: 0; top: 0; width: 80px; height: 45px; pointer-events: auto; }
+.lorcana-card .classification-bar .cls-star { position: absolute; overflow: visible; filter: drop-shadow(0 1px 1.5px rgba(0, 0, 0, .45)); }
+.lorcana-card .classification-bar .cls-foot { position: absolute; right: 6px; top: 2px; width: 41px; height: 41px; overflow: visible; filter: drop-shadow(0 1px 1.5px rgba(0, 0, 0, .45)); pointer-events: auto; }

@@ -558,7 +558,9 @@ function normalizeDef(d) {
     const tags = d.pass.filter(x => x && (x.q || x.k === 'sombra' || RUNE_Q.sempre.fx.includes(x.k))).slice(0, RUNE_MAX).map(normalizeTag);
     d.pass = tags.length ? tags : [newRune()]; if (typeof d.rtxt !== 'string') delete d.rtxt; }
   else { delete d.slot; delete d.rtxt; d.pass = d.kind === 'item' ? [] : d.pass.map(normalizePassive); }
-  delete d.mov;   // o Movimento por carta saiu (19/12/2026): todos andam 1 casa
+  // estrelas, pé e de quem evolui (só personagens; o Movimento antigo, 'soldado' etc., vira pé 1)
+  if (d.kind === 'criatura') { d.star = starOf(d); d.mov = movOf(d); if (d.star > 1 && d.evo) d.evo = String(d.evo); else delete d.evo; }
+  else { delete d.star; delete d.mov; delete d.evo; }
   delete d.ex;
   if (d.use) d.use = normalizeUse(d.use); else delete d.use;
   const old = ITEM_LEGACY[d.effect]; if (old) { d.effect = old[0]; d.effN = old[1]; }
@@ -620,7 +622,7 @@ function customToCard(d) {
     use: d.use ? cardUse(normalizeUse(d.use)) : itemUse(d.effect, d.effN, d.effT), text: d.use ? useText(d.use) : itemText(d.effect, d.effN, d.effT) };
   // habilidades feitas de Traços: Raça, Classe e Elemento da carta montam a habilidade (traitAbil)
   return { ...base, kind: 'criatura', type: I.type,
-    hp: I.hp, weak: null, race: I.race, cls: I.cls,
+    hp: I.hp, weak: null, race: I.race, cls: I.cls, star: starOf(d), mov: movOf(d), ...(d.evo && starOf(d) > 1 ? { evo: d.evo } : {}),
     passives: I.passives.map(p => ({ k: p.k, n: +p.n || 0, name: p.name || '', ...(p.w ? { w: p.w } : {}) })),
     attacks: I.abilities.map(a0 => {
       const a = withTraits(a0, I), tr = Array.isArray(a0.tr) ? { tr: a0.tr } : {};

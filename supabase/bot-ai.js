@@ -56,7 +56,7 @@ function botTurn(g, who, diff, rnd = Math.random) {
   try {
     // 1. personagens (primeiro quem luta; Missões só com alguém lutando)
     for (const mis of [false, true]) for (let i = s.hand.length - 1; i >= 0; i--) {
-      const h = s.hand[i]; if (!h || !E.isChar(h) || E.isMis(h) !== mis || !E.canPlaceMore(g, who)) continue;
+      const h = s.hand[i]; if (!h || !E.isChar(h) || E.isMis(h) !== mis || !E.canPlaceMore(g, who, h)) continue;
       if (mis && !s.field.some(x => x && E.isChar(x) && !E.isMis(x))) continue;
       const q = tacPlaceSq(g, who, h); if (q != null) play('place', [i, q]);
     }
