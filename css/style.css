@@ -824,11 +824,11 @@ button:disabled{cursor:default}
 
 /* ---------- batalha: filas, efeitos e PA ---------- */
 /* equipamentos: um selo por parte do corpo, do lado direito */
-.sl .eqs{position:absolute;right:-6px;top:4px;display:flex;flex-direction:column;gap:2px;z-index:2}
-.sl .eqs i{display:grid;place-items:center;width:20px;height:20px;font-style:normal;font-size:12px;line-height:1;border-radius:999px;background:#fff6dc;box-shadow:0 1px 3px rgba(0,0,0,.3)}
+.sl .sts i.eq{display:grid;place-items:center;width:20px;height:20px;padding:0;font-style:normal;font-size:12px;line-height:1;border-radius:999px;background:#fff6dc;box-shadow:0 1px 3px rgba(0,0,0,.3)}
 .prev-eq{position:relative;line-height:1.5}
 .atk-menu .prev-eq{margin-top:16px}
 .sl .sts{position:absolute;left:-6px;top:4px;display:flex;flex-direction:column;gap:2px;z-index:2}
+.sl .sts.neg{left:auto;right:-6px;align-items:flex-end}   /* positivos à esquerda, negativos à direita */
 .sl .sts i{display:flex;align-items:center;gap:1px;font-style:normal;font-size:12px;line-height:1;padding:2px 4px 2px 3px;border-radius:999px;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.3)}
 .sl .sts i.neg{background:#ffe1e6}
 .sl .sts i.pos{background:#dcf8ec}

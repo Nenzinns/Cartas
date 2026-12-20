@@ -582,11 +582,18 @@ function slotHTML(view, pos, tg) {
     <div class="hp">${hp}<span class="bar ${pct <= 25 ? 'low' : pct <= 50 ? 'mid' : ''}"><i style="width:${pct}%"></i></span></div>
     ${cardHTML(c)}
     ${E.isMis(inst) ? `<div class="misp" title="Missão">📜 ${misProg(inst).join('/')}</div>` : ''}
-    ${E.eqOf(inst).length ? `<div class="eqs">${E.eqOf(inst).map(h => `<i title="${esc(C(h).name)}">${runeIcOf(h)}</i>`).join('')}</div>` : ''}
-    <div class="sts">${Object.keys(inst.st).map(k2 => `<i class="${STATUS[k2].neg ? 'neg' : 'pos'}" title="${stText([k2, inst.st[k2], E.stPow(inst, k2), inst.sv[k2] && inst.sv[k2].c])}">${STATUS[k2].ic}<b>${inst.st[k2]}</b></i>`).join('')}</div>
+    ${stsHTML(inst)}
     ${pop ? `<div class="pop" ${pop.heal ? 'style="color:#2fd08a"' : ''}>${pop.txt}</div>` : ''}
     ${wait ? '<div class="zz" title="Acabou de entrar: age no próximo turno">💤</div>' : ''}
   </div>`;
+}
+/* estados de quem está em campo: os positivos numa coluna à esquerda da carta (com a Runa no alto) e os negativos numa coluna
+   à direita, para ver de longe se ela está sofrendo algum efeito (verde-claro = positivo, rosa = negativo) */
+function stsHTML(x) {
+  const pill = k => `<i class="${STATUS[k].neg ? 'neg' : 'pos'}" title="${stText([k, x.st[k], E.stPow(x, k), x.sv[k] && x.sv[k].c])}">${STATUS[k].ic}<b>${x.st[k]}</b></i>`;
+  const l = Object.keys(x.st).filter(k => STATUS[k]), p = l.filter(k => !STATUS[k].neg), n = l.filter(k => STATUS[k].neg);
+  const eq = E.eqOf(x).map(h => `<i class="eq" title="${esc(C(h).name)}">${runeIcOf(h)}</i>`).join('');
+  return (p.length || eq ? `<div class="sts pos">${eq}${p.map(pill).join('')}</div>` : '') + (n.length ? `<div class="sts neg">${n.map(pill).join('')}</div>` : '');
 }
 // Missão em campo: o progresso ("2/3") num selo no espaço e, ao tocar, por extenso
 const misProg = inst => { const M = C(inst).mis || {}, n = +M.n || 1; return [Math.min(inst.mp || 0, n), n]; };
