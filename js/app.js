@@ -251,12 +251,18 @@ const NAV = [['home','home'],['collection','cards'],['social','social'],['battle
 function renderNav(tab) {
   $('#nav').innerHTML = NAV.map(([s, ic]) => `<button class="nav-btn ${tab === s ? 'on' : ''}" data-act="go" data-to="${s}">${icon(ic)}${s === 'battle' && !S.stats.battles ? '<span class="dot"></span>' : ''}</button>`).join('');
 }
+// Área do desenvolvedor (telas forge… e dev…) num computador: o jogo sai da moldura de celular e ocupa a janela inteira
+// (css: body.wide). No celular e nas outras telas nada muda; trocar o tamanho da janela liga e desliga na hora.
+const WIDE_MQ = matchMedia('(min-width:900px) and (pointer:fine)');
+const wideDev = () => document.body.classList.toggle('wide', WIDE_MQ.matches && /^(forge|dev)/.test(current || ''));
+WIDE_MQ.addEventListener('change', wideDev); addEventListener('resize', wideDev);
 function go(name, params = {}) {
   if (name === 'decks') { name = 'collection'; params = { view: 'deck' }; }
   const scr = SCREENS[name]; if (!scr) return;
   closeModal();
   current = name; currentParams = params;
   appEl.classList.toggle('nonav', !!scr.nonav);
+  wideDev();
   // cada tela ganha um #screen novo: os ouvintes que o bind() da tela anterior pôs nele vão embora junto
   // (sem isso eles se acumulavam a cada visita e um campo chegava a disparar dezenas de vezes)
   const old = $('#screen'), el = old.cloneNode(false); old.replaceWith(el); el.scrollTop = 0;
