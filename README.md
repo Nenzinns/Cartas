@@ -178,12 +178,22 @@ SQL do servidor num Postgres de verdade, sem o Supabase: `npm install --no-save 
    zera a contagem. A partida guarda quem precisa jogar (`waiting_for`), e a tela inicial avisa "É a sua vez".
 9. `supabase/dev-content.sql` — **Área do desenvolvedor** (Menu → Área do desenvolvedor, só para contas na tabela `devs`):
    abas **Cartas** (o Editor), **Pacotes** (criar, editar aparência e preço, escolher as cartas da estampa, os destaques e as cartas que saem, ativar/desativar,
-   excluir), **Progressão** (ordem dos oponentes, nível mínimo, baralho, EXP da vitória/derrota, moedas na 1ª vitória, cenário da batalha e o **mapa da campanha**: arrastar os pontos e tocar em dois para ligar o caminho; vencer um oponente libera os pontos aonde os caminhos dele chegam), **Cenários** (as arenas da batalha: cores do chão, borda, muralha, luz, imagem de fundo, linhas e tochas; o primeiro é o padrão),
+   excluir), **Progressão** (ordem dos oponentes, nível mínimo, baralho, EXP da vitória/derrota, moedas na 1ª vitória e o **mapa da campanha**: arrastar os pontos e tocar em dois para ligar o caminho; vencer um oponente libera os pontos aonde os caminhos dele chegam), **Cenários** (as arenas da batalha: cores do chão, borda, muralha, luz, imagem de fundo, linhas e tochas; o primeiro é o padrão),
    **Missões** e **Economia** (presente diário, preço padrão do pacote, EXP padrão e das partidas online).
    Cada aba edita um rascunho e **Publicar** grava na tabela `content` (função `save_content`); os jogadores recebem
    ao abrir o jogo, e o servidor passa a usar esses valores em `open_pack`, `claim_gift`, `battle_start/finish`,
    `claim_mission` e `pvp_reward`. Sem nada publicado, valem os padrões de `js/data.js` (`PACKS`, `OPPONENTS`,
    `MISSIONS`, `ECONOMY`).
+   No PC (janela larga e mouse), a Área do desenvolvedor ocupa a janela inteira e o Editor mostra a prévia ao lado do formulário.
+   Duas ou mais abas com alterações: **Publicar tudo** embaixo das abas. Cada aba tem **Salvar backup** / **Importar backup**
+   (arquivo .json; importar só põe no rascunho) e **🕘 Versões**; Pacote, Oponente e Missão têm **⧉ Duplicar**. O baralho de cada
+   oponente precisa seguir as regras de baralho da Economia (não há mais baralho automático). O **Teste em batalha** do Editor
+   simula 40 partidas no modo Tático com a IA dos bots (`supabase/bot-ai.js`, carregado também no jogo), Histórias incluídas.
+   - `supabase/economia-taxas-energia-2026-12.sql` (rode depois do `ranking-premios-abrir-2026-12.sql`): as chances dos pacotes
+     e da Escolha do dia, a energia máxima e a recarga passam a vir da aba Economia (`rateLow`, `rate4`, `rate5`, `rateWonder`,
+     `packEnergy`, `wonderMax`, `energyHours`). Teste: `node tests/economia-taxas-test.mjs`.
+   - `supabase/conteudo-versoes-2026-12.sql`: guarda as últimas 30 versões publicadas de cada aba (`content_history`,
+     `content_versions`, `content_version`). Teste: `node tests/conteudo-versoes-test.mjs`.
 10. `supabase/matchmaking.sql` — **Fila** (Batalha → Fila): "Procurar adversário" (`pvp_queue`) entra na partida de quem já está
    procurando ou entra na fila e espera; a tela avisa a cada 15 s que continua ali (`pvp_queue_ping`) e quem parou de
    avisar há mais de 45 s não é escolhido. Sair da tela tira da fila. O código de convite continua para jogar com amigos.

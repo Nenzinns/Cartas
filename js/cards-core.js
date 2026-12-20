@@ -461,7 +461,7 @@ function normalizeTer(t) {
   if (t.st === 'base') { t.n = 0; t.who = 'own'; t.el = ''; }
   t.n = STATUS[t.st] && STATUS[t.st].pow ? Math.min(20, Math.max(0, Math.round(+t.n || 0))) : 0;
   if (!TER_WHO[t.who]) t.who = 'own';
-  if (!ELEMENTS.includes(t.el)) t.el = '';
+  t.el = '';   // o Elemento saiu das cartas (dez. 2026): o terreno vale para todos de "Quem recebe"
   delete t.scene;
   return t;
 }

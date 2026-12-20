@@ -437,61 +437,65 @@ function warningsOf(d, c) {
   });
   return w;
 }
-// partidas de robô contra robô: o mesmo baralho, um lado com 3 cópias desta carta e o outro com 3 de outra carta da mesma raridade
+// partidas de robô contra robô no modo Tático (como no jogo), com a IA dos bots da Fila no nível Avançado (supabase/bot-ai.js):
+// o mesmo baralho, um lado com 3 cópias desta carta e o outro com 3 de outra carta do mesmo tipo e da mesma raridade
 const SIM_N = 40;
-function simTurn(g, who) {
-  const s = g[who], on = () => g.phase === 'main' && g.cur === who;
-  const place = () => { for (let i = s.hand.length - 1; i >= 0; i--) if (E.isChar(s.hand[i]) && E.canPlaceMore(g, who, s.hand[i])) E.place(g, who, i, aiSlotFor(s, s.hand[i])); };
-  place();
-  const ti = s.hand.findIndex(h => E.isTer(h) && aiTerrainOk(g, who, C(h)));
-  if (ti >= 0 && E.canPlay(g, who, ti)) E.playTerrain(g, who, ti);
-  for (let i = s.hand.length - 1; i >= 0 && on(); i--) {
-    const h = s.hand[i]; if (!h || E.isChar(h) || E.isTer(h) || !E.canPlay(g, who, i)) continue;
-    const p = aiItem(g, who, C(h)); if (!p) continue;
-    if (E.useItem(g, who, i, ...p).ok) i = s.hand.length;
-  }
-  if (!on()) return;
-  place();
-  for (let k = 0; k < 12 && on(); k++) { const m = bestMove(g, who, false) || bestMove(g, who, true); if (!m || !E.attack(g, who, m.idx, m.ai, m.t).ok) break; }
-  if (on()) E.endTurn(g, who);
-}
 function simulate() {
-  const me = previewCard(), id = '__sim', item = me.kind !== 'criatura';
-  let refs = CARDS.filter(c => c.active !== false && c.id !== me.id && c.kind === me.kind && c.rarity === me.rarity);
-  if (!refs.length) refs = CARDS.filter(c => c.active !== false && c.id !== me.id && c.kind === me.kind);
+  const me = previewCard(), id = '__sim', hist = me.kind === 'historia';
+  const same = c => c.active !== false && c.id !== me.id && c.kind === me.kind && (!hist || c.sub === me.sub);
+  let refs = CARDS.filter(c => same(c) && c.rarity === me.rarity);
+  if (!refs.length) refs = CARDS.filter(same);
   if (!refs.length) return { err: 'Não há outras cartas para comparar.' };
+  if (typeof botTurn !== 'function') return { err: 'A IA dos bots não carregou (supabase/bot-ai.js).' };
   CARD[id] = { ...me, id };
   let wins = 0, played = 0, turns = 0;
-  const per = {};
+  const per = {}, H = { in: 0, done: 0, used: 0 };   // Histórias: Missões em campo e concluídas; Contos usados
+  const mine_ = x => x && C(x).id === id;
   try {
     for (let k = 0; k < SIM_N; k++) {
-      const ref = refs[k % refs.length], type = ELEMENTS[k % ELEMENTS.length];   // baralho base de cada elemento: a afinidade não pesa a favor de ninguém
+      const ref = refs[k % refs.length], type = ELEMENTS[k % ELEMENTS.length];   // um baralho base de cada tipo, para variar as partidas
       const base = buildDeck(type).filter(x => x !== me.id && x !== ref.id).slice(0, 17);
       const mine = [...base, id, id, id], theirs = [...base, ref.id, ref.id, ref.id], A = k % 2 ? 'op' : 'me';
-      const g = E.create({ seed: 5000 + k * 7919, me: { name: 'A', ids: A === 'me' ? mine : theirs }, op: { name: 'B', ids: A === 'me' ? theirs : mine } });
-      let t = 0; while (g.phase === 'main' && t < 300) { simTurn(g, g.cur); t++; }
+      const g = E.create({ seed: 5000 + k * 7919, mode: 'tatico', me: { name: 'A', ids: A === 'me' ? mine : theirs }, op: { name: 'B', ids: A === 'me' ? theirs : mine } });
+      let sd = 1 + k; const rnd = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
+      let t = 0, inG = 0, doneG = 0;
+      while (g.phase === 'main' && t < 300) {
+        const w = g.cur, s = g[A], onB = s.field.some(mine_), rB = (s.rew || []).length;
+        botTurn(g, w, 'Avançado', rnd);
+        const onA = s.field.some(mine_);
+        if (!onB && onA) inG++;
+        if (onB && !onA && (s.rew || []).length > rB) doneG++;
+        if (g.phase === 'main' && g.cur === w) break;   // o robô não conseguiu passar a vez
+        t++;
+      }
       if (g.phase !== 'over') continue;
-      played++; turns += t;
+      played++; turns += t; H.in += inG; H.done += doneG; H.used += g[A].discard.filter(mine_).length;
       const won = g.winner === A; if (won) wins++;
       const r = per[ref.id] = per[ref.id] || { w: 0, n: 0 }; r.n++; if (won) r.w++;
     }
   } finally { delete CARD[id]; }
   if (!played) return { err: 'As partidas não terminaram.' };
   const vs = Object.entries(per).map(([rid, r]) => ({ name: CARD[rid] ? CARD[rid].name : rid, p: r.w / r.n })).sort((a, b) => a.p - b.p);
-  return { pct: Math.round(100 * wins / played), played, turns: Math.round(turns / played), worst: vs.slice(0, 2), best: vs.slice(-2).reverse(), refs: refs.length };
+  return { pct: Math.round(100 * wins / played), played, turns: Math.round(turns / played), worst: vs.slice(0, 2), best: vs.slice(-2).reverse(), refs: refs.length,
+    hist: hist ? { sub: me.sub, in: H.in, done: H.done, used: H.used, games: played } : null };
 }
+// Histórias na simulação: quantas Missões entraram em campo e quantas foram concluídas; quantas vezes o Conto foi usado
+const histSimTxt = h => (h.sub === 'missao'
+  ? (h.in ? `<b>Missão concluída ${h.done} de ${h.in} vezes</b> que entrou em campo (${Math.round(100 * h.done / h.in)}%); nas outras, ela caiu ou a partida acabou antes.` : '<b>A Missão não chegou a entrar em campo</b> nas partidas.')
+  : `<b>Conto usado ${h.used} vezes</b> em ${h.games} partidas (${(h.used / h.games).toFixed(1).replace('.', ',')} por partida, de 3 cópias no baralho).`);
 function simHTML() {
   const r = ED.sim && ED.sim.key === JSON.stringify(previewCard()) ? ED.sim.r : null;
   const res = !r ? '' : r.err ? `<p class="ff-hint">${esc(r.err)}</p>` : `<div class="ff-pow ${r.pct < 42 ? 'low' : r.pct > 58 ? 'high' : 'ok'}"><div class="ff-pow-h"><b>Vence ${r.pct}%</b>
-      <span>de ${r.played} partidas de robô contra o mesmo baralho com outra carta da mesma raridade no lugar (${r.refs} ${r.refs === 1 ? 'carta' : 'cartas'}) · ${r.turns} turnos em média</span></div>
+      <span>de ${r.played} partidas de robô no modo Tático contra o mesmo baralho com outra ${r.hist ? 'História' : 'carta'} da mesma raridade no lugar (${r.refs} ${r.refs === 1 ? 'carta' : 'cartas'}) · ${r.turns} turnos em média</span></div>
       <div class="ff-pow-bar"><i style="width:${r.pct}%"></i><em></em></div></div>
+    ${r.hist ? `<p class="ff-hint">${histSimTxt(r.hist)}</p>` : ''}
     ${r.worst.length > 1 ? `<p class="ff-hint">Pior contra: ${r.worst.map(v => `${esc(v.name)} (${Math.round(100 * v.p)}%)`).join(' · ')}<br>Melhor contra: ${r.best.map(v => `${esc(v.name)} (${Math.round(100 * v.p)}%)`).join(' · ')}</p>` : ''}`;
   return `<div class="ff-row"><button type="button" class="pill" data-act="edSim">▶ Simular ${SIM_N} partidas</button></div>${res}
     <p class="ff-hint">50% = tão boa quanto a média das cartas da mesma raridade. As partidas são de robô: servem para comparar, não são exatas.</p>`;
 }
 function testHTML() {
   const d = ED.def;
-  if (d.kind === 'historia') return '<p class="ff-hint">As Histórias ainda não têm simulação: teste numa partida contra o robô.</p>';
+  if (d.kind === 'historia') return simHTML();
   if (d.kind === 'terreno') { const R = TER_HP(d.rarity), hp = cardInfo(d).hp;
     return `<div class="ff-pow ${hp > R ? 'high' : hp < R ? 'low' : 'ok'}"><div class="ff-pow-h"><b>Vida pela regra: ${R}</b><span>Este terreno tem ${hp}</span></div></div>
       ${hp !== R ? `<div class="ff-row"><button type="button" class="pill" data-act="edTerHp">Usar Vida ${R}</button></div>` : ''}${simHTML()}`; }
@@ -702,7 +706,7 @@ function terrainFormHTML(d, flavor) {
     <div class="ff-row">${fld('❤ Pontos de Vida', numIn('data-l="hp"', d.look.hp, 1, 200))}</div>
     <div class="ff-row">${fld('Efeito', sel(T_('st'), T.st, [...TER_STATUS.map(k => [k, `${STATUS[k].ic} ${STATUS[k].n}`]), ['base', `${TER_BASE.ic} ${TER_BASE.n}`]]), { w: 'w2' })}${!base && s.pow ? fld(s.lbl, numIn(T_('n'), +T.n || s.pow, 1, 20)) : ''}</div>
     <div class="ff-row">${fld('Área', sel(T_('area'), T.area || 'r1', Object.entries(TER_AREA).map(([k, a]) => [k, a.n])), { w: 'w2' })}</div>
-    ${base ? '' : `<div class="ff-row">${fld('Quem recebe', sel(T_('who'), T.who, Object.entries(TER_WHO).map(([k, n]) => [k, cap1(n)])), { w: 'w2' })}${fld('Elemento', sel(T_('el'), T.el, [['', 'Qualquer um'], ...ELEMENTS.map(k => [k, TYPES[k].n])]), { w: 'w2' })}</div>`}
+    ${base ? '' : `<div class="ff-row">${fld('Quem recebe', sel(T_('who'), T.who, Object.entries(TER_WHO).map(([k, n]) => [k, cap1(n)])), { w: 'w2' })}</div>`}
     <p class="ff-hint">${s.ic} ${cap1(s.d)}. O efeito vale enquanto o terreno estiver em jogo, só na área dele: casas vizinhas, até 2 casas ao redor, a fila dele (a coluna, de cima a baixo) ou a linha dele (de um lado ao outro)${base ? '' : ' ("seus" = de quem jogou o terreno)'}.
       O terreno vai numa casa vazia da primeira fila de quem joga (1 por jogador de cada vez), ocupa a casa e pode ser atacado por habilidades de alvo único e de área "todos". Jogar um terreno não gasta pontos de ação.</p>
   </div>
@@ -773,7 +777,7 @@ function editorFormHTML() {
     ${(d.pass || []).map((p, i, L) => passiveHTML(p, i, L.length)).join('')}
     ${d.abil.map((a, i) => abilityHTML(a, i, d.abil.length)).join('') || '<p class="ff-hint">Nenhuma habilidade: a carta não pode agir.</p>'}
     <div class="ff-row"><button type="button" class="pill ff-add" data-act="edAbAdd">＋ Habilidade</button><button type="button" class="pill ff-add" data-act="edPasAdd">＋ Passiva</button></div>
-    <p class="ff-hint">Por turno só 1 personagem age, usando 1 habilidade. Depois de usada, a habilidade recarrega: nível 1 volta no turno seguinte, nível 2 a cada 2 turnos, nível 3 a cada 3.
+    <p class="ff-hint">Cada jogador tem ${E.TAC.ap} pontos de ação por turno: andar, atacar, curar e usar bônus custam 1 ponto, e cada habilidade só pode ser usada uma vez por turno. Depois de usada, ela recarrega: grau 1 volta no turno seguinte, grau 2 a cada 2 turnos, grau 3 a cada 3 (ou mais, com uma recarga maior).
       Passivas valem o tempo todo, sem gastar a ação: ${Object.values(PASSIVES).map(p => `<b>${p.n}</b> (${esc(p.text('N').replace(/\.$/, ''))})`).join(' · ')}</p>
   </div>
 
@@ -1091,11 +1095,14 @@ function remoteOfficial() {
 // filtros da lista: tipo, raridade, situação e ordem
 const FG_KIND = [['', 'Todos os tipos'], ['criatura', 'Personagens'], ['item', 'Itens'], ['terreno', 'Terrenos'], ['historia', 'Histórias']];
 const FG_STATUS = [['', 'Qualquer situação'], ['pend', 'Falta publicar'], ['draft', 'Rascunho'], ['changed', 'Alterada'], ['pub', 'Publicada'], ['off', 'Fora dos pacotes'], ['base', 'Original'], ['remote', 'Oficial (de outro aparelho)']];
-const FG_SORT = [['', 'Ordem: padrão'], ['name', 'Ordem: nome'], ['num', 'Ordem: número'], ['rarity', 'Ordem: raridade']];
+const FG_SORT = [['', 'Ordem: padrão'], ['name', 'Ordem: nome'], ['num', 'Ordem: número'], ['rarity', 'Ordem: raridade'], ['star', 'Ordem: estrelas']];
 const fgPacks = () => [['', 'Qualquer pacote'], ...PACKS.map(p => [p.id, 'Pacote: ' + (p.name || 'Sem nome')]), ['todos', 'Marcadas "Todos os pacotes"'], ['nenhum', 'Em nenhum pacote']];
 const FG_ART = [['', 'Com ou sem imagem'], ['sem', 'Sem imagem'], ['com', 'Com imagem']];
 const inNoPack = c => !PACKS.some(p => packHas(p, c));
+// estrelas, Raça e Classe: só personagens passam (itens e terrenos somem da lista)
+const fgChar = (c, v, f) => !v || (c.kind === 'criatura' && String(f(c)) === String(v));
 const fgPass = (c, k) => c && (!ED.fk || c.kind === ED.fk) && (!ED.fr || +c.rarity === +ED.fr)
+  && fgChar(c, ED.fst, starOf) && fgChar(c, ED.frc, x => x.race) && fgChar(c, ED.fcl, x => x.cls)
   && (!ED.fs || (ED.fs === 'pend' ? k === 'draft' || k === 'changed' : k === ED.fs))
   && (!ED.fp || (ED.fp === 'todos' ? c.pack === 'todos' : ED.fp === 'nenhum' ? inNoPack(c) : packHas(PACKS.find(p => p.id === ED.fp), c)))
   && (!ED.fa || hasArt(c) === (ED.fa === 'com'));
@@ -1116,7 +1123,8 @@ function forgeRows() {
     ...base.map(d => ({ c: customToCard(d), d, st: pubStatus(d) })),
   ].filter(r => fgPass(r.c, r.st.k));
   const nb = r => (r.d && +r.d.num) || 9999, by = { name: (a, b) => a.c.name.localeCompare(b.c.name), num: (a, b) => nb(a) - nb(b) || a.c.name.localeCompare(b.c.name),
-    rarity: (a, b) => b.c.rarity - a.c.rarity || a.c.name.localeCompare(b.c.name) }[ED.sort];
+    rarity: (a, b) => b.c.rarity - a.c.rarity || a.c.name.localeCompare(b.c.name),
+    star: (a, b) => (a.c.kind === 'criatura' ? starOf(a.c) : 9) - (b.c.kind === 'criatura' ? starOf(b.c) : 9) || a.c.name.localeCompare(b.c.name) }[ED.sort];
   if (by) rows.sort(by);
   return rows;
 }
@@ -1146,7 +1154,9 @@ Object.assign(SCREENS, {
           </div>
         </div>
         <div class="col-search-w">${icon('search')}<input class="col-search" id="edq" placeholder="Buscar cartas…" value="${esc(ED.q)}" autocomplete="off"></div>
-        <div class="ff-filt">${sel('data-fg="fk"', ED.fk || '', FG_KIND)}${sel('data-fg="fr"', ED.fr || '', [['', 'Toda raridade'], ...Object.entries(RARITY_NAMES)])}
+        <div class="ff-filt">${sel('data-fg="fst"', ED.fst || '', [['', 'Todas as estrelas'], ...[1, 2, 3].map(n => [String(n), `${'★'.repeat(n)} ${n} ${n > 1 ? 'estrelas' : 'estrela'}`])])}
+          ${sel('data-fg="frc"', ED.frc || '', [['', 'Toda raça'], ...axisInUse(0).map(k => [k, RACES[k] || k])])}${sel('data-fg="fcl"', ED.fcl || '', [['', 'Toda classe'], ...axisInUse(1).map(k => [k, CLASSES[k] || k])])}
+          ${sel('data-fg="fk"', ED.fk || '', FG_KIND)}${sel('data-fg="fr"', ED.fr || '', [['', 'Toda raridade'], ...Object.entries(RARITY_NAMES)])}
           ${sel('data-fg="fs"', ED.fs || '', FG_STATUS)}${sel('data-fg="sort"', ED.sort || '', FG_SORT)}
           ${sel('data-fg="fp"', ED.fp || '', fgPacks())}${sel('data-fg="fa"', ED.fa || '', FG_ART)}</div>
         ${cols.length > 1 ? `<div class="chips">${[['', 'Todas'], ...cols.map(c => [c, c])].map(([k, n]) => `<button class="${ED.col === k ? 'on' : ''}" data-act="edCol" data-c="${esc(k)}">${esc(n)}</button>`).join('')}</div>` : ''}

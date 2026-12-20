@@ -1,6 +1,6 @@
 // @ts-nocheck
 // GERADO por supabase/build-function.js a partir de js/data.js, js/cards-core.js, js/engine.js e supabase/function-handler.js.
-// Não edite à mão: mude os arquivos do jogo e gere de novo. (tamanho das regras: 206076)
+// Não edite à mão: mude os arquivos do jogo e gere de novo. (tamanho das regras: 209128)
 import { createClient } from 'npm:@supabase/supabase-js@2.45.4';
 
 // ===== js/data.js =====
@@ -704,6 +704,9 @@ const nextPackCode = list => { let n = 1; while ((list || PACKS).some(p => Strin
 const ECONOMY = { giftGold: 6, packGold: 12, winExp: 25, loseExp: 10, pvpWinExp: 25, pvpLoseExp: 10, rankWinPts: 25, rankLosePts: 10,   // EXP do nível ≠ pontos do Ranking
   guildGoal: 50, guildGold: 20, guildMax: 20,
   deckMin: 20, deckMax: 20, copiesMax: 3,   // baralho do jogador: mínimo e máximo de cartas, cópias de uma mesma carta
+  // pacotes e Escolha do dia (supabase/economia-taxas-energia-2026-12.sql): chances [Bronze, Prata, Ouro, Colorido] das cartas 1–3,
+  // da carta 4 e da carta 5 do pacote e de cada carta da Escolha do dia; energia de pacote máxima, Escolhas guardadas e horas para recarregar 1
+  rateLow: [100, 0, 0, 0], rate4: [70, 22, 8, 0], rate5: [0, 55, 31, 14], rateWonder: [45, 30, 17, 8], packEnergy: 2, wonderMax: 5, energyHours: 12,
   levelExp: 100, levelGrow: 25,   // EXP para subir do nível 1; cada nível seguinte pede levelGrow % a mais (arredondado)
   // Ranking (supabase/ranking-premios-2026-12.sql): moedas e pacote de prêmio por partida da Fila
   rankWinGold: 0, rankLoseGold: 0, rankWinPack: '', rankWinPackN: 0, rankLosePack: '', rankLosePackN: 0,
@@ -717,7 +720,7 @@ const DECK_TYPES = ELEMENTS;
 const DECK_NAMES = { fogo:'Baralho Chamas', ar:'Baralho Ventos', eletricidade:'Baralho Trovão', agua:'Baralho Marés', planta:'Baralho Floresta', terra:'Baralho Rocha', vazio:'Baralho Vazio' };
 
 /* Batalha de Progressão, em ordem (cada um libera o próximo). level = nível mínimo do jogador;
-   deck = cartas do oponente (vazio = baralho automático do elemento); expWin/expLose = EXP; firstGold = moedas na 1ª vitória. */
+   deck = cartas do oponente (vazio = não pode ser enfrentado); expWin/expLose = EXP; firstGold = moedas na 1ª vitória. */
 const OPP = (id, name, type, diff, boss, level = 1) => ({ id, name, type, diff, boss, level, deck: [], expWin: 25, expLose: 10, firstGold: 0 });
 const OPPONENTS = [
   OPP('o1', 'Baralho Serpe',           'agua',         'Iniciante',     ''),
@@ -780,7 +783,7 @@ function buildDeck(type) {
   return ids.slice(0, 20);
 }
 
-/* Cenários de batalha. Cada oponente da Progressão escolhe o seu (campo arena); sem escolha = o primeiro.
+/* Cenários de batalha. O primeiro é o cenário base; com um terreno em jogo, o fundo é a arte dele.
    scene = tipo do cenário (SCENES): o desenho que cobre a tela inteira da batalha (sem círculo no meio)
    ground/ground2 = chão e detalhes do chão · accent/accent2 = o elemento do tipo (árvores, rochas, água, tapete…)
    light = cor da luz · fx = animação (folhas, água correndo, tochas, neve, brasas)
@@ -866,7 +869,8 @@ function packFeat(pk) {
   return own.length ? own : packPool(pk).sort((a, b) => b.rarity - a.rarity).slice(0, PACK_FEAT_MAX);
 }
 // baralho do oponente da Batalha de Progressão
-const oppDeck = o => (o.deck && o.deck.length ? o.deck.filter(id => typeof CARD === 'undefined' || CARD[id]) : buildDeck(o.type));
+// sem baralho montado o oponente não pode ser enfrentado (o baralho automático por elemento saiu: as cartas não têm mais elemento)
+const oppDeck = o => (o.deck || []).filter(id => typeof CARD === 'undefined' || CARD[id]);
 
 
 
@@ -1334,7 +1338,7 @@ function normalizeTer(t) {
   if (t.st === 'base') { t.n = 0; t.who = 'own'; t.el = ''; }
   t.n = STATUS[t.st] && STATUS[t.st].pow ? Math.min(20, Math.max(0, Math.round(+t.n || 0))) : 0;
   if (!TER_WHO[t.who]) t.who = 'own';
-  if (!ELEMENTS.includes(t.el)) t.el = '';
+  t.el = '';   // o Elemento saiu das cartas (dez. 2026): o terreno vale para todos de "Quem recebe"
   delete t.scene;
   return t;
 }

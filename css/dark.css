@@ -110,6 +110,8 @@ html.dark .dev-pub{background:#3a2f1f}
 html.dark .dev-pub.ok{background:#183126}
 html.dark .dev-del{background:#45232c}
 html.dark .dev-note{color:#98a3b4}
+html.dark .dev-note.dev-bad{color:#ff7a93}
+html.dark .dev-rates{color:#e6ebf2}
 html.dark .dev-tags span{background:#2a3240;border:1.5px solid #3a4352;color:#c4ccd8}
 html.dark .dev-h{color:#e6ebf2}
 html.dark .dev-mi.drag .dev-grip{color:#dde3ec}

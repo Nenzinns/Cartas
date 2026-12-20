@@ -106,18 +106,29 @@ function renewIn(per) {
 }
 function gainExp(n) { S.exp += n; while (S.exp >= levelExp(S.level)) { S.exp -= levelExp(S.level); S.level++; toast(`Subiu para o Nv. ${S.level}!`); } }
 
-const PACK_CD = 12 * 3600e3;
-const WONDER_MAX = 5;   // Escolhas do dia guardadas (recarregam no mesmo ritmo)
+// energia de pacote e Escolhas do dia: o máximo e as horas para recarregar 1 vêm da Economia (Área do desenvolvedor),
+// com os mesmos limites do servidor (supabase/economia-taxas-energia-2026-12.sql)
+const econNum = (k, d, lo, hi) => Math.min(hi, Math.max(lo, Math.round(+ECONOMY[k]) || d));
+const staminaMax = () => econNum('packEnergy', 2, 1, 10), wonderMax = () => econNum('wonderMax', 5, 1, 20);
+const packCd = () => econNum('energyHours', 12, 1, 168) * 3600e3;
+// chances de raridade [Bronze, Prata, Ouro, Colorido]: cartas 1–3, carta 4 e carta 5 do pacote, e cada carta da Escolha do dia
+const RATE_DEF = { rateLow: [100, 0, 0, 0], rate4: [70, 22, 8, 0], rate5: [0, 55, 31, 14], rateWonder: [45, 30, 17, 8] };
+const rateOf = k => { const w = ECONOMY[k];
+  return Array.isArray(w) && w.length === 4 && w.every(x => +x >= 0) && w.reduce((a, b) => a + +b, 0) > 0 ? w.map(x => Math.min(100, Math.round(+x))) : RATE_DEF[k]; };
+const rollRar = k => { const w = rateOf(k); let r = Math.random() * w.reduce((a, b) => a + b, 0), last = 1;
+  for (let i = 0; i < 4; i++) if (w[i] > 0) { if (r < w[i]) return i + 1; r -= w[i]; last = i + 1; }
+  return last; };
 // recarrega a energia de pacotes e a da Escolha do dia com o tempo. Só salva quando a energia muda de verdade
 // (salvar a cada tela fazia um aparelho parado mandar progresso velho para a nuvem).
 function tickStamina() {
   let changed = false;
-  while (S.stamina < 2 && Date.now() - S.staminaTs >= PACK_CD) { S.stamina++; S.staminaTs += PACK_CD; changed = true; }
-  while (S.wonder < WONDER_MAX && Date.now() - S.wonderTs >= PACK_CD) { S.wonder++; S.wonderTs += PACK_CD; changed = true; }
+  const cd = packCd();
+  while (S.stamina < staminaMax() && Date.now() - S.staminaTs >= cd) { S.stamina++; S.staminaTs += cd; changed = true; }
+  while (S.wonder < wonderMax() && Date.now() - S.wonderTs >= cd) { S.wonder++; S.wonderTs += cd; changed = true; }
   if (changed) save();
 }
-const cdLeft = ts => { const ms = Math.max(0, PACK_CD - (Date.now() - ts)); return `${Math.floor(ms / 3600e3)} h ${Math.floor(ms % 3600e3 / 60e3)} m`; };
-const staminaLeft = () => (S.stamina >= 2 ? 'Cheio' : cdLeft(S.staminaTs));
+const cdLeft = ts => { const ms = Math.max(0, packCd() - (Date.now() - ts)); return `${Math.floor(ms / 3600e3)} h ${Math.floor(ms % 3600e3 / 60e3)} m`; };
+const staminaLeft = () => (S.stamina >= staminaMax() ? 'Cheio' : cdLeft(S.staminaTs));
 const wonderLeft = () => cdLeft(S.wonderTs);
 // dá para entrar? (com energia, ou com uma escolha que ficou aberta)
 const wonderReady = () => { tickStamina(); return S.wonder > 0 || !!S.wonderOpen; };
@@ -306,12 +317,8 @@ function zoomCard(id, info = '') {
 }
 
 /* ---------------- pacotes ---------------- */
-function rollRarity(slot) {
-  const r = Math.random() * 100;
-  if (slot < 3) return 1;
-  if (slot === 3) return r < 70 ? 1 : r < 92 ? 2 : 3;
-  return r < 55 ? 2 : r < 86 ? 3 : 4;
-}
+// as mesmas chances do servidor (open_pack): cartas 1–3, carta 4 e carta 5, editáveis na Economia
+const rollRarity = slot => rollRar(slot < 3 ? 'rateLow' : slot === 3 ? 'rate4' : 'rate5');
 function rollPack(packId) {
   const res = [];
   for (let i = 0; i < 5; i++) {
@@ -327,7 +334,7 @@ function rollPack(packId) {
 function consumePack(pk) {
   tickStamina();
   const price = packPrice(pk);
-  if (S.stamina > 0) { if (S.stamina === 2) S.staminaTs = Date.now(); S.stamina--; return 'Energia de pacote usada'; }
+  if (S.stamina > 0) { if (S.stamina >= staminaMax()) S.staminaTs = Date.now(); S.stamina--; return 'Energia de pacote usada'; }
   S.gold -= price; return `${price} moedas de ouro usadas`;   // quem chama já conferiu com packMax
 }
 
@@ -468,9 +475,9 @@ function bindBanners(el) {
     rankLoad().then(r => { if (r && r.me) { RANK_ME = r.me; const b = $('#bnrank'); if (b) b.textContent = rankTxt(); } });
   }
 }
-const stamHTML = () => `<div class="stam-bar"><div class="bars"><i class="${S.stamina >= 1 ? 'on' : ''}"></i><i class="${S.stamina >= 2 ? 'on' : ''}"></i></div>${S.stamina >= 2 ? 'Pacotes prontos' : '⏱ ' + staminaLeft()}</div>`;
+const stamHTML = () => `<div class="stam-bar"><div class="bars">${Array.from({ length: staminaMax() }, (_, i) => `<i class="${S.stamina > i ? 'on' : ''}"></i>`).join('')}</div>${S.stamina >= staminaMax() ? 'Pacotes prontos' : '⏱ ' + staminaLeft()}</div>`;
 const pipsHTML = () => `<div class="pips">${[0,1,2,3,4].map(i => `<i class="${i < S.wonder ? 'on' : ''}"></i>`).join('')}</div>`;
-const wonderTxt = () => (S.wonderOpen ? 'Escolha aberta' : S.wonder < WONDER_MAX ? '⏱ ' + wonderLeft() : 'Escolhas prontas');
+const wonderTxt = () => (S.wonderOpen ? 'Escolha aberta' : S.wonder < wonderMax() ? '⏱ ' + wonderLeft() : 'Escolhas prontas');
 
 /* ---------------- revelação de cartas ---------------- */
 let REV = null;
@@ -561,9 +568,9 @@ async function wonderStart(el) {
     if (ids.length < 5) {
       ids = [];
       if (S.wonder <= 0) { S.wonderOpen = false; save(); toast(`Sem Escolhas do dia: a próxima chega em ${wonderLeft()}`); go('shop'); return; }
-      if (S.wonder >= WONDER_MAX) S.wonderTs = Date.now();
+      if (S.wonder >= wonderMax()) S.wonderTs = Date.now();
       S.wonder--;
-      for (let i = 0; i < 5; i++) { const r = Math.random() * 100; const rar = r < 45 ? 1 : r < 75 ? 2 : r < 92 ? 3 : 4; const pool = CARDS.filter(c => c.rarity === rar); const c = rnd(pool.length ? pool : CARDS); if (c) ids.push(c.id); }
+      for (let i = 0; i < 5; i++) { const rar = rollRar('rateWonder'); const pool = CARDS.filter(c => c.rarity === rar); const c = rnd(pool.length ? pool : CARDS); if (c) ids.push(c.id); }
       S.wonderIds = ids; S.wonderOpen = true; save();
     }
   }
@@ -1061,7 +1068,7 @@ const ACT = {
       <p class="dev-note" style="text-align:center">${pool.length} cartas podem sair · você tem ${have}</p>
       <div class="pk-list">${rows || '<p class="empty-msg">Nenhuma carta neste pacote.</p>'}
       <h4 class="pk-h">Taxa de Aparição</h4>
-      <table class="rates"><tr><td></td>${[1, 2, 3, 4].map(r => `<th>${rarityTrio(r)}${RARITY_NAMES[r]}</th>`).join('')}</tr>${[['Cartas 1–3', [100, 0, 0, 0]], ['Carta 4', [70, 22, 8, 0]], ['Carta 5', [0, 55, 31, 14]]].map(([n, v]) => `<tr><td><b>${n}</b></td>${v.map(x => `<td>${x ? x + '%' : '–'}</td>`).join('')}</tr>`).join('')}</table></div>
+      <table class="rates"><tr><td></td>${[1, 2, 3, 4].map(r => `<th>${rarityTrio(r)}${RARITY_NAMES[r]}</th>`).join('')}</tr>${[['Cartas 1–3', rateOf('rateLow')], ['Carta 4', rateOf('rate4')], ['Carta 5', rateOf('rate5')]].map(([n, v]) => `<tr><td><b>${n}</b></td>${v.map(x => `<td>${x ? x + '%' : '–'}</td>`).join('')}</tr>`).join('')}</table></div>
       <div class="mod-foot"><button class="btn-next" data-act="closeModal" style="min-width:140px">OK</button></div></div>`);
   },
   // carta ampliada a partir de "Cartas e Taxas": tocar volta para a lista do pacote

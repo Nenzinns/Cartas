@@ -52,6 +52,21 @@ function devRankHTML(e) {
     <p class="dev-note">No dia seguinte ao fim (UTC), quem jogou na Fila na temporada recebe o prêmio da faixa em que terminou e vê um aviso
       ao entrar. Depois os pontos, vitórias e derrotas de todos voltam a 0. Para a próxima temporada, escolha uma nova data.</p></div>`;
 }
+// pacotes e Escolha do dia: chances de cada raridade, energia máxima e recarga (supabase/economia-taxas-energia-2026-12.sql)
+const RATE_ROWS = [['rateLow', 'Cartas 1–3'], ['rate4', 'Carta 4'], ['rate5', 'Carta 5']];
+const RATE_PLAIN = { packEnergy: [2, 1, 10], wonderMax: [5, 1, 20], energyHours: [12, 1, 168] };
+function devRatesHTML(e) {
+  const tbl = rows => `<table class="dev-rates"><tr><td></td>${[1, 2, 3, 4].map(r => `<th>${RARITY_NAMES[r]}</th>`).join('')}<th>Soma</th></tr>${rows.map(([k, n]) => {
+    const w = Array.isArray(e[k]) ? e[k] : RATE_DEF[k], s = w.reduce((a, b) => a + (+b || 0), 0);
+    return `<tr><td>${n}</td>${[0, 1, 2, 3].map(j => `<td>${dNum('economy', null, `${k}.${j}`, w[j] ?? 0, 0, 100)}</td>`).join('')}<td class="${s === 100 ? 'ok' : 'bad'}" data-rsum="${k}">${s}</td></tr>`; }).join('')}</table>`;
+  const num = (f, n) => dFld(n, dNum('economy', null, f, e[f] ?? RATE_PLAIN[f][0], RATE_PLAIN[f][1], RATE_PLAIN[f][2]));
+  return `<div class="ff-sec"><h4>Pacotes e Escolha do dia</h4>
+    <p class="dev-sub">Chances do pacote (%; cada linha soma 100)</p>${tbl(RATE_ROWS)}
+    <p class="dev-sub">Chances da Escolha do dia (cada uma das 5 cartas)</p>${tbl([['rateWonder', 'Cada carta']])}
+    ${row(num('packEnergy', 'Energia de pacote (máx.)'), num('wonderMax', 'Escolhas do dia (máx.)'), num('energyHours', 'Recarga de 1 (horas)'))}
+    <p class="dev-note">As chances valem para os pacotes comprados, os prêmios do Ranking e a tela "Cartas e Taxas" da loja. A energia de pacote e as
+      Escolhas do dia recarregam 1 de cada a cada ${e.energyHours ?? 12} h.</p></div>`;
+}
 // evento da tela inicial (fica junto da Economia; ver BANNERS em js/app.js)
 function devEventHTML(e) {
   const ev = e.event || {}, at = f => bindAttr('economy', null, 'event.' + f);
@@ -61,12 +76,17 @@ function devEventHTML(e) {
     <label class="ff-ck"><input type="checkbox" ${at('on')} ${ev.on ? 'checked' : ''}>Mostrar o banner do evento</label>
     ${row(dFld('Título', dIn('economy', null, 'event.title', ev.title, 'Ex.: Semana do Fogo'), 'w3'))}
     ${row(dFld('Texto', dIn('economy', null, 'event.text', ev.text, 'Uma frase curta'), 'w3'))}
-    ${row(dFld('Cor (elemento)', dSel('economy', null, 'event.type', ev.type || 'fogo', elOpts())), dFld('Ao tocar, abre', dSel('economy', null, 'event.to', ev.to || 'shop', Object.entries(EVENT_TO))))}
+    ${row(dFld('Cor', dSel('economy', null, 'event.type', ev.type || 'fogo', elOpts())), dFld('Ao tocar, abre', dSel('economy', null, 'event.to', ev.to || 'shop', Object.entries(EVENT_TO))))}
     ${row(dFld('Carta no banner', dSel('economy', null, 'event.card', ev.card || '', [['', 'Nenhuma (símbolo do elemento)'], ...cards]), 'w3'))}
     ${row(dFld('Começa em', date('from', ev.from)), dFld('Termina em', date('until', ev.until)))}
     <p class="dev-note">Datas em branco = sem limite (dias em UTC, o último dia incluído). O banner só anuncia: as recompensas do evento são
       definidas nas outras abas (missões, pacotes…).</p></div>`;
 }
+// o que impede o baralho de um oponente de valer (as mesmas regras do baralho dos jogadores e dos bots); '' = nada
+const oppDeckWhy = deck => { const ids = (deck || []).filter(id => CARD[id]);
+  if (!ids.length) return 'Monte o baralho: sem ele o oponente não pode ser enfrentado';
+  if (ids.some(localOnly)) return 'O baralho tem cartas que ainda não foram publicadas no Editor';
+  return (deckProblem(ids) || '').replace('Seu baralho', 'O baralho'); };
 const elOpts = () => ELEMENTS.map(t => [t, TYPES[t].n]);
 const cardName = id => (CARD[id] ? CARD[id].name : id);
 
@@ -76,7 +96,56 @@ function devTabsHTML(cur) {
   const cards = typeof forgePending === 'function' ? forgePending() : 0;   // cartas com algo para publicar
   return `<div class="dev-tabs">${T.map(([s, n, k, k2]) => `<button class="${cur === s ? 'on' : ''}" data-act="go" data-to="${s}">${n}${s === 'forge' && cards ? `<b class="dev-cnt" title="${cards} ${cards === 1 ? 'carta' : 'cartas'} para publicar">${cards}</b>` : (k && DEV.dirty[k]) || (k2 && DEV.dirty[k2]) ? '<i></i>' : ''}</button>`).join('')}</div>`;
 }
-const devHead = cur => `${pageHead(`Desenvolvedor`, '', 'data-act="go" data-to="menu"')}${devTabsHTML(cur)}`;
+const devHead = cur => `${pageHead(`Desenvolvedor`, '', 'data-act="go" data-to="menu"')}${devTabsHTML(cur)}${devAllHTML()}`;
+// Publicar tudo: aparece quando duas ou mais abas têm alterações (as cartas e os bots publicam à parte)
+const DEV_PUB_KEYS = ['packs', 'opponents', 'map', 'arenas', 'missions', 'economy'];
+const DEV_KEY_NAME = { packs: 'Pacotes', opponents: 'Progressão', map: 'Progressão', arenas: 'Cenários', missions: 'Missões', economy: 'Economia' };
+function devAllHTML() {
+  const ks = DEV_PUB_KEYS.filter(k => DEV.dirty[k]), names = [...new Set(ks.map(k => DEV_KEY_NAME[k]))];
+  return names.length > 1 ? `<div class="dev-pub dev-all"><span>${joinE(names)} têm alterações não publicadas</span><button class="btn-main" data-act="devPublish" data-k="${ks.join('+')}">Publicar tudo</button></div>` : '';
+}
+// backup de uma aba (k pode juntar assuntos: 'opponents+map'). Importar só põe no rascunho: nada vale antes de Publicar
+const devBackupHTML = k => `<div class="ff-actions2 dev-bk"><button class="pill" data-act="devBackup" data-k="${k}">⬇ Salvar backup</button><label class="pill ff-up">Importar backup<input type="file" accept=".json,application/json" data-devimp="${k}" hidden></label><button class="pill" data-act="devVers" data-k="${k}">🕘 Versões</button></div>`;
+// versões publicadas (supabase/conteudo-versoes-2026-12.sql): o servidor guarda as últimas 30 de cada aba
+const VERS_NAME = { packs: 'Pacotes', opponents: 'Oponentes', map: 'Mapa', arenas: 'Cenários', missions: 'Missões', economy: 'Economia' };
+const versErr = e => { const m = String((e && (e.message || e.code)) || e || '');
+  if (/content_version/.test(m) && /PGRST202|does not exist|schema cache/i.test(m)) return 'O servidor ainda não guarda as versões (rode o supabase/conteudo-versoes-2026-12.sql).';
+  return typeof pubErr === 'function' ? pubErr(e) : 'Não deu para buscar as versões'; };
+const versWhen = t => new Date(t).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', year: '2-digit', hour: '2-digit', minute: '2-digit' });
+async function devVers(k) {
+  if (typeof SB === 'undefined' || !SB || !ONLINE.user) { toast('Entre com a conta de desenvolvedor para ver as versões.'); return; }
+  modal('<div class="mod"><h3>Versões publicadas</h3><p class="empty-msg">Carregando…</p></div>');
+  try {
+    const parts = await Promise.all(k.split('+').map(async x => { const { data, error } = await withTimeout(SB.rpc('content_versions', { p_key: x }), 10000); if (error) throw error; return [x, data]; }));
+    const many = parts.length > 1;
+    modal(`<div class="mod dev-vers"><button class="mod-close" data-act="closeModal" aria-label="Fechar">${icon('close')}</button><h3>Versões publicadas</h3>
+      <p class="dev-note" style="text-align:center">As últimas 30 publicações de cada aba. Escolher uma põe ela no rascunho: nada muda para os jogadores antes de <b>Publicar</b>.</p>
+      ${parts.map(([x, d]) => `${many ? `<h4 class="dev-h">${VERS_NAME[x] || x}</h4>` : ''}<div class="list">
+        ${d && d.cur ? `<div class="li dev-li"><div class="grow"><b>${versWhen(d.cur.at)}</b><small>${d.cur.by ? `por ${esc(d.cur.by)} · ` : ''}<b class="dev-live">no ar</b></small></div></div>` : ''}
+        ${(d && d.list || []).map(v => `<div class="li dev-li"><div class="grow"><b>${versWhen(v.at)}</b><small>${v.by ? `por ${esc(v.by)}` : ''}</small></div><button class="pill" data-act="devVerUse" data-id="${v.id}">Pôr no rascunho</button></div>`).join('')
+          || '<p class="dev-note" style="text-align:center">Nenhuma versão anterior guardada ainda: elas são guardadas a partir da próxima publicação.</p>'}</div>`).join('')}
+      <div class="mod-foot"><button class="btn-main" data-act="closeModal">Fechar</button></div></div>`);
+  } catch (e) { closeModal(); toast(versErr(e)); }
+}
+async function devVerUse(id) {
+  try {
+    const { data, error } = await withTimeout(SB.rpc('content_version', { p_id: +id }), 10000); if (error) throw error;
+    if (!data || !DEV_LIVE[data.key]) { toast('Versão não encontrada'); return; }
+    DEV.d[data.key] = clone(data.value); devMark(data.key); closeModal(); rerender(); toast('Versão no rascunho: confira e publique para valer');
+  } catch (e) { toast(versErr(e)); }
+}
+function devBackup(k) {
+  const o = { otcg: 'conteudo', em: new Date().toISOString() }; k.split('+').forEach(x => { o[x] = devGet(x); });
+  download(`backup-${k.replace('+', '-')}-${today()}.json`, new Blob([JSON.stringify(o, null, 2)], { type: 'application/json' }));
+}
+async function devImport(k, file) {
+  let o; try { o = JSON.parse(await readFile(file, 'readAsText')); } catch (e) { toast('Este arquivo não é um backup válido'); return; }
+  const ks = k.split('+').filter(x => o && o[x] && typeof o[x] === 'object' && Array.isArray(o[x]) === Array.isArray(DEV_LIVE[x]));
+  if (!ks.length) { toast('Este backup não é desta aba'); return; }
+  ks.forEach(x => { DEV.d[x] = clone(o[x]); devMark(x); }); rerender(); toast('Backup no rascunho: confira e publique para valer');
+}
+document.addEventListener('change', e => { const t = e.target.closest && e.target.closest('[data-devimp]');
+  if (t && t.files[0]) { devImport(t.dataset.devimp, t.files[0]); t.value = ''; } });
 const devSubHead = (back, title) => `${pageHead(`${title}`, '', `data-act="go" data-to="${back}"`)}`;
 // k pode juntar assuntos publicados juntos ('map+opponents', no editor do mapa)
 const devDirty = k => k.split('+').some(x => DEV.dirty[x]);
@@ -124,7 +193,7 @@ Object.assign(SCREENS, {
     const list = devGet('packs');
     return `<div class="col forge">${devHead('devPacks')}
       <div class="col-panel"><p class="ff-intro">Os pacotes da loja. <b>Desativar</b> tira o pacote da loja, mas quem já tem as cartas continua com elas.
-        Toque num pacote para editar.</p><div id="devpub">${devPubHTML('packs')}</div></div>
+        Toque num pacote para editar.</p><div id="devpub">${devPubHTML('packs')}</div>${devBackupHTML('packs')}</div>
       <div class="list">${list.map((p, i) => `<div class="li dev-li ${p.active === false ? 'off' : ''}" data-act="go" data-to="devPack" data-i="${i}">
           <div class="dev-pk">${packHTML(p)}</div>
           <div class="grow"><b>${esc(p.name || 'Sem nome')}</b><small>${p.active === false ? 'Desativado' : 'À venda'} · ${packPrice(p)} moedas · ${packPool(p).length} carta(s)${p.cards && p.cards.length ? ' escolhida(s)' : ' marcadas no Editor'}${packPool(p).some(c => !hasArt(c)) ? ` · <span class="dev-warn">${packPool(p).filter(c => !hasArt(c)).length} sem imagem</span>` : ''}</small></div>${icon('chev')}</div>`).join('')}
@@ -142,7 +211,7 @@ Object.assign(SCREENS, {
         <div class="ff-sec"><h4>Aparência</h4>
           ${row(dFld('Nome', dIn(k, i, 'name', pk.name, 'Fúria do Dragão'), 'w2'), dFld('Código', dIn(k, i, 'code', pk.code, 'A1')))}
           ${row(dFld('Título (linha 1)', dIn(k, i, 'lines.0', (pk.lines || [])[0])), dFld('Título (linha 2)', dIn(k, i, 'lines.1', (pk.lines || [])[1])))}
-          ${row(dFld('Elemento (símbolo)', dSel(k, i, 'type', pk.type, elOpts())))}
+          ${row(dFld('Símbolo', dSel(k, i, 'type', pk.type, elOpts())))}
           ${row(...['c1', 'c2', 'c3'].map((c, j) => dFld(['Cor principal', 'Cor escura', 'Cor do brilho'][j], `<input class="fi dev-color" type="color" ${bindAttr(k, i, c)} value="${esc(pk[c] || '#888888')}">`)))}
         </div>
         <div class="ff-sec"><h4>Cartas na estampa</h4>
@@ -166,7 +235,7 @@ Object.assign(SCREENS, {
           <button class="pill" data-act="devPick" data-k="${k}" data-i="${i}">＋ Adicionar cartas</button>
         </div>
         <div id="devpub" class="dev-pub-w">${devPubHTML(k)}</div>
-        <button class="pill dev-del" data-act="devDel" data-k="${k}" data-i="${i}">Excluir pacote</button>
+        <div class="dev-ends"><button class="pill" data-act="devDup" data-k="${k}" data-i="${i}">⧉ Duplicar</button><button class="pill dev-del" data-act="devDel" data-k="${k}" data-i="${i}">Excluir pacote</button></div>
       </div></div>`;
   }, bind(el, p) {
     devBind(el, () => { const pk = devGet('packs')[+p.i]; const pv = $('#devprev', el); if (pk && pv) pv.innerHTML = packHTML(pk); });
@@ -179,12 +248,12 @@ Object.assign(SCREENS, {
       <div class="col-panel"><p class="ff-intro">A <b>Progressão</b> é um mapa: vencer um oponente libera os que têm caminho saindo dele.
         Cada um tem nível mínimo, baralho, cenário e recompensas. A ordem da lista é a numeração dos pontos.</p>
         <button class="btn-main dev-add" style="margin:8px 0" data-act="go" data-to="devMap">${icon('star')} Editar o mapa da campanha</button>
-        <div id="devpub">${devPubHTML('opponents')}</div></div>
+        <div id="devpub">${devPubHTML('opponents')}</div>${devBackupHTML('opponents+map')}</div>
       <div class="list">${list.map((o, i) => `<div class="li dev-li">
           <span class="dev-ord"><button class="round sm" data-act="devMove" data-k="opponents" data-i="${i}" data-d="-1" ${i ? '' : 'disabled'}>▲</button><b>${i + 1}</b>
             <button class="round sm" data-act="devMove" data-k="opponents" data-i="${i}" data-d="1" ${i < list.length - 1 ? '' : 'disabled'}>▼</button></span>
           <div class="grow" data-act="go" data-to="devOpp" data-i="${i}"><b>${typeIcon(o.type)} ${esc(o.name || 'Sem nome')}</b>
-            <small>${esc(o.diff || '')} · Nv. ${o.level || 1} · ${o.deck && o.deck.length ? `${o.deck.length} cartas` : 'baralho automático'} · ${o.expWin ?? ECONOMY.winExp}/${o.expLose ?? ECONOMY.loseExp} EXP${o.firstGold ? ` · ${o.firstGold} moedas` : ''}</small></div>
+            <small>${esc(o.diff || '')} · Nv. ${o.level || 1} · ${o.deck && o.deck.length ? `${o.deck.length} cartas` : '<b class="bot-pend">sem baralho</b>'} · ${o.expWin ?? ECONOMY.winExp}/${o.expLose ?? ECONOMY.loseExp} EXP${o.firstGold ? ` · ${o.firstGold} moedas` : ''}</small></div>
           <span data-act="go" data-to="devOpp" data-i="${i}">${icon('chev')}</span></div>`).join('')}
         <button class="btn-main dev-add" data-act="devAdd" data-k="opponents">＋ Novo oponente</button></div></div>`;
   }},
@@ -199,32 +268,32 @@ Object.assign(SCREENS, {
       <div class="ff-form">
         <div class="ff-sec"><h4>Oponente</h4>
           ${row(dFld('Nome', dIn(k, i, 'name', o.name, 'Baralho Serpe'), 'w2'))}
-          ${row(dFld('Dificuldade', dSel(k, i, 'diff', o.diff, [...new Set([...DIFFS, o.diff || DIFFS[0]])].map(x => [x, x]))), dFld('Elemento', dSel(k, i, 'type', o.type, elOpts())))}
+          ${row(dFld('Dificuldade', dSel(k, i, 'diff', o.diff, [...new Set([...DIFFS, o.diff || DIFFS[0]])].map(x => [x, x]))), dFld('Símbolo e cor <small>(no mapa)</small>', dSel(k, i, 'type', o.type, elOpts())))}
           ${row(dFld('Carta de capa', dSel(k, i, 'boss', o.boss, chars.map(c => [c.id, c.name])), 'w2'))}
           <p class="dev-note">O cenário da batalha é o cenário base (o primeiro da aba Cenários) ou o do terreno em jogo. A posição no mapa e os caminhos ficam em “Editar o mapa da campanha”.</p>
         </div>
         <div class="ff-sec"><h4>Nível e recompensas</h4>
           ${row(dFld('Nível mínimo do jogador', dNum(k, i, 'level', o.level || 1, 1, 999)), dFld('Moedas na 1ª vitória', dNum(k, i, 'firstGold', o.firstGold || 0, 0, 9999)))}
           ${row(dFld('EXP na vitória', dNum(k, i, 'expWin', o.expWin ?? ECONOMY.winExp)), dFld('EXP na derrota', dNum(k, i, 'expLose', o.expLose ?? ECONOMY.loseExp)))}
-          <p class="dev-note">Cada 100 EXP sobe 1 nível. As moedas da 1ª vitória são dadas uma vez só.</p>
+          <p class="dev-note">O EXP para subir de nível vem da aba Economia. As moedas da 1ª vitória são dadas uma vez só.</p>
         </div>
         <div class="ff-sec"><h4>Baralho do oponente</h4>
-          <p class="dev-note">${deck.length ? `${deck.length} carta(s).` : `Vazio: usa o baralho automático do elemento (${TYPES[o.type] ? TYPES[o.type].n : ''}).`}</p>
+          <p class="dev-note">${deck.length ? `${deck.length} carta(s).` : '<b class="bot-pend">⚠ Monte o baralho:</b> sem ele o oponente não pode ser enfrentado.'}</p>
+          ${deck.length && oppDeckWhy(deck) ? `<p class="dev-note dev-bad">⚠ ${esc(oppDeckWhy(deck))}. Mude antes de publicar: as regras de baralho da Economia valem também para os oponentes.</p>` : ''}
           ${deck.length ? `<div class="dev-tags">${Object.entries(counts).map(([id, n]) => `<span>${n}× ${esc(cardName(id))}</span>`).join('')}</div>` : ''}
           <button class="pill" data-act="devPick" data-k="${k}" data-i="${i}">Montar baralho</button>
-          ${deck.length ? '<button class="pill" data-act="devClearDeck" data-i="' + i + '">Usar o automático</button>' : ''}
         </div>
         <div id="devpub" class="dev-pub-w">${devPubHTML(k)}</div>
-        <button class="pill dev-del" data-act="devDel" data-k="${k}" data-i="${i}">Excluir oponente</button>
+        <div class="dev-ends"><button class="pill" data-act="devDup" data-k="${k}" data-i="${i}">⧉ Duplicar</button><button class="pill dev-del" data-act="devDel" data-k="${k}" data-i="${i}">Excluir oponente</button></div>
       </div></div>`;
   }, bind(el) { devBind(el); }},
 
   devArenas: { tab: 'menu', render() {
     if (devGuard()) return devGuard();
-    const list = devArenasFix();
+    const list = devGet('arenas');
     return `<div class="col forge">${devHead('devArenas')}
       <div class="col-panel"><p class="ff-intro">Os <b>cenários</b> das batalhas (floresta, cânion, rio, castelo…), cobrindo a tela inteira. O <b>primeiro</b> da lista é o <b>cenário base</b>:
-        vale em todas as partidas (contra o robô e online) enquanto não há terreno em jogo. Com um terreno em jogo, o fundo é a arte da carta de terreno.</p><div id="devpub">${devPubHTML('arenas')}</div></div>
+        vale em todas as partidas (contra o robô e online) enquanto não há terreno em jogo. Com um terreno em jogo, o fundo é a arte da carta de terreno.</p><div id="devpub">${devPubHTML('arenas')}</div>${devBackupHTML('arenas')}</div>
       <div class="list">${list.map((a, i) => `<div class="li dev-li">
           <span class="dev-ord"><button class="round sm" data-act="devMove" data-k="arenas" data-i="${i}" data-d="-1" ${i ? '' : 'disabled'}>▲</button><b>${i + 1}</b>
             <button class="round sm" data-act="devMove" data-k="arenas" data-i="${i}" data-d="1" ${i < list.length - 1 ? '' : 'disabled'}>▼</button></span>
@@ -237,7 +306,6 @@ Object.assign(SCREENS, {
 
   devArena: { tab: 'menu', render(p) {
     if (devGuard()) return devGuard();
-    devArenasFix();
     const i = +p.i, k = 'arenas', a = devGet(k)[i];
     if (!a) return SCREENS.devArenas.render();
     const T = SCENES[a.scene] || SCENES.floresta;
@@ -314,7 +382,7 @@ Object.assign(SCREENS, {
     const list = devGet('missions');
     return `<div class="col forge">${devHead('devMiss')}
       <div class="col-panel"><p class="ff-intro">Missões <b>diárias, semanais e mensais</b> se renovam sozinhas; <b>conquistas</b> valem uma vez.
-        As moedas de ouro do jogo vêm daqui e do presente diário. <b>Arraste</b> pelo ⋮⋮ para mudar a ordem em que aparecem no jogo.</p><div id="devpub">${devPubHTML('missions')}</div></div>
+        As moedas de ouro do jogo vêm daqui e do presente diário. <b>Arraste</b> pelo ⋮⋮ para mudar a ordem em que aparecem no jogo.</p><div id="devpub">${devPubHTML('missions')}</div>${devBackupHTML('missions')}</div>
       <div class="list">${MISS_TABS.map(([t, n]) => {
         const items = list.map((m, i) => [m, i]).filter(([m]) => m.tab === t);   // n = nome no singular
         return `<h4 class="dev-h">${{ dia: 'Diárias', semana: 'Semanais', mes: 'Mensais', conquista: 'Conquistas' }[t] || n}</h4>${items.map(([m, i]) => `<div class="li dev-li dev-mi" data-g="${t}" data-i="${i}">
@@ -337,7 +405,7 @@ Object.assign(SCREENS, {
         ${row(dFld(m.stat === 'rank_pos' ? 'Top (posição)' : 'Meta', dNum(k, i, 'goal', m.goal, 1, 99999)), dFld('Moedas', dNum(k, i, 'reward.gold', (m.reward || {}).gold || 0)), dFld('EXP', dNum(k, i, 'reward.exp', (m.reward || {}).exp || 0)))}
         <p class="dev-note">${MISS_NOTE[m.stat] ? MISS_NOTE[m.stat] + '<br>' : ''}Diárias, semanais e mensais contam só o que foi feito no período (UTC; a semana começa na segunda).</p></div>
         <div id="devpub" class="dev-pub-w">${devPubHTML(k)}</div>
-        <button class="pill dev-del" data-act="devDel" data-k="${k}" data-i="${i}">Excluir missão</button>
+        <div class="dev-ends"><button class="pill" data-act="devDup" data-k="${k}" data-i="${i}">⧉ Duplicar</button><button class="pill dev-del" data-act="devDel" data-k="${k}" data-i="${i}">Excluir missão</button></div>
       </div></div>`;
   }, bind(el) { devBind(el, t => { if (t.dataset.df === 'stat') { const m = devGet('missions')[+t.dataset.di]; if (m && m.stat !== 'prog_wins') delete m.opp; rerender(); } }); }},
 
@@ -346,11 +414,12 @@ Object.assign(SCREENS, {
     const e = devGet('economy');
     return `<div class="col forge">${devHead('devEcon')}
       <div class="col-panel"><p class="ff-intro">Valores gerais do jogo. A EXP de cada oponente da Progressão e o preço de cada pacote
-        são definidos nas abas deles; estes valem quando não há um valor próprio.</p><div id="devpub">${devPubHTML('economy')}</div></div>
+        são definidos nas abas deles; estes valem quando não há um valor próprio.</p><div id="devpub">${devPubHTML('economy')}</div>${devBackupHTML('economy')}</div>
       <div class="ff-form"><div class="ff-sec"><h4>Economia</h4>
         ${ECON_FIELDS.map(([f, n]) => row(dFld(n, dNum('economy', null, f, e[f])))).join('')}
-        <p class="dev-note">A energia de pacote (2) e a da Escolha do dia (5) são fixas: cada uma recarrega 1 a cada 12 h.</p></div>${devRankHTML(e)}${devEventHTML(e)}</div></div>`;
-  }, bind(el) { devBind(el); }},
+</div>${devRatesHTML(e)}${devRankHTML(e)}${devEventHTML(e)}</div></div>`;
+  }, bind(el) { devBind(el, t => { const k = (t.dataset.df || '').split('.')[0], c = $(`[data-rsum="${k}"]`, el); if (!c) return;   // soma da linha de chances
+    const s = devGet('economy')[k].reduce((a, b) => a + (Math.max(0, Math.round(+b || 0))), 0); c.textContent = s; c.className = s === 100 ? 'ok' : 'bad'; }); }},
 });
 
 /* ---------------- escolher cartas (pacote: quais podem sair, estampa e destaques · oponente: baralho com cópias) ---------------- */
@@ -406,8 +475,6 @@ async function devUpload(file, folder) {
   return SB.storage.from('card-art').getPublicUrl(path).data.publicUrl;
 }
 // prévia do cenário: uma arena pequena com os espaços vazios
-// cenários publicados antes (arena redonda) viram um tipo novo no rascunho
-const devArenasFix = () => { const l = devGet('arenas'); l.forEach((a, i) => { if (!SCENES[a.scene]) { const f = arenaFix(a); ['floor', 'floor2', 'wall', 'rimOp', 'rimMe', 'rimSide', 'torches', 'lines'].forEach(x => delete f[x]); l[i] = f; } }); return l; };
 const arenaPreviewHTML = a => `${sceneHTML(a)}<div class="bt"><div class="bt-line"></div>
   <div class="bt-field"><div class="fside">${[0, 1].map(() => `<div class="frow">${[0, 1, 2].map(() => '<div class="sl"><div class="ph"></div></div>').join('')}</div>`).join('')}</div>
   <div class="fside">${[0, 1].map(() => `<div class="frow">${[0, 1, 2].map(() => '<div class="sl"><div class="ph"></div></div>').join('')}</div>`).join('')}</div></div></div>`;
@@ -459,7 +526,7 @@ const MISS_NOTE = {
   guild_join: 'Conta ao criar uma guilda, entrar numa aberta ou ter o pedido aceito.',
   friend_battles: 'Partidas online por convite entre amigos (não valem pontos de ranking).', friend_wins: 'Vitórias nas partidas online por convite entre amigos.',
   ranked: 'Partidas da Fila (Ranqueada).', ranked_wins: 'Vitórias nas partidas da Fila (Ranqueada).',
-  rank_pos: 'Completa quando a melhor posição do jogador no ranking, no período, for esta ou melhor (ex.: 10 = top 10). A temporada é o mês: use o tipo Mensal.',
+  rank_pos: 'Completa quando a melhor posição do jogador no ranking, no período, for esta ou melhor (ex.: 10 = top 10). A temporada termina na data escolhida em Economia › Ranking.',
   prog_battles: 'Batalhas contra os oponentes da Progressão.', prog_wins: 'Vitórias na Progressão: contra qualquer oponente ou só contra o escolhido.',
 };
 function devMissDrag(el) {
@@ -512,6 +579,13 @@ function devClean(k, v) {
     ss.end = /^\d{4}-\d{2}-\d{2}$/.test(ss.end || '') ? ss.end : '';
     RANK_TIERS.forEach(([k]) => { const t = ss[k] = ss[k] || {}; t.gold = int(t.gold); t.pack = pkOk(t.pack); t.n = Math.min(99, int(t.n)); });
     const ev = v.event;
+    // chances: 4 inteiros de 0 a 100 que somam 100; energia e recarga dentro dos limites do servidor
+    for (const [k, n] of [...RATE_ROWS, ['rateWonder', 'Escolha do dia']]) {
+      const w = (Array.isArray(v[k]) ? v[k] : RATE_DEF[k]).slice(0, 4).map(x => Math.min(100, int(x))); while (w.length < 4) w.push(0);
+      const s = w.reduce((a, b) => a + b, 0); if (s !== 100) return { why: `As chances de "${n}" precisam somar 100 (somam ${s}).` };
+      v[k] = w;
+    }
+    Object.entries(RATE_PLAIN).forEach(([f, [d, lo, hi]]) => { v[f] = Math.min(hi, Math.max(lo, int(v[f], d))); });
     if (ev) {
       ev.title = String(ev.title || '').trim().slice(0, 40); ev.text = String(ev.text || '').trim().slice(0, 90); ev.on = !!ev.on;
       ev.type = TYPES[ev.type] ? ev.type : 'fogo'; ev.to = EVENT_TO[ev.to] ? ev.to : 'shop';
@@ -529,7 +603,6 @@ function devClean(k, v) {
       if (!SCENES[it.scene]) it.scene = 'floresta';
       SCENE_COLORS.forEach(f => { it[f] = hex(it[f], SCENES[it.scene][f] || D[f]); });
       it.fx = it.fx !== false; it.img = url(it.img);
-      ['floor', 'floor2', 'wall', 'rimOp', 'rimMe', 'rimSide', 'torches', 'lines'].forEach(f => delete it[f]);
     }
     if (k === 'packs') {
       it.name = String(it.name || '').trim(); if (!it.name) return { why: 'Todo pacote precisa de nome.' };
@@ -543,8 +616,8 @@ function devClean(k, v) {
       it.deck = (it.deck || []).filter(id => CARD[id]);
       if (it.x != null) { it.x = Math.min(96, Math.max(4, Math.round(+it.x || 0))); it.y = Math.min(97, Math.max(3, Math.round(+it.y || 0))); }
       if (it.next) it.next = it.next.filter(id => v.some(o => o.id === id && o.id !== it.id));
-      it.arena = String(it.arena || '');
-      if (it.deck.length && !it.deck.some(id => CARD[id].kind === 'criatura')) return { why: `O baralho de "${it.name}" precisa de pelo menos 1 personagem.` };
+      delete it.arena;   // campo antigo: o cenário é o base ou o do terreno em jogo
+      const bad = oppDeckWhy(it.deck); if (bad) return { why: `${it.name}: ${bad}.` };
     }
     if (k === 'missions') {
       it.title = String(it.title || '').trim(); if (!it.title) return { why: 'Toda missão precisa de título.' };
@@ -579,6 +652,19 @@ const DEV_EDIT_SCR = { packs: 'devPack', opponents: 'devOpp', missions: 'devMis'
 Object.assign(ACT, {
   devPublish: d => devPublish(d.k),
   devDiscard: d => { d.k.split('+').forEach(x => { DEV.d[x] = null; DEV.dirty[x] = false; }); devKeep(); toast('Alterações descartadas'); go(DEV_LIST_SCR[d.k]); },
+  devBackup: d => devBackup(d.k),
+  devVers: d => devVers(d.k),
+  devVerUse: d => devVerUse(d.id),
+  // cópia logo depois do original, com "(cópia)" no nome; o oponente copiado entra sem caminhos no mapa
+  devDup: d => {
+    const k = d.k, list = devGet(k), i = +d.i, it = list[i]; if (!it) return;
+    const c = clone(it); c.id = devNewId({ packs: 'p', opponents: 'o', missions: 'm_' }[k]);
+    if (k === 'missions') c.title = `${c.title || ''} (cópia)`.trim(); else c.name = `${c.name || ''} (cópia)`.trim();
+    if (k === 'packs') c.code = nextPackCode(list);
+    if (k === 'opponents') { c.next = []; if (c.x != null) { c.x = Math.min(96, +c.x + 6); c.y = Math.min(97, +c.y + 4); } }
+    list.splice(i + 1, 0, c); devMark(k);
+    go({ packs: 'devPack', opponents: 'devOpp', missions: 'devMis' }[k], { i: i + 1 }); toast('Cópia criada: publique para valer');
+  },
   devAdd: d => {
     const k = d.k, list = devGet(k);
     if (k === 'packs') list.push({ id: devNewId('p'), name: 'Novo pacote', lines: ['NOVO', 'PACOTE'], type: 'fogo', code: nextPackCode(list), c1: '#ff8a3d', c2: '#b8231f', c3: '#ffd36b', price: ECONOMY.packGold, cards: [], active: false });
@@ -611,7 +697,6 @@ Object.assign(ACT, {
     const list = devGet(d.k), i = +d.i, j = i + +d.d; if (j < 0 || j >= list.length) return;
     [list[i], list[j]] = [list[j], list[i]]; devMark(d.k); rerender();
   },
-  devClearDeck: d => { devGet('opponents')[+d.i].deck = []; DEV.dirty.opponents = true; rerender(); },
   devPick: d => devPickOpen(d.k, +d.i, d.f),
   devPickT: d => {
     const { k, i, f } = DEV.pick, it = devGet(k)[i], max = PICK_F[f][1], l = it[f] = (it[f] || []).filter(id => CARD[id]);
