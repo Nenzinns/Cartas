@@ -81,51 +81,53 @@ ok('175 Traços', ['race', 'cls', 'type'].reduce((v, ax) => v + Object.values(X.
   ok('poder: cura +4 no Suporte', s._fx.mend === 13 && !s._err.length, [s._fx, s._err]);
 }
 
-/* ---------------- regra de Vida e grau (dezembro de 2026) ----------------
-   Vida base pelas estrelas 30 / 40 / 50 (a raridade não muda a Vida); pé −3 por casa acima de 1;
-   alcance corpo a corpo 0, meia distância −6, distância −9; dano −1 a cada 3, cura −2 por ponto, bônus −1 a cada 3.
-   Grau pela área: alvo único 1, fila e linha de frente 2, todos 3. Só a habilidade mais cara conta. */
+/* ---------------- regra de Vida e grau (dezembro de 2026, cartas/regras.md) ----------------
+   Vida base pelas estrelas 40 / 45 / 50 (a raridade não muda a Vida); pé −3 por casa acima de 1;
+   alcance corpo a corpo 0, meia distância −6, distância −9; dano −1 a cada 3, cura −1 por ponto, bônus −1 a cada 3.
+   Grau escolhido no Editor (lvl); a área custa pelo grau: grau 1 fila e linha de frente −6, todos −9; grau 2 −3 e −6;
+   grau 3 −1 e −3. Só a habilidade mais cara conta. */
 const G1 = (o = {}) => ({ name: 'G', kind: 'attack', area: 'single', range: 'melee', dmg: 15, fxs: [], ...o });
 const grau = o => X.grauOf(X.normalizeAbil(G1(o)));
 const R = (o, rar, more = [], mov) => { const a = G1(o), d = def('Fauna • Artífices • Fogo', [{ ...a, lvl: X.grauOf(X.normalizeAbil(G1(o))) }, ...more], rar); if (mov) d.mov = mov;
   return X.hpRule(X.customToCard(d)).hp; };
 const V = (name, got, want) => ok('vida: ' + name, got === want, got);
-V('grau: alvo único', grau(), 1);
-V('grau: alvo único com efeitos continua 1', grau({ fxs: [{ k: 'hit:veneno', t: 2 }, { k: 'self:furia', t: 2 }] }), 1);
-V('grau: fila', grau({ area: 'line' }), 2);
-V('grau: linha de frente', grau({ area: 'front' }), 2);
-V('grau: todos', grau({ area: 'all' }), 3);
+V('grau: sem escolher é 1', grau(), 1);
+V('grau: a área não muda o grau', grau({ area: 'all' }), 1);
+V('grau: o escolhido vale', grau({ area: 'line', lvl: 3 }), 3);
 V('grau: Silenciado sozinho exige 2', grau({ dmg: 0, fxs: [{ k: 'hit:atordoado', t: 1 }] }), 2);
 V('grau: Banir exige 3', grau({ fxs: [{ k: 'act:banir' }] }), 3);
-V('grau: cura em todos', grau({ kind: 'support', area: 'all', dmg: 0, mend: 3 }), 3);
-V('15 de dano corpo a corpo: 30 − 5', R(), 25);
-V('a raridade não muda a Vida', R({}, 4), 25);
+V('15 de dano corpo a corpo: 40 − 5', R(), 35);
+V('a raridade não muda a Vida', R({}, 4), 35);
 const RS = (star, mov) => { const d = def('Fauna • Artífices • Fogo', [{ ...G1(), lvl: 1 }]); d.star = star; if (mov) d.mov = mov; return X.hpRule(X.customToCard(d)).hp; };
-V('2 estrelas: 40 − 5', RS(2), 35);
+V('2 estrelas: 45 − 5', RS(2), 40);
 V('3 estrelas: 50 − 5', RS(3), 45);
-V('pé 3: 30 − 5 − 6', RS(1, 3), 19);
-V('pé 1 não custa', RS(1, 1), 25);
+V('pé 3: 40 − 5 − 6', RS(1, 3), 29);
+V('pé 1 não custa', RS(1, 1), 35);
 // habilidades pelas estrelas
-{ const B = { ...G1(), dmg: 6 }, Ef = { ...G1(), dmg: 6, fxs: [{ k: 'hit:veneno', t: 2 }] }, L2 = { ...G1(), area: 'line', dmg: 6 }, L2e = { ...L2, fxs: [{ k: 'hit:veneno', t: 2 }] }, A3 = { ...G1(), area: 'all', dmg: 6 };
+{ const B = { ...G1(), dmg: 6 }, Ef = { ...G1(), dmg: 6, fxs: [{ k: 'hit:veneno', t: 2 }] }, L2 = { ...G1(), area: 'line', dmg: 6, lvl: 2 }, L2e = { ...L2, fxs: [{ k: 'hit:veneno', t: 2 }] }, A3 = { ...G1(), area: 'all', dmg: 6, lvl: 3 };
   const F = (star, abil) => { const d = def('Fauna • Artífices • Fogo', abil); d.star = star; return X.starFits(X.normalizeDef(d)); };
   ok('estrelas: 1 = básico de grau 1', F(1, [B]) && !F(1, [Ef]) && !F(1, [L2]) && !F(1, [B, B]));
   ok('estrelas: 2 = grau 1 com efeito', F(2, [Ef]) && !F(2, [B]));
   ok('estrelas: 2 = básico + grau 2', F(2, [L2, B]) && F(2, [B, L2e]) && !F(2, [Ef, L2]));
   ok('estrelas: 3 = grau 1 e grau 2 com efeito', F(3, [L2e, Ef]) && !F(3, [Ef, L2]));
   ok('estrelas: 3 = grau 1 com efeito, grau 2 e grau 3', F(3, [Ef, L2, A3]) && !F(3, [B, L2, A3])); }
-V('6 de dano à distância em todos: 30 − 9 − 2', R({ area: 'all', range: 'ranged', dmg: 6 }), 19);
-V('6 de dano a meia distância: 30 − 6 − 2', R({ range: 'mid', dmg: 6 }), 22);
-V('cura 3: 30 − 6', R({ kind: 'support', dmg: 0, mend: 3 }), 24);
-V('Fúria +3 em si: 30 − 2 − 1', R({ dmg: 6, fxs: [{ k: 'self:furia', t: 2 }] }), 27);
-V('Fúria +6 em si: 30 − 2 − 2', R({ dmg: 6, fxs: [{ k: 'self:furia', t: 2, n: 6 }] }), 26);
-V('um Movimento antigo na carta não desconta Vida', R({ dmg: 6 }, 1, [], 'realeza'), 28);
+V('6 de dano à distância em todos, grau 1: 40 − 9 − 2 − 9', R({ area: 'all', range: 'ranged', dmg: 6 }), 20);
+V('6 de dano à distância em todos, grau 3: 40 − 9 − 2 − 3', R({ area: 'all', range: 'ranged', dmg: 6, lvl: 3 }), 26);
+V('fila: grau 1 −6, grau 2 −3, grau 3 −1', [1, 2, 3].map(l => R({ area: 'line', dmg: 6, lvl: l })).join(), '32,35,37');
+V('linha de frente: grau 1 −6, grau 2 −3, grau 3 −1', [1, 2, 3].map(l => R({ area: 'front', dmg: 6, lvl: l })).join(), '32,35,37');
+V('todos: grau 1 −9, grau 2 −6, grau 3 −3', [1, 2, 3].map(l => R({ area: 'all', dmg: 6, lvl: l })).join(), '29,32,35');
+V('alvo único: o grau não muda a Vida', [1, 2, 3].map(l => R({ dmg: 6, lvl: l })).join(), '38,38,38');
+V('6 de dano a meia distância: 40 − 6 − 2', R({ range: 'mid', dmg: 6 }), 32);
+V('cura 3: 40 − 3', R({ kind: 'support', dmg: 0, mend: 3 }), 37);
+V('cura 3 em todos, grau 3: 40 − 3 − 3', R({ kind: 'support', area: 'all', dmg: 0, mend: 3, lvl: 3 }), 34);
+V('Fúria +3 em si: 40 − 2 − 1', R({ dmg: 6, fxs: [{ k: 'self:furia', t: 2 }] }), 37);
+V('Fúria +6 em si: 40 − 2 − 2', R({ dmg: 6, fxs: [{ k: 'self:furia', t: 2, n: 6 }] }), 36);
+V('um Movimento antigo na carta não desconta Vida', R({ dmg: 6 }, 1, [], 'realeza'), 38);
 V('a segunda habilidade não custa nada', R({ dmg: 18 }, 2, [G1({ name: 'B', dmg: 6, lvl: 1 })]), R({ dmg: 18 }, 2));
-{ const c = card('Fauna • Artífices • Fogo', [G1({ lvl: 1 })]); c.passives = [{ k: 'lider', n: 3 }]; V('Liderança 3: tabela antiga × 0,4 (36 → 14,4)', X.hpRule(c).hp, 11); }
-V('Envenenado 2 turnos: tabela antiga × 0,4 (12 → 4,8)', R({ dmg: 6, fxs: [{ k: 'hit:veneno', t: 2 }] }), 23);
+{ const c = card('Fauna • Artífices • Fogo', [G1({ lvl: 1 })]); c.passives = [{ k: 'lider', n: 3 }]; V('Liderança 3: tabela antiga × 0,4 (36 → 14,4)', X.hpRule(c).hp, 21); }
+V('Envenenado 2 turnos: tabela antiga × 0,4 (12 → 4,8)', R({ dmg: 6, fxs: [{ k: 'hit:veneno', t: 2 }] }), 33);
 ok('ataque base 6 em qualquer área, grau e alcance', ['single', 'line', 'front', 'all'].every(ar => [1, 2, 3].every(l => ['melee', 'mid', 'ranged'].every(r => X.dmgBase(ar, l, r) === 6))));
 ok('todo efeito tem um custo finito', X.FX_LIST.every(k => ['attack', 'support'].every(kind => !X.fxFits(k, kind, 'single', false) || Number.isFinite(R({ kind, dmg: kind === 'attack' ? 15 : 0, fxs: [X.newFx(k)] })))));
-{ const H = o => X.hpRule(card('Arcanos • Vanguarda • Terra', [{ name: 'A', kind: 'support', area: 'single', range: 'melee', lvl: 1, dmg: 0, mend: 3, fxs: [], ...o }])).hp;
-  V('Suporte: cada turno a mais devolve 5', H({ lvl: 3 }) - H({}), 10); }
 
 /* ---------------- mecânicas novas no motor ---------------- */
 const atk = (o = {}) => ({ name: 'Golpe', lvl: 1, pa: 1, dmg: 10, area: 'single', fx: {}, support: false, range: 'melee', ...o });

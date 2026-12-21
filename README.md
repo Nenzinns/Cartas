@@ -37,12 +37,11 @@ no Menu e o botão "＋ Editor" na Coleção. Cartas publicadas pelo Editor vão
 Tudo num só lugar, dentro do jogo (sem programas à parte). O formulário segue esta ordem:
 
 1. **Tipo de carta**: Personagem, Item (Consumível ou Runa), Terreno ou História. Numa carta nova dá para **começar de um modelo** (uma carta de teste).
-2. **Carta**: nome, subtítulo, Raça • Classe • Elemento (botões, na ordem do ciclo), tintas (cor),
+2. **Carta**: nome, Raça • Classe, estrelas, "Evolui de", pé, tintas (cor),
    formato **Padrão** ou **Full art** (a arte ocupa a carta inteira, com qualquer borda; escolha a faixa do nome e o fundo do texto), borda,
    brilho (independente da borda).
-3. **Números** (personagem): ❤ Pontos de Vida (no escudo à direita do nome, em torno de 50).
-   "Usar em todas as habilidades" preenche o alcance de todas as habilidades pela classe (`CLASS_RANGE`).
-4. **Habilidades** (personagem): nome, grau automático pelo número de efeitos (1, 2 ou 3 = recarga em turnos; o dano conta como um; dá para escolher uma recarga maior, e todo ataque de Titânicos é de 3 turnos, com mais Vida e mais dano), alcance (corpo a corpo, meia distância
+3. **Números** (personagem): ❤ Pontos de Vida (no escudo à direita do nome), com a Vida pela regra ao lado.
+4. **Habilidades** (personagem): nome, grau escolhido à mão (1, 2 ou 3 = recarga em turnos; alguns efeitos exigem um grau mínimo), alcance (corpo a corpo, meia distância
    ou distância), área (alvo único, fila, linha de frente ou todos) e o **texto**, que é a habilidade inteira: escreva a frase como
    quiser, com os efeitos **dentro dela** — "Causa 15 de dano e aplica Silenciado.". Mudar o texto muda o jogo.
    Estado: verbo (aplica = alvo, concede = aliado, ganha = este personagem, todos ganham) + nome + força + turnos + grupo: "aplica Envenenado −6 por 3 turnos (só Bestiais)". Sem força e sem turnos valem os padrões (`STATUS.pow` e 2 turnos, `STD_T`).
@@ -94,37 +93,11 @@ jogadas dá sempre o mesmo resultado (base para a batalha online). `js/battle.js
 Teste do motor: `node tests/engine-test.js` (60 partidas de robô contra robô, mesma semente = mesmo resultado).
 
 
-**Baralho:** de 20 a 30 cartas, com até 3 cópias de uma mesma carta (`ECONOMY.deckMin`, `deckMax`, `copiesMax`, editáveis na
-Área do desenvolvedor → Economia; `deckProblem` em js/app.js confere antes de batalhar, contra a IA e online).
+**As regras do jogo e de balanceamento ficam num documento só: [`cartas/regras.md`](cartas/regras.md).** Os números estão em
+`RULES` (js/data.js) e `E.TAC` (js/engine.js); a regra de Vida é `hpRule` em js/forge.js, e `node tools/lab-balanceamento.js`
+confere os custos com milhares de partidas simuladas. Efeitos em `STATUS`, `ACTIONS` e `COND`, passivas em `PASSIVES`, graus em
+`LEVELS` (js/data.js).
 
-Cada lado tem 2 linhas de 3 espaços. **Por turno só 1 personagem ataca**, usando 1 habilidade de ataque (`RULES.actionsPerTurn`);
-colocar personagens, usar itens e habilidades de **cura, defesa e suporte** (suporte ou sem alvo: `E.isOffense` falso) é à vontade
-e não passa a vez, mas **atacar encerra o turno** (`RULES.endTurnOnAct`). O botão "Encerrar turno" fica no lado direito
-durante todo o seu turno; o turno também passa quando o tempo acaba ou quando não sobra nada para fazer. Vale igual contra a IA e online. Não há mais PA, ✊ Ação, ✋ Reação, Ações nem carta ex.
-O **nível** da habilidade é a recarga: depois de usada, ela volta daqui a tantos turnos do jogador (nível 1 = todo turno). O nível, ou grau, é o número de efeitos dela, até 3 (`grauOf` em js/forge.js).
-**Limite de personagens em campo** (`RULES.fieldMax` = 6): 1 na preparação e no 1º turno do jogador, +1 a cada
-turno dele, até 6 — evita derrotas muito rápidas. Na preparação, tocar num personagem colocado abre a carta com
-"Devolver à mão" (antes devolvia direto).
-**Elemento, Raça e Classe** — todo personagem tem um de cada (`ELEMENTS`, `RACES`, `CLASSES` em `js/data.js`):
-
-- Elementos: Fogo → Ar → Eletricidade → Água → Planta → Terra → Vazio
-- Raças: Arcanos → Abissais → Elementares → Titânicos → Bestiais → Fauna → Terrenos
-- Classes: Vanguarda → Furtivos → Atiradores → Conjuradores → Canalizadores → Suporte → Artífices
-
-As habilidades são criadas à mão no Editor, com a base única de efeitos (`FX_LIST` em `js/data.js`), a mesma dos itens.
-Raça, Classe e Elemento não montam mais a habilidade; cartas antigas feitas com Traços (`abil[i].tr`) são convertidas ao
-abrir (`dropTraits` em `js/cards-core.js`). A afinidade pelo ciclo não muda mais o dano.
-As regras de balanceamento das cartas estão em `cartas/regras-de-balanceamento.md`; `node tools/lab-balanceamento.js` confere os custos com milhares de partidas simuladas.
-**Passivas** (`PASSIVES`): Armadura: recebe −N de dano (`couraca`); Espinhos: devolve N de dano
-(`espinhos`); Vigor: recupera N de Vida por turno (`vigor`); Liderança: os outros personagens causam +N (`lider`).
-Alcance (de cada habilidade) pela grade da mesa (3 colunas × 4 fileiras): corpo a corpo (1) acerta a fileira logo à frente, meia distância (2) até duas e distância (3) até três; quem está na fileira de trás conta 1 a mais (fileira da frente vazia: a de trás vira frente). Vale para todas as áreas; no suporte, a própria fileira está a 1 e a outra a 2. Ao escolher o alvo, quem está fora do alcance fica escurecido.
-Efeitos que duram (`STATUS`): a carta cita pelo nome ("aplica Silenciado"). `n` é o nome e `say` o que ele faz
-(menu de efeitos, regras e legenda ao ampliar a carta, `cardTerms`); a chave (`veneno`, `furia`…) só existe no código: `hit: ['veneno', turnos, força, chance]`. Os nomes antigos
-que faziam o mesmo (`STATUS_OLD`: Queimado, Eletrocutado e Molhado) são convertidos ao abrir a carta, com a mesma força. Os
-efeitos não reagem entre si nem com o Elemento. A lista completa está em `cartas/regras-de-balanceamento.md`.
-Áreas: alvo único, fila, linha de frente, todos. Estados em `STATUS`, níveis em `LEVELS`, números em `RULES`.
-A vida das cartas de teste fica em torno de 50 (40 a 65). Cartas do Editor salvas antes (v4) são convertidas sozinhas:
-Vida, curas e forças ×5 (ou na proporção da força nova), e "somar o ✊" vira dano fixo.
 Todas as partidas (contra a IA e online): cada turno tem **60 segundos** (`RULES.turnSeconds`); a linha fina no meio do campo encolhe em direção ao botão "Encerrar turno" e, quando some, o turno passa. Contra a IA quem confere é o próprio aparelho (`battleClock`); online, o servidor.
 
 O progresso fica salvo no `localStorage` do navegador (Menu → Redefinir dados para apagar).

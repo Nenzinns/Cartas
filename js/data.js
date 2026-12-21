@@ -78,7 +78,7 @@ function axisKey(map, txt) {
   return Object.keys(map).find(k => stem(k) === stem(t)) || '';
 }
 
-/* ---------------- Traços: FORA DE USO (cartas/matriz-habilidades.md) ----------------
+/* ---------------- Traços: FORA DE USO (a antiga Matriz de Traços saiu em 21/12/2026; está no histórico do git) ----------------
    As habilidades agora são montadas à mão no Editor, com a base única de efeitos (FX_LIST). Esta lista só serve para abrir
    cartas feitas com Traços: normalizeDef (js/cards-core.js) passa cada habilidade para a lista de efeitos, igual no jogo.
    Toda habilidade feita de Traços junta 3: 1 da Raça, 1 da Classe e 1 do Elemento da carta (def.abil[i].tr = [r, c, e],
@@ -294,7 +294,7 @@ const ACTIONS = {
   limparTudo:  { n:'Encerrar todos os estados', say: (n, item) => 'remove todos os estados em campo', text: () => 'Encerra todos os estados (positivos e negativos) dos personagens em campo.' },
   vampiro:     { n:'Ganhar vida ao causar dano (todos os seus)', turns:2, def:2, lbl:'Fração (1/n)', say: (n, item) => `todos recuperam 1/${n} do dano que causam`, text: (n, t) => `Por ${turns(t)}, seus personagens curam 1/${n} do dano que causam com habilidades.` },
   buff:        { n:'Mais dano neste turno', def:3, say: (n, item) => `todos causam +${n} de dano neste turno`, text: n => `Durante este turno, os ataques dos seus personagens causam +${n} de dano.` },
-  // ações dos Traços (cartas/matriz-habilidades.md). self = acontece em quem usa a habilidade
+  // ações dos Traços (fora de uso). self = acontece em quem usa a habilidade
   fileira:     { n:'Recuar 1 casa (este personagem)', char:true, say: (n, item) => 'recua 1 casa', text: () => 'Este personagem recua 1 casa, se ela estiver livre.' },
   empurrar:    { n:'Empurrar 1 casa', on:'op', say: (n, item) => 'empurra o alvo 1 casa', text: (n, t, a) => `Empurra ${a.s} 1 casa para longe ${a.item ? 'do seu lado' : 'de quem usou'}, se ela estiver livre.` },
   ferir:       { n:'Ferir a Vida máxima', on:'op', def:6, say: (n, item) => `reduz ${n} da Vida máxima`, text: (n, t, a) => `${cap1(a.s)} ${/^os /i.test(a.s) ? 'perdem' : 'perde'} ${n} de Vida máxima.` },

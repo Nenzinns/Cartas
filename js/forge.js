@@ -264,15 +264,19 @@ const PAS_VALUE = { couraca: 1, espinhos: .6, vigor: .4, lider: 1, forca: 1, fra
 const cardPower = c => c.kind === 'historia' ? 0 : c.equip ? Math.round(4 * c.equip.pass.reduce((s, p) => s + (PAS_VALUE[p.k] || 1) * (+p.n || 0), 0))   // equipamento: as passivas, que valem o jogo todo
   : c.kind !== 'criatura' ? Math.round(4 * atkValue({ ...E.useOf(c), lvl: 1 }))
   : Math.round(c.hp / 5 + 2 * c.attacks.reduce((s, a) => s + atkValue(a), 0) + (c.passives || []).reduce((s, p) => s + (PAS_VALUE[p.k] || 1) * (+p.n || 0), 0));
-/* Regra da Vida (dezembro de 2026): o personagem começa com a Vida base das estrelas (19/12/2026: 1 estrela 30, 2 estrelas 40,
-   3 estrelas 50; a raridade não muda mais a Vida, só a arte), desconta o pé (HP_MOV a cada casa acima de 1) e o que a
-   habilidade mais cara faz: o alcance (HP_DIST), o dano (1 a cada 3), a cura (2 por ponto) e os bônus (1 a cada 3). As outras
-   habilidades não custam nada. A área não custa Vida: ela define o grau (a recarga). Passivas e os outros efeitos (estados que não
-   são bônus, ações) seguem as tabelas antigas. O custo é linear: o dobro da força custa o dobro. */
-const HP_BASE = n => 20 + 10 * (n || 1);                                // 1 estrela 30, 2 estrelas 40, 3 estrelas 50
+/* Regra da Vida (dezembro de 2026, cartas/regras.md): o personagem começa com a Vida base das estrelas (21/12/2026: 1 estrela 40,
+   2 estrelas 45, 3 estrelas 50; a raridade não muda a Vida, só a arte), desconta o pé (HP_MOV a cada casa acima de 1) e o que a
+   habilidade mais cara faz: o alcance (HP_DIST), a área pelo grau (HP_AREA), o dano (1 a cada 3), a cura (1 por ponto) e os bônus
+   (1 a cada 3). As outras habilidades não custam nada. O grau (a recarga) é escolhido no Editor; quanto maior, menos a área custa.
+   Passivas e os outros efeitos (estados que não são bônus, ações) seguem as tabelas antigas × 0,4. O custo é linear: o dobro da
+   força custa o dobro. */
+const HP_BASE = n => 35 + 5 * (n || 1);                                 // 1 estrela 40, 2 estrelas 45, 3 estrelas 50
 const HP_MOV = 3;                                                       // pé: cada casa a mais que 1 tira 3 de Vida (pé 2 −3, pé 3 −6, pé 4 −9)
 const HP_DIST = { melee: 0, mid: 6, ranged: 9 };                        // alcance de cada habilidade: corpo a corpo 0, meia distância −6, distância −9
-const HP_ATK = 1 / 3, HP_CURE = 2, HP_BONUS = 1 / 3;                    // por ponto: dano −1 a cada 3, cura −2 por ponto, bônus (buff e debuff) −1 a cada 3
+const HP_ATK = 1 / 3, HP_CURE = 1, HP_BONUS = 1 / 3;                    // por ponto: dano −1 a cada 3, cura −1 por ponto, bônus (buff e debuff) −1 a cada 3
+// área pelo grau (21/12/2026): grau 1 fila e linha de frente −6, todos −9; grau 2 −3 e −6; grau 3 −1 e −3; alvo único 0
+const HP_AREA = { 1: { line: 6, front: 6, all: 9 }, 2: { line: 3, front: 3, all: 6 }, 3: { line: 1, front: 1, all: 3 } };
+const areaCost = (area, g) => (HP_AREA[Math.min(3, Math.max(1, +g || 1))] || {})[area] || 0;
 const BONUS_ST = ['furia', 'escudo', 'fraco', 'exposto'];               // os bônus: +dano, −dano recebido, −dano, +dano recebido
 /* As tabelas antigas (estados que não são bônus, ações, dano com condição, Ignorar defesa / Provocação e passivas) foram medidas
    com Vida base 55 a 70 e dano base 15; HP_OLD as traz para a escala nova pelo mesmo fator do dano (base 15 → 6 = 0,4). */
@@ -283,15 +287,11 @@ const fxCount = (a, item) => (a.kind === 'support' ? +a.mend > 0 : a.area !== 'n
 // grau mínimo dos efeitos que travam o adversário (regra C6), mesmo quando vêm sozinhos
 const GRAU_MIN = { banir: 3, devolver: 3, isolado: 3, atordoado: 2, energia: 2, energiaSi: 2, recarregar: 2, recarregarSi: 2, inabalavel: 2 };
 const grauMin = a => rowsOf(a).filter(e => !e.k.startsWith('bane:')).reduce((v, e) => Math.max(v, GRAU_MIN[e.k.split(':')[1]] || 1), 1);
-/* GRAU pela área: grau 1 = ataque básico (alvo único), grau 2 = em linha ou fila, grau 3 = em área (todos). Alguns efeitos que travam
-   o adversário pedem um grau mínimo (GRAU_MIN). */
-const GRAU_AREA = { single: 1, none: 1, line: 2, front: 2, all: 3 };
-const grauOf = a => Math.min(3, Math.max(1, GRAU_AREA[a.area] || 1, grauMin(a)));
-/* VELOCIDADE: a recarga pode ser maior que a do grau (a.slow = turnos a mais, escolhidos no Editor). No Suporte, cada turno a mais
-   devolve HP_SLOW_SUP de Vida; no ataque, não muda a Vida.
-   Nenhuma Raça ou Classe muda essas contas (a regra dos Titânicos saiu em dezembro de 2026). */
-const HP_SLOW_SUP = 5;
-const grauRule = a => grauOf(a);
+/* GRAU = o nível da habilidade = a recarga em turnos (21/12/2026): escolhido no Editor (a.lvl, de 1 a 3); quanto maior, mais
+   demora para voltar e menos a área custa (HP_AREA). Alguns efeitos que travam o adversário pedem um grau mínimo (GRAU_MIN).
+   Nenhuma Raça ou Classe muda essas contas. */
+const grauOf = a => Math.min(3, Math.max(1, +a.lvl || 1, grauMin(a)));
+const grauRule = a => grauMin(a);
 /* Ataque base: DMG_MIN (6), que também é o mínimo, em qualquer área, alcance e grau. Cura base: CURE_BASE (3). Bônus base: ±3 (STATUS.pow). */
 const AREA_TXT = { single: 'alvo único', line: 'fila', front: 'linha de frente', all: 'todos' };
 const DMG_MIN = 6, CURE_BASE = 3;
@@ -338,9 +338,10 @@ const hpAct = a => fxL((a.fx || {}).act).reduce((v, x) => { const A2 = ACTIONS[x
 function hpCost(a, race) {
   const f = a.fx || {}, r = rangeKey(a.range), coin = f.coin ? .5 : 1, dist = HP_DIST[r];
   const all = hpFx(f.allies, 'allies', 1) + (+f.healAll || 0) * HP_CURE * (f.healAllW ? HP_ONLY : 1) + hpAct(a);
-  if (a.support) return { hit: dist + (+f.mend || 0) * HP_CURE * coin, pt: -HP_SLOW_SUP * Math.max(0, (+a.lvl || 1) - grauOf(abilFromAtk(a))), fx: (hpFx(f.aid, 'aid', HP_AIDS[a.area]) + all) * coin };
+  const ar = areaCost(a.area, Math.max(+a.lvl || 1, grauMin(abilFromAtk(a))));
+  if (a.support) return { hit: dist + (+f.mend || 0) * HP_CURE * coin, pt: ar, fx: (hpFx(f.aid, 'aid', HP_AIDS[a.area]) + all) * coin };
   const d = +a.dmg || 0, c = f.cond;
-  return { hit: dist + d * coin * HP_ATK, pt: 0,
+  return { hit: dist + d * coin * HP_ATK, pt: ar,
     fx: (hpFx(f.hit, 'hit', HP_HITS[a.area]) + hpFx(f.self, 'self', 1) + (+f.heal || 0) * HP_CURE + all + HP_OLD * ((f.pierce ? HP_PIERCE : 0) + (f.notaunt ? HP_NOTAUNT : 0))
       + (c ? HP_OLD * (+c[1] || 0) * (HP_COND[c[0]] ?? .5) * (['front', 'all'].includes(a.area) ? 2 : 1) * (c[2] && c[0] !== 'alvoDe' ? HP_ONLY : 1) : 0)) * coin };
 }
@@ -352,7 +353,7 @@ function hpRule(c) {
     return { n: HP_DIST[r] ? `${a.name} (com ${REACH_NAMES[r].toLowerCase()})` : a.name, name: a.name, k, v: k.hit + k.pt + k.fx }; });
   // só a habilidade mais cara desconta Vida; as outras não custam nada
   ab.sort((x, y) => y.v - x.v);
-  if (ab[0]) { const { n, k } = ab[0]; add(n, k.hit); add('recarga maior', k.pt); add('outros efeitos', k.fx); }
+  if (ab[0]) { const { n, k } = ab[0]; add(n, k.hit); add('área', k.pt); add('outros efeitos', k.fx); }
   add(`Pé ${movOf(c)}`, HP_MOV * (movOf(c) - 1));
   const base = HP_BASE(starOf(c)), total = parts.reduce((s, p) => s + p[1], 0);
   return { base, rar: base, parts, free: ab.slice(1).map(x => x.name), hp: Math.round(base - total) };
@@ -384,10 +385,10 @@ function textOverflows() {
   const used = [...col.children].filter(e => !e.classList.contains('art-layer')).reduce((n, e) => n + e.offsetHeight, 0);
   return col.clientHeight - used < ART_MIN;
 }
-// por que a habilidade tem esse grau: "2 efeitos", ou o efeito que exige um grau maior
+// o efeito que exige um grau mínimo (ou '' quando qualquer grau serve)
 function grauWhy(a) {
-  const n = GRAU_AREA[a.area] || 1, m = grauMin(a), k = m > n && rowsOf(a).map(e => e.k.split(':')[1]).find(x => (GRAU_MIN[x] || 1) === m);
-  return k ? `${(STATUS[k] || ACTIONS[k]).n.split(' (')[0]} exige no mínimo grau ${m}` : a.area === 'all' ? 'ataque em área' : n === 2 ? 'ataque em linha ou fila' : 'ataque básico';
+  const m = grauMin(a), k = m > 1 && rowsOf(a).map(e => e.k.split(':')[1]).find(x => (GRAU_MIN[x] || 1) === m);
+  return k ? `${(STATUS[k] || ACTIONS[k]).n.split(' (')[0]} exige no mínimo grau ${m}` : '';
 }
 function warningsOf(d, c) {
   const w = [], I = cardInfo(d), nm = nrm(d.look.cardTitle || '');
@@ -424,9 +425,9 @@ function warningsOf(d, c) {
     const extra = fxL(abilFx(a).act).map(x => x[0]), others = d.abil.filter((x, j) => j !== i);   // ações que só servem com outra habilidade na carta
     if (extra.includes('energiaSi') && !others.some(x => x.kind !== 'support')) w.push(`${n}: “mais uma habilidade” só ajuda se a carta tiver outra habilidade de ataque.`);
     if (extra.includes('recarregarSi') && !others.length) w.push(`${n}: recarregar só ajuda se a carta tiver outra habilidade.`);
-    if (d.kind === 'criatura') {   // regra de balanceamento: dano mínimo e grau pela área
+    if (d.kind === 'criatura') {   // regra de balanceamento: dano mínimo e grau mínimo dos efeitos que travam
       if (a.kind !== 'support' && +a.dmg > 0 && +a.dmg < DMG_MIN) w.push(`${n}: ${+a.dmg} de dano; o mínimo é ${DMG_MIN}.`);
-      const G = grauRule(a, I.race), l = +a.lvl || 1; if (l < G) w.push(`${n}: grau ${l}; pela regra é ${G} (${grauWhy(a)}).`);   // mais lenta pode: ganha dano base ou Vida
+      const G = grauRule(a, I.race), l = +a.lvl || 1; if (l < G) w.push(`${n}: grau ${l}; pela regra é ${G} (${grauWhy(a)}).`);
     }
     if (!String(a.name || '').trim()) w.push(`A habilidade ${i + 1} está sem nome.`);
     else if (names.indexOf(nrm(a.name)) !== i) w.push(`Duas habilidades com o nome ${n}.`);
@@ -604,22 +605,20 @@ function skillRefresh(i, el = document) {
   const a = abilAt(i), item = i === 'u', r = el.querySelector(`[data-read="${i}"]`), m = el.querySelector(`[data-menub="${i}"]`);
   if (r) r.innerHTML = readHTML(a, i, item); if (m) m.innerHTML = menuHTML(a, i, item);
 }
-/* o grau sai sozinho do número de efeitos e da Raça (grauRule): muda ao mexer no texto, na área ou nos efeitos. Dá para escolher
-   uma recarga maior (a.slow = turnos a mais). Uma carta feita antes desta regra fica com o grau dela até ser mexida. */
+/* o grau é escolhido no Editor (botões Grau); só sobe sozinho quando um efeito exige um grau mínimo (grauRule) */
 const edRace = () => (ED.def ? cardInfo(ED.def).race : '');
-const setGrau = a => { const g = grauRule(a, edRace()); a.lvl = Math.min(3, g + (+a.slow || 0)); if (a.lvl > g) a.slow = a.lvl - g; else delete a.slow; };
+const setGrau = a => { a.lvl = Math.min(3, Math.max(+a.lvl || 1, grauRule(a))); delete a.slow; };
 function grauHTML(a, i) {
-  const l = LEVELS[a.lvl] ? +a.lvl : 1, g = grauRule(a), sup = a.kind === 'support';
-  const why = grauWhy(a);
-  return `<small class="ff-lbl">Recarga</small>
-    <div class="ff-seg">${[1, 2, 3].map(v => `<button type="button" class="${v === l ? 'on' : ''}" data-act="edLvl" data-i="${i}" data-v="${v}" ${v < g ? 'disabled' : ''}>${v === 1 ? 'Todo turno' : `${v} turnos`}</button>`).join('')}</div>
-    <p class="ff-hint ff-grau"><b style="background:${LEVELS[l].c}">Grau ${l}</b> ${l === g ? why : l < g ? `pela regra é ${g} (${why})` : `mais lenta que o mínimo (${g})${sup ? `: devolve ${HP_SLOW_SUP * (l - g)} de Vida` : ''}`}</p>`;
+  const l = LEVELS[a.lvl] ? +a.lvl : 1, g = grauRule(a), why = grauWhy(a), ac = areaCost(a.area, l);
+  return `<small class="ff-lbl">Grau</small>
+    <div class="ff-seg">${[1, 2, 3].map(v => `<button type="button" class="${v === l ? 'on' : ''}" data-act="edLvl" data-i="${i}" data-v="${v}" ${v < g ? 'disabled' : ''}>${v} · ${v === 1 ? 'todo turno' : `a cada ${v} turnos`}</button>`).join('')}</div>
+    <p class="ff-hint ff-grau"><b style="background:${LEVELS[l].c}">Grau ${l}</b> ${l < g ? `pela regra é no mínimo ${g} (${why})` : why ? `${why}. ` : ''}${AREA_TXT[a.area] && a.area !== 'single' ? `${AREA_TXT[a.area].replace(/^./, m => m.toUpperCase())} no grau ${l}: −${ac} de Vida (grau 1 fila e linha de frente −6, todos −9; grau 2 −3 e −6; grau 3 −1 e −3).` : 'Alvo único: a área não custa Vida.'}</p>`;
 }
 // quanto a habilidade sozinha desconta de Vida
 const numBR = n => String(n).replace('.', ',');
 function costHTML(a) {
   let cost = 0; try { const c = customToCard({ ...ED.def, abil: [a], pass: [] }); cost = Math.round(HP_BASE(starOf(c)) - hpRule({ ...c, mov: 1 }).hp); } catch (e) { /* carta incompleta */ }
-  return `<p class="ff-hint">${cost < 0 ? `Devolve ${-cost}` : `Desconta ${cost}`} de Vida (só a habilidade mais cara da carta conta).${a.kind !== 'support' && a.area !== 'none' ? ` Dano base (e mínimo): ${DMG_MIN}. Cada 3 de dano tiram 1 de Vida.` : a.kind === 'support' ? ` Cura base: ${CURE_BASE}. Cada 1 de cura tira ${HP_CURE} de Vida.` : ''} Alcance: meia distância −${HP_DIST.mid}, distância −${HP_DIST.ranged}. Bônus (±${STATUS.furia.pow}): cada 3 tiram 1 de Vida.</p>`;
+  return `<p class="ff-hint">${cost < 0 ? `Devolve ${-cost}` : `Desconta ${cost}`} de Vida (só a habilidade mais cara da carta conta).${a.kind !== 'support' && a.area !== 'none' ? ` Dano base (e mínimo): ${DMG_MIN}. Cada 3 de dano tiram 1 de Vida.` : a.kind === 'support' ? ` Cura base: ${CURE_BASE}. Cada 1 de cura tira ${HP_CURE} de Vida.` : ''} Alcance: meia distância −${HP_DIST.mid}, distância −${HP_DIST.ranged}. Área: veja o grau. Bônus (±${STATUS.furia.pow}): cada 3 tiram 1 de Vida.</p>`;
 }
 // uma habilidade de personagem (i = posição) ou o efeito de um item (i = 'u': sem nome, nível nem alcance; pode ser sem alvo)
 function abilityHTML(a, i, n) {
@@ -777,7 +776,7 @@ function editorFormHTML() {
     ${(d.pass || []).map((p, i, L) => passiveHTML(p, i, L.length)).join('')}
     ${d.abil.map((a, i) => abilityHTML(a, i, d.abil.length)).join('') || '<p class="ff-hint">Nenhuma habilidade: a carta não pode agir.</p>'}
     <div class="ff-row"><button type="button" class="pill ff-add" data-act="edAbAdd">＋ Habilidade</button><button type="button" class="pill ff-add" data-act="edPasAdd">＋ Passiva</button></div>
-    <p class="ff-hint">Cada jogador tem ${E.TAC.ap} pontos de ação por turno: andar, atacar, curar e usar bônus custam 1 ponto, e cada habilidade só pode ser usada uma vez por turno. Depois de usada, ela recarrega: grau 1 volta no turno seguinte, grau 2 a cada 2 turnos, grau 3 a cada 3 (ou mais, com uma recarga maior).
+    <p class="ff-hint">Cada jogador tem ${E.TAC.ap} pontos de ação por turno: andar, atacar, curar e usar bônus custam 1 ponto, e cada habilidade só pode ser usada uma vez por turno. Depois de usada, ela recarrega: grau 1 volta no turno seguinte, grau 2 a cada 2 turnos, grau 3 a cada 3.
       Passivas valem o tempo todo, sem gastar a ação: ${Object.values(PASSIVES).map(p => `<b>${p.n}</b> (${esc(p.text('N').replace(/\.$/, ''))})`).join(' · ')}</p>
   </div>
 
@@ -1519,7 +1518,7 @@ Object.assign(ACT, {
     else if (a.fxs) { const n = a.fxs.length; let j = 0; remapTxt(a, a.fxs.map(e => (fxFits(e.k, a.kind, a.area, item) ? j++ : -1))); a.fxs = a.fxs.filter(e => fxFits(e.k, a.kind, a.area, item)); if (a.fxs.length < n) toast('Saíram os efeitos que não cabem nesta mira ou área (Ctrl+Z desfaz)'); }
     if (!item) setGrau(a);
     edChanged(true); },
-  edLvl: d => { const a = ED.def.abil[+d.i]; if (!a) return; edSnap('grau', false); a.slow = Math.max(0, +d.v - grauRule(a, edRace())); setGrau(a); edChanged(true); },
+  edLvl: d => { const a = ED.def.abil[+d.i]; if (!a) return; edSnap('grau', false); a.lvl = Math.max(+d.v, grauRule(a)); setGrau(a); edChanged(true); },
   edAbAdd: () => { edSnap('abadd', false); const r = 'melee'; const a = { ...newAbility(r), fxs: [], dmg: 1 }; setGrau(a); a.dmg = dmgBase('single', a.lvl, r, edRace()); ED.def.abil.push(a); edChanged(true); },
   edAbDup: d => { const a = ED.def.abil[+d.i]; if (!a) return; edSnap('abdup', false); ED.caret = null;
     const c = clone(a), names = ED.def.abil.map(x => nrm(x.name)); let k = 2; while (names.includes(nrm(`${a.name} ${k}`))) k++;

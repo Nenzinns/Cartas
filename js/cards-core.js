@@ -102,7 +102,7 @@ function normalizeAbil(a) {
   } else { delete a.tr; delete a.trT; delete a.trN; }
   return a;
 }
-/* Habilidade feita de Traços (cartas/matriz-habilidades.md) -> a mesma habilidade com o tipo, a área e os efeitos
+/* Habilidade feita de Traços (fora de uso) -> a mesma habilidade com o tipo, a área e os efeitos
    montados (_fx) e os problemas encontrados (_err). I = { race, cls, type } da carta. Regras de combinação:
    C1 um Traço de cada · C2 a área é da Classe (Raça e Elemento só aumentam alvo único, um por vez) · C3 o mesmo efeito
    de dois Traços vira um só com os turnos somados; ação repetida não combina · C4 Suporte só com Traços bons para o
