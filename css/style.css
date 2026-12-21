@@ -384,6 +384,8 @@ body.wide .ff-filt{grid-template-columns:repeat(4,1fr)}
 .favb .i{width:16px;height:16px;color:#e9a90f;fill:#ffd34d}
 .zfav{display:flex;align-items:center;gap:8px;margin:12px auto 0;padding:10px 20px;border-radius:999px;background:#f8fafc;font-weight:800;color:#556073;box-shadow:var(--shadow)}
 .zfav .i{width:22px;height:22px}
+.zfav.solo{padding:11px}   /* só a estrela: botão redondo */
+.zfav.solo .i{width:26px;height:26px}
 .zfav.on{background:linear-gradient(#ffe27a,#f6b821);color:#5a3d00}
 .zfav.on .i{fill:#fff6c2}
 /* editor de baralho */

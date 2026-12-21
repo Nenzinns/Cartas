@@ -617,22 +617,24 @@
 .lorcana-card.dd .classification-bar { flex: none; z-index: 31; height: 45px; align-items: center; padding-top: 0; padding-bottom: 0; }
 .lorcana-card.dd .parchment-box { flex: none; position: relative; z-index: 31; height: auto; max-height: none; min-height: 44px; border-radius: 0 0 12px 12px; }
 
-/* Vida: figurinha de hexágono, a 10px da arte em cima e do lado (a borda branca passa 2,6px dos lados e 6,4px em cima da caixa) */
-.lorcana-card .dd-hp { position: absolute; left: 28.6px; top: 32.4px; width: 64px; height: 64px; z-index: 40; filter: drop-shadow(0 3px 3px rgba(0, 0, 0, .4)); }
-.lorcana-card.border-ereader .dd-hp { left: 40.6px; }
+/* Vida e pé: linha sem altura entre a faixa do nome e a de Raça (na frente das duas). O hexágono tem o centro nela; o nome começa depois dele */
+.lorcana-card .dd-marks { position: relative; flex: none; height: 0; z-index: 40; }
+.lorcana-card .dd-hp { position: absolute; left: 4px; top: -40px; width: 80px; height: 80px; filter: drop-shadow(0 3px 3px rgba(0, 0, 0, .4)); }
 .lorcana-card .dd-hp svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
 .lorcana-card .dd-hp b { position: absolute; inset: 0; display: grid; place-items: center; font-family: 'Barlow Condensed', sans-serif; font-weight: 800;
-  font-size: 31px; line-height: 1; color: #fff; letter-spacing: -.5px; padding-left: .5px;
+  font-size: 41px; line-height: 1; color: #fff; letter-spacing: -.5px; padding-left: .5px;
   transform: translateY(-.065em); }   /* os algarismos ficam ~2px abaixo do meio da linha (espaço das letras com perna): sobe até o centro */
-.lorcana-card .dd-hp b.long { font-size: 25px; }
+.lorcana-card .dd-hp b.long { font-size: 33px; }
 
 /* Padrão de corpo branco: rodapé escuro */
 .lorcana-card.dd-white .card-bottom-footer { color: var(--dk); --eye: #fff; }
 .lorcana-card.dd-white .card-bottom-footer * { text-shadow: none; }
 
-/* Estrelas (à esquerda) e pé (à direita) na faixa de Raça • Classe: figurinhas com borda branca (js/studio-card.js, scStarsHTML e scFootSVG) */
-.lorcana-card.dd .classification-bar:has(.cls-stars) { padding-left: 82px; padding-right: 82px; }   /* o nome não passa por baixo das figurinhas */
-.lorcana-card.dd .classification-bar:has(.cls-stars) .classification-label { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: block; }
-.lorcana-card .classification-bar .cls-stars { position: absolute; left: 0; top: 0; width: 80px; height: 45px; pointer-events: auto; }
-.lorcana-card .classification-bar .cls-star { position: absolute; overflow: visible; filter: drop-shadow(0 1px 1.5px rgba(0, 0, 0, .45)); }
-.lorcana-card .classification-bar .cls-foot { position: absolute; right: 6px; top: 2px; width: 41px; height: 41px; overflow: visible; filter: drop-shadow(0 1px 1.5px rgba(0, 0, 0, .45)); pointer-events: auto; }
+/* Estrelas no canto de cima da arte e pé à direita da faixa de Raça • Classe: figurinhas com borda branca (js/studio-card.js, scStarsHTML e scFootSVG) */
+.lorcana-card .dd-stars { position: absolute; left: 20px; top: 28px; width: 114px; height: 86px; z-index: 40; pointer-events: none; }
+.lorcana-card.border-ereader .dd-stars { left: 32px; }
+.lorcana-card .cls-star { position: absolute; overflow: visible; filter: drop-shadow(0 3px 3px rgba(0, 0, 0, .4)); }
+.lorcana-card .cls-foot { position: absolute; right: 8px; top: 0; width: 43px; height: 43px; overflow: visible; filter: drop-shadow(0 2px 2px rgba(0, 0, 0, .5)); }
+.lorcana-card.dd .classification-bar.has-hp { padding-left: 96px; }   /* o nome da Raça não passa por baixo das figurinhas */
+.lorcana-card.dd .classification-bar.has-foot { padding-right: 58px; }
+.lorcana-card.dd .classification-bar.has-hp .classification-label { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: block; }

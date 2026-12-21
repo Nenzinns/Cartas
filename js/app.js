@@ -309,11 +309,11 @@ function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.ad
 
 // a legenda dos estados que a carta cita
 const termsHTML = c => { const l = cardTerms(c); return l.length ? `<ul class="terms">${l.map(t => `<li><b>${FX_ST[t.k] ? fxIcon(FX_ST[t.k]) : t.ic} ${esc(t.n)}</b> ${esc(t.d)}</li>`).join('')}</ul>` : ''; };
-function zoomCard(id, info = '') {
+function zoomCard(id) {
   const c = CARD[id];
-  const star = owned(id) ? `<button class="zfav ${isFav(id) ? 'on' : ''}" data-act="fav" data-id="${id}">${icon('star')}<span>Favorita</span></button>` : '';
+  const star = owned(id) ? `<button class="zfav solo ${isFav(id) ? 'on' : ''}" data-act="fav" data-id="${id}" title="Favorita" aria-label="Favorita">${icon('star')}</button>` : '';
   const edit = isDev() && current === 'collection' ? `<button class="zfav" data-act="cardEdit" data-id="${id}">${icon('edit')}<span>Editar carta</span></button>` : '';
-  modal(`<div class="zoom" data-act="closeModal">${cardHTML(c, 'foil')}${termsHTML(c)}<div class="zoom-info">${info || 'Você tem ' + owned(id)}</div>${star}${edit}</div>`, 'clear');
+  modal(`<div class="zoom" data-act="closeModal">${cardHTML(c, 'foil')}${star}${edit}</div>`, 'clear');
 }
 
 /* ---------------- pacotes ---------------- */
@@ -1008,7 +1008,7 @@ function showRules() {
     <p>• Você começa com ${RULES.hand} cartas e compra 1 por turno. Os dois jogadores dividem um <b>tabuleiro de 4 colunas × 5 filas</b>: a sua primeira fila fica embaixo, a do adversário em cima e a <b>fila do meio</b> é neutra.</p>
     <p>• Existem quatro tipos de carta: <b>Personagens</b>, <b>Itens</b>, <b>Terrenos</b> e <b>Histórias</b>. Colocar cartas, equipar Runas, usar Consumíveis e jogar Terrenos e Contos é <b>grátis</b>: não gasta pontos de ação.</p>
     <p>• O baralho tem ${deckMin() === deckMax() ? deckMin() : `de ${deckMin()} a ${deckMax()}`} cartas, com até ${copiesMax()} cópias de cada.</p>
-    <p>• <b>Estrelas:</b> cada personagem tem de 1 a 3 estrelas, à esquerda da faixa de Raça e Classe. A de <b>2 estrelas</b> só entra em jogo no lugar da de 1 estrela de quem ela evolui (que precisa estar em campo, virada para cima): fica na mesma casa, com o dano, os estados e a Runa da outra, e a de 1 estrela vai para o descarte. A de <b>3 estrelas</b> faz o mesmo sobre a de 2. Evoluir não gasta ponto de ação nem conta no limite de personagens em campo.</p>
+    <p>• <b>Estrelas:</b> cada personagem tem de 1 a 3 estrelas, no canto de cima da arte. A de <b>2 estrelas</b> só entra em jogo no lugar da de 1 estrela de quem ela evolui (que precisa estar em campo, virada para cima): fica na mesma casa, com o dano, os estados e a Runa da outra, e a de 1 estrela vai para o descarte. A de <b>3 estrelas</b> faz o mesmo sobre a de 2. Evoluir não gasta ponto de ação nem conta no limite de personagens em campo.</p>
     <p>• Personagens e Missões entram só numa casa vazia da <b>sua primeira fila</b>, e <b>de costas</b>: até desvirar, no seu próximo turno, nada deles conta (passivas e Runas) e eles não andam nem agem, mas podem ser atacados. O adversário não vê qual carta é.</p>
     <p>• <b>Limite de personagens em campo:</b> a partida começa com o tabuleiro vazio, e o limite é o <b>número do turno da partida</b>, até ${RULES.fieldMax}. Quem começa joga os turnos 1, 3, 5… (1, 3, 5 personagens); o outro, os turnos 2, 4, 6… (2, 4, 6). Não dá para passar a vez sem nenhuma carta sua na mesa.</p>
     <p>• A cada turno você tem <b>${E.TAC.ap} pontos de ação</b>. <b>Andar</b>, <b>atacar</b>, <b>curar</b> e <b>usar bônus</b> custam 1 ponto cada. Um personagem pode gastar todos os pontos sozinho, mas cada habilidade só uma vez por turno. A <b>Ação extra</b> dá mais 1 ponto. Sem pontos (ou sem nada que dê para fazer), a vez passa sozinha; o botão <b>Passar</b> encerra antes.${RULES.turnSeconds ? ` Cada turno tem <b>${RULES.turnSeconds} segundos</b>: o anel em volta do botão vai sumindo e, quando acaba, a vez passa (deixar o tempo acabar ${RULES.strikesToLose} vezes seguidas é derrota).` : ''}</p>

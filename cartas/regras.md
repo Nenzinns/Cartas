@@ -33,7 +33,7 @@ Documento único das regras: como se joga (parte 1), como montar uma habilidade 
 
 ## Estrelas e evolução
 
-- Cada personagem tem de **1 a 3 estrelas**, à esquerda da faixa de Raça e Classe. A raridade (a estrela do rodapé:
+- Cada personagem tem de **1 a 3 estrelas**, no canto de cima da arte. A raridade (a estrela do rodapé:
   bronze, prata, ouro ou colorida) só muda a arte.
 - A carta de **2 estrelas** aponta, no Editor ("Evolui de"), a de 1 estrela de quem ela evolui; a de **3 estrelas** aponta
   a de 2. Ela só entra em jogo **no lugar** dessa carta, se ela estiver em campo virada para cima: fica na mesma casa, com
