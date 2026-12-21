@@ -134,13 +134,21 @@ As habilidades são **criadas à mão** no Editor. Raça e Classe são listas li
 | ★★ | 45 | 1 de grau 1 com efeito · ou 1 básico de grau 1 + 1 de grau 2 |
 | ★★★ | 50 | 1 de grau 1 com efeito + 1 de grau 2 com efeito · ou 1 de grau 1 com efeito + 1 de grau 2 + 1 de grau 3 |
 
-Valores base das habilidades: **ataque 6** (também é o mínimo), **cura 3** e **bônus ±3** (Mais dano, Mais escudo, Menos
+Valores base das habilidades: **ataque pelo grau** (veja a seção 2; 6 também é o mínimo), **cura 3** e **bônus ±3** (Mais dano, Mais escudo, Menos
 dano, Menos escudo e Mais dano neste turno).
 
 ## 2. Grau: o nível da habilidade
 
 O grau é escolhido no Editor: **quanto maior o grau, maior o tempo de recarga** (grau 1 todo turno, grau 2 a cada 2 turnos,
-grau 3 a cada 3). Em troca, a área custa menos (veja a seção 3).
+grau 3 a cada 3). Em troca, o **dano base** sobe, e esse dano a mais não custa Vida:
+
+| Grau | Recarga | Dano base (sem custo) |
+|---|---|---|
+| 1 | todo turno | 6 |
+| 2 | a cada 2 turnos | 9 |
+| 3 | a cada 3 turnos | 12 |
+
+No Editor, ao trocar o grau, o dano que estava na base do grau antigo vai para a base do grau novo.
 
 Alguns efeitos têm **grau mínimo**, porque travariam o jogo se pudessem ser usados todo turno: Banir, Devolver à mão e
 Isolado **3**; Silenciado, Mais uma habilidade, Recarregar e Imortalidade **2**.
@@ -156,17 +164,15 @@ Isolado **3**; Silenciado, Mais uma habilidade, Recarregar e Imortalidade **2**.
 | Alcance corpo a corpo | 0 |
 | Alcance meia distância | −6 |
 | Alcance à distância | −9 |
-| Dano | −1 a cada 3 de dano |
+| Dano acima da base do grau | −1 a cada 3 de dano |
 | Cura (no alvo, em si ou em todos os seus) | −1 por ponto |
 | Bônus (Mais dano, Mais escudo, Menos dano, Menos escudo, Mais dano neste turno) | −1 a cada 3 pontos |
 
-**A área, pelo grau** (alvo único não custa):
+**A área** (igual em todos os graus, no ataque e no Suporte):
 
-| Grau | Fila | Linha de frente | Todos |
+| Alvo único | Fila | Linha de frente | Todos |
 |---|---|---|---|
-| 1 | −6 | −6 | −9 |
-| 2 | −3 | −3 | −6 |
-| 3 | −1 | −1 | −3 |
+| 0 | −6 | −6 | −9 |
 
 **Metade:** efeito só para uma Raça ou Classe custa metade. Com **moeda** (cara ou coroa), os efeitos custam metade e o
 dano conta como metade.
@@ -275,9 +281,9 @@ Valem o tempo todo; o nome é livre. Passivas são sempre cobradas (não entram 
 | ★, pé 1 | 6 de dano, alvo único, à distância, grau 1 | 40 − 9 − 2 | **29** |
 | ★, pé 2 | 6 de dano, alvo único, corpo a corpo, grau 1 | 40 − 2 − 3 | **35** |
 | ★★, pé 1 | 9 de dano corpo a corpo e aplica Perda de Vida (2 turnos), grau 1 | 45 − 3 − 4,8 | **37** |
-| ★★, pé 1 | Suporte: cura 6 em fila, meia distância, grau 2 | 45 − 6 − 6 − 3 | **30** |
-| ★★★, pé 2 | 12 de dano em todos, à distância, grau 3 | 50 − 9 − 4 − 3 − 3 | **31** |
-| ★★★, pé 1 | 12 de dano em todos, à distância, grau 1 | 50 − 9 − 4 − 9 | **28** |
+| ★★, pé 1 | Suporte: cura 6 em fila, meia distância, grau 2 | 45 − 6 − 6 − 6 | **27** |
+| ★★★, pé 2 | 12 de dano em todos, à distância, grau 3 (a base do grau 3 é 12) | 50 − 9 − 9 − 3 | **29** |
+| ★★★, pé 1 | 12 de dano em todos, à distância, grau 1 (6 acima da base) | 50 − 9 − 4 − 9 | **28** |
 
 ## 5. Cartas de terreno
 

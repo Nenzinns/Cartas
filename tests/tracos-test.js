@@ -84,8 +84,8 @@ ok('175 Traços', ['race', 'cls', 'type'].reduce((v, ax) => v + Object.values(X.
 /* ---------------- regra de Vida e grau (dezembro de 2026, cartas/regras.md) ----------------
    Vida base pelas estrelas 40 / 45 / 50 (a raridade não muda a Vida); pé −3 por casa acima de 1;
    alcance corpo a corpo 0, meia distância −6, distância −9; dano −1 a cada 3, cura −1 por ponto, bônus −1 a cada 3.
-   Grau escolhido no Editor (lvl); a área custa pelo grau: grau 1 fila e linha de frente −6, todos −9; grau 2 −3 e −6;
-   grau 3 −1 e −3. Só a habilidade mais cara conta. */
+   Grau escolhido no Editor (lvl); dano base pelo grau 6 / 9 / 12, e o dano a mais do grau não custa Vida.
+   Área: fila e linha de frente −6, todos −9, em qualquer grau. Só a habilidade mais cara conta. */
 const G1 = (o = {}) => ({ name: 'G', kind: 'attack', area: 'single', range: 'melee', dmg: 15, fxs: [], ...o });
 const grau = o => X.grauOf(X.normalizeAbil(G1(o)));
 const R = (o, rar, more = [], mov) => { const a = G1(o), d = def('Fauna • Artífices • Fogo', [{ ...a, lvl: X.grauOf(X.normalizeAbil(G1(o))) }, ...more], rar); if (mov) d.mov = mov;
@@ -112,21 +112,20 @@ V('pé 1 não custa', RS(1, 1), 35);
   ok('estrelas: 3 = grau 1 e grau 2 com efeito', F(3, [L2e, Ef]) && !F(3, [Ef, L2]));
   ok('estrelas: 3 = grau 1 com efeito, grau 2 e grau 3', F(3, [Ef, L2, A3]) && !F(3, [B, L2, A3])); }
 V('6 de dano à distância em todos, grau 1: 40 − 9 − 2 − 9', R({ area: 'all', range: 'ranged', dmg: 6 }), 20);
-V('6 de dano à distância em todos, grau 3: 40 − 9 − 2 − 3', R({ area: 'all', range: 'ranged', dmg: 6, lvl: 3 }), 26);
-V('fila: grau 1 −6, grau 2 −3, grau 3 −1', [1, 2, 3].map(l => R({ area: 'line', dmg: 6, lvl: l })).join(), '32,35,37');
-V('linha de frente: grau 1 −6, grau 2 −3, grau 3 −1', [1, 2, 3].map(l => R({ area: 'front', dmg: 6, lvl: l })).join(), '32,35,37');
-V('todos: grau 1 −9, grau 2 −6, grau 3 −3', [1, 2, 3].map(l => R({ area: 'all', dmg: 6, lvl: l })).join(), '29,32,35');
-V('alvo único: o grau não muda a Vida', [1, 2, 3].map(l => R({ dmg: 6, lvl: l })).join(), '38,38,38');
+V('12 de dano à distância em todos, grau 3: 40 − 9 − 2 − 9', R({ area: 'all', range: 'ranged', dmg: 12, lvl: 3 }), 20);
+V('área igual em todo grau: fila −6, linha de frente −6, todos −9', ['line', 'front', 'all'].map(ar => [1, 2, 3].map(l => R({ area: ar, dmg: 3 + 3 * l, lvl: l })).join()).join(' '), '32,32,32 32,32,32 29,29,29');
+V('dano base do grau não custa: 6 no grau 1, 9 no grau 2, 12 no grau 3', [1, 2, 3].map(l => R({ dmg: 3 + 3 * l, lvl: l })).join(), '38,38,38');
+V('dano acima da base do grau custa: 15 no grau 2', R({ dmg: 15, lvl: 2 }), 36);
 V('6 de dano a meia distância: 40 − 6 − 2', R({ range: 'mid', dmg: 6 }), 32);
 V('cura 3: 40 − 3', R({ kind: 'support', dmg: 0, mend: 3 }), 37);
-V('cura 3 em todos, grau 3: 40 − 3 − 3', R({ kind: 'support', area: 'all', dmg: 0, mend: 3, lvl: 3 }), 34);
+V('cura 3 em todos, grau 3: 40 − 3 − 9', R({ kind: 'support', area: 'all', dmg: 0, mend: 3, lvl: 3 }), 28);
 V('Fúria +3 em si: 40 − 2 − 1', R({ dmg: 6, fxs: [{ k: 'self:furia', t: 2 }] }), 37);
 V('Fúria +6 em si: 40 − 2 − 2', R({ dmg: 6, fxs: [{ k: 'self:furia', t: 2, n: 6 }] }), 36);
 V('um Movimento antigo na carta não desconta Vida', R({ dmg: 6 }, 1, [], 'realeza'), 38);
 V('a segunda habilidade não custa nada', R({ dmg: 18 }, 2, [G1({ name: 'B', dmg: 6, lvl: 1 })]), R({ dmg: 18 }, 2));
 { const c = card('Fauna • Artífices • Fogo', [G1({ lvl: 1 })]); c.passives = [{ k: 'lider', n: 3 }]; V('Liderança 3: tabela antiga × 0,4 (36 → 14,4)', X.hpRule(c).hp, 21); }
 V('Envenenado 2 turnos: tabela antiga × 0,4 (12 → 4,8)', R({ dmg: 6, fxs: [{ k: 'hit:veneno', t: 2 }] }), 33);
-ok('ataque base 6 em qualquer área, grau e alcance', ['single', 'line', 'front', 'all'].every(ar => [1, 2, 3].every(l => ['melee', 'mid', 'ranged'].every(r => X.dmgBase(ar, l, r) === 6))));
+ok('ataque base 6 / 9 / 12 pelo grau, em qualquer área e alcance', ['single', 'line', 'front', 'all'].every(ar => [1, 2, 3].every(l => ['melee', 'mid', 'ranged'].every(r => X.dmgBase(ar, l, r) === 3 + 3 * l))));
 ok('todo efeito tem um custo finito', X.FX_LIST.every(k => ['attack', 'support'].every(kind => !X.fxFits(k, kind, 'single', false) || Number.isFinite(R({ kind, dmg: kind === 'attack' ? 15 : 0, fxs: [X.newFx(k)] })))));
 
 /* ---------------- mecânicas novas no motor ---------------- */
