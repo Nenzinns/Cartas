@@ -584,18 +584,19 @@
 
 /* Pé: preso a uma linha sem altura entre a faixa do nome e a de Raça (na frente das duas) */
 .lorcana-card .dd-marks { position: relative; flex: none; height: 0; z-index: 40; }
-/* Vida: só o número, no canto de cima da arte à direita, com contorno na cor escura da carta */
-.lorcana-card .dd-hp { position: absolute; right: 30px; top: 26px; height: 70px; display: grid; place-items: center; z-index: 40; pointer-events: none;
+/* Vida: só o número, no canto de cima da arte à direita, com contorno na cor escura da carta. O contorno fica a 10px do lado e de cima
+   da arte, como o da estrela (.dd-stars) */
+.lorcana-card .dd-hp { position: absolute; right: 32px; top: 19px; height: 70px; display: grid; place-items: center; z-index: 40; pointer-events: none;
   font-family: 'Barlow Condensed', sans-serif; font-weight: 800; font-size: 74px; line-height: 1; letter-spacing: -1px; color: #fff;
   -webkit-text-stroke: 12px var(--dk); paint-order: stroke fill; filter: drop-shadow(0 0 1.5px #fff) drop-shadow(0 3px 3px rgba(0, 0, 0, .45)); }
-.lorcana-card .dd-hp.long { font-size: 60px; }
+.lorcana-card .dd-hp.long { font-size: 60px; top: 16.5px; }
 
 /* Padrão de corpo branco: rodapé escuro */
 .lorcana-card.dd-white .card-bottom-footer { color: var(--dk); --eye: #fff; }
 .lorcana-card.dd-white .card-bottom-footer * { text-shadow: none; }
 
 /* Estrelas no canto de cima da arte e pé à direita da faixa de Raça • Classe: figurinhas com borda branca (js/studio-card.js, scStarsHTML e scFootSVG) */
-.lorcana-card .dd-stars { position: absolute; left: 20px; top: 28px; width: 114px; height: 86px; z-index: 40; pointer-events: none; }
+.lorcana-card .dd-stars { position: absolute; left: 20px; top: 20px; width: 114px; height: 86px; z-index: 40; pointer-events: none; }
 .lorcana-card.border-ereader .dd-stars { left: 32px; }
 .lorcana-card .cls-star { position: absolute; overflow: visible; filter: drop-shadow(0 3px 3px rgba(0, 0, 0, .4)); }
 .lorcana-card .cls-foot { position: absolute; right: 8px; top: 0; width: 43px; height: 43px; overflow: visible; filter: drop-shadow(0 2px 2px rgba(0, 0, 0, .5)); }
