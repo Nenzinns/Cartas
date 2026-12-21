@@ -64,8 +64,9 @@ Documento único das regras: como se joga (parte 1), como montar uma habilidade 
   ao alcance.
 - Habilidades de **Ataque** miram o adversário; as de **Suporte** (cura e estados positivos) miram os seus personagens,
   com a mesma área.
-- O **símbolo da habilidade** mostra o grau pela cor, a área pelos pontos e o alcance pela forma (hexágono = corpo a
-  corpo, losango = meia distância, círculo = distância).
+- **Símbolos da habilidade**, sempre na mesma ordem: a **bolinha** na faixa do nome é o grau; ao lado do nome vêm o **dano**, a
+  **distância** (o número de casas com a seta curva; sem ela, é corpo a corpo) e a **área** (bolinha com uma ponta de cada lado =
+  linha de frente; bolinha, bolinha e ponta da seta = fila; centro com setas em volta = todos; sem símbolo, é alvo único).
 - O dano escrito na habilidade é o dano que ela causa: não há bônus escondido contra Raças ou Classes.
 - **Passivas** valem o tempo todo, sem gastar ponto de ação.
 - **Efeitos que duram** (estados) duram 2 turnos, a não ser que a carta diga outro número. Negativos acabam no fim do

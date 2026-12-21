@@ -48,8 +48,8 @@ Tudo num só lugar, dentro do jogo (sem programas à parte). O formulário segue
    O menu **☰ Efeitos**, logo abaixo, é a tabela de todos os efeitos: tocar num deles põe a frase onde está o cursor. Entre os dois, o Editor mostra o que entendeu
    (quem recebe e, se quiser, só para qual Raça, Classe ou Elemento) e avisa do que não é um efeito. Se a habilidade mira inimigos ou aliados sai do próprio texto.
    Vale também para os itens. Quem lê e escreve a frase é `js/skill-text.js`; na carta o texto fica guardado com marcas
-   (`txt`: "Causa {dano} de dano e {efeito 1}."). O ícone de cada habilidade mostra o nível pela cor, o alcance pela forma
-   (hexágono = corpo a corpo, losango = meia distância, círculo = distância) e a área pelos pontos; a passiva é um círculo cinza sem ponto. **＋ Passiva** adiciona uma habilidade passiva (`PASSIVES` em `js/data.js`):
+   (`txt`: "Causa {dano} de dano e {efeito 1}."). Na carta, a bolinha na faixa do nome é o nível, e ao lado vêm
+   os símbolos do dano, da distância (o número de casas; sem ele, é corpo a corpo) e da área (sem ele, é alvo único); a passiva não tem símbolo. **＋ Passiva** adiciona uma habilidade passiva (`PASSIVES` em `js/data.js`):
    receber menos dano, devolver dano, ganhar vida por turno ou os outros causarem mais dano, com valor e nome opcional
    (sem nome, a carta mostra "Passiva").
 5. **Coleção** e numeração "003/040 • PT • A2": cada carta guarda o seu número na coleção (`num`), dado ao salvar (o próximo livre) e trocado só se ela mudar de coleção; o total é contado na hora. As cartas originais começam na **Coleção Base** (na ordem de `data.js`). O código no fim é o do pacote (`packCode` em `js/data.js`; TD = todos os pacotes; códigos repetidos ganham o próximo livre).

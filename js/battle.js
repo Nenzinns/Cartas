@@ -519,7 +519,7 @@ const runeIcOf = h => runeIc((C(h).equip.pass || [])[0]);
 const eqLine = x => E.eqOf(x).length ? `<div class="prev-stat prev-eq">${E.eqOf(x).map(h => { const e = C(h);
   return `${runeIcOf(h)} <b>${esc(e.name)}</b>: ${esc(e.equip.pass.map(runeText).join(' '))}`; }).join('<br>')}</div>` : '';
 function statusLine(x) {
-  const sts = Object.keys(x.st).map(k => `${STATUS[k].ic} ${stText([k, x.st[k], E.stPow(x, k), x.sv[k] && x.sv[k].c])}`).join(' · ');
+  const sts = Object.keys(x.st).map(k => `${stIcon(k)} ${stText([k, x.st[k], E.stPow(x, k), x.sv[k] && x.sv[k].c])}`).join(' · ');
   const cds = atksOf(C(x)).map((a, ai) => [a, E.cdOf(x, ai)]).filter(([, n]) => n > 0).map(([a, n]) => `${esc(a.name)} volta em ${n === 1 ? '1 turno' : n + ' turnos'}`).join(' · ');
   return `<div class="prev-stat">PV ${Math.max(0, E.hpLeft(x))}/${E.hpMax(x)}${cds ? ' · ' + cds : ''}${sts ? ' · ' + sts : ''}</div>${eqLine(x)}`;
 }
@@ -535,7 +535,7 @@ function attackMenu(idx, t) {
       else if (ct ? !ct.includes(t) : !E.hitsFor(x, g[opK()], null, E.inReach(g, myK(), idx, x), idx).includes(t)) why = 'Não acerta este alvo';
       else tt = ` data-t="${ct ? t : ''}"`; }
     const dmg = x.support ? (x.fx.mend ? '+' + x.fx.mend : '') : x.dmg ? Math.max(0, x.dmg + bonus) : '';
-    return `<button class="atk-btn" data-b="atk" data-idx="${idx}" data-ai="${ai}"${tt} ${why ? 'disabled' : ''}>${paHTML(E.lvlOf(x), E.lvlOf(x))}<b>${esc(x.name)}</b>${areaHTML(x.area, x.lvl, x.range)}<span class="d">${dmg}</span><small>${x.support ? 'Suporte · ' : ''}${AREAS[x.area].n} · ${REACH_NAMES[x.range] || 'Distância'}${x.text ? ' · ' + esc(x.text) : ''}${why ? ` <em>(${why})</em>` : ''}</small></button>`;
+    return `<button class="atk-btn" data-b="atk" data-idx="${idx}" data-ai="${ai}"${tt} ${why ? 'disabled' : ''}>${paHTML(E.lvlOf(x), E.lvlOf(x))}<b>${esc(x.name)}</b><span class="d ar sym">${dmg === '' ? '' : scNum(String(dmg), x.support ? 'vida' : 'dano')}${areaHTML(x.area, x.range)}</span><small>${x.support ? 'Suporte · ' : ''}${AREAS[x.area].n} · ${REACH_NAMES[x.range] || 'Distância'}${x.text ? ' · ' + esc(x.text) : ''}${why ? ` <em>(${why})</em>` : ''}</small></button>`;
   }).join('');
   modal(`<div class="atk-menu">${cardHTML(c)}<div class="atk-list">${atks}</div>${eqLine(a)}${termsHTML(c)}</div>`, 'clear');
 }
@@ -583,14 +583,14 @@ function slotHTML(view, pos, tg) {
     ${cardHTML(c)}
     ${E.isMis(inst) ? `<div class="misp" title="Missão">📜 ${misProg(inst).join('/')}</div>` : ''}
     ${stsHTML(inst)}
-    ${pop ? `<div class="pop" ${pop.heal ? 'style="color:#2fd08a"' : ''}>${pop.txt}</div>` : ''}
+    ${pop ? `<div class="pop" ${pop.heal ? 'style="color:#2fd08a"' : ''}>${popIcons(pop.txt)}</div>` : ''}
     ${wait ? '<div class="zz" title="Acabou de entrar: age no próximo turno">💤</div>' : ''}
   </div>`;
 }
 /* estados de quem está em campo: os positivos numa coluna à esquerda da carta (com a Runa no alto) e os negativos numa coluna
    à direita, para ver de longe se ela está sofrendo algum efeito (verde-claro = positivo, rosa = negativo) */
 function stsHTML(x) {
-  const pill = k => `<i class="${STATUS[k].neg ? 'neg' : 'pos'}" title="${stText([k, x.st[k], E.stPow(x, k), x.sv[k] && x.sv[k].c])}">${STATUS[k].ic}<b>${x.st[k]}</b></i>`;
+  const pill = k => `<i class="${STATUS[k].neg ? 'neg' : 'pos'}" title="${stText([k, x.st[k], E.stPow(x, k), x.sv[k] && x.sv[k].c])}">${stIcon(k)}<b>${x.st[k]}</b></i>`;
   const l = Object.keys(x.st).filter(k => STATUS[k]), p = l.filter(k => !STATUS[k].neg), n = l.filter(k => STATUS[k].neg);
   const eq = E.eqOf(x).map(h => `<i class="eq" title="${esc(C(h).name)}">${runeIcOf(h)}</i>`).join('');
   return (p.length || eq ? `<div class="sts pos">${eq}${p.map(pill).join('')}</div>` : '') + (n.length ? `<div class="sts neg">${n.map(pill).join('')}</div>` : '');
@@ -613,8 +613,8 @@ function terrainHTML() {
   return `<div class="bt-ter ${mine ? 'mine' : 'theirs'} ${tgt ? 'tgt' : ''} ${st.fx[x.uid] || ''}" data-b="ter">
     <div class="hp">${hp}<span class="bar ${pct <= 25 ? 'low' : pct <= 50 ? 'mid' : ''}"><i style="width:${pct}%"></i></span></div>
     <div class="tc">${cardHTML(c)}</div>
-    ${S2 ? `<div class="sts"><i class="${S2.neg ? 'neg' : 'pos'}" title="${esc(c.text)}">${S2.ic}<b>${me}</b>${A.el && TYPES[A.el] ? typeIcon(A.el) : ''}</i></div>` : ''}
-    ${pop ? `<div class="pop" ${pop.heal ? 'style="color:#2fd08a"' : ''}>${pop.txt}</div>` : ''}
+    ${S2 ? `<div class="sts"><i class="${S2.neg ? 'neg' : 'pos'}" title="${esc(c.text)}">${stIcon(A.st)}<b>${me}</b>${A.el && TYPES[A.el] ? typeIcon(A.el) : ''}</i></div>` : ''}
+    ${pop ? `<div class="pop" ${pop.heal ? 'style="color:#2fd08a"' : ''}>${popIcons(pop.txt)}</div>` : ''}
   </div>`;
 }
 /* cenário: o desenho do tipo (SCENES em js/data.js) cobrindo a tela inteira da batalha, com as cores do cenário.

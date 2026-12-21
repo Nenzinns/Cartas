@@ -634,9 +634,9 @@ function abilityHTML(a, i, n) {
       <button type="button" class="ff-x" data-act="edAbDel" data-i="${i}" title="Remover">${icon('close')}</button></div>
     <div data-grau="${i}">${grauHTML(a, i)}</div>
     <small class="ff-lbl">Alcance</small>
-    <div class="ff-seg ff-areas">${RANGES.map(r => btn('range', r, `${areaHTML(a.area, a.lvl, r)}<small>${REACH_NAMES[r]}</small>`)).join('')}</div>`}
+    <div class="ff-seg ff-areas">${RANGES.map(r => btn('range', r, `${areaHTML('single', r, true)}<small>${REACH_NAMES[r]}</small>`)).join('')}</div>`}
     <small class="ff-lbl">Área</small>
-    <div class="ff-seg ff-areas">${(item ? [...AREA_ORDER, 'none'] : AREA_ORDER).map(ar => btn('area', ar, `${areaHTML(ar, a.lvl, item ? 0 : a.range)}<small>${ar === 'none' ? 'Sem alvo' : AREAS[ar].n}</small>`)).join('')}</div>
+    <div class="ff-seg ff-areas">${(item ? [...AREA_ORDER, 'none'] : AREA_ORDER).map(ar => btn('area', ar, `${areaHTML(ar, 'melee', true)}<small>${ar === 'none' ? 'Sem alvo' : AREAS[ar].n}</small>`)).join('')}</div>
     ${txtHTML(a, i, item)}
     ${item ? '' : `<div data-cost="${i}">${costHTML(a)}</div>`}</div>`;
 }
@@ -726,7 +726,7 @@ function runeReadHTML(d) {
 function runeMenuHTML() {
   const body = Object.entries(RUNE_Q).map(([q, Q]) => { const g = 'r:' + q;
     const rows = Q.fx.map(k => { const F = RUNE_FX[k];
-      return `<tr data-act="edRuneAdd" data-q="${q}" data-k="${k}"><td><button type="button">${F.ic} ${esc(runeText({ q, k }))}</button></td><td>${esc(F.n)}</td></tr>`; });
+      return `<tr data-act="edRuneAdd" data-q="${q}" data-k="${k}"><td><button type="button">${runeIc({ q, k })} ${esc(runeText({ q, k }))}</button></td><td>${esc(F.n)}</td></tr>`; });
     return `<details data-grp="${g}" ${(ED.grp || []).includes(g) ? 'open' : ''}><summary>${esc(Q.n)} <small>${Q.fx.length}</small></summary><table class="ff-fxt">${rows.join('')}</table></details>`; }).join('');
   return `<p class="ff-hint">Toque numa etiqueta para pôr a frase dela no texto. Depois mude os números e o estado na frase (“aplica Silenciado por 2 turnos no alvo”).</p>${body}`;
 }

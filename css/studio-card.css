@@ -414,56 +414,21 @@
   justify-content: center;
 }
 
-.lorcana-card .inline-symbol.target-icon {
-  width: 1.1em;
-  height: 1.1em;
-  vertical-align: -0.2em;
-}
-/* na faixa do nome: o ícone encosta na borda e fica separado do nome */
-.lorcana-card .ability-badge:has(> .target-icon:first-child) { padding-left: 0.15em; }
-.lorcana-card .ability-badge > .target-icon:first-child { margin: 0 0.35em 0 0; }
-
-/* etiqueta de um efeito com número: o número e o ícone (FX_TAGS em js/studio-card.js) */
-.lorcana-card .rules-content:has(.fx-tag) { line-height: 1.27; }   /* as etiquetas de linhas vizinhas não encostam */
-.lorcana-card .fx-tagw { white-space: nowrap; }
-.lorcana-card .fx-tag {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.16em;
-  height: 1.14em;
-  padding: 0 0.3em 0 0.34em;
-  margin: -0.2em 0.06em;
-  vertical-align: middle;
-  position: relative;
-  top: -0.095em;   /* no meio da altura das letras */
-  background: #141416;
-  color: #ffffff;
-  border-radius: 0.28em;
-  text-shadow: none;
-  -webkit-text-stroke: 0;
-}
-/* ação: a frase inteira na etiqueta, que quebra linha como o texto (cada pedaço com o fundo e os cantos) */
-.lorcana-card .fx-tagw:has(.fx-tag.act) { white-space: normal; }
-.lorcana-card .fx-tag.act { display: inline; height: auto; padding: 0.02em 0.3em; line-height: 1.42; top: 0; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
-.lorcana-card .fx-tag.act .fx-t { vertical-align: middle; margin-left: 0.16em; }
-.lorcana-card .fx-tag.act:has(.fx-t) { height: auto; }
-.lorcana-card .fx-tag b { font-weight: 800; line-height: 1; }
-.lorcana-card .fx-tag.solo { padding: 0 0.26em; }
-.lorcana-card .fx-tag svg { width: 0.9em; height: 0.9em; fill: currentColor; }
-.lorcana-card .fx-tag svg.ic-dano { width: 0.76em; height: 0.76em; }
-.lorcana-card .fx-tag svg.ic-cego { width: 1em; height: 1em; stroke: currentColor; stroke-width: 4; }   /* traço fino: engrossa */
-.lorcana-card .fx-tag svg.ic-escudo { stroke: currentColor; stroke-width: 5; }
-.lorcana-card .fx-tag em { font-style: normal; font-weight: 600; line-height: 1; }
-/* o elemento do dano, no fim da etiqueta: "3 ✹ | 🔥" ou "+6 ✹ | VS 🔥" */
-.lorcana-card .fx-el { display: inline-flex; align-items: center; gap: 0.14em; padding-left: 0.2em; margin-left: 0.02em; border-left: 1.5px solid currentColor; }
-.lorcana-card .fx-el em { font-size: 0.92em; font-weight: 800; letter-spacing: 0.02em; }
-/* os turnos do efeito: o número dentro das setas, no fim da etiqueta do próprio efeito */
-.lorcana-card .fx-tag:has(.fx-t) { height: 1.28em; padding-right: 0.16em; }
-.lorcana-card .fx-tag.only-t { padding: 0 0.12em; }   /* só os turnos: a mesma sobra dos dois lados */
-.lorcana-card .fx-t { position: relative; display: inline-grid; place-items: center; width: 1.3em; height: 1.28em; }
-.lorcana-card .fx-tag .fx-t svg { position: absolute; inset: 0; width: 100%; height: 100%; }
-.lorcana-card .fx-tag .fx-t b { position: relative; font-size: 0.7em; }
-.lorcana-card:is(.tx-dark, .tx-none) .fx-tag { background: #f4f1ea; color: #17171a; }
+/* custo da habilidade: a bolinha da cor do grau, na faixa do nome */
+.lorcana-card .inline-symbol.cost { margin: 0; }
+.lorcana-card .ability-badge > .cost { margin-right: 0.35em; }
+/* símbolos (js/studio-card.js, SÍMBOLOS DA HABILIDADE): número e ícone na cor do texto, sem etiqueta */
+.lorcana-card .rules-content b { font-weight: 800; }
+.lorcana-card .rules-content:has(.sy) { line-height: 1.3; }
+.lorcana-card .sy-w { white-space: nowrap; }
+.lorcana-card .sy { display: inline-flex; align-items: center; gap: 0.12em; height: 1em; line-height: 1; vertical-align: baseline; white-space: nowrap; }
+.lorcana-card .sy svg { display: block; height: 0.95em; width: auto; fill: currentColor; overflow: visible; }
+.lorcana-card .sy .sy-ic { height: 1.05em; }
+.lorcana-card .sy-dist { gap: 0.15em; }
+.lorcana-card .sy-dist .sy-ic { height: 0.86em; }
+.lorcana-card .sy-row { display: inline-flex; align-items: center; gap: 0.65em; vertical-align: baseline; margin-left: 0.3em; }
+.lorcana-card .rule-line:has(.sy-row) + .rule-line, .lorcana-card .rule-line:has(.ability-badge) + .rule-line { margin-top: 0.12em; }
+.lorcana-card.tx-none .sy svg { filter: drop-shadow(0 0 1.5px #050507) drop-shadow(0 0 1.5px #050507); }
 
 .lorcana-card .flavor-divider {
   width: 85%;

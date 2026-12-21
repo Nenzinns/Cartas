@@ -525,17 +525,17 @@ const nTurns = t => `${t} ${t === 1 ? 'turno' : 'turnos'}`;
 // st = efeito de estado ('pos' ou 'neg'); def = quanto sugerido; say(n, tag) = o pedaço da frase
 const stPart = (x, tg) => { const S = STATUS[x.s] || {}; return `${S.n || '…'}${S.pow && +x.n && +x.n !== S.pow ? ` (${+x.n})` : ''}${tg.q === 'calmo' ? ' até voltar a atacar' : ` por ${nTurns(Math.max(1, +x.t || 1))}`}`; };
 const RUNE_FX = {
-  forca:    { n:'Mais dano',            def:3,  ic:'⚔️', say: x => `causa +${x.n} de dano` },
-  couraca:  { n:'Menos dano recebido',  def:3,  ic:'🛡️', say: x => `recebe −${x.n} de dano` },
-  vidaMax:  { n:'Vida máxima',          def:10, ic:'❤️', say: x => `ganha +${x.n} de Vida máxima` },
-  vigor:    { n:'Cura por turno',       def:4,  ic:'✚',  say: x => `recupera ${x.n} de Vida por turno` },
-  espinhos: { n:'Espinhos',             def:3,  ic:'🌵', say: x => `quem o ataca recebe ${x.n} de dano` },
-  self:     { n:'Estado em si',         st:'pos', s:'protegido', ic:'✨', say: x => `ganha ${stPart(x, x)}` },
-  hit:      { n:'Estado no outro',      st:'neg', s:'veneno', ic:'☠️', say: x => `aplica ${stPart(x, x)} ${x.q === 'atacado' ? 'em quem atacou' : 'no alvo'}` },
-  allies:   { n:'Estado nos seus',      st:'pos', s:'escudo', ic:'✨', say: x => `seus personagens ganham ${stPart(x, x)}` },
-  cura:     { n:'Cura',                 def:5,  ic:'✚',  say: x => `recupera ${x.n} de Vida` },
-  dano:     { n:'Dano em quem atacou',  def:4,  ic:'🌵', say: x => `quem atacou recebe ${x.n} de dano` },
-  compra:   { n:'Comprar cartas',       def:1,  ic:'🂠', say: x => `compre ${x.n} ${+x.n === 1 ? 'carta' : 'cartas'}` },
+  forca:    { n:'Mais dano',            def:3,  ic:'furia', say: x => `causa +${x.n} de dano` },
+  couraca:  { n:'Menos dano recebido',  def:3,  ic:'escudo', say: x => `recebe −${x.n} de dano` },
+  vidaMax:  { n:'Vida máxima',          def:10, ic:'vidaMax', say: x => `ganha +${x.n} de Vida máxima` },
+  vigor:    { n:'Cura por turno',       def:4,  ic:'regen',  say: x => `recupera ${x.n} de Vida por turno` },
+  espinhos: { n:'Espinhos',             def:3,  ic:'galho', say: x => `quem o ataca recebe ${x.n} de dano` },
+  self:     { n:'Estado em si',         st:'pos', s:'protegido', ic:'emSi', say: x => `ganha ${stPart(x, x)}` },
+  hit:      { n:'Estado no outro',      st:'neg', s:'veneno', ic:'noOutro', say: x => `aplica ${stPart(x, x)} ${x.q === 'atacado' ? 'em quem atacou' : 'no alvo'}` },
+  allies:   { n:'Estado nos seus',      st:'pos', s:'escudo', ic:'nosSeus', say: x => `seus personagens ganham ${stPart(x, x)}` },
+  cura:     { n:'Cura',                 def:5,  ic:'vida',  say: x => `recupera ${x.n} de Vida` },
+  dano:     { n:'Dano em quem atacou',  def:4,  ic:'revide', say: x => `quem atacou recebe ${x.n} de dano` },
+  compra:   { n:'Comprar cartas',       def:1,  ic:'cartas', say: x => `compre ${x.n} ${+x.n === 1 ? 'carta' : 'cartas'}` },
 };
 // modelos prontos (as Runas de sempre), para começar uma Runa no Editor
 const RUNE_PRESETS = {
@@ -561,7 +561,8 @@ function normalizeTag(x) {
 }
 const runeText = x => { x = normalizeTag(x); const Q = RUNE_Q[x.q], w = RUNE_FX[x.k].say(x), q = typeof Q.say === 'function' ? Q.say(x.qn) : Q.say;
   return q ? `${q}: ${w}.` : `${cap1(w)}.`; };
-const runeIc = x => RUNE_FX[normalizeTag(x).k].ic;
+// ícone do efeito da Runa (FX_ICON, em js/studio-card.js); a que dá um estado usa o ícone dele
+const runeIc = x => (x.s && STATUS[x.s] ? stIcon(x.s) : fxIcon(RUNE_FX[normalizeTag(x).k].ic));
 /* lê o texto da Runa (Editor, opção "frase"): cada frase é uma etiqueta, "Quando: efeito." (sem Quando = Sempre).
    Devolve { tags, bad: [{ t, why }] } — as frases que o jogo não entendeu ficam em bad; mais de RUNE_MAX etiquetas também. */
 const rnorm = t => String(t || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[−–]/g, '-').replace(/\s+/g, ' ').trim();

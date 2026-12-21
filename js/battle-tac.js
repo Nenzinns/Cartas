@@ -104,10 +104,10 @@ function tacSq(sq, M) {
     if (at.ter) {
       const hp = Math.max(0, E.hpLeft(x)), pct = hp / c.hp * 100, pop = st.pops && st.pops[x.uid];
       inner = `<div class="sl ter ${fx}" data-uid="${x.uid}"><div class="hp">${hp}<span class="bar ${pct <= 25 ? 'low' : pct <= 50 ? 'mid' : ''}"><i style="width:${pct}%"></i></span></div>
-        <div class="mk ${theirs ? 'op' : 'me'}">MAPA</div>${cardHTML(c)}${pop ? `<div class="pop" ${pop.heal ? 'style="color:#2fd08a"' : ''}>${pop.txt}</div>` : ''}</div>`;
+        <div class="mk ${theirs ? 'op' : 'me'}">MAPA</div>${cardHTML(c)}${pop ? `<div class="pop" ${pop.heal ? 'style="color:#2fd08a"' : ''}>${popIcons(pop.txt)}</div>` : ''}</div>`;
     } else if (theirs && x.down) {
       const pop = st.pops && st.pops[x.uid];
-      inner = `<div class="sl ${fx}" data-uid="${x.uid}"><div class="mk op">NOVA</div><div class="cback"></div>${pop ? `<div class="pop">${pop.txt}</div>` : ''}</div>`;
+      inner = `<div class="sl ${fx}" data-uid="${x.uid}"><div class="mk op">NOVA</div><div class="cback"></div>${pop ? `<div class="pop">${popIcons(pop.txt)}</div>` : ''}</div>`;
     } else {
       const hp = Math.max(0, E.hpLeft(x)), pct = hp / E.hpMax(x) * 100, pop = st.pops && st.pops[x.uid];
       const can = !theirs && myMain() && !st.sel && (E.canAnyAttack(g, myK(), sq) || E.moveTargets(g, myK(), sq).length > 0);
@@ -118,7 +118,7 @@ function tacSq(sq, M) {
         ${theirs ? '<div class="mk op">ADV</div>' : ''}${cardHTML(c)}
         ${E.isMis(x) ? `<div class="misp" title="Missão">📜 ${misProg(x).join('/')}</div>` : ''}
         ${stsHTML(x)}
-        ${pop ? `<div class="pop" ${pop.heal ? 'style="color:#2fd08a"' : ''}>${pop.txt}</div>` : ''}
+        ${pop ? `<div class="pop" ${pop.heal ? 'style="color:#2fd08a"' : ''}>${popIcons(pop.txt)}</div>` : ''}
         ${x.down ? '<div class="zz" title="De costas: desvira no seu próximo turno">↻</div>' : ''}
       </div>`;
     }

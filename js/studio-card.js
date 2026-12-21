@@ -56,41 +56,45 @@ const rarityHTML = c => `<span class="rar" title="${RARITY_NAMES[c.rarity]}">${s
 const rarityTrio = r => `<span class="rar trio" title="${RARITY_NAMES[r]}">${scRaritySVG(r)}</span>`;
 // desenho da carta do jogo, com o que não fica no desenho (raridade)
 const cardStudioHTML = c => studioCardHTML(c.studio, { ...(c.studioOv || {}), rarity: c.rarity, ...(c.kind === 'criatura' ? { star: starOf(c), mov: movOf(c) } : {}) });
-/* ícone da habilidade: a cor é o grau, a forma é o alcance e os pontos pretos são a área
-   forma: 1 hexágono = corpo a corpo · 2 losango = meia distância · 3 círculo = distância
-   área: alvo único = ponto no centro · linha de frente = barra na horizontal · fila = barra na vertical · todos = quadrado vazado com o ponto do alvo
-   passiva = círculo cinza sem ponto */
-const TARGET_NAMES = { alvo: 'Alvo único', fileira: 'Linha de frente', coluna: 'Fila', todos: 'Todos', nada: 'Sem área', passiva: 'Passiva' };
-const RANGE_TITLE = { 1: 'Corpo a corpo', 2: 'Meia distância', 3: 'Distância' };
-function scTargetSVG(kind, color, n) {
-  const st = `fill="${color}" stroke="#f5ecd8" stroke-width="1.6" stroke-linejoin="round"`;
-  const shape = n == 2 ? `<rect x="5" y="5" width="20" height="20" rx="2.5" transform="rotate(45 15 15)" ${st}/>`
-    : n == 1 ? `<polygon points="15,1.5 26.7,8.25 26.7,21.75 15,28.5 3.3,21.75 3.3,8.25" ${st}/>`
-    : `<circle cx="15" cy="15" r="13" ${st}/>`;
-  const s = n == 2 ? .62 : n == 1 ? .85 : 1;   // no losango e no hexágono a marca fica menor, para não passar da borda
-  const ink = '#0b0d14', w = 3.4 * Math.max(s, .8), L = 2 * 9 * s, q = 2 * 7 * s;
-  const bar = (vert) => vert ? `<rect x="${15 - w / 2}" y="${15 - L / 2}" width="${w}" height="${L}" rx="${w / 2}" fill="${ink}"/>`
-    : `<rect x="${15 - L / 2}" y="${15 - w / 2}" width="${L}" height="${w}" rx="${w / 2}" fill="${ink}"/>`;
-  const mark = { alvo: `<circle cx="15" cy="15" r="${3 * (n == 3 ? 1 : .85)}" fill="${ink}"/>`, coluna: bar(true), fileira: bar(false),
-    todos: `<rect x="${15 - q / 2}" y="${15 - q / 2}" width="${q}" height="${q}" rx="1" fill="none" stroke="${ink}" stroke-width="${2.6 * s}"/><circle cx="15" cy="15" r="${2.4 * s}" fill="${ink}"/>` }[kind] || '';
-  return `<svg viewBox="0 0 30 30" width="100%" height="100%" overflow="visible">${shape}${mark}</svg>`;
-}
-const targetIcon = (kind, color, n) => `<span class="inline-symbol target-icon" title="${[TARGET_NAMES[kind], RANGE_TITLE[n]].filter(Boolean).join(' · ')}">${scTargetSVG(kind, color, n)}</span>`;
-// recebe texto JÁ escapado (sem < >) e troca os códigos {…} pelos símbolos: habilidade {alvo ruby 2} (área, nível e alcance 1 a 3),
-// passiva {passiva} e nível {ruby}
-function scInline(str) {
-  const pal = k => (INK_PALETTES[String(k).toLowerCase()] || {}).primary;
-  return str
-    .replace(new RegExp(`\\{(alvo|fileira|coluna|todos)(?:[\\s_-]+(${INK_RE}))?(?:[\\s_-]+([123]))?\\}`, 'gi'), (_, kind, ink, n) =>
-      targetIcon(kind.toLowerCase(), (ink && pal(ink)) || pal('emerald'), +n || 0))
-    .replace(/\{passiva\}/gi, () => targetIcon('passiva', pal('steel')))
-    .replace(new RegExp(`\\{(${INK_RE})\\}`, 'gi'), (_, ink) => targetIcon('nada', pal(ink) || pal('emerald')));
-}
-/* ETIQUETAS: no desenho da carta, os efeitos que mais se repetem viram um ícone, com o número ao lado quando há ("18 de dano" -> 18 ✹).
-   O texto guardado e o do Editor continuam por extenso. Para um ícone novo: o desenho em FX_ICON (100 × 100) e uma linha em FX_TAGS:
-   [ícone, nome, trecho do texto com os grupos (pre) = o que continua escrito e (n) = o número, número quando o texto não diz].
-   O desenho é o d de um path, ou o SVG de dentro quando começa com < */
+/* SÍMBOLOS DA HABILIDADE (21/12/2026). Cada um diz uma coisa só, sempre na mesma ordem: dano, distância, área.
+   custo: bolinha na faixa do nome, a cor é o grau (a recarga) · distância: o número de casas e a seta que cai no traço (corpo a corpo
+   não leva símbolo) · área: linha de frente = bolinha com uma ponta de cada lado · fila = bolinha, bolinha, ponta da seta ·
+   todos = o centro com setas e pontos em volta (alvo único não leva símbolo) */
+const TARGET_NAMES = { alvo: 'Alvo único', fileira: 'Linha de frente', coluna: 'Fila', todos: 'Todos' };
+const RANGE_TITLE = { 1: 'Corpo a corpo', 2: 'Distância: até 2 casas', 3: 'Distância: até 3 casas' };
+const SC_AREA = {
+  alvo: [44, '<circle cx="22" cy="50" r="18"/>'],
+  fileira: [120, '<circle cx="60" cy="50" r="17"/><path d="M0 50L32 22V78ZM120 50L88 22V78Z"/>'],
+  coluna: [134, '<circle cx="17" cy="50" r="17"/><circle cx="62" cy="50" r="17"/><path d="M90 16L134 50L90 84Z"/>'],
+  todos: [100, '<circle cx="50" cy="50" r="13"/>' + [0, 90, 180, 270].map(a => `<path transform="rotate(${a} 50 50)" d="M50 -4L70 22H30Z"/>`).join('')
+    + [45, 135, 225, 315].map(a => `<circle transform="rotate(${a} 50 50)" cx="50" cy="2" r="10"/>`).join('')],
+};
+const scSym = (w, x) => `<svg class="sy-ic" viewBox="0 0 ${w} 100" style="aspect-ratio:${w}/100" aria-hidden="true">${x}</svg>`;
+const scAreaHTML = kind => `<span class="sy" role="img" title="${TARGET_NAMES[kind]}" aria-label="${TARGET_NAMES[kind]}">${scSym(...SC_AREA[kind])}</span>`;
+const scDistHTML = n => `<span class="sy sy-dist" role="img" title="${RANGE_TITLE[n]}" aria-label="${RANGE_TITLE[n]}"><b>${n}</b>`
+  + scSym(78, '<path d="M1 30C8 -4 46 -4 52 44" fill="none" stroke="currentColor" stroke-width="11" stroke-linecap="round"/><path d="M70 38L55 78L29 44Z"/><rect x="14" y="88" width="62" height="12"/>') + '</span>';
+// distância e área de uma habilidade; o que é o comum (corpo a corpo, alvo único) não aparece
+const scReach = (kind, n) => (n > 1 ? scDistHTML(n) : '') + (kind !== 'alvo' && SC_AREA[kind] ? scAreaHTML(kind) : '');
+const COST_TURNS = { emerald: 'Usa todo turno', amber: 'Volta em 2 turnos', ruby: 'Volta em 3 turnos' };
+const scCost = ink => { const k = String(ink || 'emerald').toLowerCase(), t = COST_TURNS[k] || '';
+  return `<span class="inline-symbol cost" role="img" title="${t}" aria-label="${t}"><svg viewBox="0 0 30 30"><circle cx="15" cy="15" r="13" fill="${(INK_PALETTES[k] || INK_PALETTES.emerald).primary}" stroke="#f5ecd8" stroke-width="2.6"/></svg></span>`; };
+// códigos {…} soltos no texto: habilidade {alvo ruby 2} (área, grau e alcance de 1 a 3) e grau {ruby}
+const SC_CODE = `\\{(alvo|fileira|coluna|todos)(?:[\\s_-]+(${INK_RE}))?(?:[\\s_-]+([123]))?\\}`;
+const scInline = str => str
+  .replace(new RegExp(SC_CODE, 'gi'), (_, kind, ink, n) => scCost(ink) + scReach(kind.toLowerCase(), +n || 0))
+  .replace(/\{passiva\}/gi, '')
+  .replace(new RegExp(`\\{(${INK_RE})\\}`, 'gi'), (_, ink) => scCost(ink));
+/* ÍCONES: no desenho da carta, o dano e a Vida viram o número com o ícone ("18 de dano" -> 18 ✹) e os estados ficam por extenso, em
+   negrito (scText). O texto guardado e o do Editor continuam por extenso. Os desenhos ficam em FX_ICON (100 × 100):
+   o d de um path, ou o SVG de dentro quando começa com < */
 const FX_ICON = {
+  cartas: '<rect x="30" y="8" width="40" height="84" rx="6"/><path d="M4 29L23 22V83ZM96 29L77 22V83Z" stroke="currentColor" stroke-width="4" stroke-linejoin="round"/>',   // três cartas em leque
+  // só das Runas: Vida máxima, dano em quem atacou e estado em si, no outro e nos seus
+  vidaMax: 'M50,92C20,70 4,52 4,31C4,15 16,5 30,5C40,5 46,11 50,19C54,11 60,5 70,5C84,5 96,15 96,31C96,52 80,70 50,92ZM50,24L73,48H58V68H42V48H27Z',
+  revide: '<path transform="translate(42 42) scale(.58)" d="M50,0 63.1,17.9 85.2,14.8 81.9,36.7 99.8,50 81.9,63.1 85.2,85.2 63.1,81.9 50,100 36.7,81.9 14.8,85.2 18.1,63.1 0,50 18.1,36.7 14.8,14.8 36.7,17.9Z"/><path d="M82,32C74,2 34,0 22,40" fill="none" stroke="currentColor" stroke-width="12" stroke-linecap="round"/><path d="M2,34L44,42L16,72Z"/>',
+  emSi: '<circle cx="36" cy="30" r="18"/><path d="M4,98V82Q4,54 36,54Q68,54 68,82V98Z"/><path d="M76,6H88V18H100V30H88V42H76V30H64V18H76Z"/>',
+  noOutro: '<circle cx="36" cy="30" r="18"/><path d="M4,98V82Q4,54 36,54Q68,54 68,82V98Z"/><path d="M64,18H100V30H64Z"/>',
+  nosSeus: '<circle cx="50" cy="30" r="15"/><path d="M26,96V78Q26,52 50,52Q74,52 74,78V96Z"/><circle cx="17" cy="38" r="11"/><path d="M0,90V76Q0,56 17,55Q22,55 26,58Q19,66 19,80V90Z"/><g transform="translate(100 0) scale(-1 1)"><circle cx="17" cy="38" r="11"/><path d="M0,90V76Q0,56 17,55Q22,55 26,58Q19,66 19,80V90Z"/></g>',
   dano: 'M50,0 63.1,17.9 85.2,14.8 81.9,36.7 99.8,50 81.9,63.1 85.2,85.2 63.1,81.9 50,100 36.7,81.9 14.8,85.2 18.1,63.1 0,50 18.1,36.7 14.8,14.8 36.7,17.9Z',
   vida: 'M40,8H60Q66,8 66,14V34H86Q92,34 92,40V60Q92,66 86,66H66V86Q66,92 60,92H40Q34,92 34,86V66H14Q8,66 8,60V40Q8,34 14,34H34V14Q34,8 40,8Z',   // cruz de medicina
   fogo: 'M48.5,0.1 51,0 53.5,0.9 59.7,4.1 65.7,7.9 71.7,12.6 79.9,21.3 85.3,29.2 89.1,37.5 91.9,47.5 92.9,57.8 92.5,65.7 90.8,72.3 87.4,79.4 83.1,85.1 77.5,90.6 70.8,95.1 63.8,98.3 57.2,100 62.3,96.6 67.1,91.1 69.2,87.3 70.5,83.7 70.9,81.5 70.9,77 69.7,72.3 67.9,68.7 62.2,60.6 52.7,51.3 50.7,50.4 48.8,50.6 46.3,52.1 39.5,58.9 35,64.4 31,71.3 29.1,77.5 29.1,81.5 29.5,83.7 30.8,87.3 32.9,91.1 37.7,96.6 42.8,100 35.1,97.9 28.1,94.4 22.5,90.6 16.9,85.1 12.6,79.4 9.8,74 7.7,67.2 7.1,62.1 7.7,53.3 9.6,44.8 12.4,37.5 17.3,29.2 19.6,27.1 22.5,26.9 24.3,27.8 26.4,29.9 28.4,21.5 30.1,17.6 32.5,13.8 36.5,8.9 39.6,6 45.8,1.5ZM50,61.4 54.7,66.1 58.3,70.8 60.9,75.5 61.8,78.3 61.8,80.4 60.9,83.2 57.9,87.9 54,91.2 52,92.1 50.1,92.3 46.9,91.7 43.9,89.7 40.2,85.4 38.2,80.7 38.5,77.5 40.8,72.3 44.9,66.8Z',
@@ -126,75 +130,57 @@ const FX_ICON = {
   agua: '<path fill="none" stroke="currentColor" stroke-width="9" stroke-linecap="round" stroke-linejoin="round" d="M8,30C22,16 36,16 50,30S78,44 92,30M8,54C22,40 36,40 50,54S78,68 92,54M8,78C22,64 36,64 50,78S78,92 92,78"/>',   // ondas
   terra: '<path fill="none" stroke="currentColor" stroke-width="8" stroke-linecap="round" stroke-linejoin="round" d="M4,90H96M8,90L42,14L76,90M60,54L72,38L96,90M30,40L36,46L42,40L48,46L54,40"/>',   // duas montanhas com neve (modelo da autora)
   regen: 'M50,92C20,70 4,52 4,31C4,15 16,5 30,5C40,5 46,11 50,19C54,11 60,5 70,5C84,5 96,15 96,31C96,52 80,70 50,92ZM44,25H56V37H68V49H56V61H44V49H32V37H44Z',   // coração com cruz (a cruz sozinha é a cura)
+  perda: 'M50,92C20,70 4,52 4,31C4,15 16,5 30,5C40,5 46,11 50,19C54,11 60,5 70,5C84,5 96,15 96,31C96,52 80,70 50,92ZM32,37H68V49H32Z',   // o mesmo coração, com menos: Perda de Vida
   turno: 'M82.8,1.5 84.7,1.6 86.2,2.5 99.2,16.3 100,18.3 99.8,20 99.2,21.2 85.4,35.5 83.7,36.1 82.1,35.9 81,35.4 79.5,33.7 79.2,25 33.1,25 27.8,26.2 24.7,27.5 21.4,29.7 16.6,34.7 15,37.2 14.1,39.7 12.9,43.1 12.1,50.1 10.3,52.7 7.3,54.1 3.8,53.7 2.2,52.7 1,51.3 0,48.7 0.4,42.3 2.5,34.7 4.3,31 6.6,27.2 11.8,21.5 18.5,16.8 24.9,14.1 29.8,12.9 33.5,12.5 79.2,12.5 79.3,4.4 81,2.1ZM92.6,46 94.8,45.9 97,46.7 98.6,48.1 99.8,50.5 99.8,56.2 97.9,64.4 94.9,70.4 91,75.7 85.3,80.9 78.8,84.6 72.2,86.7 66.5,87.5 20.8,87.5 20.7,95.6 19,97.9 17.1,98.6 15.3,98.4 13.8,97.5 6,89.1 0.4,83.1 0,81.9 0.4,79.4 13.5,65.3 15.3,64.1 17.1,63.9 18.5,64.3 20.5,66.3 20.8,75 66.9,75 69.4,74.6 74.1,73 76.7,71.7 79.8,69.3 82.8,66.1 85,62.8 86.5,59.1 87.3,55.8 87.9,49.9 89.7,47.3Z',
 };
 const FX_FOR = '(?:\\s+por\\s+(?<t>\\d+)\\s+turnos?(?!\\p{L}))?';   // " por 2 turnos"
-// um estado, a força e os turnos. (on) = a marca de FX_ON: a habilidade aplica esse estado (não só o cita, como em "ignora Provocação")
-const fxName = n => new RegExp(`(?<on>\\u0003)?(?<!\\p{L})(?<nm>${n})(?!\\p{L})(?:\\s*(?<n>(?:[+−–-]|1/)\\d+))?${FX_FOR}`, 'gu');
 const FX_ALL = STATUS_KEYS.map(k => STATUS[k].n).join('|');
+// um estado, a força e os turnos. (on) = a marca de FX_ON: a habilidade aplica esse estado (não só o cita, como em "ignora Provocação")
+const FX_NAME = new RegExp(`(?<on>\\u0003)?(?<!\\p{L})(?<nm>${FX_ALL})(?!\\p{L})(?:\\s*(?<n>(?:[+−–-]|1/)\\d+))?${FX_FOR}(?<ate>\\s+até(?!\\p{L}))?`, 'gu');
 const FX_ONE = `(?:${FX_ALL})(?!\\p{L})(?:\\s*(?:[+−–-]|1/)\\d+)?(?:\\s+por\\s+\\d+\\s+turnos?)?(?:\\s*\\([^)]*\\))?`;
 const FX_ON = new RegExp(`(?<!\\p{L})(?:[Aa]plica|[Cc]oncede|[Gg]anham?)\\s+${FX_ONE}(?:(?:, e |, | e )${FX_ONE})*`, 'gu');
-// os estados que viram ícone (os outros ficam com o nome na etiqueta). A legenda, ao ampliar a carta, mostra o ícone e o nome
-// ícone de cada estado na legenda (o Envenenado fica com o seu emoji: o ícone da Vida agora é a cruz da cura)
-const FX_ST = { fraco: 'dano', desorientado: 'cego', escudo: 'escudo', exposto: 'exposto', furia: 'furia', enlameado: 'travado', oculto: 'oculto', protegido: 'muro', regen: 'regen', atordoado: 'silenciado', isolado: 'isolado', provocando: 'chifre',
+// ícone de cada estado, na legenda da carta e na mesa da batalha
+const FX_ST = { veneno: 'perda', fraco: 'dano', desorientado: 'cego', escudo: 'escudo', exposto: 'exposto', furia: 'furia', enlameado: 'travado', oculto: 'oculto', protegido: 'muro', regen: 'regen', atordoado: 'silenciado', isolado: 'isolado', provocando: 'chifre',
   sangrando: 'sangue', congelado: 'ampulheta', amaldicoado: 'caveira', rastreado: 'mira', vampirismo: 'presas', abrigado: 'chuva', inabalavel: 'infinito', firme: 'montanha',
   espinhos: 'galho', abencoado: 'brilho', afiado: 'broca', ampliado: 'leque',
   absorcao: 'esponja', esquivo: 'copias', adaptado: 'terrenos' };
-// elementos citados no texto ("contra Fogo", "de Água"): o ícone de cada um. Sem ícone aqui, o nome fica escrito
-const FX_EL = ['fogo', 'ar', 'eletricidade', 'agua', 'planta', 'terra', 'vazio'].filter(k => TYPES[k]);
-const FX_ELN = FX_EL.map(k => TYPES[k].n).join('|'), elKey = n => FX_EL.find(k => TYPES[k].n === n);
-// estados simples (só Vida ou dano, a cada turno): na carta aparecem só como etiqueta, sem o nome. O ícone diz o que muda:
-// Vida (por turno), dano causado ou dano recebido (escudo)
-const FX_PLAIN = { veneno: 'vida', regen: 'vida', furia: 'dano', fraco: 'dano', exposto: 'escudo', escudo: 'escudo' };
-// as frases das ações e dos golpes, com o número trocado por \d+ (a mais longa primeiro): "Compra 2 cartas." -> [Compra 2 cartas]
-const FX_ACT_RE = (() => { const esc2 = x => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  const l = [...new Set([...Object.values(ACTIONS).flatMap(A3 => [A3.say(777, false), A3.say(777, true)]), ...['pierce', 'notaunt'].map(k => FX_SAY[k](777))])]
-    .map(x => esc2(x).replace(/777 (cartas|personagens)/, '\\d+ $1?').replace('777', '\\d+').replace(/^(\p{L})/u, c => `[${c}${c.toUpperCase()}]`)).sort((x, y) => y.length - x.length);
-  return new RegExp(`(?<!\\p{L})(?<act>${l.join('|')})(?!\\p{L})${FX_FOR}`, 'gu'); })();
-const FX_TAGS = [
-  ['', '', FX_ACT_RE],
-  // o dano e o elemento dele: o elemento entra na etiqueta, como os turnos. "3 de dano de Fogo" -> [3 ✹ | 🔥] · "+6 de dano contra Fogo" -> [+6 ✹ | VS 🔥]
-  ['dano', 'de dano', new RegExp(`(?<n>[+−–-]?\\d+)(?:\\s+pontos)?\\s+de\\s+dano(?!\\p{L})(?:\\s+(?<ct>de|contra|VS)\\s+(?<el>(?:${FX_ELN})(?:(?:,\\s*|\\s+(?:e|ou)\\s+)(?:${FX_ELN}))*)(?!\\p{L}))?(?:\\s+VS\\s+(?<vs>[^.,;:]+?)(?=\\s+e\\s|[.,;:]|$))?`, 'giu')],
-  ['vida', 'de Vida', /(?<pre>(?<!\p{L})(?:cura|recupera|restaura|perde)\s+)(?<n>\d+)(?!\d|\s*%)(?:\s+de\s+vida(?!\p{L}))?/giu],
-  ...FX_EL.map(k => [k, TYPES[k].n, new RegExp(`(?<pre>(?<!\\p{L})(?:contra|só|de)\\s+)${TYPES[k].n}(?!\\p{L})`, 'gu')]),
-  ['', '', fxName(FX_ALL)],   // os estados: o nome fica escrito no texto e só os turnos viram etiqueta (os ícones deles ficam na legenda)
-  ['', '', /(?<!\p{L})por\s+(?<t>\d+)\s+turnos?(?!\p{L})/giu],             // turnos que não são de um estado
-];
+const FX_EL = ['fogo', 'ar', 'eletricidade', 'agua', 'planta', 'terra', 'vazio'].filter(k => TYPES[k]);   // elementos que têm desenho em FX_ICON
 const fxIcon = k => `<svg class="fx-ic ic-${k}" viewBox="0 0 100 100" aria-hidden="true">${FX_ICON[k][0] === '<' ? FX_ICON[k] : `<path fill-rule="evenodd" d="${FX_ICON[k]}"/>`}</svg>`;
-// nm = o nome escrito (estados sem ícone) · n = o número · k = o ícone · t = os turnos, dentro das setas
-// el = o elemento do dano (ou a lista: "contra Planta e Vazio" -> [+4 ✹ | VS 🌱🌙]) e ct = 'de' ou 'contra' (escrito VS)
-function fxTag(k, name, { n = '', nm = '', t = '', el = '', ct = '', vs = '', act = false }) {
-  const say = [nm, n && k ? n : '', name, n && !k ? n : '', el ? ct + ' ' + el : '', vs ? 'VS ' + vs : '', t ? 'por ' + turns(+t) : ''].filter(Boolean).join(' ');
-  return `<span class="fx-tag ${act ? 'act ' : ''}${n || t || !k ? '' : 'solo'}${t && !n && !k && !nm ? ' only-t' : ''}" role="img" title="${say}" aria-label="${say}">${nm ? `<em>${nm}</em>` : ''}${n ? `<b>${n}</b>` : ''}${k ? fxIcon(k) : ''}${el ? `<span class="fx-el">${ct === 'contra' || ct === 'VS' ? '<em>VS</em>' : ''}${el.split(/,\s*|\s+(?:e|ou)\s+/).map(e => fxIcon(elKey(e))).join('')}</span>` : ''}${vs ? `<span class="fx-el"><em>VS ${vs}</em></span>` : ''}${t ? `<span class="fx-t">${fxIcon('turno')}<b>${t}</b></span>` : ''}</span>`;
-}
-function scTags(t) {
-  const out = [];   // as etiquetas entram só no fim: o nome dentro de uma não pode virar outra
+// o ícone de um estado (os nomes antigos usam o do estado que ficou, ver STATUS_OLD)
+const stIcon = k => { const q = (STATUS_OLD[k] || [k])[0]; return FX_ST[q] ? fxIcon(FX_ST[q]) : STATUS[k].ic; };
+// texto que sobe da carta na batalha ("💔 -4"): o motor manda o emoji do estado e aqui ele vira o ícone
+const ST_BY_IC = Object.fromEntries(STATUS_KEYS.map(k => [STATUS[k].ic, k]));
+const ST_IC_RE = new RegExp(Object.keys(ST_BY_IC).sort((a, b) => b.length - a.length).join('|'), 'gu');
+const popIcons = t => String(t).replace(ST_IC_RE, m => stIcon(ST_BY_IC[m]));
+// um número com o ícone (dano ou Vida). A pontuação vai junto, para não ficar sozinha na outra linha
+const scNum = (n, k, end = '') => { const say = `${n} de ${k === 'dano' ? 'dano' : 'Vida'}`;
+  return `<span class="sy-w"><span class="sy" role="img" title="${say}" aria-label="${say}"><b>${n.replace(/[–-]/, '−')}</b>${fxIcon(k)}</span>${end}</span>`; };
+const FX_NUM = [['dano', /(?<n>[+−–-]?\d+)(?:\s+pontos)?\s+de\s+dano(?!\p{L})(?<end>[.,;:)]*)/giu],
+  ['vida', /(?<pre>(?<!\p{L})(?:cura|recuperam?|restaura|perde)\s+)(?<n>\d+)(?!\d|\s*%)(?:\s+de\s+vida(?!\p{L}))?(?<end>[.,;:)]*)/giu]];
+/* texto de regras: dano e Vida com o ícone; os estados em negrito, com a força e os turnos sempre escritos quando a habilidade
+   os aplica (a carta que não diz usa a força e a duração padrão) */
+function scText(t) {
   t = t.replace(FX_ON, l => l.replace(new RegExp(`(?<!\\p{L})(?:${FX_ALL})(?!\\p{L})`, 'gu'), '\u0003$&'));
-  FX_TAGS.forEach(([k, name, re, std, def]) => { t = t.replace(re, (...m) => { const g = { ...m[m.length - 1] };
-    if (def && g.n && g.n.replace(/[–-]/, '−') === def) g.n = '';   // a força padrão não aparece
-    if (g.on && !g.t) g.t = STD_T;   // a carta não diz os turnos: é a duração padrão
-    if (g.nm && !g.t) return m[0];   // só citado: fica por extenso
-    // o nome do estado fica escrito, junto da etiqueta dos turnos (no mesmo bloco, para não se separarem)
-    // a força vira etiqueta de Vida ou de dano (pelo que o número mede): "Envenenado −3 por 1 turno" -> Envenenado [−3 ✚ | 1 ↻] (uma etiqueta só)
-    if (g.nm) { const sk = STATUS_KEYS.find(x => STATUS[x].n === g.nm), vida = sk && /Vida/.test(STATUS[sk].lbl || '');
-      // estados que só somam ou tiram Vida ou dano: fica só a etiqueta, sem o nome. "aplica Envenenado −5 por 2 turnos" -> aplica [−5 ✚ | 2 ↻]
-      // (o nome continua na legenda ao ampliar a carta; os mais complexos, como Sangrando ou Espinhos, ficam com o nome)
-      if (FX_PLAIN[sk]) { const S2 = STATUS[sk], n = g.n ? g.n.replace(/[–-]/, '−') : `${S2.sg}${S2.pow}`;
-        out.push(fxTag(FX_PLAIN[sk], FX_PLAIN[sk] === 'vida' ? 'de Vida' : FX_PLAIN[sk] === 'escudo' ? 'de dano recebido' : 'de dano', { n, t: g.t })); return `${g.pre || ''}\u0001${out.length - 1}\u0002`; }
-      // os outros: o nome vai dentro da etiqueta, com a força (mesmo a padrão) e os turnos -> [Vampirismo +4 ✚ | 2 ↻] · [Refletir 1/4 | 2 ↻] · [Silenciado | 2 ↻]
-      const S3 = sk && STATUS[sk], n3 = g.n ? g.n.replace(/[–-]/, '−') : S3 && S3.pow ? `${S3.sg}${S3.pow}` : '', ic = n3 && !/\//.test(n3) ? (vida ? 'vida' : 'dano') : '';
-      out.push(fxTag(ic, ic ? (vida ? 'de Vida' : 'de dano') : '', { nm: g.nm, n: n3, t: g.t })); return `${g.pre || ''}\u0001${out.length - 1}\u0002`; }
-    if (g.act) { out.push(fxTag('', '', { nm: cap1(g.act), t: g.t, act: true })); return `${g.pre || ''}\u0001${out.length - 1}\u0002`; }   // ação: a frase inteira na etiqueta
-    out.push(fxTag(k, name, { ...g, n: g.n || std })); return `${g.pre || ''}\u0001${out.length - 1}\u0002`; }); });
-  return t.replace(/((?:\u0001\d+\u0002 ?)*\u0001\d+\u0002)([.,;:)]*)/g, (_, l, end) => `<span class="fx-tagw">${l.replace(/\u0001(\d+)\u0002/g, (x, i) => out[i])}${end}</span>`);   // a pontuação e a duração não ficam sozinhas na outra linha
+  t = t.replace(FX_NAME, (...m) => { const g = m[m.length - 1], s = STATUS[STATUS_KEYS.find(k => STATUS[k].n === g.nm)];
+    const n = g.n ? g.n.replace(/[–-]/, '−') : g.on && s.pow ? s.sg + s.pow : '', d = +g.t || (g.on && !g.ate ? STD_T : 0);
+    return `<b>${g.nm}${n ? ' ' + n : ''}</b>${d ? ' por ' + turns(d) : ''}${g.ate || ''}`; });
+  FX_NUM.forEach(([k, re]) => { t = t.replace(re, (...m) => { const g = m[m.length - 1]; return (g.pre || '') + scNum(g.n, k, g.end); }); });
+  return scInline(t);
 }
-function scRules(raw) {
-  if (!String(raw).trim()) return '';
-  return String(raw).split('\n').map(line => {
-    const h = esc(line).split(/(\[[^\]]+\])/).map((t, i) => (i % 2 ? t : scTags(t))).join('').replace(/\[([^\]]+)\]/g, '<span class="ability-badge">$1</span>');
-    return `<div class="rule-line">${scInline(h)}</div>`;
-  }).join('');
+/* uma linha de regras. Habilidade: "[{coluna amber 2}Nove Caudas] Causa 6 de dano e aplica…" vira a faixa com o custo e o nome,
+   os símbolos (dano ou cura, distância, área) e, embaixo, o resto do texto. Sem símbolo nenhum, o texto continua na linha do nome. */
+const SC_HIT = new RegExp(`(^|\\.\\s+)(?:(Causa) (\\d+) de dano|(Cura) (\\d+))(?=[.,]|\\s+e\\s|$)(\\.|,\\s*|\\s+e\\s+)?`);
+function scLine(line) {
+  const m = line.match(/^\s*\[([^\]]+)\]\s*([^]*)$/);
+  if (!m) return `<div class="rule-line">${scText(line.replace(/\[([^\]]+)\]/g, '$1'))}</div>`;
+  const code = m[1].match(new RegExp('^\\s*' + SC_CODE, 'i')), band = x => `<span class="ability-badge">${x}</span>`;
+  if (!code) return `<div class="rule-line">${band(scInline(m[1]))} ${scText(m[2])}</div>`;
+  let rest = m[2].trim(), hit = '';
+  rest = rest.replace(SC_HIT, (_, pre, c, dmg, h, cure) => { hit = c ? scNum(dmg, 'dano') : scNum(cure, 'vida'); return pre; }).trim();
+  const sy = hit + scReach(code[1].toLowerCase(), +code[3] || 0), text = rest && scText(cap1(rest));
+  return `<div class="rule-line">${band(scCost(code[2]) + m[1].slice(code[0].length).trim())}${sy ? ` <span class="sy-row">${sy}</span>${text ? `<div class="rule-fx">${text}</div>` : ''}` : ' ' + text}</div>`;
 }
+const scRules = raw => (String(raw).trim() ? String(raw).split('\n').map(l => scLine(esc(l))).join('') : '');
 
 // brilho que cada borda já traz (o campo `foil` do desenho troca esse brilho)
 const BORDER_FOIL = ['holo', 'reverse', 'textured', 'confetti', 'cracked', 'prism', 'radiant', 'gallery', 'gold'];

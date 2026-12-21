@@ -194,10 +194,11 @@ function typeIcon(t, cls = '') {
 // lvl = nível da habilidade (cor em LEVELS) = recarga em turnos; sem nível usa o dourado das cartas de teste
 const recharge = l => (+l > 1 ? `recarrega a cada ${l} turnos` : 'pode ser usada todo turno');
 const paHTML = (n, lvl) => LEVELS[lvl] ? `<span class="pa lv" style="--lc:${LEVELS[lvl].c}" title="Nível ${lvl} (${LEVELS[lvl].n}) · ${recharge(lvl)}">${lvl}</span>` : `<span class="pa" title="Nível ${n} · ${recharge(n)}">${n}</span>`;
-// ícone da habilidade (o mesmo da carta): cor = nível, forma = alcance (range; sem alcance = círculo, ex.: itens), pontos = área
-const areaHTML = (a, lvl, range) => { const c = (inkPal(LEVEL_INK[lvl] || 'emerald') || {}).primary, n = RANGE_N[range] || 0;
-  return !AREAS[a] || a === 'none' ? `<span class="ar none" ${LEVELS[lvl] ? `style="color:${LEVELS[lvl].c}"` : ''} title="Sem alvo">✦</span>`
-    : `<span class="ar ic" title="${[AREAS[a].n, RANGE_TITLE[n]].filter(Boolean).join(' · ')}">${scTargetSVG(AREA_TAG[a], c, n)}</span>`; };
+// distância e área da habilidade, com os símbolos da carta. all = mostra também o que é o comum (corpo a corpo e alvo único), para o Editor
+const areaHTML = (a, range, all = false) => { const k = AREA_TAG[a], n = RANGE_N[range] || 0;
+  if (!AREAS[a] || a === 'none') return all ? '<span class="ar none" title="Sem alvo">✦</span>' : '';
+  const h = scReach(k, n) || (all ? scAreaHTML('alvo') : '');
+  return h ? `<span class="ar sym">${h}</span>` : ''; };
 const raceName = c => RACES[c.race] || '', clsName = c => CLASSES[c.cls] || '';
 const lineage = c => [raceName(c), clsName(c)].filter(Boolean)   // o Elemento saiu da carta (é só tipo de dano)
   .map(esc).join(' • ');
@@ -213,7 +214,7 @@ function cardHTML(c, extra = '') {
     body = `<div class="ch"><span class="cst">PERSONAGEM</span><b class="cn">${esc(c.name)}</b><span class="chp"><small>PV</small>${c.hp}</span></div>
       <div class="cev">${lineage(c) || '&nbsp;'}</div>
       ${artHTML(c)}
-      <div class="catks">${c.attacks.map(a => `<div class="ca">${paHTML(a.pa, a.lvl)}<b>${esc(a.name)}</b>${areaHTML(a.area, a.lvl, a.range)}<span class="cd">${a.dmg || ''}</span></div>${a.text ? `<div class="ct">${esc(a.text)}</div>` : ''}`).join('')}</div>
+      <div class="catks">${c.attacks.map(a => `<div class="ca">${paHTML(a.pa, a.lvl)}<b>${esc(a.name)}</b>${areaHTML(a.area, a.range)}<span class="cd">${a.dmg || ''}</span></div>${a.text ? `<div class="ct">${esc(a.text)}</div>` : ''}`).join('')}</div>
 `;
   } else {
     body = c.kind === 'terreno' ? `<div class="ch"><span class="cst">TERRENO</span><b class="cn">${esc(c.name)}</b><span class="chp"><small>PV</small>${c.hp}</span></div>` : `<div class="ch"><span class="cst">${c.kind === 'historia' ? 'HISTÓRIA' : 'ITEM'}</span><b class="cn">${esc(c.name)}</b><span class="ctr">${c.kind === 'historia' ? (c.sub === 'conto' ? 'CONTO' : 'MISSÃO') : 'UTILIZÁVEL'}</span></div>
@@ -308,7 +309,7 @@ let toastT;
 function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), 2200); }
 
 // a legenda dos estados que a carta cita
-const termsHTML = c => { const l = cardTerms(c); return l.length ? `<ul class="terms">${l.map(t => `<li><b>${FX_ST[t.k] ? fxIcon(FX_ST[t.k]) : t.ic} ${esc(t.n)}</b> ${esc(t.d)}</li>`).join('')}</ul>` : ''; };
+const termsHTML = c => { const l = cardTerms(c); return l.length ? `<ul class="terms">${l.map(t => `<li><b>${stIcon(t.k)} ${esc(t.n)}</b> ${esc(t.d)}</li>`).join('')}</ul>` : ''; };
 function zoomCard(id) {
   const c = CARD[id];
   const star = owned(id) ? `<button class="zfav solo ${isFav(id) ? 'on' : ''}" data-act="fav" data-id="${id}" title="Favorita" aria-label="Favorita">${icon('star')}</button>` : '';
@@ -1021,10 +1022,12 @@ function showRules() {
     <p>• O <b>nível</b> da habilidade (cor: ${Object.entries(LEVELS).map(([k, l]) => `<b style="color:${l.c}">${l.n}</b> ${k}`).join(', ')}) é a <b>recarga</b>: depois de usada, ela volta daqui a tantos turnos seus (nível 1 = todo turno).</p>
     <p>• Todo personagem tem <b>Elemento, Raça e Classe</b>. O dano escrito na habilidade é o dano que ela causa: não há bônus escondido contra outros Elementos, Raças ou Classes.</p>
     <p>• <b>Passivas</b> valem o tempo todo, sem gastar a ação: ${Object.values(PASSIVES).map(p => `<b>${p.n}</b> (${p.text('N').replace(/\.$/, '')})`).join('; ')}</p>
-    <p>• O <b>símbolo da habilidade</b> mostra o grau pela cor, a área pelos pontos e o alcance pela forma: ${['melee', 'mid', 'ranged'].map(r => `<span style="display:inline-block;width:18px;height:18px;vertical-align:-4px">${scTargetSVG('alvo', INK_PALETTES.emerald.primary, RANGE_N[r])}</span> ${REACH_NAMES[r].toLowerCase()}`).join(', ')}. A estrela no rodapé é a raridade da arte: bronze, prata, ouro ou colorida.</p>
+    <p>• <b>Símbolos da habilidade:</b> a bolinha na faixa do nome é o grau, e ao lado do nome vêm o dano, a distância e a área. ${[
+      [scNum('6', 'dano'), 'o dano'], [scDistHTML(3), 'à distância, com o número de casas (sem a seta, é corpo a corpo)'], [scAreaHTML('fileira'), 'linha de frente'],
+      [scAreaHTML('coluna'), 'fila'], [scAreaHTML('todos'), 'todos em volta do alvo (sem símbolo de área, é alvo único)']].map(([i, n]) => `<span class="ar sym">${i}</span> ${n}`).join('; ')}. A estrela no rodapé é a raridade da arte: bronze, prata, ouro ou colorida.</p>
     <p>• <b>Alcance em casas:</b> corpo a corpo acerta até 1 casa de distância, meia distância até 2 e distância até 3. A diagonal conta 1 casa.</p>
-    <p>• Área da habilidade (mapa ao lado do nome): <b>alvo único</b>; <b>fila</b> (todos no caminho entre quem usa e o alvo, o alvo incluído); <b>linha de frente</b> (o alvo e quem está à esquerda e à direita dele); ou <b>todos</b> (o alvo e as 8 casas em volta dele). Só o alvo precisa estar ao alcance. Habilidades de <b>Ataque</b> miram o adversário; as de <b>Suporte</b> (cura e estados positivos) miram os seus personagens, com a mesma área.</p>
-    <p>• Efeitos que duram: ${STATUS_KEYS.map(k => STATUS[k]).map(x => `${x.ic} <b>${x.n}</b>: ${x.d}`).join('; ')}. Duram ${STD_T} turnos, a não ser que a carta diga outro número. Os números acima são os padrões: quando a carta traz outro, vale o dela (“Fúria +8”).</p>
+    <p>• Área da habilidade: <b>alvo único</b>; <b>fila</b> (todos no caminho entre quem usa e o alvo, o alvo incluído); <b>linha de frente</b> (o alvo e quem está à esquerda e à direita dele); ou <b>todos</b> (o alvo e as 8 casas em volta dele). Só o alvo precisa estar ao alcance. Habilidades de <b>Ataque</b> miram o adversário; as de <b>Suporte</b> (cura e estados positivos) miram os seus personagens, com a mesma área.</p>
+    <p>• Efeitos que duram: ${STATUS_KEYS.map(k => `${stIcon(k)} <b>${STATUS[k].n}</b>: ${STATUS[k].d}`).join('; ')}. Duram ${STD_T} turnos, a não ser que a carta diga outro número. Os números acima são os padrões: quando a carta traz outro, vale o dela (“Fúria +8”).</p>
     <p>• Personagem com 0 PV é nocauteado e sai da mesa.</p>
     <p>• <b>Vence quem deixar o adversário sem cartas na mesa.</b> Se a partida chegar ao <b>turno ${E.TAC.lastTurn}</b>, termina empatada.</p>
     </div><div class="mod-foot"><button class="btn-next" data-act="closeModal" style="min-width:160px">Entendi</button></div></div>`);

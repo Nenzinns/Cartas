@@ -836,10 +836,13 @@ body.wide .ff-filt{grid-template-columns:repeat(4,1fr)}
 .ar i{width:1.4cqw;height:1.4cqw;border-radius:.3cqw;background:#4a5262}
 .ar i.on{background:#ff6b5c}
 .ar.none{display:block;padding:0 .8cqw;font-size:3.6cqw;color:#7fe3c4;background:none}
-/* ícone da habilidade (scTargetSVG): cor = nível, forma = alcance, pontos = área */
-.ar.ic{display:block;width:5cqw;height:5cqw;padding:0;background:none}
-.ar.ic svg{display:block;width:100%;height:100%}
-.atk-btn .ar.ic,.ff-areas .ar.ic,.ff-atk-h .ar.ic{width:22px;height:22px;padding:0}
+/* símbolos da habilidade fora da carta (areaHTML): menu de ataque, Editor e regras */
+.ar.sym.sym{display:inline-flex;align-items:center;gap:.55em;padding:0;background:none;width:auto;color:inherit;vertical-align:baseline}
+.ar.sym .sy{display:inline-flex;align-items:center;gap:.14em;height:1em;line-height:1;font-weight:900;white-space:nowrap}
+.ar.sym svg{display:block;height:.95em;width:auto;fill:currentColor;overflow:visible}
+.ar.sym .sy-dist .sy-ic{height:.86em}
+.atk-btn .d.ar.sym{font-size:18px}
+.ff-areas .ar.sym,.ff-atk-h .ar.sym{height:22px;font-size:18px;padding:0}
 .cf .rg{font-size:3.4cqw;color:#c3cad6;white-space:nowrap}
 
 /* ---------- batalha: filas, efeitos e PA ---------- */
@@ -1517,7 +1520,14 @@ select.fi{padding:8px 6px}
 .ff-fxt tr.off{opacity:.4}
 /* legenda dos estados que a carta cita (ao ampliar a carta e na batalha) */
 .terms{list-style:none;margin:12px auto 0;padding:8px 12px;max-width:360px;border-radius:12px;background:rgba(12,18,30,.72);color:#e8edf5;font-size:12.5px;line-height:1.45;text-align:left}
-.terms b{color:#fff}.terms .fx-ic{width:1.1em;height:1.1em;vertical-align:-.18em;fill:currentColor}.terms .fx-ic:is(.ic-cego,.ic-escudo){stroke:currentColor;stroke-width:4}
+.terms b{color:#fff}
+/* ícones dos estados fora da carta: legenda, mesa da batalha, texto que sobe e regras */
+:is(.terms,.sts,.pop,.prev-stat,.mod,.ff-read,td) .fx-ic{width:1.1em;height:1.1em;vertical-align:-.18em;fill:currentColor;overflow:visible}
+:is(.terms,.sts,.pop,.prev-stat,.mod) .fx-ic:is(.ic-cego,.ic-escudo){stroke:currentColor;stroke-width:5}
+.sts .fx-ic{width:12px;height:12px;display:block;color:#1c2533}
+.sts i.eq .fx-ic{width:14px;height:14px}
+.sts .neg .fx-ic{color:#a3142c}.sts .pos .fx-ic{color:#0d6b43}
+.pop .fx-ic{-webkit-text-stroke:0;filter:drop-shadow(0 0 1px #fff) drop-shadow(0 0 1px #fff)}
 /* login rápido: perfis lembrados neste aparelho */
 .qk-list{display:flex;flex-direction:column;gap:8px;margin:12px 0}
 .qk{display:flex;align-items:center;background:#f1f4f9;border-radius:16px}
