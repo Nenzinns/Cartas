@@ -1,7 +1,7 @@
 /* =========================================================
    EDITOR DE CARTAS (contas de desenvolvedor)
    Um só lugar para DESENHAR a carta e dizer o que ela FAZ no jogo.
-   - Personagem: Vida (hexágono), Ações (estrelas), ✊ Ação e ✋ Reação (punhos), Raça • Classe • Elemento
+   - Personagem: Vida (número), Ações (estrelas), ✊ Ação e ✋ Reação (punhos), Raça • Classe • Elemento
      e as habilidades, montadas em campos. O texto da carta é gerado a partir delas (syncLook em js/custom.js).
    - Item (carta utilizável): efeito + quantidade; o texto também é gerado.
    ========================================================= */

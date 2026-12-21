@@ -205,15 +205,14 @@ const BORDER_FOIL = ['holo', 'reverse', 'textured', 'confetti', 'cracked', 'pris
    scFitNames refaz as cartas já desenhadas. */
 const NAME_FONT = 'Kaushan Script', NAME_PX = 72, STRIP_W = STUDIO_W - 32;   // faixa = largura da carta menos as margens de 16px
 const NAME_GAP = 14, NAME_EDGE = 4, NAME_BLEED = 12;   // folga até o título · margem à direita · quanto o contorno passa das letras
-const HP_W = 98;   // com Vida, o nome começa depois do hexágono (4px da borda da faixa + 80px dele + folga)
 let scCtx = null;
 const scTextW = (font, t) => { scCtx = scCtx || document.createElement('canvas').getContext('2d'); scCtx.font = font; return scCtx.measureText(t).width; };
-function scNameFit(title, sub, hp) {
-  const minX = hp ? HP_W : 10 + (sub ? scTextW("600 19px 'Barlow Condensed'", sub) + NAME_GAP : 0) + NAME_BLEED, max = STRIP_W - NAME_EDGE - NAME_BLEED;
+function scNameFit(title, sub) {
+  const minX = 10 + (sub ? scTextW("600 19px 'Barlow Condensed'", sub) + NAME_GAP : 0) + NAME_BLEED, max = STRIP_W - NAME_EDGE - NAME_BLEED;
   let px = NAME_PX, w = scTextW(`400 ${px}px '${NAME_FONT}'`, title);
   if (minX + w > max) { px = Math.max(18, Math.floor(px * (max - minX) / w)); w = scTextW(`400 ${px}px '${NAME_FONT}'`, title); }
   // drop: o pé das letras fica no mesmo ponto da faixa em qualquer tamanho (a faixa de Raça fica na frente do contorno)
-  const x = hp ? minX : sub ? Math.max(max - w, minX) : Math.max(minX, (STRIP_W - w) / 2);   // com Vida: logo depois dela; sem Vida nem título: centralizado
+  const x = sub ? Math.max(max - w, minX) : Math.max(minX, (STRIP_W - w) / 2);   // sem título: centralizado
   // --name-mid: onde fica o pé da caixa do nome para o meio das letras minúsculas (a, o, e…: o corpo do nome, sem as hastes do
   // L e do d nem as pernas do g e do j) ficar no topo da faixa do título (45px). Usa as medidas da fonte: linha de .9em.
   scTextW(`400 ${px}px '${NAME_FONT}'`, ''); const m = scCtx.measureText(title || 'a'), xh = scCtx.measureText('xaeo').actualBoundingBoxAscent || px * .45;
@@ -223,19 +222,15 @@ function scNameFit(title, sub, hp) {
 }
 const scNameReady = document.fonts ? document.fonts.load(`${NAME_PX}px '${NAME_FONT}'`).catch(() => {}) : Promise.resolve();
 function scFitNames(root = document) {
-  root.querySelectorAll('.dd-namew').forEach(n => { n.style.cssText = scNameFit(n.dataset.t || '', n.dataset.s || '', !!n.dataset.hp); });
+  root.querySelectorAll('.dd-namew').forEach(n => { n.style.cssText = scNameFit(n.dataset.t || '', n.dataset.s || ''); });
 }
 scNameReady.then(() => scFitNames());
 // nome todo em maiúsculas vira "Guardiã do Bosque" (a letra cursiva não fica boa em maiúsculas); o nome guardado não muda
 const scNameCase = t => t !== t.toUpperCase() ? t : t.toLowerCase().replace(/(^|[\s-])(\p{L})/gu, (m, sp, l) => sp + l.toUpperCase())
   .replace(/ (Da|De|Do|Das|Dos|E) /g, m => m.toLowerCase());
-// Vida: figurinha de hexágono com cantos arredondados e borda branca
-const SC_HEX = 'M50,3 91,26.5 91,73.5 50,97 9,73.5 9,26.5Z';
-const scHpSVG = c => `<svg viewBox="0 0 100 100" aria-hidden="true"><path d="${SC_HEX}" fill="#fff" stroke="#fff" stroke-width="26" stroke-linejoin="round"/><path d="${SC_HEX}" fill="${c}" stroke="${c}" stroke-width="8" stroke-linejoin="round"/><path d="M24,30 Q38,20 52,16" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" opacity=".3"/></svg>`;
-
-/* ESTRELAS, VIDA e PÉ (21/12/2026). Estrelas no canto de cima da arte, figurinhas no degradê da linha do cabeçalho (.rainbow) com
-   borda branca: 1 grande; 2 lado a lado; 3 = duas embaixo e uma em cima, no meio. A Vida e o pé ficam em .dd-marks, uma linha sem
-   altura entre a faixa do nome e a de Raça • Classe: o hexágono tem o centro nela e ocupa as duas faixas; o pé fica à direita da de Raça.
+/* ESTRELAS, VIDA e PÉ (21/12/2026). Estrelas no canto de cima da arte, à esquerda, figurinhas no degradê da linha do cabeçalho
+   (.rainbow) com borda branca: 1 grande; 2 lado a lado; 3 = duas embaixo e uma em cima, no meio. Vida: só o número, no canto de cima
+   à direita (.dd-hp). O pé fica à direita da faixa de Raça • Classe, em .dd-marks, uma linha sem altura logo acima dela.
    Pé: a silhueta de uma pegada numa cor só (dedos e sola são uma forma única), com o número de casas que ele anda numa ação dentro;
    figurinha com contorno branco, na cor da tinta da carta. */
 const SC_STAR = 'M50 6 L62 37 L95 38 L69 59 L78 92 L50 73 L22 92 L31 59 L5 38 L38 37 Z', SC_RAINBOW = ['#ff7aa8', '#c08cff', '#5fd6ff', '#62e0c8'];
@@ -289,11 +284,11 @@ function studioCardHTML(d, ov = {}) {
     <div class="dd-col">
       <div class="art-layer">${card.chkArt && card.artSrc ? `<img src="${artURL(card.artSrc)}" alt="" class="art-img" draggable="false" style="transform:translate(calc(-50% + ${+card.artX || 0}px), calc(-50% + ${+card.artY || 0}px)) scale(${(+card.artZoom || 100) / 100})">` : ''}<div class="foil-art-overlay"></div></div>
       ${title || subt ? `<div class="dd-nm">
-        ${title ? `<div class="dd-namew" data-t="${esc(title)}" data-s="${esc(subt || '')}"${ch ? ' data-hp="1"' : ''} style="${scNameFit(title, subt, ch)}"><div class="dd-name dd-name-bg">${esc(title)}</div><div class="dd-name card-title-text">${esc(title)}</div></div>` : ''}
+        ${title ? `<div class="dd-namew" data-t="${esc(title)}" data-s="${esc(subt || '')}" style="${scNameFit(title, subt)}"><div class="dd-name dd-name-bg">${esc(title)}</div><div class="dd-name card-title-text">${esc(title)}</div></div>` : ''}
         ${subt ? `<div class="dd-sub card-subtitle-text">${esc(subt)}</div>` : ''}
       </div>` : ''}
-      ${ch || card.mov ? `<div class="dd-marks">${ch ? `<div class="dd-hp" title="Pontos de Vida">${scHpSVG(dk)}<b class="${hp.length > 2 ? 'long' : ''}">${esc(hp)}</b></div>` : ''}${card.mov ? scFootSVG(+card.mov, p1) : ''}</div>` : ''}
-      ${cls0 ? `<div class="classification-bar${ch ? ' has-hp' : ''}${card.mov ? ' has-foot' : ''}"><div class="classification-label">${esc(cls0)}</div></div>` : ''}
+      ${card.mov ? `<div class="dd-marks">${scFootSVG(+card.mov, p1)}</div>` : ''}
+      ${cls0 ? `<div class="classification-bar${card.mov ? ' has-foot' : ''}"><div class="classification-label">${esc(cls0)}</div></div>` : ''}
       ${rules || flavor ? `<div class="parchment-box"><div class="text-fit-wrapper">
         ${rules ? `<div class="rules-content">${scRules(card.rulesText)}</div>` : ''}
         ${flavor ? `<svg class="flavor-divider" viewBox="0 0 320 12"><line x1="0" y1="6" x2="22" y2="6" stroke="#6e5a3b" stroke-width="1"/><polygon points="22,6 32,2 42,6 32,10" fill="none" stroke="#6e5a3b" stroke-width="1"/><polygon points="42,6 49,3.5 56,6 49,8.5" fill="none" stroke="#6e5a3b" stroke-width="1"/><line x1="56" y1="6" x2="315" y2="6" stroke="#6e5a3b" stroke-width="1"/></svg>` : ''}
@@ -301,6 +296,7 @@ function studioCardHTML(d, ov = {}) {
       </div></div>` : ''}
     </div>
     ${card.star ? scStarsHTML(+card.star) : ''}
+    ${ch ? `<div class="dd-hp${hp.length > 2 ? ' long' : ''}" title="Pontos de Vida">${esc(hp)}</div>` : ''}
     <div class="card-bottom-footer">
       <div class="footer-left-col">
         ${card.chkArtist && card.artistName ? `<div class="artist-row"><svg width="14" height="10" viewBox="0 0 20 14"><polygon points="0,7 13,1 20,7 13,13" fill="currentColor"/><circle cx="12" cy="7" r="2" fill="var(--eye, #060608)"/></svg><span>${esc(card.artistName)}</span></div>` : ''}
