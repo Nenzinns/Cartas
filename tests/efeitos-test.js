@@ -47,7 +47,7 @@ let nItem = 0;
 for (const k of LIVE) for (const kind of ['attack', 'support']) for (const area of ['single', 'line', 'front', 'all', 'none']) {
   if (!X.fxFits(k, kind, area, true) || (area === 'none' && kind === 'support')) continue;
   nItem++;
-  const dmg = /^(cond|pierce|notaunt|act:drenar)/.test(k) ? 7 : 0;
+  const dmg = /^(if|cond|pierce|notaunt|act:drenar)/.test(k) ? 7 : 0;
   const c = item({ kind, area, dmg, fxs: [X.newFx(k)] }), n = `item ${k} ${kind} ${area}`;
   ok(n + ': texto', c.text && !/undefined|NaN|[Ee]ste personagem|Sem efeito/.test(c.text), c.text);
   ok(n + ': sem problema', !X.joinRows(X.normalizeUse({ kind, area, dmg, fxs: [X.newFx(k)] }), true).err.length);
@@ -61,7 +61,7 @@ for (const k of LIVE) for (const kind of ['attack', 'support']) for (const area 
 // todo efeito de habilidade existe em item, menos os que falam de quem usa (no item, a versão do personagem escolhido)
 { const inItem = k => ['attack', 'support'].some(kd => ['single', 'none'].some(ar => X.fxFits(k, kd, ar, true)));
   const out = LIVE.filter(k => !inItem(k) && !k.startsWith('self:'));
-  ok('só ficam fora de item os efeitos "deste personagem"', out.join() === 'act:fileira,act:recarregarSi,act:clonar,cond:vizinhos,cond:perdido,cond:estreia', out); }
+  ok('só ficam fora de item os efeitos "deste personagem"', out.join() === 'act:fileira,act:recarregarSi,act:clonar', out); }
 
 /* ---------------- cada efeito, numa habilidade Livre ---------------- */
 let nAb = 0;

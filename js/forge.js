@@ -286,7 +286,9 @@ const fxCount = (a, item) => (a.kind === 'support' ? +a.mend > 0 : a.area !== 'n
   .filter(e => !/^bane:|^act:sacrificio$/.test(e.k)).length;
 // grau mínimo dos efeitos que travam o adversário (regra C6), mesmo quando vêm sozinhos
 const GRAU_MIN = { banir: 3, devolver: 3, isolado: 3, atordoado: 2, energia: 2, energiaSi: 2, recarregar: 2, recarregarSi: 2, inabalavel: 2 };
-const grauMin = a => rowsOf(a).filter(e => !e.k.startsWith('bane:')).reduce((v, e) => Math.max(v, GRAU_MIN[e.k.split(':')[1]] || 1), 1);
+// os efeitos de uma habilidade com os de dentro das condicionais
+const rowsIn = a => rowsOf(a).flatMap(e => (e.k === 'if' ? e.do : [e]));
+const grauMin = a => rowsIn(a).filter(e => !e.k.startsWith('bane:')).reduce((v, e) => Math.max(v, GRAU_MIN[e.k.split(':')[1]] || 1), 1);
 /* GRAU = o nível da habilidade = a recarga em turnos (21/12/2026): escolhido no Editor (a.lvl, de 1 a 3); quanto maior, mais
    demora para voltar e maior o dano base (dmgBase: 6 / 9 / 12), que não custa Vida. Alguns efeitos que travam o adversário pedem um grau mínimo (GRAU_MIN).
    Nenhuma Raça ou Classe muda essas contas. */
@@ -332,13 +334,17 @@ const HP_MIN = CURE_BASE;                                               // cura 
 const TER_HP = r => 15 + 5 * (+r || 1);                                 // Vida do terreno: Bronze 20, Prata 25, Ouro 30, Colorido 35
 const hpFx = (l, place, m) => fxL(l).reduce((v, e) => { const S2 = STATUS[e[0]] || {};
   if (BONUS_ST.includes(e[0])) return v + (+e[2] || S2.pow || 0) * HP_BONUS * (e[4] ? HP_ONLY : 1);   // bônus: −1 de Vida a cada 3 pontos
-  return v + HP_OLD * (HP_ST[e[0]] ?? 2) * HP_PLACE[place] * m * Math.max(1, +e[1] || 1) * (S2.pow ? (+e[2] || S2.pow) / S2.pow : 1) * (e[4] ? HP_ONLY : 1); }, 0);
+  return v + HP_OLD * (HP_ST[e[0]] ?? 2) * HP_PLACE[place] * m * Math.max(1, +e[1] || 1) * (S2.half ? S2.pow / pct(e[2] || S2.pow) : S2.pct ? pct(e[2] || S2.pow) / S2.pow : S2.pow ? (+e[2] || S2.pow) / S2.pow : 1) * (e[4] ? HP_ONLY : 1); }, 0);
 const hpAct = a => fxL((a.fx || {}).act).reduce((v, x) => { const A2 = ACTIONS[x[0]] || {}, p = HP_ACT[x[0]] ?? 2;
   return v + (x[0] === 'buff' ? 1 : HP_OLD) * (Array.isArray(p) ? p[0] * (A2.turns ? actT(x) : actN(x)) : p) * (A2.on && !A2.one ? HP_AIDS[a.area] || 1 : 1) * (x[3] ? HP_ONLY : 1); }, 0);
+/* condicionais: os efeitos custam a metade do que custariam sempre valendo (HP_IF); o +N de dano, na linha de frente e em todos, o dobro */
+const HP_IF = .5;
+const hpIfs = a => ((a.fx || {}).ifs || []).reduce((v, [, x]) => v + HP_IF * ((+x.dmg || 0) * HP_ATK * (['front', 'all'].includes(a.area) ? 2 : 1) + (+x.cura || 0) * HP_CURE
+  + hpFx(x.hit, 'hit', HP_HITS[a.area]) + hpFx(x.aid, 'aid', HP_AIDS[a.area]) + hpFx(x.self, 'self', 1) + hpFx(x.allies, 'allies', 1) + hpAct({ ...a, fx: x })), 0);
 // o que uma habilidade desconta: { hit: o golpe (área, dano e alcance), pt: dano acima (+) ou abaixo (−) da base, fx: os outros efeitos }
 function hpCost(a, race) {
   const f = a.fx || {}, r = rangeKey(a.range), coin = f.coin ? .5 : 1, dist = HP_DIST[r];
-  const all = hpFx(f.allies, 'allies', 1) + (+f.healAll || 0) * HP_CURE * (f.healAllW ? HP_ONLY : 1) + hpAct(a);
+  const all = hpFx(f.allies, 'allies', 1) + (+f.healAll || 0) * HP_CURE * (f.healAllW ? HP_ONLY : 1) + hpAct(a) + hpIfs(a);
   const g = Math.min(3, Math.max(+a.lvl || 1, grauMin(abilFromAtk(a)))), ar = areaCost(a.area);
   if (a.support) return { hit: dist + (+f.mend || 0) * HP_CURE * coin, pt: ar, fx: (hpFx(f.aid, 'aid', HP_AIDS[a.area]) + all) * coin };
   const d = +a.dmg || 0, c = f.cond;
@@ -388,7 +394,7 @@ function textOverflows() {
 }
 // o efeito que exige um grau mínimo (ou '' quando qualquer grau serve)
 function grauWhy(a) {
-  const m = grauMin(a), k = m > 1 && rowsOf(a).map(e => e.k.split(':')[1]).find(x => (GRAU_MIN[x] || 1) === m);
+  const m = grauMin(a), k = m > 1 && rowsIn(a).map(e => e.k.split(':')[1]).find(x => (GRAU_MIN[x] || 1) === m);
   return k ? `${(STATUS[k] || ACTIONS[k]).n.split(' (')[0]} exige no mínimo grau ${m}` : '';
 }
 function warningsOf(d, c) {
@@ -433,8 +439,8 @@ function warningsOf(d, c) {
     if (!String(a.name || '').trim()) w.push(`A habilidade ${i + 1} está sem nome.`);
     else if (names.indexOf(nrm(a.name)) !== i) w.push(`Duas habilidades com o nome ${n}.`);
     const fx = abilFx(a);
-    if (a.kind === 'support' && !fx.mend && !fx.aid && !fx.act && !fx.allies && !fx.healAll) w.push(`${n} é de suporte mas não cura nem dá estado nem ação.`);
-    if (a.kind !== 'support' && !+a.dmg && !fx.hit && !fx.act) w.push(`${n} não causa dano, estado nem ação no alvo.`);
+    if (a.kind === 'support' && !fx.mend && !fx.aid && !fx.act && !fx.allies && !fx.healAll && !fx.ifs) w.push(`${n} é de suporte mas não cura nem dá estado nem ação.`);
+    if (a.kind !== 'support' && !+a.dmg && !fx.hit && !fx.act && !fx.ifs) w.push(`${n} não causa dano, estado nem ação no alvo.`);
     if (a.kind !== 'support' && +a.dmg) minNote(fx, n);
   });
   return w;
@@ -546,20 +552,48 @@ function readHTML(a, i, item) {
   if (a.kind === 'support' && +a.mend) L.push(`<li><b>Aliado</b> +${+a.mend} de Vida</li>`);
   rowsOf(a, item).forEach((e, j) => { const x = fxInfo(e.k), [f, st] = e.k.split(':');
     const alt = FX_PLACES[f] ? ['self', 'aid', 'allies'].filter(p => STATUS[st].neg === false && fxFits(`${p}:${st}`, a.kind, a.area, item)) : [];
-    L.push(`<li>${alt.length > 1 ? `<select class="fi" ${F(j, 'p')} aria-label="Quem recebe">${alt.map(p => opt(p, WHO_FX[p], f)).join('')}</select>` : WHO_FX[f] ? `<b>${WHO_FX[f]}</b>` : ''}
+    L.push(`<li>${alt.length > 1 ? `<select class="fi" ${F(j, 'p')} aria-label="Quem recebe">${alt.map(p => opt(p, WHO_FX[p], f)).join('')}</select>` : e.k === 'if' ? '<b>Condicional</b>' : WHO_FX[f] ? `<b>${WHO_FX[f]}</b>` : ''}
       <span>${esc(cap1(fxExplain({ ...e, w: x.group ? e.w : '' }, a, item)))}</span>${x.only ? groupSel(F(j, 'w') + ` aria-label="${x.group ? 'Grupo' : 'Só para'}"`, e.w, x.group) : ''}</li>`); });
   return `${L.length ? `<ul class="ff-read">${L.join('')}</ul>` : '<p class="ff-hint">Ainda não faz nada no jogo: escreva o dano ("Causa 15 de dano") ou toque num efeito do menu.</p>'}
     ${R.bad.map(b => `<p class="ff-bad">⚠ “${esc(b.t)}”: ${esc(b.why)}.</p>`).join('')}`;
 }
+/* montador das condicionais: [quem] [o que se mede] [sinal] [valor] -> [efeito]. As escolhas ficam em ED.cq até tocar em "Pôr no texto" */
+const CQ_SIGN = { '<': 'menos de', '>': 'mais de', '=': 'exatamente' };
+function cqNow(a, item) {   // as escolhas, arrumadas para o que cabe nesta habilidade
+  const c = ED.cq = { a: 'alvo', m: 'vida', o: '<', v: '10', w: 'type:fogo', fk: '', n: 3, ...(ED.cq || {}) };
+  const whos = Object.keys(CQ_WHO).filter(k => cqFits({ a: k }, a.area, item)); if (!whos.includes(c.a)) c.a = whos[0];
+  const ms = [...cqMs(c.a).filter(m => cqFits({ a: c.a, m }, a.area, item)), ...(cqChar(c.a) ? ['vs'] : [])]; if (!ms.includes(c.m)) c.m = ms[0];
+  const ref = c.m !== 'dist' && cqFits({ a: c.a, m: c.m, v: 'outro' }, a.area, item);
+  if ((c.v === 'outro' && !ref) || (cqPct(c.v) && c.m !== 'vida')) c.v = '3';
+  const fks = ['dmg', 'cura', ...FX_LIST].filter(k => doFits(k, a.kind, a.area, item)); if (!fks.includes(c.fk)) c.fk = fks[0];
+  const q = cqFix(c.m === 'vs' ? { a: c.a, o: 'vs', w: c.w } : { a: c.a, m: c.m, o: c.o, v: c.v });
+  const one = DO_NUM[c.fk] ? { k: c.fk, n: +c.n || 3 } : { ...newFx(c.fk), ...(fxInfo(c.fk).num ? { n: +c.n || fxInfo(c.fk).num[1] } : {}) };
+  return { c, whos, ms, ref, fks, e: q && { k: 'if', t: 1, n: 0, c: 0, q, do: [one] } };
+}
+const cqFkName = (k, item) => (k === 'dmg' ? '+N de dano' : k === 'cura' ? '+N de Vida' : cap1(fxSay(newFx(k), item)));
+function condHTML(a, i, item) {
+  const { c, whos, ms, ref, fks, e } = cqNow(a, item), sel = (k, l) => `<select class="fi" data-cq="${k}" data-i="${i}">${l.map(([v, n]) => opt(v, n, c[k])).join('')}</select>`;
+  const kind = c.v === 'outro' ? c.v : cqPct(c.v) ? 'pct' : 'n', other = CQ_WHO[CQ_OTHER[c.a]], num = DO_NUM[c.fk] || fxInfo(c.fk).num;
+  const groups = ['type', 'race', 'cls'].map(x => AXES.find(y => y.k === x)).map(A2 => `<optgroup label="${A2.n}">${A2.list.map(k => opt(`${A2.k}:${k}`, A2.name(k), c.w)).join('')}</optgroup>`).join('');
+  return `<div class="ff-cq">
+    <label><small>Quem</small>${sel('a', whos.map(k => [k, cap1(CQ_WHO[k].slice(2))]))}</label>
+    <label><small>O que se mede</small>${sel('m', ms.map(m => [m, m === 'vs' ? 'VS (grupo ou efeito)' : cap1(CQ_M[m].n)]))}</label>
+    ${c.m === 'vs' ? `<label class="w"><small>É de / tem</small><select class="fi" data-cq="w" data-i="${i}">${groups}<optgroup label="Efeito">${opt('st:neg', 'Um efeito negativo', c.w)}${opt('st:pos', 'Um efeito positivo', c.w)}${STATUS_KEYS.map(k => opt('st:' + k, STATUS[k].n, c.w)).join('')}</optgroup></select></label>`
+    : `<label class="w"><small>Sinal</small>${sel('o', Object.keys(CQ_SIGN).map(k => [k, `${k}  ${kind === 'outro' ? { '<': 'menos que', '>': 'mais que', '=': 'igual a' }[k] : CQ_SIGN[k]}`]))}</label>
+    <label class="w"><small>Valor</small><span class="ff-row"><select class="fi" data-cq="vk" data-i="${i}">${opt('n', 'Número', kind)}${c.m === 'vida' ? opt('pct', '% da Vida', kind) : ''}${ref ? opt('outro', cap1(other), kind) : ''}</select>${kind !== 'outro' ? `<input class="fi" type="number" min="0" max="${kind === 'pct' ? 100 : 99}" data-cq="v" data-i="${i}" value="${parseInt(c.v, 10) || 0}" aria-label="Valor">` : ''}</span></label>`}
+    <label class="w"><small>Efeito</small><span class="ff-row">${sel('fk', fks.map(k => [k, cqFkName(k, item)]))}${num ? `<input class="fi" type="number" min="1" max="60" data-cq="n" data-i="${i}" value="${+c.n || 3}" aria-label="Quanto">` : ''}</span></label>
+    <p class="ff-cq-say w">${e ? esc(cap1(fxSay(e, item))) + '.' : 'Escolha um valor.'}</p>
+    <button type="button" class="pill w" data-act="edCond" data-i="${i}" ${e ? '' : 'disabled'}>Pôr no texto</button></div>`;
+}
 // a tabela de efeitos: tocar numa linha põe o efeito no texto, onde está o cursor
 const FX_GROUPS = [['Dano e cura', k => ['DANO', 'CURA', 'heal', 'healAll'].includes(k)], ['No alvo', 'hit'], ['No aliado', 'aid'], ['Neste personagem', 'self'], ['Em todos os seus', 'allies'],
-  ['Dano a mais', 'cond'], ['Golpe', k => ['pierce', 'notaunt', 'MOEDA'].includes(k)], ['Ações', 'act'], ['Custo no aliado', 'bane']];
+  ['Golpe', k => ['pierce', 'notaunt', 'MOEDA'].includes(k)], ['Ações', 'act'], ['Custo no aliado', 'bane']];
 const basePhrase = (k, a) => (k === 'DANO' ? `Causa ${(a.area !== 'none' && dmgBase(a.area, a.lvl, a.range, edRace())) || DMG_MIN} de dano` : k === 'CURA' ? `+${HP_MIN} de Vida` : '');
 // a mira em que o efeito cabe junto com o que a habilidade já faz ('' = não cabe)
 function fxKind(k, a, item) {
   const none = a.area === 'none', fit = kind => (k === 'DANO' ? kind === 'attack' && !none && !+a.dmg : k === 'CURA' ? kind === 'support' && !none && !+a.mend : k === 'MOEDA' ? !a.coin : fxFits(k, kind, a.area, item));
   const other = a.kind === 'support' ? 'attack' : 'support'; if (fit(a.kind)) return a.kind;
-  return !none && fit(other) && !(other === 'support' ? +a.dmg : +a.mend) && rowsOf(a, item).every(e => fxFits(e.k, other, a.area, item)) ? other : '';
+  return !none && fit(other) && !(other === 'support' ? +a.dmg : +a.mend) && rowsOf(a, item).every(e => fxFits(e.k, other, a.area, item, e)) ? other : '';
 }
 function menuHTML(a, i, item) {
   const keys = ['DANO', 'CURA', 'MOEDA', ...FX_LIST.filter(k => !FX_GONE.includes(k))]; let off = false;
@@ -569,7 +603,8 @@ function menuHTML(a, i, item) {
       const what = FX_GEN.includes(k) ? '' : cap1(FX_PLACES[k.split(':')[0]] ? STATUS[k.split(':')[1]].d : fxExplain(newFx(k), { ...a, kind: ok || a.kind }, item));
       return `<tr ${ok ? `data-act="edPut" data-i="${i}" data-fk="${k}"` : 'class="off"'}><td><button type="button" ${ok ? '' : 'disabled'}>${st ? st.ic + ' ' : ''}${esc(ph)}</button></td><td>${esc(what)}</td></tr>`; });
     return l.length ? `<details data-grp="${esc(g)}" ${(ED.grp || ['Dano e cura', 'No alvo']).includes(g) ? 'open' : ''}><summary>${g} <small>${l.length}</small></summary><table class="ff-fxt">${rows.join('')}</table></details>` : ''; }).join('');
-  return `<p class="ff-hint">Toque num efeito para pôr no texto, onde está o cursor. Dano, Vida e escudo são só o número: “aplica −6 de Vida por 3 turnos”, “concede +3 de escudo por 2 turnos”. “+3 de Vida” sem turnos é a cura na hora. Nos outros, os turnos só aparecem quando não são ${STD_T}.${off ? ' Apagados: não cabem nesta área ou não combinam com o que a habilidade já faz.' : ''}</p>${body}`;
+  return `<p class="ff-hint">Toque num efeito para pôr no texto, onde está o cursor. Dano, Vida e escudo são só o número: “aplica −6 de Vida por 3 turnos”, “concede +3 de escudo por 2 turnos”. “+3 de Vida” sem turnos é a cura na hora. Nos outros, os turnos só aparecem quando não são ${STD_T}.${off ? ' Apagados: não cabem nesta área ou não combinam com o que a habilidade já faz.' : ''}</p>
+    <details data-grp="Condicional" ${(ED.grp || []).includes('Condicional') ? 'open' : ''}><summary>Condicional <small>Se…</small></summary>${condHTML(a, i, item)}</details>${body}`;
 }
 const FX_GEN = ['DANO', 'CURA', 'MOEDA'];
 function txtHTML(a, i, item) {
@@ -1271,6 +1306,9 @@ Object.assign(SCREENS, {
           .catch(() => readFile(f, 'readAsDataURL').then(u => { Object.assign(ED.def.look, { artSrc: u, artX: 0, artY: 0, artZoom: 100 }); edChanged(true); }));
         return;
       }
+      if (t.dataset.cq) {   // montador das condicionais: só guarda a escolha e refaz o menu
+        const c = ED.cq = ED.cq || {}, k = t.dataset.cq; if (k === 'vk') c.v = { n: '10', pct: '50%' }[t.value] || t.value; else c[k] = k === 'v' && cqPct(c.v) ? (parseInt(t.value, 10) || 1) + '%' : t.value;
+        if (k === 'fk') c.n = DO_NUM[t.value] ? 3 : (fxInfo(t.value).num || [0, 3])[1]; skillRefresh(t.dataset.i, el); return; }
       if (t.dataset.newax != null) return;   // nome de Raça/Classe nova: só entra no "+ Nova"
       if (t.id === 'edvs') { ED.vs = t.value; refreshPreview(); return; }
       if (t.dataset.rt) { if (!parseRune(t.value).bad.length) delete ED.def.rtxt; edChanged(true); return; }   // tudo entendido: fica o texto padrão
@@ -1516,7 +1554,7 @@ Object.assign(ACT, {
     const s = d.k === 'area' && hasTxt(a) ? skillText(a, item) : '';
     a[d.k] = d.v;
     if (s) setSkill(a, s, item);   // o texto fica; o que não couber na área nova aparece como aviso
-    else if (a.fxs) { const n = a.fxs.length; let j = 0; remapTxt(a, a.fxs.map(e => (fxFits(e.k, a.kind, a.area, item) ? j++ : -1))); a.fxs = a.fxs.filter(e => fxFits(e.k, a.kind, a.area, item)); if (a.fxs.length < n) toast('Saíram os efeitos que não cabem nesta mira ou área (Ctrl+Z desfaz)'); }
+    else if (a.fxs) { const n = a.fxs.length; let j = 0; remapTxt(a, a.fxs.map(e => (fxFits(e.k, a.kind, a.area, item, e) ? j++ : -1))); a.fxs = a.fxs.filter(e => fxFits(e.k, a.kind, a.area, item, e)); if (a.fxs.length < n) toast('Saíram os efeitos que não cabem nesta mira ou área (Ctrl+Z desfaz)'); }
     if (!item) setGrau(a);
     edChanged(true); },
   edLvl: d => { const a = ED.def.abil[+d.i]; if (!a) return; edSnap('grau', false); const b0 = dmgBase(a.area, a.lvl); a.lvl = Math.max(+d.v, grauRule(a)); setGrau(a);
@@ -1527,6 +1565,11 @@ Object.assign(ACT, {
     const c = clone(a), names = ED.def.abil.map(x => nrm(x.name)); let k = 2; while (names.includes(nrm(`${a.name} ${k}`))) k++;
     c.name = `${a.name} ${k}`; ED.def.abil.splice(+d.i + 1, 0, c); edChanged(true); },
   edPasMove: d => { const i = +d.i, j = i + +d.d, L = ED.def.pass || []; if (j < 0 || j >= L.length) return; edSnap('pasmv', false); [L[i], L[j]] = [L[j], L[i]]; edChanged(true); },
+  // o montador das condicionais (menu ☰): a frase entra no fim do texto
+  edCond: d => { const item = d.i === 'u'; if (!item && !ED.def.abil[+d.i]) return; const a = abilAt(d.i), t = $(`#ffform textarea[data-ab="${d.i}"][data-k="txt"]`), live = t ? t.value : skillText(a, item);
+    edSnap('cond', false); toFxs(a, item); if (live !== skillText(a, item)) setSkill(a, live, item);
+    const { e } = cqNow(a, item); if (!e) return; const s = skillText(a, item).trim();
+    setSkill(a, `${s}${s && !/[.!?]$/.test(s) ? '.' : ''} ${cap1(fxSay(e, item))}.`.trim(), item); if (!item) setGrau(a); edChanged(true); },
   // a tabela de efeitos (menu ☰): põe o efeito no texto
   edPut: d => { if (d.i !== 'u' && !ED.def.abil[+d.i]) return; edSnap('put', false); const t = $(`#ffform textarea[data-ab="${d.i}"][data-k="txt"]`); putFx(d.i, abilAt(d.i), d.fk, d.i === 'u', t && t.value); if (d.i !== 'u') setGrau(abilAt(d.i)); edChanged(true); },
   edAbDel: d => { edSnap('abdel', false); ED.caret = null; ED.def.abil.splice(+d.i, 1); edChanged(true); },

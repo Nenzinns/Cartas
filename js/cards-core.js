@@ -195,6 +195,14 @@ function joinFx(list, X) {
     }
     if (p.heal) { if (sup) mend += n || 5; else if (X.item) bad('não existe em item (quem usa é o jogador).'); else heal += n || 5; }
     if (p.healAll) { healAll += n || 3; if (w) fx.healAllW = w; }
+    if (p.if) {   // condicional: os efeitos dela são montados à parte
+      const E = p.if, X2 = { ...X, mend: 0, coin: false };
+      if (!ifFits(E, sup ? 'support' : 'attack', X.area, X.item)) bad('não combina com esta mira, com a área ou com o item.');
+      else { const J = joinFx(E.do.filter(d => !DO_NUM[d.k]).map(d => ({ p: fxPiece(d), t: d.t, n: d.n, w: d.w, by: `"${fxInfo(d.k).n}"` })), X2), x = J.fx;
+        err.push(...J.err); E.do.forEach(d => { if (DO_NUM[d.k]) x[d.k] = (x[d.k] || 0) + d.n; });
+        if (x.dmg && !(+X.dmg > 0)) bad('dá dano a mais, mas a habilidade não causa dano.');
+        (fx.ifs = fx.ifs || []).push([E.q, x]); }
+    }
     if (p.power) { if (sup) mend += n || 3; else power += n || 3; }   // Poder do elemento: +dano (do elemento da carta) ou +cura
   });
   const dmg = sup || none ? 0 : Math.max(0, +X.dmg || 0) + power, has = f => L[f].map(e => e[0]), ctl = [...has('hit'), ...acts.map(x => x[0])].filter(k => CONTROL.includes(k));
@@ -263,11 +271,22 @@ function sameSt(a, item) {
   }
   return a;
 }
-const fxPiece = e => { const [f, x] = e.k.split(':'); return x ? { [f]: x, ...(f === 'hit' && +e.c ? { spread: +e.c } : {}) } : { [f]: 1 }; };
-const fixFxs = l => l.map(sameFx).filter(e => e && FX_LIST.includes(e.k)).map(e => { const i = fxInfo(e.k), int = (v, lo, hi, d) => { v = Math.round(+v); return Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : d; };
-  return { k: e.k, t: int(e.t, 1, 9, i.t || 1), n: i.num ? int(e.n, 0, i.num[2], 0) : 0, c: e.k.startsWith('hit:') && STATUS[e.k.slice(4)].spread ? int(e.c, 0, 100, 0) : 0, ...(i.only && groupOf(e.w) ? { w: e.w } : i.group ? { w: 'type:fogo' } : {}), ...(e.nm && (STATUS[e.k.split(':')[1]] || {}).q ? { nm: String(e.nm).replace(/[^\p{L}-]/gu, '').slice(0, 20) } : {}) }; });
+// os efeitos que só existem numa condicional: +N de dano no golpe e +N de Vida na hora
+const DO_NUM = { dmg: 30, cura: 60 };
+const fixIf = e => { const q = cqFix(e.q), l = (Array.isArray(e.do) ? e.do : []).map(d => DO_NUM[(d || {}).k] ? { k: d.k, n: Math.min(DO_NUM[d.k], Math.max(1, Math.round(+d.n) || 3)) } : d && d.k !== 'if' ? fixFxs([d])[0] : null).filter(Boolean);
+  return q && l.length ? { k: 'if', t: 1, n: 0, c: 0, q, do: l } : null; };
+// a condicional cabe aqui? Num item não há Carta (quem usa é o jogador); sem alvo, não há Alvo
+const doFits = (k, kind, area, item) => (k === 'dmg' ? kind !== 'support' && area !== 'none' : k === 'cura' ? (kind === 'support' ? area !== 'none' : !item)
+  : !/^(if|cond|pierce|notaunt|act:clonar)/.test(k) && !FX_GONE.includes(k) && !(k.startsWith('act:') && ACTIONS[k.slice(4)].two && item) && fxFits(k, kind, area, item));
+const cqFits = (q, area, item) => !(q.a === 'alvo' && area === 'none') && !(item && (q.a === 'carta' || q.m === 'dist' || (q.a === 'alvo' && q.v === 'outro')));
+const ifFits = (e, kind, area, item) => cqFits(e.q, area, item) && e.do.every(d => doFits(d.k, kind, area, item));
+const fxPiece = e => { if (e.k === 'if') return { if: e };
+  const [f, x] = e.k.split(':'); return x ? { [f]: x, ...(f === 'hit' && +e.c ? { spread: +e.c } : {}) } : { [f]: 1 }; };
+const fixFxs = l => l.map(sameFx).filter(e => e && FX_LIST.includes(e.k)).map(e => { if (e.k === 'if') return fixIf(e); const i = fxInfo(e.k), int = (v, lo, hi, d) => { v = Math.round(+v); return Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : d; };
+  return { k: e.k, t: int(e.t, 1, 9, i.t || 1), n: i.num ? int(e.n, 0, i.num[2], 0) : 0, c: e.k.startsWith('hit:') && STATUS[e.k.slice(4)].spread ? int(e.c, 0, 100, 0) : 0, ...(i.only && groupOf(e.w) ? { w: e.w } : i.group ? { w: 'type:fogo' } : {}), ...(e.nm && (STATUS[e.k.split(':')[1]] || {}).q ? { nm: String(e.nm).replace(/[^\p{L}-]/gu, '').slice(0, 20) } : {}) }; }).filter(Boolean);
 // o efeito cabe aqui? (mira, área e se é item)
-function fxFits(k, kind, area, item) {
+function fxFits(k, kind, area, item, e) {   // e = o efeito inteiro (só a condicional precisa)
+  if (k === 'if') return ifFits(e || newFx('if'), kind, area, item);
   const [f, x] = k.split(':'), sup = kind === 'support', none = area === 'none';
   if (f === 'act') return actFits(x, kind, area, item) && !(ACTIONS[x].min2 && area !== 'single' && !none);
   if (f === 'allies' || f === 'healAll') return true;
@@ -372,6 +391,7 @@ const hasTxt = a => !!String(a.txt || '').trim();
 const rowText = (e, a, item) => fxSay(e, item);
 // um efeito explicado, para o Editor: "Silenciado: não usa habilidades, por 2 turnos"
 function fxExplain(e, a, item) {
+  if (e.k === 'if') return fxSay(e, item);
   const [f, x] = e.k.split(':'), i = fxInfo(e.k), n = e.n || (i.num ? i.num[1] : 0);
   return FX_PLACES[f] ? stText([x, e.t, e.n, e.c, e.w]) : f === 'act' ? actText([x, n, e.t, e.w], { ...whoText(a.area, a.kind === 'support', item), item }) : f === 'cond' ? COND[x].txt(n, item, e.w) : i.n + onlyText(e.w);
 }
@@ -461,7 +481,7 @@ function normalizeTer(t) {
   if (!TER_STATUS.includes(t.st) && t.st !== 'base') t.st = 'furia';
   if (!TER_AREA[t.area]) t.area = 'r1';
   if (t.st === 'base') { t.n = 0; t.who = 'own'; t.el = ''; }
-  t.n = STATUS[t.st] && STATUS[t.st].pow ? Math.min(20, Math.max(0, Math.round(+t.n || 0))) : 0;
+  t.n = STATUS[t.st] && STATUS[t.st].pow ? Math.min(STATUS[t.st].pct ? 100 : 20, Math.max(0, Math.round(+t.n || 0))) : 0;
   if (!TER_WHO[t.who]) t.who = 'own';
   t.el = '';   // o Elemento saiu das cartas (dez. 2026): o terreno vale para todos de "Quem recebe"
   delete t.scene;
@@ -660,7 +680,7 @@ const BASE_CARDS = Object.fromEntries(CARDS.map(c => [c.id, c]));
    habilidades da batalha). [{ ic, n, d }] */
 function cardTerms(c) {
   const out = new Map(), add = (k, n) => { const s = STATUS[k]; if (s) out.set(s.n + (n || s.pow || ''), { k, ic: s.ic, n: s.q ? stName(k, n) : s.n, d: s.say(n || s.pow) }); };
-  [...(c.attacks || []), ...(c.use ? [c.use] : [])].forEach(a => Object.keys(FX_PLACES).forEach(f => fxL((a.fx || {})[f]).forEach(e => add(e[0], e[2]))));
+  [...(c.attacks || []), ...(c.use ? [c.use] : [])].flatMap(a => [a.fx || {}, ...((a.fx || {}).ifs || []).map(x => x[1])]).forEach(fx => Object.keys(FX_PLACES).forEach(f => fxL(fx[f]).forEach(e => add(e[0], e[2]))));
   if (c.aura) add(c.aura.st, c.aura.n);
   return [...out.values()];
 }

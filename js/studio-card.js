@@ -136,8 +136,8 @@ const FX_ICON = {
 const FX_FOR = '(?:\\s+por\\s+(?<t>\\d+)\\s+turnos?(?!\\p{L}))?';   // " por 2 turnos"
 const FX_ALL = STATUS_KEYS.filter(k => !STATUS[k].q).map(k => STATUS[k].n).join('|');   // os simples (dano, Vida e escudo) são só o número com o ícone
 // um estado, a força e os turnos. (on) = a marca de FX_ON: a habilidade aplica esse estado (não só o cita, como em "ignora Provocação")
-const FX_NAME = new RegExp(`(?<on>\\u0003)?(?<!\\p{L})(?<nm>${FX_ALL})(?!\\p{L})(?:\\s*(?<n>(?:[+−–-]|1/)\\d+))?${FX_FOR}(?<ate>\\s+até(?!\\p{L}))?`, 'gu');
-const FX_ONE = `(?:${FX_ALL}|(?:\\p{L}+ )?[+−]\\d+ de (?:dano|Vida|escudo))(?!\\p{L})(?:\\s*(?:[+−–-]|1/)\\d+)?(?:\\s+por\\s+\\d+\\s+turnos?)?(?:\\s*\\([^)]*\\))?`;
+const FX_NAME = new RegExp(`(?<on>\\u0003)?(?<!\\p{L})(?<nm>${FX_ALL})(?!\\p{L})(?:\\s*(?<n>(?:[+−–-]|1/)\\d+|\\d+%))?${FX_FOR}(?<ate>\\s+até(?!\\p{L}))?`, 'gu');
+const FX_ONE = `(?:${FX_ALL}|(?:\\p{L}+ )?[+−]\\d+ de (?:dano|Vida|escudo))(?!\\p{L})(?:\\s*(?:(?:[+−–-]|1/)\\d+|\\d+%))?(?:\\s+por\\s+\\d+\\s+turnos?)?(?:\\s*\\([^)]*\\))?`;
 const FX_ON = new RegExp(`(?<!\\p{L})(?:[Aa]plica|[Cc]oncede|[Gg]anham?)\\s+${FX_ONE}(?:(?:, e |, | e )${FX_ONE})*`, 'gu');
 // ícone de cada estado, na legenda da carta e na mesa da batalha
 const FX_ST = { veneno: 'perda', fraco: 'dano', desorientado: 'cego', escudo: 'escudo', exposto: 'exposto', furia: 'furia', enlameado: 'travado', oculto: 'oculto', protegido: 'muro', regen: 'regen', atordoado: 'silenciado', isolado: 'isolado', provocando: 'chifre',
@@ -160,13 +160,24 @@ const FX_NUM = [['dano', /(?<n>[+−–-]?\d+)(?:\s+pontos)?\s+de\s+dano(?!\p{L}
   ['vida', /(?<pre>(?<!\p{L})(?:cura|recuperam?|restaura|perde)\s+)(?<n>\d+)(?!\d|\s*%)(?:\s+de\s+vida(?!\p{L}))?(?<end>[.,;:)]*)/giu]];
 /* texto de regras: dano e Vida com o ícone; os estados em negrito, com a força e os turnos sempre escritos quando a habilidade
    os aplica (a carta que não diz usa a força e a duração padrão) */
+/* condicionais: "menos de 10 de Vida", "mais dano que", "a 3 casas" e "o efeito −Vida" usam o ícone; quem e as cartas ficam por extenso.
+   As marcas (\u0004ícone|número\u0005) só viram desenho no fim, para as outras trocas não mexerem nelas. */
+const CQ_IC = { vida: 'vida', dano: 'dano', escudo: 'escudo', movimento: 'pe' };
+const scCond = t => t.replace(/\b(Se (?:o|a) (?:Alvo|Carta|Jogador|Adversário) )([^,.]*)/giu, (_, s, q) => s + q
+  .replace(/(\d+%?) d[ea] (Vida|dano|escudo|movimento)/iu, (m, n, k) => `\u0004${CQ_IC[k.toLowerCase()]}|${n}\u0005`)
+  .replace(/(mais|menos|mesma|mesmo) (Vida|dano|escudo|movimento) que/iu, (m, x, k) => `${x} \u0004${CQ_IC[k.toLowerCase()]}|\u0005 que`)
+  .replace(/(\d+) casas?/iu, (m, n) => `\u0004dist|${n}\u0005`)
+  .replace(/efeito ([+−])(Vida|Dano|Escudo)/iu, (m, x, k) => `efeito \u0004${k.toLowerCase()}|${x}\u0005`));
+const CQ_SAY = { vida: 'Vida', dano: 'dano', escudo: 'escudo', pe: 'movimento', dist: 'casas' };
+const scCondDraw = t => t.replace(/\u0004(\w+)\|([^\u0005]*)\u0005/g, (_, k, n) => `<span class="sy" role="img" title="${n} ${CQ_SAY[k]}" aria-label="${n} ${CQ_SAY[k]}">${n ? `<b>${n}</b>` : ''}${fxIcon(k)}</span>`);
 function scText(t) {
+  t = scCond(t);
   t = t.replace(FX_ON, l => l.replace(new RegExp(`(?<!\\p{L})(?:${FX_ALL})(?!\\p{L})`, 'gu'), '\u0003$&'));
   t = t.replace(FX_NAME, (...m) => { const g = m[m.length - 1], s = STATUS[STATUS_KEYS.find(k => STATUS[k].n === g.nm)];
-    const n = g.n ? g.n.replace(/[–-]/, '−') : g.on && s.pow ? s.sg + s.pow : '', d = +g.t || (g.on && !g.ate ? STD_T : 0);
+    const n = g.n ? (s.pct ? pct(parseInt(g.n.replace('1/', ''), 10)) + '%' : g.n.replace(/[–-]/, '−')) : g.on && s.pow ? s.sg + s.pow + (s.pct ? '%' : '') : '', d = +g.t || (g.on && !g.ate ? STD_T : 0);
     return `<b>${g.nm}${n ? ' ' + n : ''}</b>${d ? ' por ' + turns(d) : ''}${g.ate || ''}`; });
   FX_NUM.forEach(([k, re]) => { t = t.replace(re, (...m) => { const g = m[m.length - 1]; return (g.pre || '') + scNum(g.n, k, g.end, g.max); }); });
-  return scInline(t);
+  return scCondDraw(scInline(t));
 }
 /* uma linha de regras. Habilidade: "[{coluna amber 2}Nove Caudas] Causa 6 de dano e aplica…" vira a faixa com o custo e o nome,
    os símbolos (dano ou cura, distância, área) e, embaixo, o resto do texto. Sem símbolo nenhum, o texto continua na linha do nome. */
@@ -228,6 +239,9 @@ const scStar = (x, y, s) => `<svg class="cls-star" viewBox="-14 -14 128 128" sty
 const scStarsHTML = n => `<div class="dd-stars" title="${n} ${n === 1 ? 'estrela' : 'estrelas'}">${n >= 3 ? scStar(3, 40, 44) + scStar(46, 40, 44) + scStar(24.5, 3, 44) : n === 2 ? scStar(2, 2, 56) + scStar(56, 2, 56) : scStar(2, 2, 64)}</div>`;
 // dedos, sola e a elipse que tapa os vãos entre eles; o contorno na mesma cor (stroke 9) junta tudo
 const SC_FOOT = '<ellipse cx="13" cy="33" rx="6.5" ry="8.5" transform="rotate(-20 13 33)"/><ellipse cx="27" cy="19" rx="7" ry="9.5" transform="rotate(-10 27 19)"/><ellipse cx="44" cy="13" rx="7.5" ry="10.5"/><ellipse cx="62" cy="14" rx="8" ry="11" transform="rotate(6 62 14)"/><ellipse cx="82" cy="23" rx="10.5" ry="14" transform="rotate(16 82 23)"/><path d="M19,56 C13,38 32,29 51,30 C72,31 88,43 82,61 C78,73 74,78 73,88 C72,99 63,105 50,105 C36,105 29,97 30,86 C31,75 23,67 19,56 Z"/><ellipse cx="51" cy="32" rx="30" ry="9"/>';
+// ícones que só as condicionais usam: movimento (o pé) e distância
+FX_ICON.pe = `<g transform="translate(2 3) scale(.88)">${SC_FOOT}</g>`;
+FX_ICON.dist = '<g fill="none" stroke="currentColor" stroke-width="10" stroke-linejoin="round" stroke-linecap="round"><path d="M8,62Q46,-6 84,54"/><path d="M62,46L85,58L94,34"/><path d="M4,88H96"/></g>';
 const scFootSVG = (n, pal) => `<svg class="cls-foot" viewBox="-3 -4 106 116" aria-label="Anda até ${n} ${n === 1 ? 'casa' : 'casas'}"><title>Anda até ${n} ${n === 1 ? 'casa' : 'casas'} numa ação</title>`
   + `<g fill="#fff" stroke="#fff" stroke-width="24" stroke-linejoin="round">${SC_FOOT}</g><g fill="${pal.secondary}" stroke="${pal.secondary}" stroke-width="9" stroke-linejoin="round">${SC_FOOT}</g>`
   + `<path d="M12 36 Q14 27 24 17" fill="none" stroke="#fff" stroke-width="4.5" stroke-linecap="round" opacity=".4"/>`

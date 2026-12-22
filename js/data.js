@@ -65,7 +65,9 @@ function affinity(list, a, b) {
 // a afinidade pelo ciclo não muda mais o dano (dezembro de 2026). matchup continua para quem ainda pergunta, sempre 0.
 function matchup(a, d) { return { parts: [], total: 0 }; }
 // efeitos e ações de uma habilidade: um só ([chave, …]) ou uma lista deles (habilidades feitas de Traços)
-const fxL = v => (!v ? [] : Array.isArray(v[0]) ? v : [v]);
+// porcentagens (Barreira, Refletir…). Nas cartas de antes o número era uma fração 1/n: de 1 a 9 ainda é lido assim (2 = 50%)
+const pct = n => (n > 9 ? n : Math.round(100 / Math.max(2, +n || 2)));
+const fxL = v => (!v || !v.length ? [] : Array.isArray(v[0]) ? v : [v]);
 // "A", "A e B", "A, B e C"
 const joinE = l => (l.length < 2 ? l[0] || '' : l.slice(0, -1).join(', ') + ' e ' + l[l.length - 1]);
 // texto livre ("Arcano", "Suportes", "artifice") -> chave da lista
@@ -214,11 +216,11 @@ const STATUS = {
   rastreado: { n:'Rastreado', ic:'👁', neg:true,  blocks:'oculto', say: () => 'perde Invisibilidade e não pode recebê-la' },
   furia:     { n:'+Dano', q:'dano', ic:'⚔', neg:false, pow:3, late:true, out:+1, lbl:'Dano a mais', sg:'+', say: n => `causa +${n} de dano` },
   escudo:    { n:'+Escudo', q:'escudo', ic:'🛡', neg:false, pow:3, inc:-1, lbl:'Escudo a mais', sg:'+', say: n => `recebe −${n} de dano` },
-  protegido: { n:'Barreira', ic:'◐', neg:false, pow:2, half:true, lbl:'Fração (1/n)', sg:'1/', say: n => `recebe só 1/${n} do dano` },
+  protegido: { n:'Barreira', ic:'◐', neg:false, pow:50, half:true, pct:true, lbl:'% do dano que recebe', sg:'', say: n => `recebe só ${pct(n)}% do dano` },
   regen:     { n:'+Vida', q:'Vida', ic:'✚', neg:false, pow:8, tick:+1, lbl:'Vida ganha', sg:'+', say: n => `recupera ${n} de Vida no começo de cada turno` },
   vampirismo:{ n:'Vampirismo', ic:'💞', neg:false, pow:4, late:true, leech:true, lbl:'Vida ganha', sg:'+', say: n => `recupera ${n} de Vida a cada ataque que acerta` },
   absorcao:  { n:'Absorção', ic:'🌀', neg:false, pow:4, absorb:true, lbl:'Vida ganha', sg:'+', say: n => `recupera ${n} de Vida cada vez que é atacado` },
-  espinhos:  { n:'Refletir', ic:'↩', neg:false, pow:4, reflect:true, lbl:'Fração (1/n)', sg:'1/', say: n => `quem o ataca leva 1/${n} do dano no lugar dele` },
+  espinhos:  { n:'Refletir', ic:'↩', neg:false, pow:25, reflect:true, pct:true, lbl:'% do dano que volta', sg:'', say: n => `quem o ataca leva ${pct(n)}% do dano no lugar dele` },
   abencoado: { n:'Bênção', ic:'✨', neg:false, ward:true, say: () => 'não recebe estados negativos' },
   oculto:    { n:'Invisibilidade', ic:'🌫', neg:false, hide:true, say: () => 'não pode ser alvo do adversário' },
   abrigado:  { n:'Abrigo', ic:'☂', neg:false, shelter:true, say: () => 'não pode ser alvo de habilidades à distância' },
@@ -241,7 +243,7 @@ const STATUS_KEYS = Object.keys(STATUS).filter(k => !STATUS[k].old && !STATUS[k]
 // os estados simples pelo sinal e pelo que mudam: ST_SIMPLE['−vida'] = 'veneno'
 const ST_SIMPLE = Object.fromEntries(STATUS_KEYS.filter(k => STATUS[k].q).map(k => [STATUS[k].sg + STATUS[k].q.toLowerCase(), k]));
 // como a carta cita um estado: "−3 de Vida", "Silenciado", "Vampirismo +6" (a força padrão dos que têm nome não é escrita)
-const stName = (k, n) => { const s = STATUS[k]; n = +n || s.pow; return s.q ? `${s.sg}${n} de ${s.q}` : s.n + (s.pow && n !== (STATUS_OLD[k] ? STATUS[STATUS_OLD[k][0]] : s).pow ? ` ${s.sg}${n}` : ''); };
+const stName = (k, n) => { const s = STATUS[k]; n = +n || s.pow; if (s.pct) n = pct(n); return s.q ? `${s.sg}${n} de ${s.q}` : s.n + (s.pow && n !== (STATUS_OLD[k] ? STATUS[STATUS_OLD[k][0]] : s).pow ? ` ${s.sg}${n}${s.pct ? '%' : ''}` : ''); };
 const ST_NAMED = { 'Perda de Vida': 'veneno', 'Menos dano': 'fraco', 'Menos escudo': 'exposto', 'Mais dano': 'furia', 'Mais escudo': 'escudo', 'Ganho de Vida': 'regen' };
 // nomes de antes (dezembro de 2026): o Editor ainda entende quem escreve "aplica Envenenado"
 const ST_ALIAS = { ...ST_NAMED, Envenenado: 'veneno', Sangrando: 'veneno', Enfraquecido: 'fraco', Exposto: 'exposto', 'Fúria': 'furia', Escudo: 'escudo', 'Regeneração': 'regen', 'Absorção': 'escudo', Espinhos: 'espinhos' };   // os que se escolhem no Editor e aparecem nas regras
@@ -284,7 +286,7 @@ const ACTIONS = {
   banir:       { n:'Banir (vai para o descarte)', on:'op', min2:true, say: (n, item) => 'bane o alvo', text: (n, t, a) => `Manda ${a.s} para o descarte (se o adversário tiver 2 ou mais personagens em campo).` },
   devolver:    { n:'Devolver à mão', on:'op', min2:true, say: (n, item) => 'devolve o alvo à mão', text: (n, t, a) => `Devolve ${a.s} para a mão do adversário (se ele tiver 2 ou mais personagens em campo).` },
   dissipar:    { n:'Tirar estados positivos', on:'op', say: (n, item) => 'remove os estados positivos', text: (n, t, a) => `Tira os estados positivos ${a.de}.` },
-  drenar:      { n:'Drenar vida', on:'op', say: (n, item) => item ? 'seu personagem mais ferido recupera metade do dano causado' : 'recupera metade do dano causado', text: (n, t, a) => `${a && a.item ? 'O seu personagem mais ferido' : 'Este personagem'} recupera metade do dano causado.` },
+  drenar:      { n:'Drenar vida', on:'op', say: (n, item) => item ? 'seu personagem mais ferido recupera 50% do dano causado' : 'recupera 50% do dano causado', text: (n, t, a) => `${a && a.item ? 'O seu personagem mais ferido' : 'Este personagem'} recupera 50% do dano causado.` },
   trocar:      { n:'Trocar a vida', on:'op', one:true, two:'op', say: (n, item) => item ? 'troca a Vida de um personagem seu com a de um do adversário' : 'troca de Vida com o alvo', text: (n, t, a) => a.item
     ? 'Troca a Vida de um personagem seu com a de um personagem do adversário (cada um até a própria Vida máxima).'
     : `Troca a Vida deste personagem com a ${a.de} (cada um até a própria Vida máxima).` },
@@ -298,7 +300,7 @@ const ACTIONS = {
   reabastecer: { n:'Reabastecer', def:3, say: (n, item) => `devolve ${n} ${n === 1 ? 'carta' : 'cartas'} do descarte ao baralho e compra 1`, text: n => `Embaralha até ${n} das últimas cartas do seu descarte (menos outros Reabastecimentos) de volta no baralho e compra 1 carta.` },
   efusao:      { n:'Itens de cura voltam', say: (n, item) => 'devolve os itens de cura do descarte ao baralho', text: () => 'Os itens de cura da sua pilha de descarte voltam para o baralho.' },
   limparTudo:  { n:'Encerrar todos os estados', say: (n, item) => 'remove todos os estados em campo', text: () => 'Encerra todos os estados (positivos e negativos) dos personagens em campo.' },
-  vampiro:     { n:'Ganhar vida ao causar dano (todos os seus)', turns:2, def:2, lbl:'Fração (1/n)', say: (n, item) => `todos recuperam 1/${n} do dano que causam`, text: (n, t) => `Por ${turns(t)}, seus personagens curam 1/${n} do dano que causam com habilidades.` },
+  vampiro:     { n:'Ganhar vida ao causar dano (todos os seus)', turns:2, def:50, pct:true, lbl:'% do dano causado', say: (n, item) => `todos recuperam ${pct(n)}% do dano que causam`, text: (n, t) => `Por ${turns(t)}, seus personagens curam ${pct(n)}% do dano que causam com habilidades.` },
   buff:        { n:'+Dano neste turno', def:3, say: (n, item) => `todos ganham +${n} de dano neste turno`, text: n => `Durante este turno, os ataques dos seus personagens causam +${n} de dano.` },
   // ações dos Traços (fora de uso). self = acontece em quem usa a habilidade
   fileira:     { n:'Recuar 1 casa (este personagem)', char:true, say: (n, item) => 'recua 1 casa', text: () => 'Este personagem recua 1 casa, se ela estiver livre.' },
@@ -316,7 +318,7 @@ const ACTIONS = {
   // ações que reorganizam o tabuleiro (feitas para os Contos, valem em qualquer item)
   fileiras:    { n:'Trocar a primeira fila com a segunda', say: (n, item) => 'troca a sua primeira fila com a segunda', text: () => 'Sua primeira fila troca de lugar com a segunda, coluna por coluna (menos onde houver adversário ou terreno).' },
   invocar:     { n:'Trazer personagem do baralho ao campo', only:true, say: (n, item) => 'traz 1 personagem do baralho ao campo', text: () => 'Coloca 1 personagem aleatório do seu baralho numa casa livre da sua primeira fila, de costas.' },
-  reviver:     { n:'Trazer personagem do descarte ao campo', only:true, def:2, lbl:'Fração da Vida (1/n)', say: (n, item) => `traz 1 personagem do descarte ao campo com 1/${n} da Vida`, text: n => `Coloca 1 personagem aleatório do seu descarte numa casa livre da sua primeira fila, de costas, com 1/${n} da Vida.` },
+  reviver:     { n:'Trazer personagem do descarte ao campo', only:true, def:50, pct:true, lbl:'% da Vida', say: (n, item) => `traz 1 personagem do descarte ao campo com ${pct(n)}% da Vida`, text: n => `Coloca 1 personagem aleatório do seu descarte numa casa livre da sua primeira fila, de costas, com ${pct(n)}% da Vida.` },
   terreno:     { n:'Trocar o terreno', say: (n, item) => 'troca o terreno', text: () => 'Tira um terreno da mesa (primeiro os do adversário) e põe um terreno do seu baralho numa casa livre da sua primeira fila, se houver.' },
   sacrificio:  { n:'Sacrifício (perde Vida)', cost:true, def:5, say: (n, item) => `perde ${n} de Vida`, text: (n, t, a) => a && a.item ? `Em troca, ${a.one || /^um /i.test(a.s) ? 'ele perde' : 'eles perdem'} ${n} de Vida.` : `Este personagem perde ${n} de Vida.` },
 };
@@ -324,7 +326,7 @@ const ACTIONS = {
    habilidade (não existe em item). */
 const COND = {
   alvoDe:     { group:true, n:'Alvo de uma Raça, Classe ou Elemento', say: (n, w) => `+${n} de dano VS ${(groupOf(w) || { n: 'Fogo' }).n}`, txt: (n, item, w) => { const G = groupOf(w) || { axis:'Elemento', n:'Fogo' }; return `+${n} de dano se o alvo for ${G.axis === 'Elemento' ? 'do' : 'da'} ${G.axis} ${G.n}.`; } },
-  ferido:     { n:'Alvo abaixo de 1/2 da Vida', say: (n, w) => `+${n} de dano VS alvo com menos de 1/2 da Vida`, txt: n => `+${n} de dano se o alvo estiver abaixo de 1/2 da Vida.` },
+  ferido:     { n:'Alvo abaixo de 50% da Vida', say: (n, w) => `+${n} de dano VS alvo com menos de 50% da Vida`, txt: n => `+${n} de dano se o alvo estiver abaixo de 50% da Vida.` },
   maisFerido: { n:'Alvo com menos Vida', say: (n, w) => `+${n} de dano VS quem tem menos Vida`, txt: n => `+${n} de dano se o alvo for o personagem do adversário com menos Vida.` },
   debuff:     { n:'Alvo com estado negativo', say: (n, w) => `+${n} de dano VS alvo com estado negativo`, txt: n => `+${n} de dano se o alvo tiver algum estado negativo.` },
   escudo:     { n:'Alvo recebendo menos dano', say: (n, w) => `+${n} de dano VS alvo com defesa`, txt: n => `+${n} de dano se o alvo estiver com redução de dano.` },
@@ -335,6 +337,42 @@ const COND = {
   perdido:    { user:true, n:'A cada 10 de Vida perdida', say: (n, w) => `+${n} de dano a cada 10 de Vida perdida`, txt: n => `+${n} de dano a cada 10 de Vida que este personagem perdeu.` },
   estreia:    { user:true, n:'Primeira habilidade em campo', say: (n, w) => `+${n} de dano na primeira habilidade`, txt: n => `+${n} de dano na primeira habilidade que este personagem usar em campo.` },
 };
+/* CONDICIONAIS (22/12/2026): "Se o Alvo tiver menos de 10 de Vida, +3 de dano." Uma fórmula só, montada por peças:
+   [quem] [o que se mede] [sinal] [valor] -> [efeitos]. É um efeito da lista: { k:'if', q, do:[efeitos] }, e no motor fx.ifs = [[q, efeitos]].
+   q = { a: quem, m: medida, o: '<' | '>' | '=', v: número, '50%' (da Vida máxima) ou 'outro' (a mesma medida do outro) }
+     ou { a, o:'vs', w: grupo ('type:fogo') ou efeito ('st:congelado', 'st:neg', 'st:pos') }.
+   do = os efeitos da lista e mais dois, que só existem aqui: dmg (+N de dano neste golpe) e cura (+N de Vida: no alvo, num Suporte; em quem usa, num Ataque). */
+const CQ_WHO = { alvo: 'o Alvo', carta: 'a Carta', jogador: 'o Jogador', adversario: 'o Adversário' };
+const CQ_OTHER = { alvo: 'carta', carta: 'alvo', jogador: 'adversario', adversario: 'jogador' };
+const CQ_M = {
+  vida:      { n: 'Vida', same: 'a mesma' }, dano: { n: 'dano', same: 'o mesmo' }, escudo: { n: 'escudo', same: 'o mesmo' }, mov: { n: 'movimento', same: 'o mesmo' },
+  dist:      { n: 'distância' },
+  campo:     { n: 'cartas em campo', c: 'em campo' }, mao: { n: 'cartas na mão', c: 'na mão' }, descarte: { n: 'cartas no descarte', c: 'no descarte' },
+  descartou: { n: 'cartas descartadas neste turno', c: 'descartadas neste turno', one: 'descartada neste turno' }, comprou: { n: 'cartas compradas neste turno', c: 'compradas neste turno', one: 'comprada neste turno' },
+};
+const CQ_OP = { '<': 'menos', '>': 'mais', '=': 'exatamente' };
+const cqPct = v => /^\d+%$/.test(v);   // porcentagem da Vida máxima
+const cqChar = a => a === 'alvo' || a === 'carta';
+// as medidas que valem para cada um: do personagem, ou as contagens de cartas do jogador
+const cqMs = a => Object.keys(CQ_M).filter(m => (m === 'dist' ? a === 'alvo' : cqChar(a) === !CQ_M[m].c));
+// a condição arrumada, ou null se não vale
+function cqFix(q) {
+  if (!q || !CQ_WHO[q.a]) return null;
+  if (q.o === 'vs') { const w = String(q.w || ''), k = w.slice(3); return cqChar(q.a) && (/^st:/.test(w) ? ['neg', 'pos', ...STATUS_KEYS].includes(k) : groupOf(w)) ? { a: q.a, o: 'vs', w } : null; }
+  if (!CQ_OP[q.o] || !cqMs(q.a).includes(q.m)) return null;
+  const v = q.v === 'outro' ? (q.m === 'dist' ? null : 'outro') : cqPct(q.v) ? (q.m === 'vida' ? Math.min(100, Math.max(1, parseInt(q.v, 10))) + '%' : null) : Number.isFinite(+q.v) && q.v !== '' ? Math.min(99, Math.max(0, Math.round(+q.v))) : null;
+  return v == null ? null : { a: q.a, m: q.m, o: q.o, v };
+}
+function cqSay(q) {
+  const M = CQ_M[q.m], op = CQ_OP[q.o], de = q.o === '=' ? op : op + ' de', S = 'se ' + CQ_WHO[q.a];
+  if (q.o === 'vs') { const k = q.w.slice(3), G = groupOf(q.w);
+    return S + (/^st:/.test(q.w) ? ' tiver ' + (k === 'neg' ? 'um efeito negativo' : k === 'pos' ? 'um efeito positivo' : 'o efeito ' + STATUS[k].n) : ` for ${G.axis === 'Elemento' ? 'do' : 'da'} ${G.axis} ${G.n}`); }
+  if (q.m === 'dist') return `${S} estiver a ${de} ${q.v} ${q.v === 1 ? 'casa' : 'casas'}`;
+  if (q.v === 'outro') { const o = CQ_WHO[CQ_OTHER[q.a]]; return `${S} tiver ${M.c ? `${q.o === '=' ? 'a mesma quantidade de' : op} ${M.n}` : `${q.o === '=' ? M.same : op} ${M.n}`} que ${o}`; }
+  return `${S} tiver ${de} ${q.v} ${M.c ? (q.v === 1 ? 'carta ' + (M.one || M.c) : M.n) : (cqPct(q.v) ? 'da ' : 'de ') + M.n}`;
+}
+const ifSay = (e, item) => `${cqSay(e.q)}, ${joinE(e.do.map((d, i) => { const f = d.k.split(':')[0], p = i && e.do[i - 1].k.split(':')[0];
+  return d.k === 'dmg' ? `+${d.n} de dano` : d.k === 'cura' ? `+${d.n} de Vida` : fxSay(d, item, f === p && !!FX_PLACES[f]); }))}`;
 /* BASE ÚNICA DE EFEITOS: tudo o que uma habilidade ou um item pode fazer além do dano e da cura principais. As
    habilidades e os itens usam estas mesmas peças, montadas por joinFx (js/cards-core.js).
    Um efeito é escrito { k, t: turnos, n: força ou quantidade, c: chance de espalhar }, com k = 'lugar:nome':
@@ -344,7 +382,7 @@ const COND = {
 const FX_PLACES = { hit:'Estado no alvo', aid:'Estado no aliado', self:'Estado em si mesmo', allies:'Estado em todos os seus', bane:'Custo: estado negativo no aliado' };
 const FX_LIST = [
   ...Object.keys(FX_PLACES).flatMap(f => STATUS_KEYS.filter(s => STATUS[s].neg === (f === 'hit' || f === 'bane')).map(s => `${f}:${s}`)),
-  ...Object.keys(ACTIONS).map(k => 'act:' + k), 'pierce', 'notaunt', ...Object.keys(COND).map(k => 'cond:' + k), 'heal', 'healAll',
+  ...Object.keys(ACTIONS).map(k => 'act:' + k), 'pierce', 'notaunt', ...Object.keys(COND).map(k => 'cond:' + k), 'heal', 'healAll', 'if',
 ];
 /* Efeitos que saíram do Editor. FX_CONV: o que fica no lugar nas cartas que já os usam ({ k, n, t }: sem n/t, ficam os da carta).
    FX_GONE: os que não têm nada parecido; continuam valendo nas cartas antigas, mas não se escolhem mais. */
@@ -352,17 +390,19 @@ const FX_CONV = { 'act:drenar': { k: 'self:vampirismo', n: 4, t: 1 }, 'act:passe
   'act:energiaSi': { k: 'act:clonar' }, heal: { k: 'self:regen', t: 1 }, healAll: { k: 'allies:regen', t: 1 } };
 // FX_DROP: saíram do jogo; as cartas que os usavam perdem o efeito ao abrir (sameSt, js/cards-core.js)
 const FX_DROP = ['act:armadilha', 'act:limparSi', ...['afiado', 'ampliado'].flatMap(x => ['self', 'aid', 'allies'].map(f => `${f}:${x}`))];
-const FX_GONE = ['act:sacrificio', ...FX_DROP, ...Object.keys(FX_CONV)];
+const FX_GONE = ['act:sacrificio', ...FX_DROP, ...Object.keys(FX_CONV), ...Object.keys(COND).map(k => 'cond:' + k)];   // as condições de antes viraram a fórmula das CONDICIONAIS
 const FX_MISC = { pierce:['Golpe', 'Ignora defesa e bloqueio'], notaunt:['Golpe', 'Ignora quem atrai ataques'], heal:['Cura', 'Cura em si mesmo', 5], healAll:['Cura', 'Cura em todos os seus', 3] };
 // um efeito por extenso: { g: grupo, n: nome, t: turnos sugeridos (0 = não usa), num: [rótulo, valor sugerido, máximo] (sem num = sem número), c: chance sugerida, sp: aceita chance de passar a um vizinho }
 function fxInfo(k) {
   const [f, x] = k.split(':');
-  if (FX_PLACES[f]) { const s = STATUS[x]; return { g: FX_PLACES[f], n: `${s.ic} ${s.n}`, t: STD_T, num: s.pow ? [s.lbl, s.pow, 20] : null, c: 0, only: f !== 'self', sp: f === 'hit' && !!s.spread }; }
-  if (f === 'act') { const A2 = ACTIONS[x]; return { g:'Ação na hora', n: A2.n, t: A2.turns || 0, num: A2.def != null ? [A2.lbl || 'Quantidade', A2.def, 50] : null, c: 0, only: (!!A2.on && !A2.two && !A2.item && x !== 'drenar') || !!A2.only }; }
+  if (FX_PLACES[f]) { const s = STATUS[x]; return { g: FX_PLACES[f], n: `${s.ic} ${s.n}`, t: STD_T, num: s.pow ? [s.lbl, s.pow, s.pct ? 100 : 20] : null, c: 0, pct: !!s.pct, only: f !== 'self', sp: f === 'hit' && !!s.spread }; }
+  if (f === 'act') { const A2 = ACTIONS[x]; return { g:'Ação na hora', n: A2.n, t: A2.turns || 0, num: A2.def != null ? [A2.lbl || 'Quantidade', A2.def, A2.pct ? 100 : 50] : null, c: 0, only: (!!A2.on && !A2.two && !A2.item && x !== 'drenar') || !!A2.only }; }
   if (f === 'cond') return { g:'Dano a mais com condição', n: COND[x].n, t: 0, num: ['Dano a mais', 6, 30], c: 0, only: !!COND[x].only || !!COND[x].group, group: !!COND[x].group };
+  if (k === 'if') return { g:'Condicional', n:'Condicional', t: 0, num: null, c: 0 };
   const m = FX_MISC[k]; return { g: m[0], n: m[1], t: 0, num: m[2] ? ['Cura', m[2], 60] : null, c: 0, only: k === 'healAll' };
 }
-const newFx = k => { const i = fxInfo(k); return { k, t: i.t || 1, n: i.num ? i.num[1] : 0, c: i.c, ...(i.group ? { w: 'type:fogo' } : {}) }; };
+const newFx = k => { if (k === 'if') return { k, t: 1, n: 0, c: 0, q: { a: 'alvo', m: 'vida', o: '<', v: 10 }, do: [{ k: 'dmg', n: 3 }] };
+  const i = fxInfo(k); return { k, t: i.t || 1, n: i.num ? i.num[1] : 0, c: i.c, ...(i.group ? { w: 'type:fogo' } : {}) }; };
 // quantidade e turnos de uma ação (os da carta ou os sugeridos)
 const actN = a => (a ? +a[1] || (ACTIONS[a[0]] || {}).def || 0 : 0);
 const actT = a => (a ? Math.max(1, +a[2] || (ACTIONS[a[0]] || {}).turns || 1) : 1);
@@ -390,6 +430,7 @@ const FX_VERB = { hit: 'aplica', aid: 'concede', self: 'ganha', allies: 'todos g
 const FX_SAY = { pierce: () => 'ignora defesa', notaunt: () => 'ignora Provocação', heal: n => `+${n} de Vida em si mesmo`, healAll: n => `+${n} de Vida em todos os seus` };
 // um efeito da lista em texto. bare = só o nome do estado (o verbo já foi dito: "aplica Silenciado e Lento")
 function fxSay(e, item, bare) {
+  if (e.k === 'if') return ifSay(e, item);
   const [f, x] = e.k.split(':'), i = fxInfo(e.k), n = +e.n || (i.num ? i.num[1] : 0), t = +e.t || STD_T, s = FX_PLACES[f] && STATUS[x], G = !i.group && groupOf(e.w);
   let r = s ? `${bare ? '' : FX_VERB[f] + ' '}${s.q && e.nm ? e.nm + ' ' : ''}${stName(x, n)}` : f === 'act' ? ACTIONS[x].say(n, item) : f === 'cond' ? COND[x].say(n, e.w) : FX_SAY[f](n);
   if (i.t && (t !== STD_T || (s && s.q))) r += ` por ${turns(t)}`;
@@ -412,11 +453,11 @@ function fillTxt(s, v, spans) {
 function autoTxt(o) {
   const none = o.area === 'none', who = whoText(o.area, o.sup, true), aims = o.rows.some(e => { const [f, x] = e.k.split(':'); return ['hit', 'aid', 'bane'].includes(f) || (f === 'act' && ACTIONS[x].on && !ACTIONS[x].two && x !== 'drenar') || (f === 'act' && ACTIONS[x].cost); });
   const main = !o.sup && !none && +o.dmg ? `Causa {dano} de dano${o.el ? ' de ' + o.el : ''}${o.item ? ' ' + who.a : ''}` : o.sup && +o.mend ? `+{cura} de Vida${o.item ? ' em ' + who.s : ''}` : '';
-  const l = [main].filter(Boolean), end = [];
+  const l = [main].filter(Boolean), end = [], ifs = [];   // cada condicional é uma frase
   const rank = e => (/^(cond|pierce|notaunt)/.test(e.k) ? 0 : 1);   // o que muda o golpe vem logo depois do dano
-  o.rows.map((e, i) => [e, i]).sort((x, y) => rank(x[0]) - rank(y[0])).forEach(([e, i]) => (e.k.startsWith('bane:') ? end : l).push(`{efeito ${i + 1}}`));
+  o.rows.map((e, i) => [e, i]).sort((x, y) => rank(x[0]) - rank(y[0])).forEach(([e, i]) => (e.k === 'if' ? ifs : e.k.startsWith('bane:') ? end : l).push(`{efeito ${i + 1}}`));
   const aim = o.item && !main && aims ? ('Em ' + who.s).replace(/^Em os /, 'Nos ') + ': ' : '';   // no item, a carta diz em quem se usa
-  return [o.coin ? '{moeda}.' : '', l.length ? aim + joinE(l) + '.' : '', end.length ? (l.length ? '' : aim) + joinE(end) + '.' : ''].filter(Boolean).join(' ');
+  return [o.coin ? '{moeda}.' : '', l.length ? aim + joinE(l) + '.' : '', end.length ? (l.length ? '' : aim) + joinE(end) + '.' : '', ...ifs.map(x => x + '.')].filter(Boolean).join(' ');
 }
 // efeitos do jogo ({ hit: […], act: […] }) -> lista [{ k, t, n, c, w }]
 function rowsFx(fx) {
@@ -428,6 +469,7 @@ function rowsFx(fx) {
   if (fx.cond && COND[fx.cond[0]]) l.push({ k: 'cond:' + fx.cond[0], n: fx.cond[1], w: fx.cond[2] });
   if (fx.heal) l.push({ k: 'heal', n: fx.heal });
   if (fx.healAll) l.push({ k: 'healAll', n: fx.healAll, w: fx.healAllW });
+  (fx.ifs || []).forEach(([q, x]) => l.push({ k: 'if', q, do: [...(x.dmg ? [{ k: 'dmg', n: x.dmg }] : []), ...(x.cura ? [{ k: 'cura', n: x.cura }] : []), ...rowsFx(x)] }));
   return l;
 }
 // o texto do que uma habilidade (ou item) faz, direto dos efeitos do jogo

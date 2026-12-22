@@ -110,7 +110,7 @@ As habilidades são **criadas à mão** no Editor. Raça e Classe são listas li
 - Comece por uma frase sobre o personagem ("um golem que fica mais perigoso quanto mais apanha") e escolha um ou dois
   efeitos que contem isso.
 - Os efeitos vêm da base única (`FX_LIST` em js/data.js), a mesma dos itens: **estado**, **ação** na hora, **modificador**
-  do golpe, dano com condição ou cura.
+  do golpe, condicional ou cura.
 - **Texto curto e sempre igual.** "Causa 6 de dano e aplica Silenciado." O estado aparece pelo nome, com um verbo que diz
   quem recebe: **aplica** (alvo), **concede** (aliado), **ganha** (este personagem), **todos ganham** (todos os seus) e
   **em troca, aplica** (custo no aliado).
@@ -202,10 +202,10 @@ Custo na força padrão, num alvo. A força e os turnos multiplicam: o dobro cus
 | 👁 | Negativo | **Rastreado** | perde Invisibilidade e não pode recebê-la | — | −0,4 | −0,8 | | |
 | ⚔ | Positivo | **+3 de dano** | causa +3 de dano | 3 | bônus | | | |
 | 🛡 | Positivo | **+3 de escudo** | recebe −3 de dano | 3 | bônus | | | |
-| ◐ | Positivo | **Barreira** | recebe só 1/2 do dano | 2 | −1,6 | −3,2 | −4,8 | −11,2 |
+| ◐ | Positivo | **Barreira** | recebe só 50% do dano | 50% | −1,6 | −3,2 | −4,8 | −11,2 |
 | ✚ | Positivo | **+8 de Vida** | recupera 8 de Vida no começo de cada turno | 8 | −4 | −8 | −12 | −28 |
 | 💞 | Positivo | **Vampirismo** | recupera 4 de Vida a cada ataque que acerta | 4 | −0,6 | −1,2 | −1,8 | −4,2 |
-| ↩ | Positivo | **Refletir** | quem o ataca leva 1/4 do dano no lugar dele | 4 | −1,4 | −2,8 | −4,2 | −9,8 |
+| ↩ | Positivo | **Refletir** | quem o ataca leva 25% do dano no lugar dele | 25% | −1,4 | −2,8 | −4,2 | −9,8 |
 | ✨ | Positivo | **Bênção** | não recebe estados negativos | — | −0,4 | −0,8 | −1,2 | −2,8 |
 | 🌫 | Positivo | **Invisibilidade** | não pode ser alvo do adversário | — | −7,2 | −14,4 | −21,6 | −50,4 |
 | ☂ | Positivo | **Abrigo** | não pode ser alvo de habilidades à distância | — | −1,2 | −2,4 | −3,6 | −8,4 |
@@ -247,25 +247,25 @@ Custo de uma vez. As que miram personagens multiplicam pela área do Suporte (pe
 | Sacrifício (perde Vida) | 0 |
 | Todas as outras (Mudar de lugar, Empurrar, Tirar estados negativos, Buscar personagem, Clonar habilidade, Trocar o terreno…) | −0,8 |
 
-### Dano a mais com condição
+### Condicionais
 
-Custo por ponto de dano a mais. Na linha de frente e em todos, o dobro.
+Uma fórmula só: **[quem] [o que se mede] [sinal] [valor]**, e depois da vírgula os efeitos. Na carta fica por extenso:
+"Se o Alvo tiver menos de 10 de Vida, +3 de dano."
 
-| Condição | Por ponto | +6 de dano |
-|---|---|---|
-| Alvo de uma Raça ou Classe | −0,2 | −1,2 |
-| Alvo abaixo de 1/2 da Vida | −0,28 | −1,7 |
-| Alvo com menos Vida | −0,8 | −4,8 |
-| Alvo com estado negativo | −0,2 | −1,2 |
-| Alvo recebendo menos dano | −0,2 | −1,2 |
-| Alvo sem ninguém ao lado | −0,2 | −1,2 |
-| Alvo na primeira fila dele | −0,4 | −2,4 |
-| Por personagem seu ao lado | −1,4 | −8,4 |
-| Por personagem seu em campo | −4,4 | −26,4 |
-| A cada 10 de Vida perdida | −1,2 | −7,2 |
-| Primeira habilidade em campo | −0,32 | −1,9 |
+| Peça | Opções |
+|---|---|
+| Quem | Jogador, Adversário, Carta (a que usa a habilidade), Alvo |
+| O que se mede na Carta ou no Alvo | Vida, dano, escudo, movimento; no Alvo também a distância até a Carta |
+| O que se mede no Jogador ou no Adversário | cartas em campo, na mão, no descarte, descartadas neste turno, compradas neste turno |
+| Sinal | "menos de" (<), "mais de" (>), "exatamente" (=) |
+| Valor | um número, uma porcentagem da Vida ("menos de 50% da Vida") ou a mesma medida do outro ("mais Vida que a Carta") |
+| VS | "Se o Alvo for do Elemento Fogo", "for da Raça Bestiais", "for da Classe Vanguarda", "tiver um efeito negativo", "tiver o efeito Lento" |
+| Efeito | qualquer efeito; +N de dano aumenta o golpe e +N de Vida cura na hora (o alvo, num Suporte; quem usa, num Ataque) |
 
-"Por personagem seu em campo" e "ao lado" contam mais de uma vez no mesmo golpe: comece com +1 ou +2.
+- **Dano** é o maior dano entre as habilidades do personagem e **escudo** é o total, os dois já com passivas e efeitos.
+- **Cartas em campo** são só os personagens: Terrenos e Missões não contam.
+- A condição é vista **antes** do golpe. Em área, vale alvo por alvo; os efeitos que não são no alvo valem uma vez, se pelo menos um alvo cumprir.
+- **Custo em Vida:** metade do que o efeito custaria sem a condição (+3 de dano = −0,5; na linha de frente e em todos, o dobro).
 
 ### Passivas
 
