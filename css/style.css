@@ -1025,7 +1025,8 @@ select.fi{padding:8px 6px}
 .ff-seg button:disabled{opacity:.4;cursor:default}
 .ff-kind button{font-size:14px;padding:11px 6px}
 .ff-kind button.on{background:#1ea4b8;border-color:#1ea4b8;color:#fff}
-.ff-areas button small{font-size:10px;font-weight:700}
+.ff-areas button{padding-left:2px;padding-right:2px;min-width:0}
+.ff-areas button small{font-size:9px;font-weight:700}
 .ff-areas .ar{grid-template-columns:repeat(3,7px);gap:2px;padding:3px;border-radius:4px}.ff-areas .ar i{width:7px;height:7px;border-radius:1.5px}.ff-areas .ar.none{font-size:16px;padding:0}
 .ff-lbl{display:block;font-size:11px;font-weight:800;color:#7d889a;margin:2px 0 4px}
 .ff-an{flex:1;font-weight:800}

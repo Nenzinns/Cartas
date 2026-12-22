@@ -30,7 +30,7 @@ function setup() {
 }
 
 
-ok('cartas: texto e faixa', CARD.__atq.text === 'Causa +3 de dano.' && CARD.__atq.studio.cardClass === 'Runa • Ataque', [CARD.__atq.text, CARD.__atq.studio.cardClass]);
+ok('cartas: texto e faixa', CARD.__atq.text === '+3 de dano.' && CARD.__atq.studio.cardClass === 'Runa • Ataque', [CARD.__atq.text, CARD.__atq.studio.cardClass]);
 ok('cartas: Vida', CARD.__vida.text.includes('+10 de Vida máxima') && CARD.__vida.studio.cardClass === 'Runa • Vida', [CARD.__vida.text, CARD.__vida.studio.cardClass]);
 { const c = customToCard(normalizeDef({ id: '__pocao', kind: 'item', effect: 'heal', effN: 20, look: { cardTitle: 'Poção' }, abil: [] }));
   ok('consumível continua', !c.equip && c.use && c.studio.cardClass === 'Consumível', c.studio.cardClass); }
@@ -83,7 +83,7 @@ tagRune('__guarda', [{ q: 'inicio', k: 'self', s: 'protegido', t: 1 }]);
 tagRune('__legado', [{ q: 'cair', k: 'compra', n: 2 }]);
 tagRune('__tres', [{ q: 'sempre', k: 'forca', n: 1 }, { q: 'sempre', k: 'couraca', n: 1 }, { q: 'sempre', k: 'vigor', n: 1 }]);
 tagRune('__errada', [{ q: 'sempre', k: 'hit', s: 'veneno' }]);
-ok('etiquetas: texto', CARD.__veneno.text === 'Ao atacar: aplica Perda de Vida por 2 turnos no alvo.', CARD.__veneno.text);
+ok('etiquetas: texto', CARD.__veneno.text === 'Ao atacar: aplica −4 de Vida por 2 turnos no alvo.', CARD.__veneno.text);
 ok('etiquetas: no máximo 2', CARD.__tres.equip.pass.length === 2, CARD.__tres.equip.pass);
 ok('etiquetas: efeito que não combina com o Quando vira o primeiro que combina', CARD.__errada.equip.pass[0].k === 'forca', CARD.__errada.equip.pass);
 { const { g, d, hand } = setup(); E.useItem(g, 'me', hand('me', '__veneno'), 1); E.attack(g, 'me', 1, 0, 1); ok('ao atacar: veneno no alvo', E.hasSt(d, 'veneno'), d.st); }

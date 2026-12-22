@@ -58,9 +58,9 @@ const rarityTrio = r => `<span class="rar trio" title="${RARITY_NAMES[r]}">${scR
 const cardStudioHTML = c => studioCardHTML(c.studio, { ...(c.studioOv || {}), rarity: c.rarity, ...(c.kind === 'criatura' ? { star: starOf(c), mov: movOf(c) } : {}) });
 /* SÍMBOLOS DA HABILIDADE (21/12/2026). Cada um diz uma coisa só, sempre na mesma ordem: dano, distância, área.
    custo: bolinha na faixa do nome, a cor é o grau (a recarga) · distância: o número de casas e a seta que cai no traço (corpo a corpo
-   não leva símbolo) · área: linha de frente = bolinha com uma ponta de cada lado · fila = bolinha, bolinha, ponta da seta ·
+   não leva símbolo) · área: linha de frente = bolinha com uma ponta de cada lado · perfuração = bolinha, bolinha, ponta da seta ·
    todos = o centro com setas e pontos em volta (alvo único não leva símbolo) */
-const TARGET_NAMES = { alvo: 'Alvo único', fileira: 'Linha de frente', coluna: 'Fila', todos: 'Todos' };
+const TARGET_NAMES = { alvo: 'Alvo único', fileira: 'Linha de frente', coluna: 'Perfuração', todos: 'Todos' };
 const RANGE_TITLE = { 1: 'Corpo a corpo', 2: 'Distância: até 2 casas', 3: 'Distância: até 3 casas' };
 const SC_AREA = {
   alvo: [44, '<circle cx="22" cy="50" r="18"/>'],
@@ -134,10 +134,10 @@ const FX_ICON = {
   turno: 'M82.8,1.5 84.7,1.6 86.2,2.5 99.2,16.3 100,18.3 99.8,20 99.2,21.2 85.4,35.5 83.7,36.1 82.1,35.9 81,35.4 79.5,33.7 79.2,25 33.1,25 27.8,26.2 24.7,27.5 21.4,29.7 16.6,34.7 15,37.2 14.1,39.7 12.9,43.1 12.1,50.1 10.3,52.7 7.3,54.1 3.8,53.7 2.2,52.7 1,51.3 0,48.7 0.4,42.3 2.5,34.7 4.3,31 6.6,27.2 11.8,21.5 18.5,16.8 24.9,14.1 29.8,12.9 33.5,12.5 79.2,12.5 79.3,4.4 81,2.1ZM92.6,46 94.8,45.9 97,46.7 98.6,48.1 99.8,50.5 99.8,56.2 97.9,64.4 94.9,70.4 91,75.7 85.3,80.9 78.8,84.6 72.2,86.7 66.5,87.5 20.8,87.5 20.7,95.6 19,97.9 17.1,98.6 15.3,98.4 13.8,97.5 6,89.1 0.4,83.1 0,81.9 0.4,79.4 13.5,65.3 15.3,64.1 17.1,63.9 18.5,64.3 20.5,66.3 20.8,75 66.9,75 69.4,74.6 74.1,73 76.7,71.7 79.8,69.3 82.8,66.1 85,62.8 86.5,59.1 87.3,55.8 87.9,49.9 89.7,47.3Z',
 };
 const FX_FOR = '(?:\\s+por\\s+(?<t>\\d+)\\s+turnos?(?!\\p{L}))?';   // " por 2 turnos"
-const FX_ALL = STATUS_KEYS.map(k => STATUS[k].n).join('|');
+const FX_ALL = STATUS_KEYS.filter(k => !STATUS[k].q).map(k => STATUS[k].n).join('|');   // os simples (dano, Vida e escudo) são só o número com o ícone
 // um estado, a força e os turnos. (on) = a marca de FX_ON: a habilidade aplica esse estado (não só o cita, como em "ignora Provocação")
 const FX_NAME = new RegExp(`(?<on>\\u0003)?(?<!\\p{L})(?<nm>${FX_ALL})(?!\\p{L})(?:\\s*(?<n>(?:[+−–-]|1/)\\d+))?${FX_FOR}(?<ate>\\s+até(?!\\p{L}))?`, 'gu');
-const FX_ONE = `(?:${FX_ALL})(?!\\p{L})(?:\\s*(?:[+−–-]|1/)\\d+)?(?:\\s+por\\s+\\d+\\s+turnos?)?(?:\\s*\\([^)]*\\))?`;
+const FX_ONE = `(?:${FX_ALL}|(?:\\p{L}+ )?[+−]\\d+ de (?:dano|Vida|escudo))(?!\\p{L})(?:\\s*(?:[+−–-]|1/)\\d+)?(?:\\s+por\\s+\\d+\\s+turnos?)?(?:\\s*\\([^)]*\\))?`;
 const FX_ON = new RegExp(`(?<!\\p{L})(?:[Aa]plica|[Cc]oncede|[Gg]anham?)\\s+${FX_ONE}(?:(?:, e |, | e )${FX_ONE})*`, 'gu');
 // ícone de cada estado, na legenda da carta e na mesa da batalha
 const FX_ST = { veneno: 'perda', fraco: 'dano', desorientado: 'cego', escudo: 'escudo', exposto: 'exposto', furia: 'furia', enlameado: 'travado', oculto: 'oculto', protegido: 'muro', regen: 'regen', atordoado: 'silenciado', isolado: 'isolado', provocando: 'chifre',
@@ -153,9 +153,10 @@ const ST_BY_IC = Object.fromEntries(STATUS_KEYS.map(k => [STATUS[k].ic, k]));
 const ST_IC_RE = new RegExp(Object.keys(ST_BY_IC).sort((a, b) => b.length - a.length).join('|'), 'gu');
 const popIcons = t => String(t).replace(ST_IC_RE, m => stIcon(ST_BY_IC[m]));
 // um número com o ícone (dano ou Vida). A pontuação vai junto, para não ficar sozinha na outra linha
-const scNum = (n, k, end = '') => { const say = `${n} de ${k === 'dano' ? 'dano' : 'Vida'}`;
-  return `<span class="sy-w"><span class="sy" role="img" title="${say}" aria-label="${say}"><b>${n.replace(/[–-]/, '−')}</b>${fxIcon(k)}</span>${end}</span>`; };
+const scNum = (n, k, end = '', max = '') => { const say = `${n} de ${k === 'vida' ? 'Vida' : k}${max && ' máxima'}`;
+  return `<span class="sy-w"><span class="sy" role="img" title="${say}" aria-label="${say}"><b>${n.replace(/[–-]/, '−')}</b>${fxIcon(k)}</span>${max && ' Máxima'}${end}</span>`; };
 const FX_NUM = [['dano', /(?<n>[+−–-]?\d+)(?:\s+pontos)?\s+de\s+dano(?!\p{L})(?<end>[.,;:)]*)/giu],
+  ['vida', /(?<n>[+−]\d+)\s+de\s+vida(?!\p{L})(?<max>\s+máxima(?!\p{L}))?(?<end>[.,;:)]*)/giu], ['escudo', /(?<n>[+−]\d+)\s+de\s+escudo(?!\p{L})(?<end>[.,;:)]*)/giu],
   ['vida', /(?<pre>(?<!\p{L})(?:cura|recuperam?|restaura|perde)\s+)(?<n>\d+)(?!\d|\s*%)(?:\s+de\s+vida(?!\p{L}))?(?<end>[.,;:)]*)/giu]];
 /* texto de regras: dano e Vida com o ícone; os estados em negrito, com a força e os turnos sempre escritos quando a habilidade
    os aplica (a carta que não diz usa a força e a duração padrão) */
@@ -164,19 +165,19 @@ function scText(t) {
   t = t.replace(FX_NAME, (...m) => { const g = m[m.length - 1], s = STATUS[STATUS_KEYS.find(k => STATUS[k].n === g.nm)];
     const n = g.n ? g.n.replace(/[–-]/, '−') : g.on && s.pow ? s.sg + s.pow : '', d = +g.t || (g.on && !g.ate ? STD_T : 0);
     return `<b>${g.nm}${n ? ' ' + n : ''}</b>${d ? ' por ' + turns(d) : ''}${g.ate || ''}`; });
-  FX_NUM.forEach(([k, re]) => { t = t.replace(re, (...m) => { const g = m[m.length - 1]; return (g.pre || '') + scNum(g.n, k, g.end); }); });
+  FX_NUM.forEach(([k, re]) => { t = t.replace(re, (...m) => { const g = m[m.length - 1]; return (g.pre || '') + scNum(g.n, k, g.end, g.max); }); });
   return scInline(t);
 }
 /* uma linha de regras. Habilidade: "[{coluna amber 2}Nove Caudas] Causa 6 de dano e aplica…" vira a faixa com o custo e o nome,
    os símbolos (dano ou cura, distância, área) e, embaixo, o resto do texto. Sem símbolo nenhum, o texto continua na linha do nome. */
-const SC_HIT = new RegExp(`(^|\\.\\s+)(?:(Causa) (\\d+) de dano|(Cura) (\\d+))(?=[.,]|\\s+e\\s|$)(\\.|,\\s*|\\s+e\\s+)?`);
+const SC_HIT = new RegExp(`(^|\\.\\s+)(?:(Causa) (\\d+) de dano|(Cura) (\\d+)|(\\+\\d+) de Vida)(?=[.,]|\\s+e\\s|$)(\\.|,\\s*|\\s+e\\s+)?`);
 function scLine(line) {
   const m = line.match(/^\s*\[([^\]]+)\]\s*([^]*)$/);
   if (!m) return `<div class="rule-line">${scText(line.replace(/\[([^\]]+)\]/g, '$1'))}</div>`;
   const code = m[1].match(new RegExp('^\\s*' + SC_CODE, 'i')), band = x => `<span class="ability-badge">${x}</span>`;
   if (!code) return `<div class="rule-line">${band(scInline(m[1]))} ${scText(m[2])}</div>`;
   let rest = m[2].trim(), hit = '';
-  rest = rest.replace(SC_HIT, (_, pre, c, dmg, h, cure) => { hit = c ? scNum(dmg, 'dano') : scNum(cure, 'vida'); return pre; }).trim();
+  rest = rest.replace(SC_HIT, (_, pre, c, dmg, h, cure, vida) => { hit = c ? scNum(dmg, 'dano') : scNum(vida || '+' + cure, 'vida'); return pre; }).trim();
   const sy = hit + scReach(code[1].toLowerCase(), +code[3] || 0), text = rest && scText(cap1(rest));
   return `<div class="rule-line">${band(scCost(code[2]) + m[1].slice(code[0].length).trim())}${sy ? ` <span class="sy-row">${sy}</span>${text ? `<div class="rule-fx">${text}</div>` : ''}` : ' ' + text}</div>`;
 }

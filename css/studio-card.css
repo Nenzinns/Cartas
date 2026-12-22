@@ -423,6 +423,7 @@
 .lorcana-card .sy-w { white-space: nowrap; }
 .lorcana-card .sy { display: inline-flex; align-items: center; gap: 0.12em; height: 1em; line-height: 1; vertical-align: baseline; white-space: nowrap; }
 .lorcana-card .sy svg { display: block; height: 0.95em; width: auto; fill: currentColor; overflow: visible; }
+.lorcana-card .sy svg.ic-escudo { stroke: currentColor; stroke-width: 6; }   /* só contorno: engrossa */
 .lorcana-card .sy .sy-ic { height: 1.05em; }
 .lorcana-card .sy-dist { gap: 0.15em; }
 .lorcana-card .sy-dist .sy-ic { height: 0.86em; }

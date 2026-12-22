@@ -412,8 +412,8 @@ function onBattle(el) {
       return doMove('attack', [idx, ai, null]).then(() => tacKeep(uid));
     }
     // com um alvo só, ataca direto; se há inimigos fora do alcance, o jogador confirma e vê por quê
-    if (ct && (ct.length > 1 || outOfReach({ kind: 'attack', idx, ai }).length)) return setSel({ kind: 'attack', idx, ai }, atk.support ? (atk.area === 'line' ? 'Escolha a fila (toque num aliado)' : 'Escolha o aliado')
-      : atk.area === 'line' ? 'Escolha a fila (toque num alvo)' : 'Escolha o alvo');
+    if (ct && (ct.length > 1 || outOfReach({ kind: 'attack', idx, ai }).length)) return setSel({ kind: 'attack', idx, ai }, atk.support ? (atk.area === 'line' ? 'Escolha o aliado: vale para todos no caminho até ele' : 'Escolha o aliado')
+      : atk.area === 'line' ? 'Escolha o alvo: acerta todos no caminho até ele' : 'Escolha o alvo');
     doMove('attack', [idx, ai, ct ? ct[0] : null]); return;
   }
   if (k === 'play') {
@@ -423,7 +423,7 @@ function onBattle(el) {
       return setSel({ kind: 'place', hi }, `Toque em ${(CARD[c.evo] || {}).name || 'quem ela evolui'}`); }
     if (c.kind === 'criatura' || E.isMis(h)) return setSel({ kind: 'place', hi }, E.isTac(g) ? 'Escolha uma casa vazia marcada' : 'Escolha um espaço vazio');
     if (c.kind === 'terreno') { if (E.isTac(g)) return setSel({ kind: 'terrain', hi }, 'Escolha uma casa vazia da sua primeira fila'); doMove('playTerrain', [hi], { chain: false }); return; }
-    // itens são lançados por você: com alvo (dano, cura…), você sempre escolhe em quem (ou a fila); sem alvo, vale na hora
+    // itens são lançados por você: com alvo (dano, cura…), você sempre escolhe em quem; sem alvo, vale na hora
     const tt = E.itemTargets(g, myK(), c);
     if (tt) return setSel({ kind: 'item', hi }, E.itemSide(c) === 'op' ? `Escolha o alvo de ${c.name}` : (TWO_ASK[E.twoOf(E.useOf(c))] || [`Escolha quem recebe ${c.name}`])[0]);
     doMove('useItem', [hi, null], { chain: false }); return;

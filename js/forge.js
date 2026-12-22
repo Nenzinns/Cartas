@@ -274,7 +274,7 @@ const HP_BASE = n => 35 + 5 * (n || 1);                                 // 1 est
 const HP_MOV = 3;                                                       // pé: cada casa a mais que 1 tira 3 de Vida (pé 2 −3, pé 3 −6, pé 4 −9)
 const HP_DIST = { melee: 0, mid: 6, ranged: 9 };                        // alcance de cada habilidade: corpo a corpo 0, meia distância −6, distância −9
 const HP_ATK = 1 / 3, HP_CURE = 1, HP_BONUS = 1 / 3;                    // por ponto: dano −1 a cada 3, cura −1 por ponto, bônus (buff e debuff) −1 a cada 3
-// área (21/12/2026): fila e linha de frente −6, todos −9, alvo único 0, em qualquer grau
+// área (21/12/2026): perfuração e linha de frente −6, todos −9, alvo único 0, em qualquer grau
 const HP_AREA = { line: 6, front: 6, all: 9 };
 const areaCost = area => HP_AREA[area] || 0;
 const BONUS_ST = ['furia', 'escudo', 'fraco', 'exposto'];               // os bônus: +dano, −dano recebido, −dano, +dano recebido
@@ -294,7 +294,7 @@ const grauOf = a => Math.min(3, Math.max(1, +a.lvl || 1, grauMin(a)));
 const grauRule = a => grauMin(a);
 /* Ataque base pelo grau: 6 / 9 / 12 (DMG_MIN + DMG_GRAU por grau acima de 1); o dano a mais do grau não custa Vida. DMG_MIN (6) também
    é o mínimo. Cura base: CURE_BASE (3). Bônus base: ±3 (STATUS.pow). */
-const AREA_TXT = { single: 'alvo único', line: 'fila', front: 'linha de frente', all: 'todos' };
+const AREA_TXT = { single: 'alvo único', line: 'perfuração', front: 'linha de frente', all: 'todos' };
 const DMG_MIN = 6, DMG_GRAU = 3, CURE_BASE = 3;
 const dmgBase = (area, lvl, range, race) => (area && area !== 'none' ? DMG_MIN + DMG_GRAU * (Math.min(3, Math.max(1, +lvl || 1)) - 1) : 0);
 /* Estados: Vida por turno, num alvo, na força padrão. No aliado escolhido (Suporte) custa ×1,5 e em todos os seus ×3,5;
@@ -505,7 +505,7 @@ function testHTML() {
   const me = previewCard(), pool = CARDS.filter(c => c.kind === 'criatura' && c.id !== d.id).sort((a, b) => a.name.localeCompare(b.name));
   const vs = pool.find(c => c.id === ED.vs) || pool.find(c => c.id === 'golem') || pool[0];
   if (!vs) return '';
-  const rows = atksOf(me).map(a => `<tr><td>${esc(a.name)}</td><td>${LEVELS[a.lvl] ? LEVELS[a.lvl].n : ''} · ${a.lvl > 1 ? `a cada ${a.lvl} turnos` : 'todo turno'}</td><td><b>${a.support ? (a.fx.mend ? `cura ${a.fx.mend}` : 'suporte') : E.previewDmg(me, a, vs)}</b></td></tr>`).join('');
+  const rows = atksOf(me).map(a => `<tr><td>${esc(a.name)}</td><td>${LEVELS[a.lvl] ? LEVELS[a.lvl].n : ''} · ${a.lvl > 1 ? `a cada ${a.lvl} turnos` : 'todo turno'}</td><td><b>${a.support ? (a.fx.mend ? `+${a.fx.mend} de Vida` : 'suporte') : E.previewDmg(me, a, vs)}</b></td></tr>`).join('');
   const back = atksOf(vs).filter(a => !a.support).reduce((v, a) => Math.max(v, E.previewDmg(vs, a, me)), 0);
   const arm = c => (c.passives || []).reduce((v, p) => v + (p.k === 'couraca' ? +p.n || 0 : 0), 0);
   return `<div class="ff-row">${fld('Contra', sel('id="edvs"', vs.id, pool.map(c => [c.id, `${c.name}${c.custom ? ' ★' : ''} — ${lineage(c)}`])), { w: 'w3' })}</div>
@@ -543,7 +543,7 @@ function readHTML(a, i, item) {
   const R = readSkill(a, skillText(a, item), item), L = [], F = (j, k) => `data-ab="${i}" data-fx="${j}" data-k="${k}"`;
   if (a.coin) L.push('<li><b>Moeda</b> se sair coroa, não funciona</li>');
   if (a.kind !== 'support' && a.area !== 'none' && +a.dmg) L.push(`<li><b>Alvo</b> ${+a.dmg} de dano</li>`);
-  if (a.kind === 'support' && +a.mend) L.push(`<li><b>Aliado</b> cura ${+a.mend}</li>`);
+  if (a.kind === 'support' && +a.mend) L.push(`<li><b>Aliado</b> +${+a.mend} de Vida</li>`);
   rowsOf(a, item).forEach((e, j) => { const x = fxInfo(e.k), [f, st] = e.k.split(':');
     const alt = FX_PLACES[f] ? ['self', 'aid', 'allies'].filter(p => STATUS[st].neg === false && fxFits(`${p}:${st}`, a.kind, a.area, item)) : [];
     L.push(`<li>${alt.length > 1 ? `<select class="fi" ${F(j, 'p')} aria-label="Quem recebe">${alt.map(p => opt(p, WHO_FX[p], f)).join('')}</select>` : WHO_FX[f] ? `<b>${WHO_FX[f]}</b>` : ''}
@@ -554,7 +554,7 @@ function readHTML(a, i, item) {
 // a tabela de efeitos: tocar numa linha põe o efeito no texto, onde está o cursor
 const FX_GROUPS = [['Dano e cura', k => ['DANO', 'CURA', 'heal', 'healAll'].includes(k)], ['No alvo', 'hit'], ['No aliado', 'aid'], ['Neste personagem', 'self'], ['Em todos os seus', 'allies'],
   ['Dano a mais', 'cond'], ['Golpe', k => ['pierce', 'notaunt', 'MOEDA'].includes(k)], ['Ações', 'act'], ['Custo no aliado', 'bane']];
-const basePhrase = (k, a) => (k === 'DANO' ? `Causa ${(a.area !== 'none' && dmgBase(a.area, a.lvl, a.range, edRace())) || DMG_MIN} de dano` : k === 'CURA' ? `Cura ${HP_MIN}` : '');
+const basePhrase = (k, a) => (k === 'DANO' ? `Causa ${(a.area !== 'none' && dmgBase(a.area, a.lvl, a.range, edRace())) || DMG_MIN} de dano` : k === 'CURA' ? `+${HP_MIN} de Vida` : '');
 // a mira em que o efeito cabe junto com o que a habilidade já faz ('' = não cabe)
 function fxKind(k, a, item) {
   const none = a.area === 'none', fit = kind => (k === 'DANO' ? kind === 'attack' && !none && !+a.dmg : k === 'CURA' ? kind === 'support' && !none && !+a.mend : k === 'MOEDA' ? !a.coin : fxFits(k, kind, a.area, item));
@@ -569,7 +569,7 @@ function menuHTML(a, i, item) {
       const what = FX_GEN.includes(k) ? '' : cap1(FX_PLACES[k.split(':')[0]] ? STATUS[k.split(':')[1]].d : fxExplain(newFx(k), { ...a, kind: ok || a.kind }, item));
       return `<tr ${ok ? `data-act="edPut" data-i="${i}" data-fk="${k}"` : 'class="off"'}><td><button type="button" ${ok ? '' : 'disabled'}>${st ? st.ic + ' ' : ''}${esc(ph)}</button></td><td>${esc(what)}</td></tr>`; });
     return l.length ? `<details data-grp="${esc(g)}" ${(ED.grp || ['Dano e cura', 'No alvo']).includes(g) ? 'open' : ''}><summary>${g} <small>${l.length}</small></summary><table class="ff-fxt">${rows.join('')}</table></details>` : ''; }).join('');
-  return `<p class="ff-hint">Toque num efeito para pôr no texto, onde está o cursor. A força e os turnos só aparecem quando são diferentes do padrão (${STD_T} turnos): escreva “aplica Envenenado −6 por 3 turnos”.${off ? ' Apagados: não cabem nesta área ou não combinam com o que a habilidade já faz.' : ''}</p>${body}`;
+  return `<p class="ff-hint">Toque num efeito para pôr no texto, onde está o cursor. Dano, Vida e escudo são só o número: “aplica −6 de Vida por 3 turnos”, “concede +3 de escudo por 2 turnos”. “+3 de Vida” sem turnos é a cura na hora. Nos outros, os turnos só aparecem quando não são ${STD_T}.${off ? ' Apagados: não cabem nesta área ou não combinam com o que a habilidade já faz.' : ''}</p>${body}`;
 }
 const FX_GEN = ['DANO', 'CURA', 'MOEDA'];
 function txtHTML(a, i, item) {
@@ -587,7 +587,7 @@ function putFx(i, a, k, item, live) {
   spans.forEach(([x, y]) => { if (caret > x && caret < y) caret = y; });   // nunca no meio de outro efeito
   a.note = ''; if (a.area !== 'none') a.kind = kind;
   if (k === 'MOEDA') { a.coin = true; a.txt = `{moeda}. ${t}`.trim(); }
-  else if (FX_GEN.includes(k)) { const n = +basePhrase(k, a).match(/\d+/)[0], m = k === 'DANO' ? 'Causa {dano} de dano' : 'Cura {cura}'; a[k === 'DANO' ? 'dmg' : 'mend'] = n;
+  else if (FX_GEN.includes(k)) { const n = +basePhrase(k, a).match(/\d+/)[0], m = k === 'DANO' ? 'Causa {dano} de dano' : '+{cura} de Vida'; a[k === 'DANO' ? 'dmg' : 'mend'] = n;
     const f = t.match(/^\{efeito (\d+)\}/i); a.txt = !t ? m + '.' : m + (f && !a.fxs[f[1] - 1].k.startsWith('bane:') ? (/^\{[^}]*\}(, | e )/.test(t) ? ', ' : ' e ') : '. ') + t; }
   else {
     const was = a.fxs.slice(), m = `{efeito ${a.fxs.push(newFx(k))}}`, bane = x => x && x.k.startsWith('bane:');
@@ -619,7 +619,7 @@ function grauHTML(a, i) {
 const numBR = n => String(n).replace('.', ',');
 function costHTML(a) {
   let cost = 0; try { const c = customToCard({ ...ED.def, abil: [a], pass: [] }); cost = Math.round(HP_BASE(starOf(c)) - hpRule({ ...c, mov: 1 }).hp); } catch (e) { /* carta incompleta */ }
-  return `<p class="ff-hint">${cost < 0 ? `Devolve ${-cost}` : `Desconta ${cost}`} de Vida (só a habilidade mais cara da carta conta).${a.kind !== 'support' && a.area !== 'none' ? ` Dano base do grau: ${dmgBase('single', a.lvl)} (sem custo); cada 3 de dano acima dele tiram 1 de Vida.` : a.kind === 'support' ? ` Cura base: ${CURE_BASE}. Cada 1 de cura tira ${HP_CURE} de Vida.` : ''} Alcance: meia distância −${HP_DIST.mid}, distância −${HP_DIST.ranged}. Área: fila e linha de frente −${HP_AREA.line}, todos −${HP_AREA.all}. Bônus (±${STATUS.furia.pow}): cada 3 tiram 1 de Vida.</p>`;
+  return `<p class="ff-hint">${cost < 0 ? `Devolve ${-cost}` : `Desconta ${cost}`} de Vida (só a habilidade mais cara da carta conta).${a.kind !== 'support' && a.area !== 'none' ? ` Dano base do grau: ${dmgBase('single', a.lvl)} (sem custo); cada 3 de dano acima dele tiram 1 de Vida.` : a.kind === 'support' ? ` Cura base: ${CURE_BASE}. Cada 1 de cura tira ${HP_CURE} de Vida.` : ''} Alcance: meia distância −${HP_DIST.mid}, distância −${HP_DIST.ranged}. Área: perfuração e linha de frente −${HP_AREA.line}, todos −${HP_AREA.all}. Bônus (±${STATUS.furia.pow}): cada 3 tiram 1 de Vida.</p>`;
 }
 // uma habilidade de personagem (i = posição) ou o efeito de um item (i = 'u': sem nome, nível nem alcance; pode ser sem alvo)
 function abilityHTML(a, i, n) {

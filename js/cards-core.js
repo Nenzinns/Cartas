@@ -80,7 +80,7 @@ function normalizePassive(p) {
 }
 // habilidades antigas "de suporte" (área sem alvo) viram Suporte com área: em si mesmo = alvo único, aliados = todos
 function normalizeAbil(a) {
-  a = { ...noFx(), note: '', ...a };
+  a = { ...noFx(), note: '', ...a }; newCure(a);
   if (a.area === 'none') {
     a.kind = 'support';
     a.area = a.allies || +a.healAll ? 'all' : 'single';
@@ -265,7 +265,7 @@ function sameSt(a, item) {
 }
 const fxPiece = e => { const [f, x] = e.k.split(':'); return x ? { [f]: x, ...(f === 'hit' && +e.c ? { spread: +e.c } : {}) } : { [f]: 1 }; };
 const fixFxs = l => l.map(sameFx).filter(e => e && FX_LIST.includes(e.k)).map(e => { const i = fxInfo(e.k), int = (v, lo, hi, d) => { v = Math.round(+v); return Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : d; };
-  return { k: e.k, t: int(e.t, 1, 9, i.t || 1), n: i.num ? int(e.n, 0, i.num[2], 0) : 0, c: e.k.startsWith('hit:') && STATUS[e.k.slice(4)].spread ? int(e.c, 0, 100, 0) : 0, ...(i.only && groupOf(e.w) ? { w: e.w } : i.group ? { w: 'type:fogo' } : {}) }; });
+  return { k: e.k, t: int(e.t, 1, 9, i.t || 1), n: i.num ? int(e.n, 0, i.num[2], 0) : 0, c: e.k.startsWith('hit:') && STATUS[e.k.slice(4)].spread ? int(e.c, 0, 100, 0) : 0, ...(i.only && groupOf(e.w) ? { w: e.w } : i.group ? { w: 'type:fogo' } : {}), ...(e.nm && (STATUS[e.k.split(':')[1]] || {}).q ? { nm: String(e.nm).replace(/[^\p{L}-]/gu, '').slice(0, 20) } : {}) }; });
 // o efeito cabe aqui? (mira, área e se é item)
 function fxFits(k, kind, area, item) {
   const [f, x] = k.split(':'), sup = kind === 'support', none = area === 'none';
@@ -346,8 +346,10 @@ function abilFx(a, item) {
 }
 /* Efeito de um item nos mesmos campos de uma habilidade (sem nome, nível nem "em si mesmo": quem usa é o jogador).
    d.use = o que o Editor montou; sem d.use, o item antigo (d.effect) traduzido por itemUse. Área 'none' = sem alvo. */
+// o texto guardado que ainda diz "Cura {cura}" passa para "+{cura} de Vida"
+const newCure = a => { if (a.txt) a.txt = String(a.txt).replace(/(?<!\p{L})cura \{\s*cura\s*\}(?: de vida)?(?:( )de(?= (?:um|uma|todos)(?!\p{L}))|( )dos(?= seus))?/giu, (m, um, dos) => '+{cura} de Vida' + (um ? ' em' : dos ? ' nos' : '')); };
 function normalizeUse(u) {
-  u = { ...noFx(), kind: 'attack', area: 'single', dmg: 0, note: '', ...(u || {}) };
+  u = { ...noFx(), kind: 'attack', area: 'single', dmg: 0, note: '', ...(u || {}) }; newCure(u);
   if (u.kind !== 'support') u.kind = 'attack';
   if (!AREAS[u.area]) u.area = 'single';
   Object.assign(u, { self: '', allies: '', heal: 0, healAll: 0 });
@@ -386,7 +388,7 @@ function txtMissing(a, item) {
   const full = freeText(a, item), low = full.toLowerCase(), out = [], num = n => new RegExp(`(^|\\D)${n}(\\D|$)`).test(full), sup = a.kind === 'support';
   const cited = new Set([...String(a.txt).matchAll(TOKEN)].map(m => m[1].toLowerCase() + (m[1].toLowerCase() === 'efeito' ? +m[2] || 1 : '')));
   if (!sup && a.area !== 'none' && +a.dmg && !cited.has('dano') && !num(+a.dmg)) out.push(`${+a.dmg} de dano`);
-  if (sup && +a.mend && !cited.has('cura') && !num(+a.mend)) out.push(`cura ${+a.mend}`);
+  if (sup && +a.mend && !cited.has('cura') && !num(+a.mend)) out.push(`+${+a.mend} de Vida`);
   rowsOf(a, item).forEach((e, i) => { if (!cited.has('efeito' + (i + 1)) && !low.includes(fxSay(e, item).toLowerCase())) out.push(fxSay(e, item)); });
   if (a.coin && !/moeda|coroa|\bcara\b/.test(low)) out.push('a moeda');
   return out;
@@ -411,7 +413,7 @@ function abilityLine(a) {
   if (String(a.note || '').trim()) parts.push(String(a.note).trim());
   return `[${tag}${String(a.name || 'Habilidade').trim() || 'Habilidade'}] ${parts.join(' ')}`.trim();
 }
-// linha de uma passiva: "[{passiva}Pele de pedra] Recebe −3 de dano." (sem nome: "Passiva")
+// linha de uma passiva: "[{passiva}Pele de pedra] +3 de escudo." (sem nome: "Passiva")
 const passiveLine = p => `[{passiva}${p.name || 'Passiva'}] ${passiveText(p)}`;
 // só para cartas antigas, que tinham as habilidades escritas à mão: "[{alvo emerald}Nome] 6 de dano…"
 function parseAbility(line) {
@@ -419,7 +421,7 @@ function parseAbility(line) {
   if (!m) return null;
   const [tag, color, name, text] = m.length === 5 ? [m[1], m[2], m[3], m[4]] : ['', '', m[1], m[2]];
   const t = nrm(text), tg = nrm(tag), a = { name: name.trim(), ...noFx(), note: '' };
-  a.area = /colun|fila/.test(tg) ? 'line' : /fileir|linha|frente/.test(tg) ? 'front' : /todos|tudo|area/.test(tg) ? 'all' : 'single';
+  a.area = /colun|fila|perfura/.test(tg) ? 'line' : /fileir|linha|frente/.test(tg) ? 'front' : /todos|tudo|area/.test(tg) ? 'all' : 'single';
   const dm = t.match(/(\+\s*)?(\d+)\s*(de\s*)?dano/);
   a.dmg = dm ? +dm[2] : 0;
   a.plus = !!(dm && dm[1]);
@@ -502,7 +504,7 @@ function terText(t) {
   const ar = (TER_AREA[t.area] || TER_AREA.r1).say;
   if (t.st === 'base') return `Enquanto estiver em jogo, você pode colocar personagens e Missões ${{ r1: 'nas casas livres vizinhas a ele', r2: 'nas casas livres até 2 casas ao redor dele', col: 'nas casas livres da fila dele', row: 'nas casas livres da linha dele' }[t.area] || 'nas casas livres vizinhas a ele'}.`;
   const s = STATUS[t.st], n = +t.n || s.pow;
-  return `Enquanto estiver em jogo, ${TER_WHO[t.who]}${t.el && TYPES[t.el] ? ` de ${TYPES[t.el].n}` : ''} ${ar} recebem ${s.n}${s.pow && n !== s.pow ? ` ${s.sg}${n}` : ''}.`;
+  return `Enquanto estiver em jogo, ${TER_WHO[t.who]}${t.el && TYPES[t.el] ? ` de ${TYPES[t.el].n}` : ''} ${ar} recebem ${stName(t.st, n)}${s.tick ? ' por turno' : ''}.`;
 }
 
 /* ---------------- carta do editor (def) ----------------
@@ -657,7 +659,7 @@ const BASE_CARDS = Object.fromEntries(CARDS.map(c => [c.id, c]));
 /* Legenda de uma carta: o que fazem os estados que ela cita, com a força que ela usa (ao ampliar a carta e no menu de
    habilidades da batalha). [{ ic, n, d }] */
 function cardTerms(c) {
-  const out = new Map(), add = (k, n) => { const s = STATUS[k]; if (s) out.set(s.n + (n || s.pow || ''), { k, ic: s.ic, n: s.n, d: s.say(n || s.pow) }); };
+  const out = new Map(), add = (k, n) => { const s = STATUS[k]; if (s) out.set(s.n + (n || s.pow || ''), { k, ic: s.ic, n: s.q ? stName(k, n) : s.n, d: s.say(n || s.pow) }); };
   [...(c.attacks || []), ...(c.use ? [c.use] : [])].forEach(a => Object.keys(FX_PLACES).forEach(f => fxL((a.fx || {})[f]).forEach(e => add(e[0], e[2]))));
   if (c.aura) add(c.aura.st, c.aura.n);
   return [...out.values()];

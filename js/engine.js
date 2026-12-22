@@ -169,7 +169,7 @@ const E = (() => {
   // quem é atingido de fato (no lado `o`, a partir do alvo t). reach = espaços ao alcance (sem reach = todos: itens)
   function hitsFor(atk, o, t, reach, from) {
     const ok = i => o.field[i] && (atk.support || (!hidden(o.field[i]) && !sheltered(atk, o.field[i]))) && (!reach || reach.includes(i));
-    if (tac(o)) {   // Tático: fila = todos no caminho até o alvo, o alvo incluído; linha de frente = o alvo e quem está ao lado dele (esquerda e direita);
+    if (tac(o)) {   // Tático: perfuração (line) = todos no caminho até o alvo, o alvo incluído; linha de frente = o alvo e quem está ao lado dele (esquerda e direita);
                     // todos = o alvo e as 8 casas em volta dele. Só o alvo precisa estar ao alcance: quem está ao lado ou em volta dele é atingido junto
       const near = i => o.field[i] && (atk.support || (!hidden(o.field[i]) && !sheltered(atk, o.field[i])));
       if (atk.area === 'single') return t == null ? [] : [t];

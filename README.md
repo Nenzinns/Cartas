@@ -42,7 +42,7 @@ Tudo num só lugar, dentro do jogo (sem programas à parte). O formulário segue
    brilho (independente da borda).
 3. **Números** (personagem): ❤ Pontos de Vida (no escudo à direita do nome), com a Vida pela regra ao lado.
 4. **Habilidades** (personagem): nome, grau escolhido à mão (1, 2 ou 3 = recarga em turnos; alguns efeitos exigem um grau mínimo), alcance (corpo a corpo, meia distância
-   ou distância), área (alvo único, fila, linha de frente ou todos) e o **texto**, que é a habilidade inteira: escreva a frase como
+   ou distância), área (alvo único, perfuração, linha de frente ou todos) e o **texto**, que é a habilidade inteira: escreva a frase como
    quiser, com os efeitos **dentro dela** — "Causa 15 de dano e aplica Silenciado.". Mudar o texto muda o jogo.
    Estado: verbo (aplica = alvo, concede = aliado, ganha = este personagem, todos ganham) + nome + força + turnos + grupo: "aplica Envenenado −6 por 3 turnos (só Bestiais)". Sem força e sem turnos valem os padrões (`STATUS.pow` e 2 turnos, `STD_T`).
    O menu **☰ Efeitos**, logo abaixo, é a tabela de todos os efeitos: tocar num deles põe a frase onde está o cursor. Entre os dois, o Editor mostra o que entendeu

@@ -59,14 +59,14 @@ Documento único das regras: como se joga (parte 1), como montar uma habilidade 
 - **Grau** é o nível da habilidade (a cor do símbolo: verde 1, amarelo 2, vermelho 3) e é a **recarga**: depois de
   usada, ela volta daqui a tantos turnos seus. Grau 1 = todo turno, grau 2 = a cada 2 turnos, grau 3 = a cada 3.
 - **Alcance em casas:** corpo a corpo até 1 casa, meia distância até 2, distância até 3. A diagonal conta 1 casa.
-- **Área:** **alvo único**; **fila** (todos no caminho entre quem usa e o alvo, o alvo incluído); **linha de frente** (o
+- **Área:** **alvo único**; **perfuração** (todos no caminho entre quem usa e o alvo, o alvo incluído); **linha de frente** (o
   alvo e quem está à esquerda e à direita dele); ou **todos** (o alvo e as 8 casas em volta dele). Só o alvo precisa estar
   ao alcance.
 - Habilidades de **Ataque** miram o adversário; as de **Suporte** (cura e estados positivos) miram os seus personagens,
   com a mesma área.
 - **Símbolos da habilidade**, sempre na mesma ordem: a **bolinha** na faixa do nome é o grau; ao lado do nome vêm o **dano**, a
   **distância** (o número de casas com a seta curva; sem ela, é corpo a corpo) e a **área** (bolinha com uma ponta de cada lado =
-  linha de frente; bolinha, bolinha e ponta da seta = fila; centro com setas em volta = todos; sem símbolo, é alvo único).
+  linha de frente; bolinha, bolinha e ponta da seta = perfuração; centro com setas em volta = todos; sem símbolo, é alvo único).
 - O dano escrito na habilidade é o dano que ela causa: não há bônus escondido contra Raças ou Classes.
 - **Passivas** valem o tempo todo, sem gastar ponto de ação.
 - **Efeitos que duram** (estados) duram 2 turnos, a não ser que a carta diga outro número. Negativos acabam no fim do
@@ -114,10 +114,15 @@ As habilidades são **criadas à mão** no Editor. Raça e Classe são listas li
 - **Texto curto e sempre igual.** "Causa 6 de dano e aplica Silenciado." O estado aparece pelo nome, com um verbo que diz
   quem recebe: **aplica** (alvo), **concede** (aliado), **ganha** (este personagem), **todos ganham** (todos os seus) e
   **em troca, aplica** (custo no aliado).
-- **Só o que foge do padrão é escrito.** Sem número, vale a força padrão da tabela e 2 turnos. Diferente disso: "aplica
-  Perda de Vida −6 por 3 turnos", "ganha Mais dano por 1 turno (só Bestiais)".
+- **Só o que foge do padrão é escrito.** Sem número, vale a força padrão da tabela e 2 turnos. Diferente disso: "ganha
+  Vampirismo +6 por 3 turnos", "aplica Lento por 1 turno (só Bestiais)".
+- **Dano, Vida e escudo são só o número**, com + ou −, sem nome próprio, e levam sempre os turnos: "aplica −3 de Vida por 2
+  turnos", "concede +5 de escudo por 1 turno". Na carta aparecem com o ícone. **+3 de Vida sem turnos é a cura na hora**; com
+  turnos, a Vida muda no começo de cada turno. Antes do número cabe uma palavra livre, só de enfeite ("aplica incendiado −5
+  de Vida por 2 turnos"). **+3 de Vida máxima** aumenta o máximo. Os nomes antigos (Perda de Vida, Mais
+  dano, Menos escudo…) ainda são entendidos no Editor.
 - **O texto é a habilidade.** No Editor, pegue o efeito no menu ☰ Efeitos ou escreva a frase; o resto do texto é livre.
-- **Só para um grupo.** Um efeito pode valer só para uma Raça ou Classe ("todos ganham Mais dano (só Bestiais)"), e o golpe
+- **Só para um grupo.** Um efeito pode valer só para uma Raça ou Classe ("todos ganham +3 de dano por 2 turnos (só Bestiais)"), e o golpe
   pode causar dano a mais se o alvo for de um grupo. Custa metade.
 - O mesmo estado repetido vira um só, com os turnos somados. **Repetir o efeito** em quem já tem não soma: fica a maior
   força e o maior número de turnos. O Editor avisa quando os efeitos se anulam, se repetem ou não servem para nada.
@@ -135,8 +140,8 @@ As habilidades são **criadas à mão** no Editor. Raça e Classe são listas li
 | ★★ | 45 | 1 de grau 1 com efeito · ou 1 básico de grau 1 + 1 de grau 2 |
 | ★★★ | 50 | 1 de grau 1 com efeito + 1 de grau 2 com efeito · ou 1 de grau 1 com efeito + 1 de grau 2 + 1 de grau 3 |
 
-Valores base das habilidades: **ataque pelo grau** (veja a seção 2; 6 também é o mínimo), **cura 3** e **bônus ±3** (Mais dano, Mais escudo, Menos
-dano, Menos escudo e Mais dano neste turno).
+Valores base das habilidades: **ataque pelo grau** (veja a seção 2; 6 também é o mínimo), **+3 de Vida** (cura) e **bônus ±3** (de dano ou de
+escudo).
 
 ## 2. Grau: o nível da habilidade
 
@@ -166,12 +171,12 @@ Isolado **3**; Silenciado, Mais uma habilidade, Recarregar e Imortalidade **2**.
 | Alcance meia distância | −6 |
 | Alcance à distância | −9 |
 | Dano acima da base do grau | −1 a cada 3 de dano |
-| Cura (no alvo, em si ou em todos os seus) | −1 por ponto |
-| Bônus (Mais dano, Mais escudo, Menos dano, Menos escudo, Mais dano neste turno) | −1 a cada 3 pontos |
+| +Vida na hora (no alvo, em si ou em todos os seus) | −1 por ponto |
+| Bônus (±dano, ±escudo, +dano neste turno) | −1 a cada 3 pontos |
 
 **A área** (igual em todos os graus, no ataque e no Suporte):
 
-| Alvo único | Fila | Linha de frente | Todos |
+| Alvo único | Perfuração | Linha de frente | Todos |
 |---|---|---|---|
 | 0 | −6 | −6 | −9 |
 
@@ -180,14 +185,14 @@ dano conta como metade.
 
 ### Estados
 
-Custo na força padrão, num alvo. A força e os turnos multiplicam: o dobro custa o dobro. Os estados de bônus (Menos dano,
-Menos escudo, Mais dano, Mais escudo) seguem a regra do bônus acima.
+Custo na força padrão, num alvo. A força e os turnos multiplicam: o dobro custa o dobro. Os estados de bônus (±dano e
+±escudo) seguem a regra do bônus acima.
 
 | | Tipo | Nome na carta | O que faz | Força padrão | Por turno | 2 turnos | No aliado (2 turnos) | Todos os seus (2 turnos) |
 |---|---|---|---|---|---|---|---|---|
-| 💔 | Negativo | **Perda de Vida** | perde 4 de Vida no começo de cada turno | 4 | −2,4 | −4,8 | | |
-| ⬇ | Negativo | **Menos dano** | causa −3 de dano | 3 | bônus | | | |
-| 🎯 | Negativo | **Menos escudo** | recebe +3 de dano | 3 | bônus | | | |
+| 💔 | Negativo | **−4 de Vida** | perde 4 de Vida no começo de cada turno | 4 | −2,4 | −4,8 | | |
+| ⬇ | Negativo | **−3 de dano** | causa −3 de dano | 3 | bônus | | | |
+| 🎯 | Negativo | **−3 de escudo** | recebe +3 de dano | 3 | bônus | | | |
 | 🚫 | Negativo | **Amaldiçoado** | não pode ser curado | — | −0,4 | −0,8 | | |
 | ⏳ | Negativo | **Lento** | as habilidades levam 1 turno a mais para recarregar | — | −0,4 | −0,8 | | |
 | ⏸ | Negativo | **Travado** | as habilidades não recarregam | — | −0,6 | −1,2 | | |
@@ -195,10 +200,10 @@ Menos escudo, Mais dano, Mais escudo) seguem a regra do bônus acima.
 | ⛓ | Negativo | **Isolado** | não usa habilidades e perde as passivas | — | −1,2 | −2,4 | | |
 | 😵 | Negativo | **Desorientado** | ao atacar, joga uma moeda: se der coroa, erra | — | −0,8 | −1,6 | | |
 | 👁 | Negativo | **Rastreado** | perde Invisibilidade e não pode recebê-la | — | −0,4 | −0,8 | | |
-| ⚔ | Positivo | **Mais dano** | causa +3 de dano | 3 | bônus | | | |
-| 🛡 | Positivo | **Mais escudo** | recebe −3 de dano | 3 | bônus | | | |
+| ⚔ | Positivo | **+3 de dano** | causa +3 de dano | 3 | bônus | | | |
+| 🛡 | Positivo | **+3 de escudo** | recebe −3 de dano | 3 | bônus | | | |
 | ◐ | Positivo | **Barreira** | recebe só 1/2 do dano | 2 | −1,6 | −3,2 | −4,8 | −11,2 |
-| ✚ | Positivo | **Ganho de Vida** | recupera 8 de Vida no começo de cada turno | 8 | −4 | −8 | −12 | −28 |
+| ✚ | Positivo | **+8 de Vida** | recupera 8 de Vida no começo de cada turno | 8 | −4 | −8 | −12 | −28 |
 | 💞 | Positivo | **Vampirismo** | recupera 4 de Vida a cada ataque que acerta | 4 | −0,6 | −1,2 | −1,8 | −4,2 |
 | ↩ | Positivo | **Refletir** | quem o ataca leva 1/4 do dano no lugar dele | 4 | −1,4 | −2,8 | −4,2 | −9,8 |
 | ✨ | Positivo | **Bênção** | não recebe estados negativos | — | −0,4 | −0,8 | −1,2 | −2,8 |
@@ -211,13 +216,13 @@ Menos escudo, Mais dano, Mais escudo) seguem a regra do bônus acima.
 | 🌍 | Positivo | **Adaptação** | ignora o efeito do terreno | — | −0,4 | −0,8 | −1,2 | −2,8 |
 
 - **Onde:** no alvo ou em si ×1 · no aliado escolhido (Suporte) ×1,5 · em todos os seus ×3,5.
-- **Negativo em área** (no adversário): fila ×2 · linha de frente ×4 · todos ×5.
-- **Positivo em área** (Suporte): fila ×1 · linha de frente ×1,5 · todos ×2.
+- **Negativo em área** (no adversário): perfuração ×2 · linha de frente ×4 · todos ×5.
+- **Positivo em área** (Suporte): perfuração ×1 · linha de frente ×1,5 · todos ×2.
 - Invisibilidade, Imortalidade e Esquiva em todos os seus quase não cabem numa carta: é de propósito, elas param a partida.
 
 ### Ações
 
-Custo de uma vez. As que miram personagens multiplicam pela área do Suporte (fila ×1, linha de frente ×1,5, todos ×2).
+Custo de uma vez. As que miram personagens multiplicam pela área do Suporte (perfuração ×1, linha de frente ×1,5, todos ×2).
 
 | Ação | Custo |
 |---|---|
@@ -234,7 +239,7 @@ Custo de uma vez. As que miram personagens multiplicam pela área do Suporte (fi
 | Recarregar habilidades | −1,2 |
 | Recarregar (este personagem) | −1,2 |
 | Comprar cartas | −0,8 por carta (padrão 2 = −1,6) |
-| Mais dano neste turno | bônus: −1 a cada 3 pontos (padrão 3 = −1) |
+| +Dano neste turno | bônus: −1 a cada 3 pontos (padrão 3 = −1) |
 | Ferir a Vida máxima | −0,32 por ponto (padrão 6 = −1,9) |
 | Armadilha | −0,3 por ponto (padrão 9 = −2,7) |
 | Ignorar defesa | −1,2 |
@@ -268,12 +273,12 @@ Valem o tempo todo; o nome é livre. Passivas são sempre cobradas (não entram 
 
 | Passiva | Na carta | Por ponto | Exemplo |
 |---|---|---|---|
-| Armadura | Recebe −N de dano | −1,2 | 3 = −3,6 |
+| +Escudo | +N de escudo (recebe −N de dano) | −1,2 | 3 = −3,6 |
 | Refletir | Quem o ataca recebe N de dano | −1,6 | 4 = −6,4 |
-| Vigor | Recupera N de Vida por turno | −1,6 | 4 = −6,4 |
-| Força | Causa +N de dano | −1,6 | 3 = −4,8 |
-| Liderança | Seus outros personagens causam +N de dano | −4,8 | 3 = −14,4 |
-| Frágil | Recebe +N de dano | +1,2 (devolve) | 3 = +3,6 |
+| +Vida | +N de Vida por turno | −1,6 | 4 = −6,4 |
+| +Dano | +N de dano | −1,6 | 3 = −4,8 |
+| +Dano nos seus outros | Seus outros personagens: +N de dano | −4,8 | 3 = −14,4 |
+| −Escudo | −N de escudo (recebe +N de dano) | +1,2 (devolve) | 3 = +3,6 |
 
 ## 4. Exemplos
 
@@ -281,8 +286,8 @@ Valem o tempo todo; o nome é livre. Passivas são sempre cobradas (não entram 
 |---|---|---|---|
 | ★, pé 1 | 6 de dano, alvo único, à distância, grau 1 | 40 − 9 − 2 | **29** |
 | ★, pé 2 | 6 de dano, alvo único, corpo a corpo, grau 1 | 40 − 2 − 3 | **35** |
-| ★★, pé 1 | 9 de dano corpo a corpo e aplica Perda de Vida (2 turnos), grau 1 | 45 − 3 − 4,8 | **37** |
-| ★★, pé 1 | Suporte: cura 6 em fila, meia distância, grau 2 | 45 − 6 − 6 − 6 | **27** |
+| ★★, pé 1 | 9 de dano corpo a corpo e aplica −4 de Vida por 2 turnos, grau 1 | 45 − 3 − 4,8 | **37** |
+| ★★, pé 1 | Suporte: +6 de Vida em perfuração, meia distância, grau 2 | 45 − 6 − 6 − 6 | **27** |
 | ★★★, pé 2 | 12 de dano em todos, à distância, grau 3 (a base do grau 3 é 12) | 50 − 9 − 9 − 3 | **29** |
 | ★★★, pé 1 | 12 de dano em todos, à distância, grau 1 (6 acima da base) | 50 − 9 − 4 − 9 | **28** |
 

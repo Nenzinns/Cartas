@@ -77,9 +77,9 @@ for (const k of LIVE) for (const kind of ['attack', 'support']) for (const area 
 
 /* ---------------- várias partes num item ---------------- */
 { const c = item({ kind: 'attack', area: 'single', dmg: 7, fxs: [X.newFx('hit:fraco'), X.newFx('act:ferir')] });
-  ok('texto: o alvo é dito uma vez', c.text === 'Causa 7 de dano a um personagem do adversário, aplica Menos dano e reduz 6 da Vida máxima.', c.text);
+  ok('texto: o alvo é dito uma vez', c.text === 'Causa 7 de dano a um personagem do adversário, aplica −3 de dano por 2 turnos e −6 de Vida máxima.', c.text);
   const s = item({ kind: 'support', area: 'single', mend: 20, fxs: [X.newFx('act:limpar'), X.newFx('act:sacrificio')] });
-  ok('texto: suporte', s.text === 'Cura 20 de um personagem seu, remove os estados negativos e perde 5 de Vida.', s.text); }
+  ok('texto: suporte', s.text === '+20 de Vida em um personagem seu, remove os estados negativos e perde 5 de Vida.', s.text); }
 { const c = item({ kind: 'attack', area: 'single', dmg: 7, fxs: [X.newFx('hit:queimado'), X.newFx('hit:exposto'), X.newFx('act:dissipar'), X.newFx('cond:debuff'), X.newFx('allies:furia')] });
   const T = table(); give(T.d, 'regen'); give(T.d, 'molhado', 1); delete T.d.st.molhado; give(T.d, 'fraco'); use(T, c, 1);
   ok('item com 5 efeitos', T.d.dmg === 13 && E.hasSt(T.d, 'veneno') && E.hasSt(T.d, 'exposto') && !E.hasSt(T.d, 'regen') && E.hasSt(T.a, 'furia') && E.hasSt(T.b, 'furia'), [T.d, c.text]); }
@@ -132,14 +132,14 @@ Object.keys(X.ITEM_FX).filter(e => !['passe', 'buff', 'vampiro'].includes(e)).fo
 /* ---------------- o efeito é o que ele faz, sem nome ---------------- */
 { const d = X.normalizeDef({ id: 'o', v: 5, kind: 'criatura', look: X.defaultLook(), abil: ['queimado', 'eletrocutado', 'molhado'].map(hit => ({ ...X.noFx(), name: hit, kind: 'attack', lvl: 1, area: 'single', dmg: 9, hit, hitT: 2, hitN: 0 })) });
   ok('nomes antigos viram o efeito igual, com a mesma força', J(d.abil.map(a => [a.hit, a.hitN])) === '[["veneno",5],["veneno",4],["exposto",6]]', d.abil.map(a => [a.hit, a.hitN]));
-  ok('texto diz a ação', X.customToCard(d).attacks[0].text === 'Causa 9 de dano e aplica Perda de Vida −5.', X.customToCard(d).attacks[0].text);
+  ok('texto diz a ação', X.customToCard(d).attacks[0].text === 'Causa 9 de dano e aplica −5 de Vida por 2 turnos.', X.customToCard(d).attacks[0].text);
   const t = X.normalizeDef({ id: 't', v: 5, kind: 'terreno', look: X.defaultLook(), ter: { st: 'molhado', n: 0, who: 'opp' } }).ter; ok('terreno antigo', t.st === 'exposto' && t.n === 6, t);
   ok('Editor sem nomes antigos', !X.FX_LIST.some(k => X.STATUS_OLD[k.split(':')[1]]) && X.STATUS_KEYS.every(k => STATUS[k].say(3) && !/undefined/.test(X.stText([k, 1])))); }
 { const names = X.STATUS_KEYS.map(k => X.stText([k, 1])); ok('cada efeito faz uma coisa diferente', new Set(names).size === names.length); }
 
 { const c = pass => X.customToCard(X.normalizeDef({ id: 'p', v: 5, kind: 'criatura', look: X.defaultLook(), abil: [], pass })), ln = pass => X.normalizeDef({ id: 'p', v: 5, kind: 'criatura', look: X.defaultLook(), abil: [], pass }).look.rulesText;
-  ok('passiva sem nome: diz só a ação', ln([{ k: 'couraca', n: 2 }]) === '[{passiva}Passiva] Recebe −2 de dano.', ln([{ k: 'couraca', n: 2 }]));
-  ok('passiva com nome livre', ln([{ k: 'vigor', n: 3, name: 'Seiva' }]) === '[{passiva}Seiva] Recupera 3 de Vida por turno.' && c([{ k: 'vigor', n: 3, name: 'Seiva' }]).passives[0].name === 'Seiva'); }
+  ok('passiva sem nome: diz só a ação', ln([{ k: 'couraca', n: 2 }]) === '[{passiva}Passiva] +2 de escudo.', ln([{ k: 'couraca', n: 2 }]));
+  ok('passiva com nome livre', ln([{ k: 'vigor', n: 3, name: 'Seiva' }]) === '[{passiva}Seiva] +3 de Vida por turno.' && c([{ k: 'vigor', n: 3, name: 'Seiva' }]).passives[0].name === 'Seiva'); }
 
 /* ---------------- Traços: todas as combinações ---------------- */
 let combos = 0; const bad = {};
@@ -178,25 +178,25 @@ for (const ax of ['race', 'type']) for (const g in X.TRACOS[ax]) { const s = new
   ok('raça nova fica', X.normalizeAbil({ ...X.noFx(), fxs: [{ k: 'hit:fraco', w: 'race:dragoes' }] }).fxs[0].w === 'race:dragoes');
   // textos
   const A1 = (o, f) => X.normalizeAbil({ name: 'x', lvl: 1, kind: 'attack', area: 'single', range: 'melee', dmg: 15, fxs: [f], ...o });
-  ok('texto automático', X.abilityLine(A1({}, { k: 'cond:alvoDe', n: 6, w: 'race:bestiais' })).endsWith('Causa 15 de dano e +6 de dano VS Bestiais.') && X.abilityLine(A1({}, { k: 'allies:furia', t: 1, n: 3, w: 'cls:furtivos' })).endsWith('Causa 15 de dano e todos ganham Mais dano por 1 turno (só Furtivos).'));
+  ok('texto automático', X.abilityLine(A1({}, { k: 'cond:alvoDe', n: 6, w: 'race:bestiais' })).endsWith('Causa 15 de dano e +6 de dano VS Bestiais.') && X.abilityLine(A1({}, { k: 'allies:furia', t: 1, n: 3, w: 'cls:furtivos' })).endsWith('Causa 15 de dano e todos ganham +3 de dano por 1 turno (só Furtivos).'));
   ok('avisa do efeito que o texto não cita', X.txtMissing(A1({ txt: 'Causa {dano} de dano. Todos ganham Fúria.' }, { k: 'allies:furia', t: 1, n: 6, w: 'race:bestiais' })).length === 1);
   // passiva de líder só para um grupo
   { const { g, a, b, d } = table(); const P = X.customToCard(X.normalizeDef({ id: 'p', v: 5, kind: 'criatura', look: X.defaultLook(), abil: [], pass: [{ k: 'lider', n: 3, w: 'race:bestiais' }] })); CARD.__l = { ...CARD.__d, id: '__l', passives: P.passives };
-    a.id = '__l'; b.id = '__b'; const D = id => { b.id = id; return E.calcDmg(g, 'me', b, atk(), d); }; ok('líder só para', D('__b') === 13 && D('__d') === 10 && /Seus outros personagens \(só Bestiais\) causam \+3 de dano/.test(P.studio.rulesText), [D('__b'), D('__d'), P.studio.rulesText]); } }
+    a.id = '__l'; b.id = '__b'; const D = id => { b.id = id; return E.calcDmg(g, 'me', b, atk(), d); }; ok('líder só para', D('__b') === 13 && D('__d') === 10 && /Seus outros personagens \(só Bestiais\): \+3 de dano/.test(P.studio.rulesText), [D('__b'), D('__d'), P.studio.rulesText]); } }
 
 /* ---------------- texto livre das habilidades e dos itens ---------------- */
 { const mkA = (o = {}) => X.normalizeAbil({ name: 'Picada', lvl: 1, kind: 'attack', area: 'single', range: 'melee', dmg: 15, fxs: [{ k: 'hit:veneno', t: 2, n: 3 }], ...o });
-  const a = mkA({ txt: 'Morde: causa {dano} de dano e {efeito 1}.' }), T = 'Morde: causa 15 de dano e aplica Perda de Vida −3.';
+  const a = mkA({ txt: 'Morde: causa {dano} de dano e {efeito 1}.' }), T = 'Morde: causa 15 de dano e aplica −3 de Vida por 2 turnos.';
   ok('texto livre', X.abilityLine(a) === '[{alvo emerald 1}Picada] ' + T, X.abilityLine(a));
   ok('texto livre: nada faltando', !X.txtMissing(a).length, X.txtMissing(a));
   ok('texto livre: escrito à mão também vale', !X.txtMissing(mkA({ txt: T })).length);
-  ok('texto livre: avisa o que falta', J(X.txtMissing(mkA({ txt: 'Morde.' }))) === '["15 de dano","aplica Perda de Vida −3"]', X.txtMissing(mkA({ txt: 'Morde.' })));
-  ok('texto vazio = automático', X.abilityLine(mkA()) === '[{alvo emerald 1}Picada] Causa 15 de dano e aplica Perda de Vida −3.', X.abilityLine(mkA()));
+  ok('texto livre: avisa o que falta', J(X.txtMissing(mkA({ txt: 'Morde.' }))) === '["15 de dano","aplica −3 de Vida por 2 turnos"]', X.txtMissing(mkA({ txt: 'Morde.' })));
+  ok('texto vazio = automático', X.abilityLine(mkA()) === '[{alvo emerald 1}Picada] Causa 15 de dano e aplica −3 de Vida por 2 turnos.', X.abilityLine(mkA()));
   ok('sem marcas quebradas', X.freeText(mkA({ txt: 'A {efeito 9} [b]\nc {x}' })) === 'A (b) c x', X.freeText(mkA({ txt: 'A {efeito 9} [b]\nc {x}' })));
   const b = { txt: '{efeito 1}, {efeito 2} e {efeito 3}' }; X.remapTxt(b, [0, -1, 1]); ok('remover efeito acerta as marcas', b.txt === '{efeito 1},  e {efeito 2}', b.txt);
   const d = X.normalizeDef({ id: 't', v: 5, kind: 'criatura', look: X.defaultLook(), abil: [a], pass: [] }); ok('na carta e na batalha', d.look.rulesText.endsWith(T) && X.customToCard(d).attacks[0].text === T && d.abil[0].txt === a.txt);
   const u = X.normalizeDef({ id: 'i', v: 5, kind: 'item', look: X.defaultLook(), abil: [], use: { area: 'single', kind: 'support', mend: 9, fxs: [{ k: 'act:limpar' }], txt: 'Bebida quente. Cura {cura}. {efeito 1}.' } });
-  ok('item', X.customToCard(u).text === 'Bebida quente. Cura 9. Remove os estados negativos.', X.customToCard(u).text);
+  ok('item', X.customToCard(u).text === 'Bebida quente. +9 de Vida. Remove os estados negativos.', X.customToCard(u).text);
   // cada efeito tem um texto que cabe no meio da frase, e o ponto de partida cita todos
   for (const k of LIVE) for (const kind of ['attack', 'support']) for (const item of [false, true]) { if (!X.fxFits(k, kind, 'single', item)) continue;
     const c = { ...X.noFx(), kind, area: 'single', dmg: 9, mend: 9, fxs: [X.newFx(k)] }; c.txt = X.txtTemplate(c, item); const t = X.freeText(c, item);
@@ -212,14 +212,21 @@ let nTxt = 0;
   t1('força e turnos', 'Causa 15 de dano e aplica envenenado -6 por 3 turnos.', ['hit:veneno,3,6,0,']);
   t1('um turno', 'aplica Silenciado por 1 turno', ['hit:atordoado,1,0,0,']);
   t1('entre parênteses', 'Morde (aplica Envenenado (6, 3 turnos, 30% de espalhar, só Bestiais)).', ['hit:veneno,3,6,30,race:bestiais']);
-  const two = t1('dois estados com um verbo', '12 de dano, aplica Silenciado, Lento e Exposto +8 e compra 2 cartas.', ['hit:atordoado,2,0,0,', 'hit:congelado,2,0,0,', 'hit:exposto,2,8,0,', 'act:comprar,1,2,0,']); ok('e continua igual', two.t === '12 de dano, aplica Silenciado, Lento e Menos escudo −8 e compra 2 cartas.', two.t);
+  const two = t1('dois estados com um verbo', '12 de dano, aplica Silenciado, Lento e Exposto +8 e compra 2 cartas.', ['hit:atordoado,2,0,0,', 'hit:congelado,2,0,0,', 'hit:exposto,2,8,0,', 'act:comprar,1,2,0,']); ok('e continua igual', two.t === '12 de dano, aplica Silenciado, Lento e −8 de escudo por 2 turnos e compra 2 cartas.', two.t);
   const s = t1('cura', 'Cura 9 e concede Fúria. Em troca, aplica Exposto.', ['aid:furia,2,3,0,', 'bane:exposto,2,3,0,']); ok('cura vira suporte', s.a.kind === 'support' && s.a.mend === 9, s);
   t1('todos e em si', 'Causa 9 de dano, ganha Escudo e todos ganham Fúria (só Bestiais).', ['self:escudo,2,3,0,', 'allies:furia,2,3,0,race:bestiais']);
   const c = t1('parêntese comum é só texto', 'Causa 15 de dano (um uivo distante).', []); ok('e fica no texto', c.t === 'Causa 15 de dano (um uivo distante).', c);
   t1('contra um grupo', 'Causa 15 de dano, +8 de dano VS Fogo e ganha Ganho de Vida +4 por 1 turno.', ['cond:alvoDe,1,8,0,type:fogo', 'self:regen,1,4,0,']);
   ok('avisa do que não vale', ['Deixa o alvo Silenciado.', 'Aplica Fúria.', 'Ganha Exposto.', 'aplica Silenciado (9 vezes)', 'Cura 9 e aplica Silenciado.'].every(x => read(x).bad.length === 1) && read('Cura 9.', { area: 'none' }, true).bad.length === 1, ['Deixa o alvo Silenciado.', 'Aplica Fúria.', 'Ganha Exposto.', 'aplica Silenciado (9 vezes)', 'Cura 9 e aplica Silenciado.'].map(x => read(x).bad));
+  t1('simples: vários, com hífen', 'Causa 6 de dano, aplica -3 de Vida por 1 turno, Lento e -5 de escudo por 3 turnos.', ['hit:veneno,1,3,0,', 'hit:congelado,2,0,0,', 'hit:exposto,3,5,0,']);
+  { const r = t1('simples: cura na hora e escudo', '+3 de Vida e concede +5 de escudo por 2 turnos.', ['aid:escudo,2,5,0,']); ok('+3 de Vida é a cura', r.a.mend === 3 && r.a.kind === 'support' && r.t === '+3 de Vida e concede +5 de escudo por 2 turnos.', r); }
+  { const r = read('+3 de Vida por 2 turnos.'); ok('estado simples sem verbo: avisa, não vira cura', r.a.mend === 0 && r.bad.length === 1, r); }
+  { const T5 = 'Causa 6 de dano e aplica incendiado −5 de Vida por 2 turnos.', r = t1('palavra livre antes do número', T5, ['hit:veneno,2,5,0,']); ok('a palavra fica no texto', r.t === T5 && X.skillText(X.normalizeAbil(JSON.parse(J(r.a)))) === T5 && J(X.abilFx(r.a).hit).includes('"veneno",2,5'), [r.t, X.abilFx(r.a)]); }
+  ok('sinal que não combina com o verbo: avisa', read('Aplica +3 de escudo por 1 turno.').bad.length === 1 && read('Ganha −3 de dano por 1 turno.').bad.length === 1);
+  t1('−6 de Vida máxima não é um estado', 'Causa 6 de dano e −6 de Vida máxima.', ['act:ferir,1,6,0,']); t1('frase antiga de ferir', 'Causa 6 de dano e reduz 6 da Vida máxima.', ['act:ferir,1,6,0,']);
+  ok('texto guardado com Cura', X.freeText(X.normalizeAbil({ ...X.noFx(), kind: 'support', mend: 4, fxs: [], txt: 'Canta. Cura {cura}.' })) === 'Canta. +4 de Vida.');
   ok('moeda', read('Jogue uma moeda. Causa 15 de dano.').a.coin === true && !read('15 de dano (a moeda da sorte).').a.coin);
-  ok('legenda', J(X.cardTerms({ attacks: [{ fx: { hit: [['veneno', 2, 7]], self: ['furia', 1] } }] }).map(x => x.n + ': ' + x.d)) === '["Perda de Vida: perde 7 de Vida no começo de cada turno","Mais dano: causa +3 de dano"]');
+  ok('legenda', J(X.cardTerms({ attacks: [{ fx: { hit: [['veneno', 2, 7]], self: ['furia', 1] } }] }).map(x => x.n + ': ' + x.d)) === '["−7 de Vida: perde 7 de Vida no começo de cada turno","+3 de dano: causa +3 de dano"]');
   // cada efeito vai e volta pelo texto sem mudar
   for (const item of [false, true]) for (const k of LIVE) for (const kind of ['attack', 'support']) for (const area of Object.keys(X.AREAS)) { if (!X.fxFits(k, kind, area, item) || (area === 'none' && !item)) continue;
     const i = X.fxInfo(k), a = blank({ kind, area, dmg: kind === 'attack' && area !== 'none' ? 12 : 0, mend: kind === 'support' && area !== 'none' ? 9 : 0 }); nTxt++;
