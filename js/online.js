@@ -210,6 +210,10 @@ function econErr(e) {
   if (/ja_resgatado/.test(m)) return 'Presente diário já resgatado hoje.';
   if (/ja_resgatada/.test(m)) return 'Esta missão já foi resgatada.';
   if (/missao_incompleta/.test(m)) return 'Esta missão ainda não está completa.';
+  if (/baralho_/.test(m)) return pvpErr(e);
+  if (/oponente_/.test(m)) return 'Este oponente ainda não está pronto para jogar.';
+  if (/batalha_nao_confere/.test(m)) return 'O servidor não conseguiu confirmar esta partida: sem recompensa. Recarregue a página antes da próxima.';
+  if (/batalha_trocada/.test(m)) return 'Você começou outra batalha depois desta: sem recompensa.';
   if (/batalha_invalida/.test(m)) return 'Batalha curta demais: sem recompensa.';
   if (/sem_escolha/.test(m)) return 'Esta Escolha do dia expirou. Tente de novo.';
   return errText(e);

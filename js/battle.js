@@ -16,12 +16,29 @@ const eng = v => (v === 'me' ? myK() : opK());       // lado da tela -> lado do 
 const isPvp = () => !!(B.st && B.st.pvp);
 
 /* ---------------- início ---------------- */
-function startBattle(opp) {
-  const g = E.create({ seed: E.newSeed(), mode: 'tatico',   // toda batalha é no tabuleiro (as online também, ver js/pvp.js)
-    me: { name: S.name, type: S.deck, ids: knownIds(deckIds()) },
-    op: { name: 'Oponente', type: opp.type, ids: oppDeck(opp) } });
+let battleWait = false;
+async function startBattle(opp) {
+  if (battleWait) return;   // toque duplo em Batalhar
+  const ids = knownIds(deckIds());
+  let solo = null;
+  if (online()) {
+    // com conta: o servidor confere o baralho, sorteia a semente e, no fim, refaz a partida para dar a recompensa
+    if (ids.some(localOnly)) toast('Baralho com rascunho do Editor: esta batalha não vale recompensa.');
+    else {
+      battleWait = true;
+      try { solo = await econ('battle_start', { p_opp: opp.id, p_deck: ids }); }
+      catch (e) {
+        if (/baralho_|nivel_baixo|oponente_|tempo_esgotado/.test(String(e && e.message))) { toast(econErr(e)); return; }
+        toast('Sem resposta do servidor: esta batalha não vale recompensa.');
+      } finally { battleWait = false; }
+      if (solo && [...solo.deck, ...solo.op_deck].some(id => !CARD[id])) { toast('As cartas do jogo mudaram. Recarregue a página.'); return; }
+    }
+  }
+  const g = E.create({ seed: solo ? Number(solo.seed) : E.newSeed(), mode: 'tatico',   // toda batalha é no tabuleiro (as online também, ver js/pvp.js)
+    me: { name: S.name, type: S.deck, ids: solo ? solo.deck : ids },
+    op: { name: 'Oponente', type: opp.type, ids: solo ? solo.op_deck : oppDeck(opp) } });
   openBattle({ g, lk: 'me', opp });
-  if (online()) econ('battle_start', { p_opp: opp.id }).catch(() => {}); // o servidor marca o começo (recompensa só se durar 20 s)
+  B.st.solo = solo && solo.id; B.st.log = [];   // as jogadas deste jogador, para o servidor refazer a partida
   go('battleScr');
   battleOpening();
 }
@@ -53,8 +70,23 @@ function battleClock() {
    Aplica no motor, anima e, numa partida online, manda para o outro aparelho. */
 function doMove(a, args, opts) {
   const res = E[a](G(), myK(), ...args);
-  if (res.ok && isPvp()) pvpSend({ who: myK(), a, args });
+  if (res.ok) noteMove(a, args);
   return run(res, opts);
+}
+// jogada que valeu: online vai para o servidor na hora; contra o computador fica anotada até o fim
+function noteMove(a, args) {
+  if (isPvp()) pvpSend({ who: myK(), a, args }); else if (B.st.log) B.st.log.push({ a, args });
+}
+/* fim da partida contra o computador: a função pvp-move refaz tudo e devolve a recompensa. Pode repetir o pedido: paga uma vez só. */
+async function soloFinish(st) {
+  for (let t = 0; ; t++) {
+    const { data, error } = await withTimeout(SB.functions.invoke('pvp-move', { body: { solo: st.solo, moves: st.log } }), 15000).catch(error => ({ error }));
+    if (!error) { if (data.state) applyEcon(data.state, true); return data; }
+    let body = null; try { body = await error.context.json(); } catch (e) {}
+    if (body && body.error && body.error !== 'servidor') throw new Error(body.error);
+    if (t >= 2) throw new Error(body && body.why ? body.why : error.message);
+    await sleep(1500);
+  }
 }
 // jogada do adversário que chegou pela internet (fica na fila para animar em ordem)
 function remoteMove(m) {
@@ -160,7 +192,8 @@ function finish(winnerSide) {
   if (online()) { // com conta, quem dá a EXP é o servidor
     showBanner(win ? 'Vitória!' : draw ? 'Empate' : 'Derrota…', 3000); renderBattle();
     const t0 = Date.now(), toResult = (exp, first, gold) => setTimeout(() => go('result', { win, draw, opp: st.opp, exp, first, gold }), Math.max(0, 1900 - (Date.now() - t0)));
-    econ('battle_finish', { p_opp: st.opp.id, p_win: win }).then(r => toResult(r.exp, r.first, r.gold)).catch(e => { toast(econErr(e)); toResult(0, false); });
+    if (!st.solo) { toResult(0, false, 0); return; }   // começou sem o servidor: sem recompensa (o aviso saiu no começo)
+    soloFinish(st).then(r => toResult(r.exp, r.first, r.gold)).catch(e => { toast(econErr(e)); toResult(0, false); });
     return;
   }
   bumpStat('battles'); if (win) bumpStat('wins');
@@ -334,7 +367,7 @@ async function aiPlay(st, g, who) {
       if (!E.isChar(s.hand[i]) || E.isMis(s.hand[i]) !== mis || !E.canPlaceMore(g, who, s.hand[i])) continue;
       if (mis && !s.field.some(x => x && E.fighter(x))) continue;
       const slot = aiSlotFor(s, s.hand[i]);
-      if (mine) { const r = E.place(g, who, i, slot); if (r.ok && isPvp()) pvpSend({ who, a: 'place', args: [i, slot] }); } else E.place(g, who, i, slot);
+      if (mine) { const r = E.place(g, who, i, slot); if (r.ok) noteMove('place', [i, slot]); } else E.place(g, who, i, slot);
     }
   };
   st.busy = true;

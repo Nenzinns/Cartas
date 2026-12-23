@@ -9,7 +9,7 @@ const here = path.dirname(fileURLToPath(import.meta.url)), root = path.join(here
 const db = {
   matches: [{ id: 'M1', code: 'ABC234', status: 'playing', seed: 123456, p1: 'U1', p2: 'U2', p1_name: 'Ana', p2_name: 'Beto',
     p1_deck: null, p2_deck: null, winner: null, rewarded: false }],
-  match_moves: [], cards: [], rewards: 0,
+  match_moves: [], cards: [], rewards: 0, solo_battles: [], solo: [],
 };
 const users = { 'tok-ana': 'U1', 'tok-beto': 'U2' };
 function table(name) {
@@ -40,7 +40,7 @@ function table(name) {
 globalThis.__createClient = () => ({
   auth: { getUser: async jwt => (users[jwt] ? { data: { user: { id: users[jwt] } }, error: null } : { data: null, error: { message: 'jwt' } }) },
   from: table,
-  rpc: async (fn, a) => { if (fn === 'pvp_reward') { const m = db.matches.find(x => x.id === a.p_match); if (m.status === 'over' && !m.rewarded) { m.rewarded = true; db.rewards++; } } return { data: null, error: null }; },
+  rpc: async (fn, a) => { if (fn === 'battle_done') { db.solo.push(a); return { data: { win: a.p_win, exp: 1 }, error: null }; } if (fn === 'pvp_reward') { const m = db.matches.find(x => x.id === a.p_match); if (m.status === 'over' && !m.rewarded) { m.rewarded = true; db.rewards++; } } return { data: null, error: null }; },
 });
 globalThis.Deno = { env: { get: () => 'x' }, serve: fn => { globalThis.__handler = fn; } };
 
@@ -217,4 +217,43 @@ if (m6.status !== 'over' || m6.winner !== fin6.winner || !m6.rewarded) prob6.pus
 console.log(`contra bot (turno ${fin6.turn}, mesa ${E.occupied(fin6.me).length}×${E.occupied(fin6.op).length}, mão/baralho do jogador ${fin6.me.hand.length}/${fin6.me.deck.length}): partida ${m6.status}, vencedor ${m6.winner} (réplica: ${fin6.winner}) · ${mv6().filter(r => r.move.who === 'op').length} jogadas do bot`);
 { const c = {}; mv6().filter(r => r.move.who === 'op').forEach(r => { c[r.move.a] = (c[r.move.a] || 0) + 1; }); console.log('jogadas do bot:', JSON.stringify(c)); }
 if (prob6.length) { console.log('PROBLEMAS contra bot:\n' + prob6.join('\n')); process.exit(1); }
+
+// ---------- partida contra o computador: o servidor refaz e joga pelo oponente ----------
+{
+  const prob7 = [], bt = fs.readFileSync(path.join(root, 'js/battle.js'), 'utf8'), tc = fs.readFileSync(path.join(root, 'js/battle-tac.js'), 'utf8');
+  const cut = (t, x, y) => t.slice(t.indexOf(x), t.indexOf(y));
+  vm.runInContext('const C = x => E.card(x);' + cut(bt, 'function aiSlotFor', '// a IA joga pelo lado') + cut(tc, '/* ---------------- robô do Tático: decisões', '// fim das decisões do robô')
+    + ';globalThis.tacTurnT = tacTurn;', ctx);
+  // o aparelho: o jogador joga com o robô (às vezes deixa o tempo acabar) e anota só as jogadas dele
+  const local = b => { const X = ctx.E || E, g = X.create({ seed: b.seed, mode: 'tatico', me: { name: 'Ana', type: 'fogo', ids: b.deck }, op: { name: 'Oponente', type: 'agua', ids: b.op_deck } }), log = [];
+    for (let n = 0; g.phase !== 'over' && n < 400; n++) {
+      if (g.cur === 'me' && n % 9 === 8) { if (X.timeout(g, 'me').ok) log.push({ a: 'timeout', args: [] }); continue; }
+      const who = g.cur; for (const m of ctx.tacTurnT(g, who)) if (X[m.a](g, who, ...m.args).ok && who === 'me') log.push(m); }
+    return { g, log: JSON.parse(JSON.stringify(log)) }; };
+  const ID = n => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`, send = (n, moves, tok = 'tok-ana') => call(tok, { solo: ID(n), moves });
+  const DA = buildDeck('agua'), DB = buildDeck('terra'), wins = []; let last = null, won = null;
+  for (let n = 1; n <= 12; n++) {
+    const b = { id: ID(n), user_id: 'U1', seed: 1000 + n * 37, deck: n % 3 ? DA : DA.slice(0, 5), op_deck: n % 3 === 1 ? DB.slice(0, 5) : DB, result: null }; db.solo_battles.push(b);
+    const { g, log } = local(b), r = await send(n, log), w = g.winner === 'me'; wins.push(w);
+    if (g.phase !== 'over' || r.status !== 200 || r.body.win !== w) prob7.push(`partida ${n}: aparelho ${g.winner}, servidor ${r.status} ${JSON.stringify(r.body)}`);
+    last = { n, log }; if (w) won = { n, log };
+  }
+  if (!wins.includes(true) || !wins.includes(false)) prob7.push('faltou vitória ou derrota no teste: ' + wins);
+  const paid = db.solo.length, refuse = async (name, r, st) => { r = await r; if (r.status !== st) prob7.push(`${name}: ${r.status} ${JSON.stringify(r.body)}`); };
+  await refuse('sem jogadas', send(1, []), 422);
+  await refuse('partida pela metade', send(won.n, won.log.slice(0, -1)), 422);
+  await refuse('jogadas de outra partida', send(won.n === 1 ? 2 : 1, won.log), 422);
+  await refuse('jogar depois do fim', send(won.n, [...won.log, { a: 'endTurn', args: [] }]), 422);
+  await refuse('jogar pelo oponente', send(won.n, [{ a: 'win', args: [] }]), 400);
+  await refuse('jogada malformada', send(won.n, [null]), 400);
+  await refuse('sem lista', send(won.n, 'ganhei'), 400);
+  await refuse('partida de outro jogador', send(won.n, won.log, 'tok-beto'), 409);
+  await refuse('sem login', send(won.n, won.log, 'nada'), 401);
+  if (db.solo.length !== paid) prob7.push('trapaça paga');
+  const q = await send(won.n, [...won.log.slice(0, 3), { a: 'concede', args: [] }]); if (q.status !== 200 || q.body.win !== false) prob7.push('desistir: ' + JSON.stringify(q));
+  // duas ao mesmo tempo
+  const two = await Promise.all([send(won.n, won.log), send(last.n, last.log)]); if (two.some(r => r.status !== 200) || !two[0].body.win) prob7.push('ao mesmo tempo: ' + JSON.stringify(two));
+  console.log(`contra o computador: 12 partidas refeitas (${wins.filter(Boolean).length} vitórias), 9 trapaças recusadas`);
+  if (prob7.length) { console.log('PROBLEMAS contra o computador:\n' + prob7.join('\n')); process.exit(1); }
+}
 console.log('OK');

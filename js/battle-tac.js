@@ -235,35 +235,45 @@ function tacTerSq(g, who, c) {
   if (fc.length < 2 && g[who].hand.some(h => E.isChar(h) && !E.isMis(h)) && !E.placeSq(g, who).some(q => !home.includes(q))) return null;
   return fc.sort((p, q) => score(q) - score(p) || (E.cornerSq(who).includes(q) ? 1 : 0) - (E.cornerSq(who).includes(p) ? 1 : 0))[0];
 }
-// fim das decisões do robô
-async function aiPlayTac(st, g, who) {
-  const s = g[who], mine = who === myK();
-  const act = (a, args, opts) => (mine ? doMove(a, args, opts) : run(E[a](g, who, ...args), opts));
-  const live = () => B.st === st && g.phase === 'main' && g.cur === who && (!mine || st.auto);
-  const placeAll = () => {
-    for (const mis of [false, true]) for (let i = s.hand.length - 1; i >= 0; i--) {
-      const h = s.hand[i]; if (!E.isChar(h) || E.isMis(h) !== mis || !E.canPlaceMore(g, who, h)) continue;
-      if (mis && !s.field.some(x => x && E.fighter(x))) continue;
-      const sq = tacPlaceSq(g, who, h); if (sq == null) continue;
-      const r = E.place(g, who, i, sq); if (r.ok && mine && isPvp()) pvpSend({ who, a: 'place', args: [i, sq] });
-    }
-  };
-  st.busy = true;
-  if (live() && s.hand.some(h => E.isChar(h) && E.canPlaceMore(g, who, h))) { placeAll(); renderBattle(); await sleep(500); }
+/* o turno inteiro do robô, uma jogada de cada vez ({ a, args }): quem chama aplica a jogada em g antes de pedir a próxima.
+   Não sorteia nada: com a mesma partida, joga sempre igual. A tela (aiPlayTac) e o servidor (supabase/function-handler.js, que refaz
+   as partidas contra o computador) usam esta mesma função: se ela mudar, publique a função pvp-move de novo. */
+function* tacTurn(g, who) {
+  const s = g[who], on = () => g.phase === 'main' && g.cur === who;
+  for (const mis of [false, true]) for (let i = s.hand.length - 1; i >= 0 && on(); i--) {
+    const h = s.hand[i]; if (!h || !E.isChar(h) || E.isMis(h) !== mis || !E.canPlaceMore(g, who, h)) continue;
+    if (mis && !s.field.some(x => x && E.fighter(x))) continue;
+    const sq = tacPlaceSq(g, who, h); if (sq != null) yield { a: 'place', args: [i, sq] };
+  }
   const ti = s.hand.findIndex(h => E.isTer(h) && aiTerrainOk(g, who, C(h))), tsq = ti >= 0 ? tacTerSq(g, who, C(s.hand[ti])) : null;
-  if (live() && ti >= 0 && tsq != null && E.canPlay(g, who, ti)) { await act('playTerrain', [ti, tsq], { chain: false }); st.busy = true; await sleep(300); }
-  for (let i = s.hand.length - 1; i >= 0 && live(); i--) {
+  if (on() && tsq != null && E.canPlay(g, who, ti)) yield { a: 'playTerrain', args: [ti, tsq] };
+  for (let i = s.hand.length - 1, n = 0; i >= 0 && on() && n < 20; i--) {
     const h = s.hand[i]; if (!h || E.isChar(h) || E.isTer(h) || !E.canPlay(g, who, i)) continue;
     const pick = aiItem(g, who, C(h)); if (!pick) continue;
-    await act('useItem', [i, ...pick], { chain: false }); st.busy = true; await sleep(300);
-    i = s.hand.length;
+    yield { a: 'useItem', args: [i, ...pick] };
+    i = s.hand.length; n++;
   }
-  for (let guard = 0; guard < 10 && live() && E.tacBusy(g, who); guard++) {
+  for (let k = 0; k < 10 && on() && E.tacBusy(g, who); k++) {
     const m = tacNextAct(g, who); if (!m) break;
-    await act(m.a, m.args); if (!live()) return; st.busy = true; await sleep(m.a === 'move' ? 150 : 250);
+    yield { a: m.a, args: m.args };
   }
-  if (!live()) return;
-  if (mine && !st.auto) { st.busy = false; renderBattle(); return; }
-  await sleep(400);
-  await act('endTurn', []);
+  if (on()) yield { a: 'endTurn', args: [] };
+}
+// fim das decisões do robô
+async function aiPlayTac(st, g, who) {
+  const mine = who === myK();
+  const act = (a, args, opts) => (mine ? doMove(a, args, opts) : run(E[a](g, who, ...args), opts));
+  const live = () => B.st === st && g.phase === 'main' && g.cur === who && (!mine || st.auto);
+  const WAIT = { move: 150, attack: 250, playTerrain: 300, useItem: 300 };
+  let placed = false;   // os personagens entram todos de uma vez na tela
+  st.busy = true;
+  for (const m of tacTurn(g, who)) {
+    if (!live()) return;
+    if (m.a === 'place') { if (E.place(g, who, ...m.args).ok && mine) noteMove('place', m.args); placed = true; continue; }
+    if (placed) { placed = false; renderBattle(); await sleep(500); if (!live()) return; }
+    if (m.a === 'endTurn') { await sleep(400); if (live()) await act('endTurn', []); return; }
+    await act(m.a, m.args, m.a === 'playTerrain' || m.a === 'useItem' ? { chain: false } : undefined);
+    if (!live()) return;
+    st.busy = true; await sleep(WAIT[m.a]);
+  }
 }

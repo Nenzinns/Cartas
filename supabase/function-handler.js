@@ -2,6 +2,7 @@
    Recebe de um jogador logado:
    - { match_id, move: { who, a, args } }: uma jogada dele; ou
    - { match_id, timeout: true }: "o tempo acabou" (qualquer um dos dois pode avisar; o servidor confere o relógio).
+   - { solo, moves: [{ a, args }] }: fim de uma partida contra o computador (só as jogadas do jogador, ver soloDone).
    Refaz a partida inteira com o mesmo motor do jogo (mesma semente e jogadas já registradas),
    confere se a jogada é válida e só então grava. Guarda também quem precisa agir agora e quando o turno
    começou (relógio de RULES.turnSeconds). Quando a partida acaba, marca o vencedor e dá a EXP dos dois. */
@@ -15,6 +16,52 @@ const reply = (body, status = 200) => new Response(JSON.stringify(body), { statu
 var CARD = {};
 E.setCards(id => CARD[id]);
 
+// cartas: as originais (BASE_CARDS, cards-core) + as publicadas que estão nestes baralhos (inclusive originais editadas).
+// Quem chama põe o resultado em CARD sem nenhum await até terminar de usar o motor: outro pedido pode trocar o CARD no meio.
+async function loadCards(admin, ids) {
+  const cards = { ...BASE_CARDS };
+  if (ids.length) {
+    const { data: rows, error } = await admin.from('cards').select('id, def').in('id', [...new Set(ids)]).not('def', 'is', null);
+    if (error) throw new Error('A função não conseguiu ler as cartas: ' + error.message);
+    (rows || []).forEach(r => { const d = normalizeDef(JSON.parse(JSON.stringify(r.def))); d.id = r.id; cards[r.id] = customToCard(d); });
+  }
+  return cards;
+}
+
+/* fim de uma partida contra o computador (supabase/batalha-servidor-2026-12.sql): refaz a partida com a semente e os baralhos
+   guardados no começo. O jogador manda só as jogadas dele; as do oponente são decididas aqui, pelo mesmo robô da tela (tacTurn). */
+const SOLO_MAX = 3000;
+function soloPlay(b, moves) {
+  const g = E.create({ seed: Number(b.seed), mode: 'tatico', me: { name: '', ids: b.deck }, op: { name: '', ids: b.op_deck } });
+  const robot = () => { if (g.phase === 'main' && g.cur === 'op') for (const m of tacTurn(g, 'op')) E[m.a](g, 'op', ...m.args); };
+  for (const m of moves) {
+    if (m.a === 'concede') return { win: false };      // desistir vale a qualquer hora, até no turno do oponente
+    robot();
+    if (g.phase === 'over' || !E[m.a](g, 'me', ...(m.args || [])).ok) return null;
+  }
+  robot();
+  return g.phase === 'over' ? { win: g.winner === 'me' } : null;
+}
+async function soloDone(admin, uid, id, moves) {
+  if (!/^[0-9a-f-]{36}$/i.test(String(id)) || !Array.isArray(moves) || moves.length > SOLO_MAX
+    || moves.some(m => !m || !(m.a === 'timeout' || MOVES_OK.includes(m.a)) || !Array.isArray(m.args || []) || JSON.stringify(m).length > 500))
+    return reply({ error: 'jogada_invalida', why: 'Jogada desconhecida' }, 400);
+  const { data: b, error } = await admin.from('solo_battles').select('*').eq('id', id).eq('user_id', uid).maybeSingle();
+  if (error) return reply({ error: 'servidor', why: error.message }, 500);
+  if (!b) return reply({ error: 'batalha_trocada' }, 409);
+  let win = !!(b.result && b.result.win);
+  if (!b.result) {
+    const cards = await loadCards(admin, [...b.deck, ...b.op_deck]);
+    CARD = cards;
+    let r = null; try { r = soloPlay(b, moves); } catch (e) { r = null; }
+    if (!r) return reply({ error: 'batalha_nao_confere' }, 422);
+    win = r.win;
+  }
+  const { data, error: dErr } = await admin.rpc('battle_done', { p_user: uid, p_id: id, p_win: win });
+  if (dErr) { const k = (/batalha_\w+|tempo_esgotado/.exec(dErr.message) || [])[0]; return reply(k ? { error: k } : { error: 'servidor', why: dErr.message }, k ? 409 : 500); }
+  return reply(data);
+}
+
 async function handle(req) {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS });
   if (req.method !== 'POST') return reply({ error: 'metodo' }, 405);
@@ -26,6 +73,7 @@ async function handle(req) {
 
   let body;
   try { body = await req.json(); } catch (e) { return reply({ error: 'jogada_invalida' }, 400); }
+  if (body && body.solo) return soloDone(admin, uid, body.solo, body.moves);
   const { match_id, move, timeout, bot } = body || {};   // bot = só "jogue o turno do bot" (partida contra bot que começa pelo bot)
   if (!match_id || (!timeout && !bot && (!move || !MOVES_OK.includes(move.a) || !Array.isArray(move.args || []) || JSON.stringify(move).length > 2000)))
     return reply({ error: 'jogada_invalida', why: 'Jogada desconhecida' }, 400);
@@ -45,25 +93,18 @@ async function handle(req) {
   if (bot && !botSide) return reply({ error: 'jogada_invalida', why: 'Esta partida não tem bot' }, 400);
   if (!timeout && !bot && move.who !== side) return reply({ error: 'lado_errado' }, 403);
 
-  // cartas: as originais (BASE_CARDS, cards-core) + as publicadas que estão nos baralhos desta partida (inclusive originais editadas)
-  CARD = { ...BASE_CARDS };
-  const ids = [...new Set([...(m.p1_deck || []), ...(m.p2_deck || [])])];
-  if (ids.length) {
-    const { data: rows, error: cErr } = await admin.from('cards').select('id, def').in('id', ids).not('def', 'is', null);
-    if (cErr) return reply({ error: 'servidor', why: 'A função não conseguiu ler as cartas: ' + cErr.message }, 500);
-    (rows || []).forEach(r => { const d = normalizeDef(JSON.parse(JSON.stringify(r.def))); d.id = r.id; CARD[r.id] = customToCard(d); });
-  }
-
   // refaz a partida com as jogadas já registradas
   const { data: done, error: mvErr } = await admin.from('match_moves').select('n, move').eq('match_id', match_id).order('n');
   if (mvErr) return reply({ error: 'servidor', why: mvErr.message }, 500);
+  const cards = await loadCards(admin, [...(m.p1_deck || []), ...(m.p2_deck || [])]);
+  CARD = cards;   // daqui até gravar, nenhum await (ver loadCards)
   const g = E.create({ seed: Number(m.seed), mode: 'tatico',   // toda partida é no tabuleiro (modo Tático)
     me: { name: m.p1_name, ids: m.p1_deck || [] }, op: { name: m.p2_name, ids: m.p2_deck || [] } });
   for (const r of done || []) {
     const x = E[r.move.a] ? E[r.move.a](g, r.move.who, ...(r.move.args || [])) : { ok: false };
     if (!x.ok) {
       // a partida começou com regras antigas e não dá mais para refazer: só dá para desistir dela
-      if (!timeout && move.a === 'concede') {
+      if (!timeout && move && move.a === 'concede') {
         const n = (done || []).length, now = new Date().toISOString();
         await admin.from('match_moves').insert({ match_id, n, by: uid, move: { who: side, a: 'concede', args: [] } });
         await admin.from('matches').update({ updated_at: now, waiting_for: [], status: 'over', winner: E.other(side) }).eq('id', match_id).eq('status', 'playing');
