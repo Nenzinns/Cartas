@@ -1352,9 +1352,12 @@ select.fi{padding:8px 6px}
 .fr-add .fr-mais .ie *{stroke-width:11px}
 .mod.prof .pvp-btns2{gap:6px}.mod.prof .pvp-btns2 .pill{flex:1 1 auto;width:auto;min-width:0;padding:10px 7px;display:flex;align-items:center;justify-content:center;gap:5px;font-size:13px}
 .mod.prof .pvp-btns2 .i{width:18px;height:18px}
-/* Desafiar: adesivo VS (letras vermelhas, borda recortada e sombra, levemente inclinado) */
-.mod.prof .pvp-btns2 .i.vs-stk{width:23px;height:23px;margin:-4px 0;color:#f0503c;stroke-width:3.4;overflow:visible;transform:rotate(-8deg);filter:drop-shadow(0 1px 1.5px var(--stk-sh))}
-.vs-stk .ie{display:inline}.vs-stk .ie *{stroke-width:8px}
+/* adesivos VS (Desafiar, Contra e partidas em andamento) e de Trocar: cor própria, borda recortada e sombra, levemente inclinados */
+.i.vs-stk,.i.tr-stk,.hub-btn .i.vs-stk{fill:none;stroke-width:3.4;overflow:visible;transform:rotate(-8deg);filter:drop-shadow(0 1px 1.5px var(--stk-sh))}
+.i.vs-stk,.hub-btn.blue .i.vs-stk{color:#f0503c}.i.tr-stk{color:#2f8ef0;stroke-width:3}
+.vs-stk .ie,.tr-stk .ie{display:inline}.vs-stk .ie *,.tr-stk .ie *{stroke-width:8px}
+.hub-btn .i.vs-stk .ie *{stroke-width:7px}
+.mod.prof .pvp-btns2 .i.vs-stk{width:23px;height:23px;margin:-4px 0}.mod.prof .pvp-btns2 .i.tr-stk{width:21px;height:21px;margin:-3px 0}
 .soc-new{display:flex;gap:8px;align-items:flex-end;margin-bottom:4px}
 .soc-new textarea{flex:1;margin:0;resize:none;font-size:14px}
 .soc-ph{display:flex;align-items:center;gap:10px}

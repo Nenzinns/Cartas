@@ -189,7 +189,7 @@ function pvpListHTML(list, ranked) {
     const myTurn = m.status === 'playing' && (m.waiting_for || []).includes(mine ? 'me' : 'op');
     const q = m.status === 'waiting' && m.public_queue;
     const sub = q ? 'Procurando adversário…' : m.status === 'waiting' ? `Esperando adversário · código <b>${esc(m.code)}</b>` : `Contra ${esc(other || 'Adversário')} · ${myTurn ? '<b class="pvp-yours">sua vez</b>' : `vez de ${esc(other || 'Adversário')}`}`;
-    return `<div class="li ${myTurn ? 'on' : ''}" ${q ? `data-act="go" data-to="pvpSearch" data-i="${m.id}"` : `data-act="pvpOpen" data-id="${m.id}"`}>${icon(m.status === 'waiting' ? 'people' : 'sword')}<div class="grow"><b>${q ? 'Na fila' : m.status === 'waiting' ? 'Sua partida' : 'Continuar partida'}</b><small>${sub}</small></div>${icon('chev')}</div>`;
+    return `<div class="li ${myTurn ? 'on' : ''}" ${q ? `data-act="go" data-to="pvpSearch" data-i="${m.id}"` : `data-act="pvpOpen" data-id="${m.id}"`}>${m.status === 'waiting' ? icon('people') : icon('vs', 'vs-stk')}<div class="grow"><b>${q ? 'Na fila' : m.status === 'waiting' ? 'Sua partida' : 'Continuar partida'}</b><small>${sub}</small></div>${icon('chev')}</div>`;
   }).join('');
 }
 Object.assign(SCREENS, {

@@ -152,7 +152,7 @@ async function personModal(p, { guild } = {}) {
     <p class="av-lbl">Cartas de destaque</p>
     <div class="prof-hl">${(d.highlights || []).map(id => `<div data-act="zoom" data-id="${id}">${miniCard(id)}</div>`).join('') || '<p class="empty-msg">Nenhuma carta ainda.</p>'}</div>
     ${d.rel === 'me' ? '' : `<div class="pvp-btns">${friendBtn}
-      ${inBattle ? '' : `<div class="pvp-btns2">${addBtn}<button class="pill" data-act="socTradeWith" data-id="${d.id}">${icon('trade')} Trocar</button><button class="pill" data-act="socChallenge" data-id="${d.id}">${icon('vs', 'vs-stk')}Desafiar</button></div>`}
+      ${inBattle ? '' : `<div class="pvp-btns2">${addBtn}<button class="pill" data-act="socTradeWith" data-id="${d.id}">${icon('trade', 'tr-stk')}Trocar</button><button class="pill" data-act="socChallenge" data-id="${d.id}">${icon('vs', 'vs-stk')}Desafiar</button></div>`}
       ${lead ? `<div class="pvp-btns2"><button class="pill" data-act="socGTransfer" data-id="${d.id}">Tornar líder</button><button class="pill soc-red" data-act="socGKick" data-id="${d.id}">Remover da guilda</button></div>` : ''}
       ${d.rel === 'friend' && !inBattle ? `<button class="pill soc-red sm" style="align-self:center" data-act="socFrRemove" data-id="${d.id}">Desfazer amizade</button>` : ''}</div>`}</div>`);
 }

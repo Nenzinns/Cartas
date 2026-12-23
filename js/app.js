@@ -159,7 +159,7 @@ const ICONS = {
   grid:'<rect x="4" y="4" width="7" height="7" rx="1"/><rect x="13" y="4" width="7" height="7" rx="1"/><rect x="4" y="13" width="7" height="7" rx="1"/><rect x="13" y="13" width="7" height="7" rx="1"/>',
   check:'<path d="M5 12l5 5 9-10"/>',
   list:'<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M8 9l2 2 4-4M8 15h8"/>',
-  trade:'<path d="M7 7h12l-3-3M17 17H5l3 3"/>',
+  trade:'<path d="M4 7.5h15M15.5 3.5l4 4-4 4M20 16.5H5M8.5 12.5l-4 4 4 4"/>',
   box:'<path d="M3 8l9-5 9 5v8l-9 5-9-5zM3 8l9 5 9-5M12 13v8"/>',
   star:'<path d="M12 3l2.6 5.6 6 .6-4.5 4 1.3 6L12 16l-5.4 3.2 1.3-6-4.5-4 6-.6z"/>',
   binder:'<rect x="6" y="3" width="13" height="18" rx="2"/><path d="M3 6v13a2 2 0 0 0 2 2M9 8h7"/>',
@@ -938,7 +938,7 @@ const SCREENS = {
       <div class="blob" style="left:72%;top:42%;width:70px;height:70px;background:radial-gradient(#fff,#b78cff);box-shadow:0 0 30px #b78cff"></div>
     </div>
     <div class="hub-btns">
-      <button class="hub-btn blue" data-act="versus">${icon('people')}Contra</button>
+      <button class="hub-btn blue" data-act="versus">${icon('vs', 'vs-stk')}Contra</button>
       <button class="hub-btn blue" data-act="go" data-to="prog">${icon('mountain')}Progressão${!S.stats.battles ? '<span class="red-dot"></span>' : ''}</button>
       <button class="hub-btn blue" data-act="go" data-to="fila">${icon('bolt')}Fila</button>
       <button class="hub-btn blue" data-act="go" data-to="ranking">${icon('trophy')}Ranking</button>
