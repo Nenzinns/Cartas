@@ -30,17 +30,17 @@ function missWhat(m) {
   if (m.stat === 'prog_wins') { const o = devGet('opponents').find(x => x.id === m.opp); return `${n.replace(' (oponente)', '')}: ${o ? `${esc(o.name)} (Nv. ${o.level || 1})` : 'qualquer oponente'} · meta ${m.goal}`; }
   return `${n} · meta ${m.goal}`;
 }
-const ECON_FIELDS = [['levelExp', 'EXP para subir do nível 1'], ['levelGrow', 'Aumento de EXP a cada nível (%)'], ['giftGold', 'Presente diário (moedas)'], ['packGold', 'Preço padrão do pacote (moedas)'], ['winExp', 'EXP padrão por vitória'], ['loseExp', 'EXP padrão por derrota'],
+const ECON_FIELDS = [['levelExp', 'EXP para subir do nível 1'], ['levelGrow', 'Aumento de EXP a cada nível (%)'], ['giftGold', 'Presente diário (essências)'], ['packGold', 'Preço padrão do pacote (essências)'], ['winExp', 'EXP padrão por vitória'], ['loseExp', 'EXP padrão por derrota'],
   ['pvpWinExp', 'EXP da vitória online (nível)'], ['pvpLoseExp', 'EXP da derrota online (nível)'],
   ['rankWinPts', 'Ranking: pontos da vitória na Fila (3 dá, −3 tira)'], ['rankLosePts', 'Ranking: pontos da derrota na Fila (3 dá, −3 tira)'],
-  ['guildGoal', 'Guilda: vitórias da missão semanal'], ['guildGold', 'Guilda: moedas da missão (cada membro)'], ['guildMax', 'Guilda: limite de membros'],
+  ['guildGoal', 'Guilda: vitórias da missão semanal'], ['guildGold', 'Guilda: essências da missão (cada membro)'], ['guildMax', 'Guilda: limite de membros'],
   ['deckMin', 'Baralho: mínimo de cartas'], ['deckMax', 'Baralho: máximo de cartas (até 40)'], ['copiesMax', 'Baralho: cópias de uma mesma carta']];
 const ECON_SIGNED = ['rankWinPts', 'rankLosePts'];   // aceitam número negativo (tira pontos; ninguém fica abaixo de 0)
 // Ranking: prêmio por partida da Fila e prêmio de cada faixa no fim da temporada (supabase/ranking-premios-2026-12.sql)
 const RANK_TIERS = [['c', 'Colorido (1º)'], ['o', 'Ouro'], ['p', 'Prata'], ['b', 'Bronze']];
 function devRankHTML(e) {
   const packs = [['', 'Nenhum'], ...devGet('packs').map(p => [p.id, p.name || p.id])];
-  const prize = (lbl, g, pk, n) => `<p class="dev-sub">${lbl}</p>` + row(dFld('Moedas', dNum('economy', null, g, getPath(e, g))),
+  const prize = (lbl, g, pk, n) => `<p class="dev-sub">${lbl}</p>` + row(dFld('Essências', dNum('economy', null, g, getPath(e, g))),
     dFld('Pacote', dSel('economy', null, pk, getPath(e, pk) || '', packs)), dFld('Quantos', dNum('economy', null, n, getPath(e, n), 0, 99)));
   const ss = e.season || {};
   return `<div class="ff-sec"><h4>Ranking: prêmios</h4>
@@ -197,7 +197,7 @@ Object.assign(SCREENS, {
         Toque num pacote para editar.</p><div id="devpub">${devPubHTML('packs')}</div>${devBackupHTML('packs')}</div>
       <div class="list">${list.map((p, i) => `<div class="li dev-li ${p.active === false ? 'off' : ''}" data-act="go" data-to="devPack" data-i="${i}">
           <div class="dev-pk">${packHTML(p)}</div>
-          <div class="grow"><b>${esc(p.name || 'Sem nome')}</b><small>${p.active === false ? 'Desativado' : 'À venda'} · ${packPrice(p)} moedas · ${packPool(p).length} carta(s)${p.cards && p.cards.length ? ' escolhida(s)' : ' marcadas no Editor'}${packPool(p).some(c => !hasArt(c)) ? ` · <span class="dev-warn">${packPool(p).filter(c => !hasArt(c)).length} sem imagem</span>` : ''}</small></div>${icon('chev')}</div>`).join('')}
+          <div class="grow"><b>${esc(p.name || 'Sem nome')}</b><small>${p.active === false ? 'Desativado' : 'À venda'} · ${packPrice(p)} essências · ${packPool(p).length} carta(s)${p.cards && p.cards.length ? ' escolhida(s)' : ' marcadas no Editor'}${packPool(p).some(c => !hasArt(c)) ? ` · <span class="dev-warn">${packPool(p).filter(c => !hasArt(c)).length} sem imagem</span>` : ''}</small></div>${icon('chev')}</div>`).join('')}
         <button class="btn-main dev-add" data-act="devAdd" data-k="packs">＋ Novo pacote</button></div></div>`;
   }, bind(el) { devBind(el); }},
 
@@ -224,7 +224,7 @@ Object.assign(SCREENS, {
           <button class="pill" data-act="devPick" data-k="${k}" data-i="${i}" data-f="feat">Escolher destaques</button>
         </div>
         <div class="ff-sec"><h4>Venda</h4>
-          ${row(dFld('Preço sem energia (moedas)', dNum(k, i, 'price', packPrice(pk), 1, 999)),
+          ${row(dFld('Preço sem energia (essências)', dNum(k, i, 'price', packPrice(pk), 1, 999)),
             `<label class="ff-f ff-chk"><input type="checkbox" ${bindAttr(k, i, 'active')} ${pk.active !== false ? 'checked' : ''}><span>À venda na loja</span></label>`)}
         </div>
         <div class="ff-sec"><h4>Cartas que podem sair</h4>
@@ -254,7 +254,7 @@ Object.assign(SCREENS, {
           <span class="dev-ord"><button class="round sm" data-act="devMove" data-k="opponents" data-i="${i}" data-d="-1" ${i ? '' : 'disabled'}>▲</button><b>${i + 1}</b>
             <button class="round sm" data-act="devMove" data-k="opponents" data-i="${i}" data-d="1" ${i < list.length - 1 ? '' : 'disabled'}>▼</button></span>
           <div class="grow" data-act="go" data-to="devOpp" data-i="${i}"><b>${typeIcon(o.type)} ${esc(o.name || 'Sem nome')}</b>
-            <small>${esc(o.diff || '')} · Nv. ${o.level || 1} · ${o.deck && o.deck.length ? `${o.deck.length} cartas` : '<b class="bot-pend">sem baralho</b>'} · ${o.expWin ?? ECONOMY.winExp}/${o.expLose ?? ECONOMY.loseExp} EXP${o.firstGold ? ` · ${o.firstGold} moedas` : ''}</small></div>
+            <small>${esc(o.diff || '')} · Nv. ${o.level || 1} · ${o.deck && o.deck.length ? `${o.deck.length} cartas` : '<b class="bot-pend">sem baralho</b>'} · ${o.expWin ?? ECONOMY.winExp}/${o.expLose ?? ECONOMY.loseExp} EXP${o.firstGold ? ` · ${o.firstGold} essências` : ''}</small></div>
           <span data-act="go" data-to="devOpp" data-i="${i}">${icon('chev')}</span></div>`).join('')}
         <button class="btn-main dev-add" data-act="devAdd" data-k="opponents">＋ Novo oponente</button></div></div>`;
   }},
@@ -274,9 +274,9 @@ Object.assign(SCREENS, {
           <p class="dev-note">O cenário da batalha é o cenário base (o primeiro da aba Cenários) ou o do terreno em jogo. A posição no mapa e os caminhos ficam em “Editar o mapa da campanha”.</p>
         </div>
         <div class="ff-sec"><h4>Nível e recompensas</h4>
-          ${row(dFld('Nível mínimo do jogador', dNum(k, i, 'level', o.level || 1, 1, 999)), dFld('Moedas na 1ª vitória', dNum(k, i, 'firstGold', o.firstGold || 0, 0, 9999)))}
+          ${row(dFld('Nível mínimo do jogador', dNum(k, i, 'level', o.level || 1, 1, 999)), dFld('Essências na 1ª vitória', dNum(k, i, 'firstGold', o.firstGold || 0, 0, 9999)))}
           ${row(dFld('EXP na vitória', dNum(k, i, 'expWin', o.expWin ?? ECONOMY.winExp)), dFld('EXP na derrota', dNum(k, i, 'expLose', o.expLose ?? ECONOMY.loseExp)))}
-          <p class="dev-note">O EXP para subir de nível vem da aba Economia. As moedas da 1ª vitória são dadas uma vez só.</p>
+          <p class="dev-note">O EXP para subir de nível vem da aba Economia. As essências da 1ª vitória são dadas uma vez só.</p>
         </div>
         <div class="ff-sec"><h4>Baralho do oponente</h4>
           <p class="dev-note">${deck.length ? `${deck.length} carta(s).` : '<b class="bot-pend">⚠ Monte o baralho:</b> sem ele o oponente não pode ser enfrentado.'}</p>
@@ -383,12 +383,12 @@ Object.assign(SCREENS, {
     const list = devGet('missions');
     return `<div class="col forge">${devHead('devMiss')}
       <div class="col-panel"><p class="ff-intro">Missões <b>diárias, semanais e mensais</b> se renovam sozinhas; <b>conquistas</b> valem uma vez.
-        As moedas de ouro do jogo vêm daqui e do presente diário. <b>Arraste</b> pelo ⋮⋮ para mudar a ordem em que aparecem no jogo.</p><div id="devpub">${devPubHTML('missions')}</div>${devBackupHTML('missions')}</div>
+        As essências do jogo vêm daqui e do presente diário. <b>Arraste</b> pelo ⋮⋮ para mudar a ordem em que aparecem no jogo.</p><div id="devpub">${devPubHTML('missions')}</div>${devBackupHTML('missions')}</div>
       <div class="list">${MISS_TABS.map(([t, n]) => {
         const items = list.map((m, i) => [m, i]).filter(([m]) => m.tab === t);   // n = nome no singular
         return `<h4 class="dev-h">${{ dia: 'Diárias', semana: 'Semanais', mes: 'Mensais', conquista: 'Conquistas' }[t] || n}</h4>${items.map(([m, i]) => `<div class="li dev-li dev-mi" data-g="${t}" data-i="${i}">
           <span class="dev-grip" title="Arraste para mudar a ordem" aria-label="Arraste para mudar a ordem">⋮⋮</span>
-          <div class="grow" data-act="go" data-to="devMis" data-i="${i}"><b>${esc(m.title || 'Sem título')}</b><small>${missWhat(m)} · ${[m.reward && m.reward.gold ? `${m.reward.gold} moedas` : '', m.reward && m.reward.exp ? `${m.reward.exp} EXP` : ''].filter(Boolean).join(' + ') || 'sem recompensa'}</small></div><span data-act="go" data-to="devMis" data-i="${i}">${icon('chev')}</span></div>`).join('') || '<p class="dev-note">Nenhuma.</p>'}`;
+          <div class="grow" data-act="go" data-to="devMis" data-i="${i}"><b>${esc(m.title || 'Sem título')}</b><small>${missWhat(m)} · ${[m.reward && m.reward.gold ? `${m.reward.gold} essências` : '', m.reward && m.reward.exp ? `${m.reward.exp} EXP` : ''].filter(Boolean).join(' + ') || 'sem recompensa'}</small></div><span data-act="go" data-to="devMis" data-i="${i}">${icon('chev')}</span></div>`).join('') || '<p class="dev-note">Nenhuma.</p>'}`;
       }).join('')}
         <button class="btn-main dev-add" data-act="devAdd" data-k="missions">＋ Nova missão</button></div></div>`;
   }, bind(el) { devMissDrag(el); }},
@@ -403,7 +403,7 @@ Object.assign(SCREENS, {
         ${row(dFld('Tipo', dSel(k, i, 'tab', m.tab, MISS_TABS)), dFld('O que conta', dSel(k, i, 'stat', m.stat, MISS_STATS), 'w2'))}
         ${m.stat === 'prog_wins' ? row(dFld('Oponente da Progressão', dSel(k, i, 'opp', m.opp || '', [['', 'Qualquer oponente'],
           ...devGet('opponents').map((o, j) => [o.id, `${j + 1}. ${o.name || 'Sem nome'} · Nv. ${o.level || 1} · ${o.diff || ''}`])]), 'w3')) : ''}
-        ${row(dFld(m.stat === 'rank_pos' ? 'Top (posição)' : 'Meta', dNum(k, i, 'goal', m.goal, 1, 99999)), dFld('Moedas', dNum(k, i, 'reward.gold', (m.reward || {}).gold || 0)), dFld('EXP', dNum(k, i, 'reward.exp', (m.reward || {}).exp || 0)))}
+        ${row(dFld(m.stat === 'rank_pos' ? 'Top (posição)' : 'Meta', dNum(k, i, 'goal', m.goal, 1, 99999)), dFld('Essências', dNum(k, i, 'reward.gold', (m.reward || {}).gold || 0)), dFld('EXP', dNum(k, i, 'reward.exp', (m.reward || {}).exp || 0)))}
         <p class="dev-note">${MISS_NOTE[m.stat] ? MISS_NOTE[m.stat] + '<br>' : ''}Diárias, semanais e mensais contam só o que foi feito no período (UTC; a semana começa na segunda).</p></div>
         <div id="devpub" class="dev-pub-w">${devPubHTML(k)}</div>
         <div class="dev-ends"><button class="pill" data-act="devDup" data-k="${k}" data-i="${i}">⧉ Duplicar</button><button class="pill dev-del" data-act="devDel" data-k="${k}" data-i="${i}">Excluir missão</button></div>

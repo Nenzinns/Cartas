@@ -4,7 +4,7 @@
 -- Pode rodar de novo sem problema (não apaga nada).
 -- =========================================================
 
--- Save de cada jogador: o progresso inteiro (coleção, moedas, baralhos, foto, missões…) num JSON.
+-- Save de cada jogador: o progresso inteiro (coleção, essências, baralhos, foto, missões…) num JSON.
 create table if not exists public.saves (
   user_id    uuid primary key references auth.users (id) on delete cascade,
   data       jsonb       not null default '{}'::jsonb,

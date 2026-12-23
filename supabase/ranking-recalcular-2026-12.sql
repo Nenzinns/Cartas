@@ -1,7 +1,7 @@
 -- Recalcula os pontos do Ranking (23 de dezembro de 2026). Rode no SQL Editor do Supabase, depois de ranking-pontos-sinal-2026-12.sql.
 -- Refaz pontos, vitórias e derrotas de jogadores e bots com todas as partidas da Fila já jogadas, na ordem em que aconteceram,
 -- usando os valores atuais da aba Economia (rankWinPts e rankLosePts, com sinal; ninguém fica abaixo de 0).
--- Não mexe em EXP, moedas nem prêmios. Pode ser rodado de novo quando os valores mudarem, na mesma temporada:
+-- Não mexe em EXP, essências nem prêmios. Pode ser rodado de novo quando os valores mudarem, na mesma temporada:
 -- depois que uma temporada fecha, ele não roda (somaria as partidas das temporadas antigas).
 do $$
 declare m record; pw int := game.econ('rankWinPts', 25); pl int := game.econ('rankLosePts', -10);

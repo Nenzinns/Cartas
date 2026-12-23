@@ -5,7 +5,7 @@
 --
 -- A partir daqui, toda jogada passa pela função pvp-move, que refaz a partida com o motor do jogo
 -- e só grava jogadas válidas. O jogo não consegue mais gravar jogadas nem declarar o vencedor direto.
--- Recompensa das partidas online: só EXP (vencer +25, perder +10). Moedas de ouro ficam para as missões.
+-- Recompensa das partidas online: só EXP (vencer +25, perder +10). Essências ficam para as missões.
 -- =========================================================
 
 alter table public.matches add column if not exists rewarded boolean not null default false;

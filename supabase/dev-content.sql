@@ -84,7 +84,7 @@ grant execute on function public.save_content(text, jsonb) to authenticated;
 
 -- ---------- funções do jogo usando o conteúdo ----------
 
--- abrir pacote: usa 1 energia (ou o preço do pacote em moedas) e sorteia 5 cartas
+-- abrir pacote: usa 1 energia (ou o preço do pacote em essências) e sorteia 5 cartas
 create or replace function public.open_pack(p_pack text) returns jsonb
 language plpgsql security definer set search_path = public, pg_temp as $$
 declare p public.player; ids text[] := '{}'; r float; rar int; cid text; msg text; pk jsonb; price int; pool text[];
@@ -99,7 +99,7 @@ begin
     if p.stamina = 2 then p.stamina_ts := now(); end if;
     p.stamina := p.stamina - 1; msg := 'Energia de pacote usada';
   elsif p.gold >= price then
-    p.gold := p.gold - price; msg := price || ' moedas de ouro usadas';
+    p.gold := p.gold - price; msg := price || ' essências usadas';
   else
     raise exception 'sem_energia';
   end if;
@@ -118,7 +118,7 @@ begin
   return jsonb_build_object('ids', to_jsonb(ids), 'msg', msg, 'state', game.out(p));
 end $$;
 
--- presente diário (moedas definidas na Economia)
+-- presente diário (essências definidas na Economia)
 create or replace function public.claim_gift() returns jsonb
 language plpgsql security definer set search_path = public, pg_temp as $$
 declare p public.player; d date := (now() at time zone 'utc')::date; g int := greatest(0, game.econ('giftGold', 6));
@@ -143,7 +143,7 @@ begin
   return jsonb_build_object('ok', true);
 end $$;
 
--- fim da batalha contra a IA: EXP do oponente (ou da Economia) e moedas na 1ª vitória, se o oponente der
+-- fim da batalha contra a IA: EXP do oponente (ou da Economia) e essências na 1ª vitória, se o oponente der
 create or replace function public.battle_finish(p_opp text, p_win boolean) returns jsonb
 language plpgsql security definer set search_path = public, pg_temp as $$
 declare p public.player; xp int; gold int := 0; first boolean := false; o jsonb;

@@ -150,7 +150,7 @@ function finish(winnerSide) {
   const st = B.st; if (st.ended) return;
   st.ended = true; st.busy = false; st.sel = null;
   const win = winnerSide === myK(), draw = winnerSide == null;   // modo Tático: no turno 99 é empate
-  if (isPvp()) { // partida online: o servidor confere o fim e dá a EXP (vencer +25, perder +10; moedas só nas missões)
+  if (isPvp()) { // partida online: o servidor confere o fim e dá a EXP (vencer +25, perder +10; essências só nas missões)
     pvpFinish();
     showBanner(win ? 'Vitória!' : draw ? 'Empate' : 'Derrota…', 3000); renderBattle();
     const mid = st.pvp.id, side = myK(), ranked = !!PVP.ranked;   // empate (turno 99): o servidor não dá EXP nem mexe no ranking
@@ -168,7 +168,7 @@ function finish(winnerSide) {
   const first = win && st.opp.id !== 'rand' && !S.progress[st.opp.id];
   if (win && st.opp.id !== 'rand') S.progress[st.opp.id] = true;
   const o = st.opp || {}, exp = win ? (o.expWin ?? ECONOMY.winExp) : (o.expLose ?? ECONOMY.loseExp); gainExp(exp);
-  const gold = first ? (o.firstGold || 0) : 0; S.gold += gold; save();   // EXP; moedas só se o oponente der na 1ª vitória
+  const gold = first ? (o.firstGold || 0) : 0; S.gold += gold; save();   // EXP; essências só se o oponente der na 1ª vitória
   showBanner(win ? 'Vitória!' : draw ? 'Empate' : 'Derrota…', 3000); renderBattle();
   setTimeout(() => go('result', { win, draw, opp: st.opp, exp, first, gold }), 1900);
 }

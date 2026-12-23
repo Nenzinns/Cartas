@@ -169,7 +169,7 @@ end $$;
 --   friends: adicionar e aceitar amigos · guild: entrar em guilda e escrever no mural · trade: trocas e Comunidade
 --   rename:  mudar o nome e a foto do perfil
 --   minutes: tempo de jogo por dia (0 = sem limite) · hour_from/hour_to: horário permitido (horas cheias, de Brasília;
---            nulo = qualquer horário). Fora do tempo, o servidor recusa ganhar moedas, cartas, EXP e partidas online.
+--            nulo = qualquer horário). Fora do tempo, o servidor recusa ganhar essências, cartas, EXP e partidas online.
 -- =========================================================
 create table if not exists public.kid_controls (
   user_id    uuid primary key references auth.users (id) on delete cascade,
@@ -302,7 +302,7 @@ end $$;
 drop trigger if exists kid_match on public.matches;
 create trigger kid_match before insert or update on public.matches for each row execute function game.kid_match();
 -- perfil e tempo: nome e foto ficam como estavam (sem erro, para não atrapalhar o aviso de "estou jogando");
--- conta o tempo jogado; fora do tempo, não ganha moedas, cartas, EXP nem começa batalha
+-- conta o tempo jogado; fora do tempo, não ganha essências, cartas, EXP nem começa batalha
 create or replace function game.kid_player() returns trigger language plpgsql security definer set search_path = public as $$
 declare c public.kid_controls := game.kid_rules(new.user_id); d numeric;
 begin

@@ -1051,10 +1051,7 @@ select.fi{padding:8px 6px}
 .ff-atk .ff-atk-h{flex-wrap:nowrap}.ff-atk .ff-an{min-width:0}
 .ff-aim button{font-size:13px}.ff-aim button small{font-size:10px;font-weight:700;color:#7d889a}
 
-/* moedas de ouro */
-.i.gold{color:#c98a0e!important}
-.i.gold circle:first-child{fill:#ffd65a}
-.i.gold circle:last-child{fill:#ffe78f}
+/* essências */
 
 /* foto de perfil */
 .av-img img{width:100%;height:100%;object-fit:cover;display:block}
@@ -1396,7 +1393,7 @@ select.fi{padding:8px 6px}
 .mk-deal{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:4px}
 .mk-deal i{font-style:normal;font-size:11px;color:#9aa5b5}
 .mk-gold,.mk-swap{display:inline-flex;align-items:center;gap:3px;font-size:12.5px;font-weight:800;border-radius:999px;padding:2px 8px}
-.mk-gold{background:#fff4d6;color:#b07a06}.mk-swap{background:#e6f7f4;color:#1b8f80}
+.mk-gold{background:#ece7ff;color:#5b46b8}.mk-swap{background:#e6f7f4;color:#1b8f80}
 .mk-gold .i,.mk-swap .i{width:14px;height:14px}
 .mk-comm{background:#effbf9}
 .mk-ic{display:grid;place-items:center;background:#4fd0c1;color:#fff}.mk-ic .i{width:22px;height:22px}

@@ -368,7 +368,7 @@ function seasonHTML() {
   if (!end || end < new Date()) return '';
   const k = { Colorido: 'c', Ouro: 'o', Prata: 'p', Bronze: 'b' };
   const pr = t => { const x = ss[k[t[0]]] || {}, pk = (PACKS.find(p => p.id === x.pack) || {}).name;
-    return [x.gold ? `${x.gold} moedas` : '', pk && x.n ? `${x.n} ${esc(pk)}` : ''].filter(Boolean).join(' + ') || '—'; };
+    return [x.gold ? `${x.gold} essências` : '', pk && x.n ? `${x.n} ${esc(pk)}` : ''].filter(Boolean).join(' + ') || '—'; };
   return `<div class="season-box"><b>Temporada termina em ${end.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', timeZone: 'UTC' })}</b>
     ${TIERS.map(t => `<div><span class="rk-tier${tierCls(t)}" style="--tc:${t[1]}">${t[0]}</span><small>${pr(t)}</small></div>`).join('')}</div>`;
 }
@@ -444,13 +444,13 @@ Object.assign(SCREENS, {
         if (d == null) { if (++tries < 5) setTimeout(look, 1500); return; }
         const box = $('.res-box', el); if (!box) return;
         box.insertAdjacentHTML('beforeend', `<div class="res-item rk-delta ${d >= 0 ? 'up' : 'down'}"><div class="orbx">${icon('trophy')}</div><b>${d >= 0 ? '+' : ''}${d} pontos</b></div>`);
-        // prêmio da partida (aba Economia → Ranking: prêmios): moedas e as cartas dos pacotes, já abertos no servidor
+        // prêmio da partida (aba Economia → Ranking: prêmios): essências e as cartas dos pacotes, já abertos no servidor
         const pz = p.side === 'me' ? data.p1_prize : data.p2_prize;
         if (pz) {
           const ids = (pz.ids || []).filter(id => CARD[id]);
-          if (pz.gold) box.insertAdjacentHTML('beforeend', `<div class="res-item"><div class="orbx">${icon('coin', 'gold')}</div><b>+${pz.gold}</b></div>`);
+          if (pz.gold) box.insertAdjacentHTML('beforeend', `<div class="res-item"><div class="orbx">${icon('essencia')}</div><b>+${pz.gold}</b></div>`);
           if (ids.length) { box.insertAdjacentHTML('beforeend', `<div class="lbl" style="margin-top:10px">${pz.n > 1 ? `${pz.n} pacotes` : 'Pacote'} ${esc(packNameOf(pz.pack))}</div>${prizeCardsHTML(ids)}`); if (typeof markNew === 'function') markNew(ids); }
-          econLoad();   // moedas e cartas novas na conta
+          econLoad();   // essências e cartas novas na conta
         }
       } catch (e) {}
     };

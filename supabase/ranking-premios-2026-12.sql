@@ -1,14 +1,14 @@
--- Ranking: moedas e pacotes por partida da Fila, temporada com prêmio por faixa e EXP por nível (dezembro de 2026).
+-- Ranking: essências e pacotes por partida da Fila, temporada com prêmio por faixa e EXP por nível (dezembro de 2026).
 -- Rode uma vez no SQL Editor do Supabase (pode rodar de novo: não repete prêmios).
 -- Na aba Economia (conteúdo 'economy'):
---   rankWinGold / rankLoseGold ............ moedas por vitória / derrota na Fila
+--   rankWinGold / rankLoseGold ............ essências por vitória / derrota na Fila
 --   rankWinPack + rankWinPackN ............ pacote (id) e quantos por vitória; rankLosePack + rankLosePackN na derrota
 --   season = { end: 'AAAA-MM-DD', c|o|p|b: { gold, pack, n } } . fim da temporada e prêmio de cada faixa
 --                                            (c Colorido · o Ouro · p Prata · b Bronze)
 --   levelExp .............................. EXP para subir de nível (padrão 100)
 -- Pacote de prêmio fica guardado em player.free_packs ({id: quantos}) e é usado primeiro ao abrir aquele pacote.
 -- Temporada: depois do dia do fim, a primeira chamada de season_check (o jogo chama ao entrar) fecha a temporada:
--- quem jogou na Fila nela recebe o prêmio da faixa (moedas e pacotes já entram na conta), e os pontos, vitórias e
+-- quem jogou na Fila nela recebe o prêmio da faixa (essências e pacotes já entram na conta), e os pontos, vitórias e
 -- derrotas de todos (jogadores e bots) voltam a 0. O jogador vê um aviso com o prêmio na primeira vez que entra.
 
 alter table public.player add column if not exists free_packs jsonb not null default '{}'::jsonb;
@@ -67,7 +67,7 @@ begin
   return p;
 end $$;
 
--- dá moedas e pacotes de prêmio (pacote que não existe mais é ignorado)
+-- dá essências e pacotes de prêmio (pacote que não existe mais é ignorado)
 create or replace function game.give(p public.player, g int, pk text, n int) returns public.player
 language plpgsql security definer set search_path = public, pg_temp as $$
 begin
@@ -89,7 +89,7 @@ begin
   perform game.save(p);
 end $$;
 
--- abrir pacote: usa primeiro um pacote de prêmio daquele pacote, depois a energia, depois as moedas
+-- abrir pacote: usa primeiro um pacote de prêmio daquele pacote, depois a energia, depois as essências
 create or replace function public.open_pack(p_pack text) returns jsonb
 language plpgsql security definer set search_path = public, pg_temp as $$
 declare p public.player; ids text[] := '{}'; r float; rar int; cid text; msg text; pk jsonb; price int; pool text[]; fp int;
@@ -108,7 +108,7 @@ begin
     if p.stamina = 2 then p.stamina_ts := now(); end if;
     p.stamina := p.stamina - 1; msg := 'Energia de pacote usada';
   elsif p.gold >= price then
-    p.gold := p.gold - price; msg := price || ' moedas de ouro usadas';
+    p.gold := p.gold - price; msg := price || ' essências usadas';
   else
     raise exception 'sem_energia';
   end if;
@@ -144,7 +144,7 @@ begin
   return jsonb_build_object('ids', ids, 'state', r->'state', 'msg',
     n || ' pacotes abertos' || case when nf > 0 then ' · ' || nf || ' de prêmio' else '' end
       || case when ne > 0 then ' · ' || ne || ' energia' || case when ne > 1 then 's' else '' end else '' end
-      || case when ng > 0 then ' · ' || ng || ' moedas' else '' end);
+      || case when ng > 0 then ' · ' || ng || ' essências' else '' end);
 end $$;
 revoke all on function public.open_packs(text, int) from public, anon;
 grant execute on function public.open_packs(text, int) to authenticated;

@@ -5,13 +5,13 @@
 -- Amigos: adicionar pelo ID de Suporte (o número 123-456-789 do jogo); o outro aceita. Mostra quem está online
 --   (o jogo avisa o servidor a cada minuto) e permite desafiar para uma partida (por convite, sem pontos de ranking).
 -- Guilda: criar ou entrar (aberta, ou por pedido aprovado pelo líder), até 20 membros; Líder e Membros; mural de
---   recados; missão semanal coletiva (vitórias de todos os membros, Solo e online) que dá moedas a cada membro;
+--   recados; missão semanal coletiva (vitórias de todos os membros, Solo e online) que dá essências a cada membro;
 --   ranking de guildas (soma dos pontos dos membros). Ícone da guilda: emblema pronto ou imagem enviada pelo líder.
 --   Mural no estilo de uma rede social: recados com curtir/não curtir, comentários e respostas aos comentários.
 -- Perfil: foto (desenho pronto ou imagem), nível, faixa, cartas de destaque (as de maior raridade) e as ações.
 -- Troca: entre amigos ou membros da mesma guilda; só cartas repetidas (cada um fica com pelo menos 1), da mesma
 --   raridade, sem limite por dia. Quem troca as cartas é o servidor, de uma vez, conferindo tudo.
--- Comunidade: anunciar uma carta repetida para qualquer jogador comprar com moedas e/ou trocar por uma carta escolhida
+-- Comunidade: anunciar uma carta repetida para qualquer jogador comprar com essências e/ou trocar por uma carta escolhida
 --   (da mesma raridade). Quem vê o anúncio compra ou troca na hora; o servidor confere tudo. Anúncios valem 7 dias.
 -- Valores ajustáveis na Área do desenvolvedor → Economia: guildGoal, guildGold, guildMax.
 -- Ninguém lê nem grava estas tabelas direto: tudo passa pelas funções abaixo.
@@ -97,7 +97,7 @@ create table if not exists public.market (
   id         uuid primary key default gen_random_uuid(),
   seller     uuid not null references auth.users (id) on delete cascade,
   card       text not null,                  -- a carta anunciada
-  price      int check (price is null or price between 1 and 9999),   -- moedas (nulo = só troca)
+  price      int check (price is null or price between 1 and 9999),   -- essências (nulo = só troca)
   want       text,                           -- carta aceita em troca (nulo = só venda)
   status     text not null default 'open' check (status in ('open', 'sold', 'canceled')),
   buyer      uuid references auth.users (id) on delete set null,
@@ -662,7 +662,7 @@ language sql security definer set search_path = public, pg_temp as $$
   select jsonb_build_object('ok', true);
 $$;
 
--- comprar com moedas (p_mode 'gold') ou trocar pela carta pedida (p_mode 'card')
+-- comprar com essências (p_mode 'gold') ou trocar pela carta pedida (p_mode 'card')
 create or replace function public.market_buy(p_id uuid, p_mode text) returns jsonb
 language plpgsql security definer set search_path = public, pg_temp as $$
 declare uid uuid := auth.uid(); m public.market; a public.player; b public.player;

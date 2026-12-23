@@ -4,7 +4,7 @@
 -- Ficam: as contas (login, e-mail, senha), a Família e os controles parentais, quem é desenvolvedor,
 --   o nome e a foto de cada jogador, amigos e guildas, oponentes, missões, economia e cenários.
 -- Saem: todas as cartas (publicadas e do catálogo), os pacotes publicados, a coleção inicial, e de cada conta:
---   coleção, moedas, EXP, nível, energias, missões resgatadas, Progressão, ranking, baralhos, partidas,
+--   coleção, essências, EXP, nível, energias, missões resgatadas, Progressão, ranking, baralhos, partidas,
 --   trocas e anúncios da Comunidade.
 -- As artes das cartas (Storage → card-art) se apagam pelo painel do Supabase (Storage não aceita apagar por SQL).
 -- =========================================================

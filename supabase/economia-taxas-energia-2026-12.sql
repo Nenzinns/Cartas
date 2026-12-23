@@ -75,7 +75,7 @@ begin
   return p;
 end $$;
 
--- abrir pacote: usa primeiro um pacote de prêmio daquele pacote, depois a energia, depois as moedas
+-- abrir pacote: usa primeiro um pacote de prêmio daquele pacote, depois a energia, depois as essências
 create or replace function public.open_pack(p_pack text) returns jsonb
 language plpgsql security definer set search_path = public, pg_temp as $$
 declare p public.player; ids text[] := '{}'; rar int; cid text; msg text; pk jsonb; price int; pool text[]; fp int;
@@ -94,7 +94,7 @@ begin
     if p.stamina >= game.econ_in('packEnergy', 2, 1, 10) then p.stamina_ts := now(); end if;
     p.stamina := p.stamina - 1; msg := 'Energia de pacote usada';
   elsif p.gold >= price then
-    p.gold := p.gold - price; msg := price || ' moedas de ouro usadas';
+    p.gold := p.gold - price; msg := price || ' essências usadas';
   else
     raise exception 'sem_energia';
   end if;

@@ -731,7 +731,7 @@ const CARDS = [];
 
 /* Pacotes, Batalha de Progressão, missões e economia: estes são os PADRÕES. Quando um desenvolvedor publica
    pela Área do desenvolvedor, o jogo baixa a versão do servidor (tabela `content`) e troca estas listas (applyContent).
-   Pacote: price = moedas quando não há energia; cards = cartas que podem sair (vazio = as marcadas com o pacote no Editor
+   Pacote: price = essências quando não há energia; cards = cartas que podem sair (vazio = as marcadas com o pacote no Editor
    + "Todos os pacotes"); active = false tira da loja sem apagar as cartas de ninguém.
    art = cartas da estampa, a 1ª na frente (até 3; vazio = símbolo do elemento); feat = destaques acima do pacote
    na tela de abrir (até 5; vazio = as mais raras). */
@@ -753,7 +753,7 @@ const ECONOMY = { giftGold: 6, packGold: 12, winExp: 25, loseExp: 10, pvpWinExp:
   // da carta 4 e da carta 5 do pacote e de cada carta da Escolha do dia; energia de pacote máxima, Escolhas guardadas e horas para recarregar 1
   rateLow: [100, 0, 0, 0], rate4: [70, 22, 8, 0], rate5: [0, 55, 31, 14], rateWonder: [45, 30, 17, 8], packEnergy: 2, wonderMax: 5, energyHours: 12,
   levelExp: 100, levelGrow: 25,   // EXP para subir do nível 1; cada nível seguinte pede levelGrow % a mais (arredondado)
-  // Ranking (supabase/ranking-premios-2026-12.sql): moedas e pacote de prêmio por partida da Fila
+  // Ranking (supabase/ranking-premios-2026-12.sql): essências e pacote de prêmio por partida da Fila
   rankWinGold: 0, rankLoseGold: 0, rankWinPack: '', rankWinPackN: 0, rankLosePack: '', rankLosePackN: 0,
   // temporada: último dia (AAAA-MM-DD) e prêmio de cada faixa (c Colorido · o Ouro · p Prata · b Bronze)
   season: { end: '', c: { gold: 0, pack: '', n: 0 }, o: { gold: 0, pack: '', n: 0 }, p: { gold: 0, pack: '', n: 0 }, b: { gold: 0, pack: '', n: 0 } },
@@ -765,7 +765,7 @@ const DECK_TYPES = ELEMENTS;
 const DECK_NAMES = { fogo:'Baralho Chamas', ar:'Baralho Ventos', eletricidade:'Baralho Trovão', agua:'Baralho Marés', planta:'Baralho Floresta', terra:'Baralho Rocha', vazio:'Baralho Vazio' };
 
 /* Batalha de Progressão, em ordem (cada um libera o próximo). level = nível mínimo do jogador;
-   deck = cartas do oponente (vazio = não pode ser enfrentado); expWin/expLose = EXP; firstGold = moedas na 1ª vitória. */
+   deck = cartas do oponente (vazio = não pode ser enfrentado); expWin/expLose = EXP; firstGold = essências na 1ª vitória. */
 const OPP = (id, name, type, diff, boss, level = 1) => ({ id, name, type, diff, boss, level, deck: [], expWin: 25, expLose: 10, firstGold: 0 });
 const OPPONENTS = [
   OPP('o1', 'Baralho Serpe',           'agua',         'Iniciante',     ''),
@@ -778,7 +778,7 @@ const OPPONENTS = [
 ];
 
 /* Missões. As diárias, semanais e mensais se renovam sozinhas (dia/semana/mês em UTC; a semana começa na segunda)
-   e contam só o que foi feito no período. As conquistas valem uma vez. Moedas de ouro vêm das missões
+   e contam só o que foi feito no período. As conquistas valem uma vez. Essências vêm das missões
    (e do presente diário); as batalhas dão só EXP.
    stat: packs = pacotes abertos, wonder = Escolhas do dia, battles = batalhas, wins = vitórias, unique = cartas diferentes */
 const MISSIONS = [

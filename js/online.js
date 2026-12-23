@@ -68,7 +68,7 @@ const withTimeout = (p, ms = 6000) => Promise.race([p, new Promise((_, rej) => s
    Cada aparelho lembra a versão da nuvem que conhece (cloudAt). Antes de enviar, confere se outro
    aparelho salvou depois: se sim, carrega o mais novo em vez de sobrescrever. Ao voltar para o jogo
    (trocar de aba/app), também busca o mais novo. E só envia quando algo mudou de verdade. */
-/* Com a economia no servidor (supabase/economy.sql), moedas, EXP, energia, coleção, missões etc. vêm da
+/* Com a economia no servidor (supabase/economy.sql), essências, EXP, energia, coleção, missões etc. vêm da
    tabela `player` e só mudam pelas funções do servidor. O save da nuvem guarda só o resto (baralhos, foto, nome…)
    e as cópias das cartas do Editor (ids "u_…"), que ainda não existem no servidor. */
 const ECON_KEYS = ['gold', 'exp', 'level', 'stamina', 'staminaTs', 'wonder', 'wonderTs', 'wonderOpen', 'stats', 'pstats', 'claimed', 'progress', 'giftDay', 'collection'];
@@ -82,7 +82,7 @@ function freeData() {
 const snap = () => JSON.stringify({ ...freeData(), savedAt: 0 });
 function useCloud(row) {
   const d = row.data || {};
-  if (!('gold' in d)) { // save só com a parte livre: mantém moedas, coleção etc. que já estão aqui (o servidor manda os certos logo depois)
+  if (!('gold' in d)) { // save só com a parte livre: mantém essências, coleção etc. que já estão aqui (o servidor manda os certos logo depois)
     const keep = Object.fromEntries(ECON_KEYS.map(k => [k, S[k]]));
     keep.collection = { ...(S.collection || {}), ...(d.collection || {}) };
     S = fixState({ ...d, ...keep });
@@ -196,7 +196,7 @@ async function econ(fn, args) {
 function econErr(e) {
   const m = String((e && (e.message || e.code)) || e || '');
   if (/sem_escolha_energia/.test(m)) return 'Sem Escolhas do dia. Elas recarregam com o tempo.';
-  if (/sem_energia/.test(m)) return 'Sem energia de pacote e sem moedas de ouro suficientes.';
+  if (/sem_energia/.test(m)) return 'Sem energia de pacote e sem essências suficientes.';
   if (/pacote_indisponivel/.test(m)) return 'Este pacote não está mais à venda.';
   if (/nivel_baixo/.test(m)) return 'Seu nível ainda é baixo para este baralho.';
   if (/sem_permissao/.test(m)) return 'Só contas de desenvolvedor podem fazer isso.';
@@ -438,7 +438,7 @@ function accountModal(msg = '') {
     <p class="acc-mail">${esc(accName())}</p>
     ${A && A.login && accEmail() ? `<p class="acc-sub">${esc(accEmail())}</p>` : ''}
     <p class="acc-st">${accountLine().split(' · ').slice(1).join(' · ')}${ONLINE.at ? ` · ${new Date(ONLINE.at).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}` : ''}</p>
-    <p class="acc-note">Seu progresso (coleção, moedas, baralhos, foto e missões) é salvo na nuvem e volta em qualquer aparelho em que você entrar com esta conta.</p>
+    <p class="acc-note">Seu progresso (coleção, essências, baralhos, foto e missões) é salvo na nuvem e volta em qualquer aparelho em que você entrar com esta conta.</p>
     ${fam}${msgP(msg)}
     <div class="mod-foot"><button class="pill" data-act="accSync">Salvar agora</button><button class="pill" style="background:#ff5a7a;color:#fff" data-act="accSignOut">Sair da conta</button></div></div>`);
 }
@@ -747,7 +747,7 @@ async function seasonCheck() {
   let r; try { r = await econ('season_check'); } catch (e) { return; }
   const aw = (r && r.awards) || []; if (!aw.length) return;
   const a = aw[aw.length - 1], t = TIERS.find(x => x[0] === a.tier) || TIERS[TIERS.length - 1];
-  const prize = [a.gold ? `${icon('coin', 'gold')} <b>${a.gold}</b> moedas` : '', a.pack && a.n ? `${icon('gift')} <b>${a.n}</b> ${a.n > 1 ? 'pacotes' : 'pacote'} ${esc(packNameOf(a.pack))}` : ''].filter(Boolean);
+  const prize = [a.gold ? `${icon('essencia')} <b>${a.gold}</b> essências` : '', a.pack && a.n ? `${icon('gift')} <b>${a.n}</b> ${a.n > 1 ? 'pacotes' : 'pacote'} ${esc(packNameOf(a.pack))}` : ''].filter(Boolean);
   const ids = (a.cards || []).filter(id => CARD[id]);
   if (ids.length && typeof markNew === 'function') markNew(ids);
   modal(`<div class="mod season-mod">${MOD_X}<h3>Fim da temporada!</h3>

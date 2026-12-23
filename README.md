@@ -109,7 +109,7 @@ O progresso fica salvo no `localStorage` do navegador (Menu → Redefinir dados 
 Para configurar o banco, rode no **SQL Editor** do Supabase, nesta ordem:
 
 1. `supabase/schema.sql` — tabela `saves` (baralhos, foto, nome… de cada jogador).
-2. `supabase/economy.sql` — economia no servidor: tabela `player` (moedas, EXP, energia, coleção, missões…) e as funções
+2. `supabase/economy.sql` — economia no servidor: tabela `player` (essências — a moeda do jogo, coluna `gold` —, EXP, energia, coleção, missões…) e as funções
    `open_pack`, `wonder_start`/`wonder_pick`, `claim_mission`, `claim_gift`, `battle_start`/`battle_finish`.
    O jogo só lê `player`; para mudar qualquer coisa ele chama essas funções.
 3. `supabase/catalog.sql` — cartas de teste, pacotes e missões. É gerado de `js/data.js` com `node supabase/gen-catalog.js`;
@@ -130,8 +130,8 @@ refeita pelas jogadas do servidor). Lados no motor: quem cria = `me`, quem entra
    refaz a partida com o motor do jogo e só grava jogadas válidas; o fim e o vencedor também são decididos nela.
    Recompensa online: só EXP (vencer +25, perder +10).
 7. `supabase/missions.sql` — **missões diárias, semanais e mensais** (se renovam sozinhas, em UTC; a semana começa na
-   segunda) que dão moedas de ouro, e **conquistas** que valem uma vez. O progresso de cada período fica no servidor
-   (`player.pstats`). Presente diário: +6 moedas. Batalhas (Solo e online): só EXP. Para um banco novo, o
+   segunda) que dão essências, e **conquistas** que valem uma vez. O progresso de cada período fica no servidor
+   (`player.pstats`). Presente diário: +6 essências. Batalhas (Solo e online): só EXP. Para um banco novo, o
    `economy.sql`, o `pvp-server.sql` e o `catalog.sql` já têm tudo isso; o `missions.sql` aplica só o que mudou.
    As missões ficam em `MISSIONS` (`js/data.js`); depois de mudar, rode `node supabase/gen-catalog.js` e o `catalog.sql`.
    Gere o arquivo com `node supabase/build-function.js` (junta `js/data.js`, `js/cards-core.js`, `js/engine.js` e
@@ -151,7 +151,7 @@ SQL do servidor num Postgres de verdade, sem o Supabase: `npm install --no-save 
    zera a contagem. A partida guarda quem precisa jogar (`waiting_for`), e a tela inicial avisa "É a sua vez".
 9. `supabase/dev-content.sql` — **Área do desenvolvedor** (Menu → Área do desenvolvedor, só para contas na tabela `devs`):
    abas **Cartas** (o Editor), **Pacotes** (criar, editar aparência e preço, escolher as cartas da estampa, os destaques e as cartas que saem, ativar/desativar,
-   excluir), **Progressão** (ordem dos oponentes, nível mínimo, baralho, EXP da vitória/derrota, moedas na 1ª vitória e o **mapa da campanha**: arrastar os pontos e tocar em dois para ligar o caminho; vencer um oponente libera os pontos aonde os caminhos dele chegam), **Cenários** (as arenas da batalha: cores do chão, borda, muralha, luz, imagem de fundo, linhas e tochas; o primeiro é o padrão),
+   excluir), **Progressão** (ordem dos oponentes, nível mínimo, baralho, EXP da vitória/derrota, essências na 1ª vitória e o **mapa da campanha**: arrastar os pontos e tocar em dois para ligar o caminho; vencer um oponente libera os pontos aonde os caminhos dele chegam), **Cenários** (as arenas da batalha: cores do chão, borda, muralha, luz, imagem de fundo, linhas e tochas; o primeiro é o padrão),
    **Missões** e **Economia** (presente diário, preço padrão do pacote, EXP padrão e das partidas online).
    Cada aba edita um rascunho e **Publicar** grava na tabela `content` (função `save_content`); os jogadores recebem
    ao abrir o jogo, e o servidor passa a usar esses valores em `open_pack`, `claim_gift`, `battle_start/finish`,
@@ -171,6 +171,7 @@ SQL do servidor num Postgres de verdade, sem o Supabase: `npm install --no-save 
    - `supabase/perfil-medalhas-2026-12.sql` (rode depois do `ranking-faixas-2026-12.sql` e do `ranking-premios-abrir-2026-12.sql`):
      medalhas de temporada nas Conquistas do perfil, perfil dos bots e o id de cada linha do Ranking (tocar abre o perfil). Também
      corrige o fim da temporada, que dava erro e nunca fechava. Teste: `node tests/perfil-medalhas-test.mjs`.
+   - `supabase/essencias-2026-12.sql`: a moeda do jogo passa a se chamar essências nas mensagens do servidor (só o texto).
    - `supabase/conteudo-versoes-2026-12.sql`: guarda as últimas 30 versões publicadas de cada aba (`content_history`,
      `content_versions`, `content_version`). Teste: `node tests/conteudo-versoes-test.mjs`.
 10. `supabase/matchmaking.sql` — **Fila** (Batalha → Fila): "Procurar adversário" (`pvp_queue`) entra na partida de quem já está
@@ -181,24 +182,24 @@ SQL do servidor num Postgres de verdade, sem o Supabase: `npm install --no-save 
    Faixas: Bronze, Prata 1100, Ouro 1250, Diamante 1400, Mestre 1600. O resultado da partida mostra os pontos.
 12. `supabase/social.sql` — **Espaço Social** (aba Social): **Amigos** (adicionar pelo ID de Suporte, aceitar, ver quem está
    online, desafiar para uma partida por convite), **Guilda** (criar ou entrar, aberta ou por pedido ao líder, até 20
-   membros, Líder e Membros, mural de recados, missão semanal coletiva que dá moedas a cada membro e ranking de guildas pela
+   membros, Líder e Membros, mural de recados, missão semanal coletiva que dá essências a cada membro e ranking de guildas pela
    soma dos pontos) e **Troca** (entre amigos ou da mesma guilda; só cartas repetidas, da mesma raridade, sem limite por dia; o
    servidor faz a troca conferindo tudo). Limites e prêmios na Área do desenvolvedor → Economia.
    Ícone da guilda: emblema pronto ou imagem (Ajustes, só o líder). Mural como uma rede social: curtir / não curtir,
    comentários e respostas, minimizados até tocar em "Ver". Tocar num membro ou amigo abre o perfil dele (foto, nível,
    faixa, cartas de destaque = as de maior raridade) com Adicionar aos amigos, Trocar e Desafiar. A foto do perfil vai
    para o servidor quando muda (`social_avatar`). Para atualizar um banco que já tinha o Social, rode o `social.sql` de novo.
-   **Comunidade** (em Troca): Nova troca → Comunidade anuncia uma carta repetida por um preço em moedas e/ou em troca de
+   **Comunidade** (em Troca): Nova troca → Comunidade anuncia uma carta repetida por um preço em essências e/ou em troca de
    uma carta escolhida (mesma raridade). Qualquer jogador encontra pela busca e compra ou troca na hora (`market_buy`);
    anúncios valem 7 dias, até 10 por jogador, e cada anúncio usa uma cópia repetida.
 13. `supabase/open-packs.sql` — **abrir vários pacotes de uma vez** (até 10; `open_packs`): na tela do pacote, − e +
-   escolhem quantos; usa a energia primeiro e depois as moedas. A revelação mostra o contador e desenha só as próximas
+   escolhem quantos; usa a energia primeiro e depois as essências. A revelação mostra o contador e desenha só as próximas
    cartas da pilha. A carta sai para cima com um toque, ou para o lado em que for arrastada; no fim volta para os pacotes
    com o aviso "N cartas · M novas". Cartas novas ganham um ponto vermelho na Coleção até serem abertas.
 
 14. `supabase/wonder.sql` — **energia da Escolha Misteriosa**: até 5 guardadas, recupera 1 a cada 12 h (`player.wonder_ts`), sem a
     recarga infinita do protótipo. Quem sai antes de escolher continua a mesma escolha sem gastar outra. Pacotes também não
-    saem mais de graça: o preço mínimo é 1 moeda. Se rodar o `economy.sql` ou o `missions.sql` de novo, rode este por último.
+    saem mais de graça: o preço mínimo é 1 essência. Se rodar o `economy.sql` ou o `missions.sql` de novo, rode este por último.
 
 15. `supabase/family.sql` — **login e Família (controle parental)**. Toda conta tem um **login** único e entra com o e-mail
     ou o login (`login_email` confere a senha e devolve o e-mail; 8 erros seguidos bloqueiam por 10 min). Criar conta pede

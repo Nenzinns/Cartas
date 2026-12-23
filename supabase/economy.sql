@@ -3,7 +3,7 @@
 -- Rode no SQL Editor (depois do schema.sql). Depois rode o catalog.sql.
 -- Pode rodar de novo sem problema.
 --
--- O que fica aqui é decidido pelo servidor: moedas de ouro, EXP/nível, energia de pacote,
+-- O que fica aqui é decidido pelo servidor: essências, EXP/nível, energia de pacote,
 -- Escolha Misteriosa, coleção, estatísticas, missões, presente diário e recompensas de batalha.
 -- O jogo só LÊ a tabela `player`; para mudar qualquer coisa ele chama as funções abaixo.
 -- =========================================================
@@ -179,7 +179,7 @@ begin
   return game.out(p);
 end $$;
 
--- abrir pacote: usa 1 energia (ou 12 moedas de ouro) e sorteia 5 cartas
+-- abrir pacote: usa 1 energia (ou 12 essências) e sorteia 5 cartas
 create or replace function public.open_pack(p_pack text) returns jsonb
 language plpgsql security definer set search_path = public, pg_temp as $$
 declare p public.player; ids text[] := '{}'; r float; rar int; cid text; msg text;
@@ -189,7 +189,7 @@ begin
     if p.stamina = 2 then p.stamina_ts := now(); end if;
     p.stamina := p.stamina - 1; msg := 'Energia de pacote usada';
   elsif p.gold >= 12 then
-    p.gold := p.gold - 12; msg := '12 moedas de ouro usadas';
+    p.gold := p.gold - 12; msg := '12 essências usadas';
   else
     raise exception 'sem_energia';
   end if;
@@ -270,7 +270,7 @@ begin
   return jsonb_build_object('gold', m.gold, 'exp', m.exp, 'state', game.out(p));
 end $$;
 
--- presente diário: +6 moedas de ouro por dia (dia em UTC, igual ao jogo)
+-- presente diário: +6 essências por dia (dia em UTC, igual ao jogo)
 create or replace function public.claim_gift() returns jsonb
 language plpgsql security definer set search_path = public, pg_temp as $$
 declare p public.player; d date := (now() at time zone 'utc')::date;
@@ -307,7 +307,7 @@ begin
   if p_win then
     p := game.stat(p, 'wins');
     if p_opp <> 'rand' and not coalesce((p.progress->>p_opp)::boolean, false) then
-      first := true; p.progress := p.progress || jsonb_build_object(p_opp, true);   -- batalhas dão só EXP; moedas vêm das missões
+      first := true; p.progress := p.progress || jsonb_build_object(p_opp, true);   -- batalhas dão só EXP; essências vêm das missões
     end if;
   end if;
   xp := case when p_win then 25 else 10 end;

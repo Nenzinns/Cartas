@@ -147,15 +147,15 @@ const call = async (u, sql, args = []) => { await as(u); try { const r = await d
   r = await call(C, `select public.market_buy($1, 'card')`, [m2]); ok('trocar', r.ok && r.got === 'serpe', r);
   { const ca = (await db.query(`select collection, gold from public.player where user_id = $1`, [A])).rows[0];
     const cc = (await db.query(`select collection, gold from public.player where user_id = $1`, [C])).rows[0];
-    ok('cartas e moedas', ca.gold === 60 && ca.collection.serpe === 1 && ca.collection.gladiador === 2 && cc.collection.serpe === 2 && cc.collection.gladiador === 1 && cc.gold === 20, { ca, cc }); }
+    ok('cartas e essências', ca.gold === 60 && ca.collection.serpe === 1 && ca.collection.gladiador === 2 && cc.collection.serpe === 2 && cc.collection.gladiador === 1 && cc.gold === 20, { ca, cc }); }
   r = await call(A, `select public.market_list()`); ok('vendidos', r.sold.length === 2 && r.mine.length === 0, r.sold);
   // ---------- vários pacotes de uma vez ----------
   await db.query(`update public.player set stamina = 2, gold = 30 where user_id = $1`, [B]);
-  r = await call(B, `select public.open_packs('dragao', 5)`); ok('5 pacotes sem moedas suficientes', r.ERR && /sem_energia/.test(r.ERR), r);
-  r = await call(B, `select public.open_packs('dragao', 4)`); ok('4 pacotes (2 energias + 24 moedas)', r.ids && r.ids.length === 20 && r.state.stamina === 0 && r.state.gold === 6 && /2 energias/.test(r.msg) && /24 moedas/.test(r.msg), r);
+  r = await call(B, `select public.open_packs('dragao', 5)`); ok('5 pacotes sem essências suficientes', r.ERR && /sem_energia/.test(r.ERR), r);
+  r = await call(B, `select public.open_packs('dragao', 4)`); ok('4 pacotes (2 energias + 24 essências)', r.ids && r.ids.length === 20 && r.state.stamina === 0 && r.state.gold === 6 && /2 energias/.test(r.msg) && /24 essências/.test(r.msg), r);
   // ---------- sem pacotes nem escolhas infinitas ----------
   await db.query(`update public.player set stamina = 0, stamina_ts = now(), gold = 0, wonder = 5, wonder_ts = now() - interval '9 days', wonder_ids = null where user_id = $1`, [B]);
-  r = await call(B, `select public.open_pack('dragao')`); ok('pacote sem energia nem moedas', r.ERR && /sem_energia/.test(r.ERR), r);
+  r = await call(B, `select public.open_pack('dragao')`); ok('pacote sem energia nem essências', r.ERR && /sem_energia/.test(r.ERR), r);
   await db.exec(`insert into public.content (key, value) values ('packs', '[{"id":"dragao","price":0}]') on conflict (key) do update set value = excluded.value`);
   r = await call(B, `select public.open_pack('dragao')`); ok('pacote de preço 0 não é grátis', r.ERR && /sem_energia/.test(r.ERR), r);
   r = await call(B, `select public.open_packs('dragao', 3)`); ok('vários de preço 0 não são grátis', r.ERR && /sem_energia/.test(r.ERR), r);

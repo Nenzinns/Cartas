@@ -22,7 +22,7 @@ begin
   end loop;
   return ids;
 end $$;
--- dá moedas e abre na hora os pacotes do prêmio: devolve { gold, pack, n, ids } (pacote que não existe mais é ignorado)
+-- dá essências e abre na hora os pacotes do prêmio: devolve { gold, pack, n, ids } (pacote que não existe mais é ignorado)
 create or replace function game.give_open(u uuid, g int, pk text, n int) returns jsonb
 language plpgsql security definer set search_path = public, pg_temp as $$
 declare p public.player; ids text[] := '{}'; c text; k int := 0;

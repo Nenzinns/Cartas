@@ -97,7 +97,7 @@ await recalc(); await recalc();   // rodar duas vezes dá o mesmo
 const all = (await db.query('select rating r, rank_w w, rank_l l from public.player union all select rating, rank_w, rank_l from public.bots')).rows.filter(x => x.w + x.l);
 ok('recálculo: 12 por vitória e 3 por derrota', all.length === 3 && all.every(x => x.r === 12 * x.w + 3 * x.l), all);
 ok('recálculo: conta todas as partidas', all.reduce((v, x) => v + x.w + x.l, 0) === 28, all);
-ok('recálculo: não mexe em moedas e EXP', await one('select sum(gold + exp) from public.player') === gold0);
+ok('recálculo: não mexe em essências e EXP', await one('select sum(gold + exp) from public.player') === gold0);
 await econ({ rankWinPts: 12, rankLosePts: -3 }); await recalc();
 ok('recálculo com derrota negativa: ninguém abaixo de 0', await one('select min(rating) from public.player') >= 0);
 

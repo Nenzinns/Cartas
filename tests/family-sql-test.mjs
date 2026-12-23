@@ -106,7 +106,7 @@ await setC({ pvp: 'all', minutes: 1 });
 r = await call(F, `select public.account_me()`); ok('tempo esgotado', r.block === 'tempo' && r.today >= 1 && r.controls.minutes === 1, r);
 r = await call(F, `select public.pvp_create('Filha', '["serpe"]'::jsonb)`); ok('sem pvp fora do tempo', r.ERR && /tempo_esgotado/.test(r.ERR), r);
 r = await call(F, `select 1 from (select game.save(p) from public.player p where user_id = $1) x`, [F]); ok('salvar sem mudar passa', !(r && r.ERR), r);
-await as(F); r = await db.query(`update public.player set gold = gold + 5 where user_id = $1`, [F]).catch(e => ({ ERR: e.message })); ok('sem moedas fora do tempo', r.ERR && /tempo_esgotado/.test(r.ERR), r);
+await as(F); r = await db.query(`update public.player set gold = gold + 5 where user_id = $1`, [F]).catch(e => ({ ERR: e.message })); ok('sem essências fora do tempo', r.ERR && /tempo_esgotado/.test(r.ERR), r);
 const h = (await db.query(`select extract(hour from now() at time zone 'America/Sao_Paulo')::int as h`)).rows[0].h;
 await setC({ pvp: 'all', minutes: 0, hour_from: (h + 1) % 24, hour_to: (h + 2) % 24 });
 r = await call(F, `select public.account_me()`); ok('fora do horário', r.block === 'horario', r);
