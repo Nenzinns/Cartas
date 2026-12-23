@@ -1346,9 +1346,10 @@ select.fi{padding:8px 6px}
 .prof-hl>div{cursor:pointer}
 .prof-ok{text-align:center;color:#1f9a62;font-weight:800;font-size:14px}
 .mod.prof .pvp-btns{margin-top:4px}
-.fr-add{position:relative;flex:none;align-self:center;width:46px;height:44px;display:grid;place-items:center;color:#2dbb5c}
-.fr-add .i,.mod.prof .pvp-btns2 .fr-add .i{width:40px;height:40px}
-.mod.prof .fr-add .i.fr-mais,.mod.prof .pvp-btns2 .fr-add .i.fr-mais{position:absolute;right:0;bottom:0;width:18px;height:18px;stroke-width:5;filter:none}
+.fr-add{position:relative;flex:none;align-self:center;width:56px;height:48px;display:grid;place-items:center;color:#2dbb5c}
+.fr-add .i,.mod.prof .pvp-btns2 .fr-add .i{width:36px;height:36px}
+.mod.prof .fr-row{justify-content:center;gap:18px}   /* adicionar, trocar e desafiar: três adesivos do mesmo tamanho, sem nome */
+.mod.prof .fr-add .i.fr-mais,.mod.prof .pvp-btns2 .fr-add .i.fr-mais{position:absolute;right:4px;bottom:3px;width:18px;height:18px;stroke-width:5;filter:none}
 .fr-add .fr-mais .ie *{stroke-width:11px}
 .mod.prof .pvp-btns2{gap:6px}.mod.prof .pvp-btns2 .pill{flex:1 1 auto;width:auto;min-width:0;padding:10px 7px;display:flex;align-items:center;justify-content:center;gap:5px;font-size:13px}
 .mod.prof .pvp-btns2 .i{width:18px;height:18px}
@@ -1356,8 +1357,8 @@ select.fi{padding:8px 6px}
 .i.vs-stk,.i.tr-stk,.hub-btn .i.vs-stk{fill:none;stroke-width:3.4;overflow:visible;transform:rotate(-8deg);filter:drop-shadow(0 1px 1.5px var(--stk-sh))}
 .i.vs-stk,.hub-btn.blue .i.vs-stk{color:#f0503c}.i.tr-stk{color:#2f8ef0;stroke-width:3}
 .vs-stk .ie,.tr-stk .ie{display:inline}.vs-stk .ie *,.tr-stk .ie *{stroke-width:8px}
-.hub-btn .i.vs-stk .ie *{stroke-width:7px}
-.mod.prof .pvp-btns2 .i.vs-stk{width:23px;height:23px;margin:-4px 0}.mod.prof .pvp-btns2 .i.tr-stk{width:21px;height:21px;margin:-3px 0}
+.fr-add .i.vs-stk,.fr-add .i.tr-stk{fill:none;stroke-width:3.2}.fr-add .i.tr-stk{stroke-width:2.8}
+.hub-btn .i.vs-stk .ie *,.fr-add .i.vs-stk .ie *,.fr-add .i.tr-stk .ie *{stroke-width:7px}
 .soc-new{display:flex;gap:8px;align-items:flex-end;margin-bottom:4px}
 .soc-new textarea{flex:1;margin:0;resize:none;font-size:14px}
 .soc-ph{display:flex;align-items:center;gap:10px}
