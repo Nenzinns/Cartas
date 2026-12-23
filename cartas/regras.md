@@ -17,7 +17,7 @@ Documento único das regras: como se joga (parte 1), como montar uma habilidade 
 ## Mesa, baralho e cartas
 
 - **Baralho:** de 20 a 30 cartas, com até 3 cópias de cada (editável na Área do desenvolvedor → Economia).
-- **Mão:** você começa com 5 cartas e compra 1 por turno.
+- **Mão:** você começa com 5 cartas, sempre com pelo menos 1 personagem de 1 estrela (se o baralho tiver), e compra 1 por turno.
 - **Mesa:** os dois jogadores dividem um tabuleiro de **4 colunas × 5 filas**. A sua primeira fila fica embaixo, a do
   adversário em cima, e a fila do meio é neutra.
 - **Tipos de carta:** Personagens, Itens, Terrenos e Histórias. Colocar cartas, equipar Runas, usar Consumíveis e jogar

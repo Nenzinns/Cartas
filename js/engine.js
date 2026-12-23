@@ -372,9 +372,11 @@ const E = (() => {
   const drawN = (s, n) => { let k = 0; for (; k < n && s.deck.length; k++) s.hand.push(s.deck.shift()); s.drew = (s.drew || 0) + k; return k; };   // drew = compradas neste turno (condicionais)
   // cartas que vão para o descarte; tossed = quantas foram neste turno (condicionais)
   const toss = (s, ...l) => { s.discard.push(...l); s.tossed = (s.tossed || 0) + l.length; };
-  // mão inicial: garante pelo menos 1 personagem
+  // personagem ou Missão que entra numa casa vazia (os de 2 e 3 estrelas só entram evoluindo outro)
+  const isStarter = h => isChar(h) && !evolves(h);
+  // mão inicial: garante pelo menos 1 personagem de 1 estrela (sem nenhum no baralho, uma Missão ou o que houver)
   function drawOpening(g, s) {
-    const bi = s.deck.findIndex(isChar);
+    const bi = [h => isStarter(h) && !isMis(h), isStarter, isChar].map(f => s.deck.findIndex(f)).find(i => i >= 0) ?? -1;
     if (bi >= 0) s.hand.push(s.deck.splice(bi, 1)[0]);
     shuffle(g, s.deck); drawN(s, RULES.hand - s.hand.length);
   }
@@ -935,7 +937,8 @@ const E = (() => {
   }
   // encerrar o turno: estados negativos de quem jogou diminuem; vez do outro
   // o campo não pode ficar vazio: quem ainda não tem personagem em campo precisa colocar um antes de passar a vez
-  const mustPlace = (g, who) => !occupied(g[who]).length && g[who].hand.some(isChar);
+  // (se a mão só tem cartas de 2 e 3 estrelas, não há quem colocar: pode passar)
+  const mustPlace = (g, who) => !occupied(g[who]).length && g[who].hand.some(isStarter);
   function endTurn(g, who) {
     if (g.phase !== 'main' || g.cur !== who) return fail('Não é o seu turno');
     if (mustPlace(g, who)) return fail('Coloque pelo menos 1 personagem em campo');
@@ -960,7 +963,7 @@ const E = (() => {
   function timeout(g, who) {
     if (g.phase !== 'main' || g.cur !== who) return fail('Não é o turno dele');
     const s = g[who], ev0 = [];
-    if (mustPlace(g, who)) { const hi = s.hand.findIndex(isChar), slot = isTac(g) ? placeSq(g, who)[0] : s.field.indexOf(null);
+    if (mustPlace(g, who)) { const hi = s.hand.findIndex(isStarter), slot = isTac(g) ? placeSq(g, who)[0] : s.field.indexOf(null);
       ev0.push(...(place(g, who, hi, slot).events || [])); }
     if (!occupied(s).length) { g.phase = 'over'; g.winner = other(who); return ok([{ t: 'timeout', who }, { t: 'over', winner: g.winner, abandoned: who }]); }
     g.strikes = g.strikes || { me: 0, op: 0 };

@@ -331,6 +331,16 @@ for (const w of ['me', 'op']) { const g = E.create({ seed: 31, mode: 'tatico', m
   const r = E.useItem(g, 'me', g.me.hand.length - 1, null);
   ok('fileiras: troca a primeira com a segunda', r.ok && g.me.field[13] === a && g.me.field[18] === b, [r.why, g.me.field.map((x, i) => x ? i : -1).filter(i => i >= 0)]); }
 
+/* ---------------- mão inicial: sempre com alguém de 1 estrela; só com cartas que evoluem, dá para passar a vez ---------------- */
+{ ch('__um', [atk()]); ch('__dois', [atk()], { star: 2, evo: '__um' });
+  const few = ['__um', ...Array(19).fill('__dois')], none = Array(20).fill('__dois'); let miss = 0;
+  for (let k = 0; k < 200; k++) { const g = E.create({ seed: k, mode: 'tatico', me: { ids: few }, op: { ids: few } }); ['me', 'op'].forEach(w => { if (!g[w].hand.some(h => h.id === '__um')) miss++; }); }
+  ok('mão inicial: tem um personagem de 1 estrela', !miss, miss);
+  const g = E.create({ seed: 2, mode: 'tatico', me: { ids: few }, op: { ids: few } });
+  ok('com alguém de 1 estrela na mão e o campo vazio, não passa a vez', !E.endTurn(g, g.cur).ok);
+  const h = E.create({ seed: 2, mode: 'tatico', me: { ids: none }, op: { ids: none } }), w = h.cur;
+  ok('só cartas que evoluem na mão: passa a vez', E.endTurn(h, w).ok && h.cur !== w && h.phase === 'main'); }
+
 /* ---------------- robô contra robô: só jogadas válidas, o estado sobrevive a JSON e as partidas terminam ---------------- */
 { let done = 0, wins = 0, bad = 0, why = '', turns = 0;
   for (let k = 0; k < 40; k++) {
