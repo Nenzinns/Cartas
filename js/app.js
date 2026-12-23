@@ -74,8 +74,9 @@ const online = () => typeof econOn === 'function' && econOn();
 const localOnly = k => String(k).startsWith('u_') && !(typeof OFFICIAL !== 'undefined' && OFFICIAL.has(k));
 // conta de desenvolvedor (permissão no servidor, ver supabase/cards.sql)
 const isDev = () => typeof ONLINE !== 'undefined' && !!ONLINE.dev;
+// a coleção pode ter códigos de cartas que saíram do jogo: não contam (se a carta voltar, volta a contar)
 const uniqueCount = () => Object.entries(S.collection).filter(([k, n]) => n > 0 && CARD[k] && !(online() && localOnly(k))).length;
-const totalCount = () => Object.values(S.collection).reduce((a, b) => a + b, 0);
+const totalCount = () => Object.entries(S.collection).reduce((a, [k, n]) => a + (CARD[k] ? n : 0), 0);
 // progresso de uma missão: diárias/semanais/mensais contam só o período atual; conquistas, o total
 function statOf(m) {
   if (m.stat === 'unique') return uniqueCount();
@@ -131,7 +132,8 @@ const cdLeft = ts => { const ms = Math.max(0, packCd() - (Date.now() - ts)); ret
 const staminaLeft = () => (S.stamina >= staminaMax() ? 'Cheio' : cdLeft(S.staminaTs));
 const wonderLeft = () => cdLeft(S.wonderTs);
 // dá para entrar? (com energia, ou com uma escolha que ficou aberta)
-const wonderReady = () => { tickStamina(); return S.wonder > 0 || !!S.wonderOpen; };
+const hasCards = () => CARDS.some(c => c.active !== false && !(online() && localOnly(c.id)));   // há cartas para sortear?
+const wonderReady = () => { tickStamina(); return hasCards() && (S.wonder > 0 || !!S.wonderOpen); };
 
 /* ---------------- ícones ---------------- */
 const ICONS = {
@@ -483,7 +485,7 @@ function bindBanners(el) {
 }
 const stamHTML = () => `<div class="stam-bar"><div class="bars">${Array.from({ length: staminaMax() }, (_, i) => `<i class="${S.stamina > i ? 'on' : ''}"></i>`).join('')}</div>${S.stamina >= staminaMax() ? 'Pacotes prontos' : '⏱ ' + staminaLeft()}</div>`;
 const pipsHTML = () => `<div class="pips">${[0,1,2,3,4].map(i => `<i class="${i < S.wonder ? 'on' : ''}"></i>`).join('')}</div>`;
-const wonderTxt = () => (S.wonderOpen ? 'Escolha aberta' : S.wonder < wonderMax() ? '⏱ ' + wonderLeft() : 'Escolhas prontas');
+const wonderTxt = () => (!hasCards() ? 'Sem cartas ainda' : S.wonderOpen ? 'Escolha aberta' : S.wonder < wonderMax() ? '⏱ ' + wonderLeft() : 'Escolhas prontas');
 
 /* ---------------- revelação de cartas ---------------- */
 let REV = null;
@@ -670,7 +672,7 @@ function deckEditorHTML(p) {
     : prob ? `<span class="bad">${esc(prob)}</span>` : n < deckMax() ? `<span class="ok">Pronto para batalhar · pode colocar mais ${deckMax() - n}</span>` : `<span class="ok">Baralho completo</span>`;
   const cur = curDeck();
   return `
-        <div class="dk-decks">${S.decks.map(d => `<button class="${d.id === cur.id ? 'on' : ''}" data-act="deckSel" data-id="${d.id}"><b>${esc(d.name)}</b><small>${d.ids.length}/${deckMax()}</small></button>`).join('')}
+        <div class="dk-decks">${S.decks.map(d => `<button class="${d.id === cur.id ? 'on' : ''}" data-act="deckSel" data-id="${d.id}"><b>${esc(d.name)}</b><small>${knownIds(d.ids).length}/${deckMax()}</small></button>`).join('')}
           ${S.decks.length < DECKS_MAX ? `<button class="new" data-act="deckNew" title="Novo baralho">＋<small>Novo</small></button>` : ''}</div>
         <div class="dk-name"><b>${esc(cur.name)}</b><span>usado na batalha</span></div>
         <div class="dk-head">
@@ -901,7 +903,7 @@ const SCREENS = {
     return `<div class="col">
       ${pageHead(title, 'news')}
       <div class="col-panel${view === 'deck' ? '' : ' col-fix'}">
-        <div class="col-btns">${tabs.map(([k, ic, n]) => `<button class="${view === k ? 'on' : ''}" data-act="colView" data-v="${k}">${icon(ic)}${n}${k === 'deck' ? `<small>${deckIds().length}/${deckMax()}</small>` : k === 'fav' ? `<small>${favIds().length}</small>` : `<small>${uniqueCount()}</small>`}</button>`).join('')}</div>
+        <div class="col-btns">${tabs.map(([k, ic, n]) => `<button class="${view === k ? 'on' : ''}" data-act="colView" data-v="${k}">${icon(ic)}${n}${k === 'deck' ? `<small>${knownIds(deckIds()).length}/${deckMax()}</small>` : k === 'fav' ? `<small>${favIds().length}</small>` : `<small>${uniqueCount()}</small>`}</button>`).join('')}</div>
         ${body}
     </div>`;
   }, bind(el) {
@@ -1058,7 +1060,7 @@ const ACT = {
   },
   openPack: d => { const pk = shopPacks()[+d.i]; if (!packMax(pk)) { toast(packLack(pk)); return; } go('open', { i: +d.i, n: Math.min(PACK_N, packMax(pk)) }); },
   bnGo: d => bnGo(+d.i),
-  wonderGo: () => (wonderReady() ? go('wonder') : toast(`Sem Escolhas do dia: a próxima chega em ${wonderLeft()}`)),
+  wonderGo: () => (!hasCards() ? toast('O jogo ainda não tem cartas para a Escolha do dia.') : wonderReady() ? go('wonder') : toast(`Sem Escolhas do dia: a próxima chega em ${wonderLeft()}`)),
   packN: d => { PACK_N += +d.d; rerender(); },
   packTap: d => { if (!PSEL_GO(+d.i)) ACT.openPack(d); },
   rvSkip: () => revealDone(),
@@ -1108,7 +1110,7 @@ const ACT = {
     if (current === 'collection') { const g = $('#colgrid'); if (g) g.innerHTML = colGridHTML(currentParams); }
   },
   deckAdd: d => {
-    const ids = deckIds();
+    const ids = curDeck().ids = knownIds(deckIds());   // cartas que saíram do jogo não ocupam lugar
     if (ids.length >= deckMax()) { toast(`O baralho já tem ${deckMax()} cartas`); return; }
     if (inDeck(d.id) >= copiesMax()) { toast(`No máximo ${copiesMax()} cópias de cada carta no baralho`); return; }
     if (inDeck(d.id) >= owned(d.id)) { toast('Você não tem mais cópias desta carta'); return; }
@@ -1218,7 +1220,7 @@ function confirmBattle(o) {
   modal(`<div class="mod"><button class="mod-close" data-act="closeModal" title="Voltar" aria-label="Fechar">${icon('close')}</button><h3>vs. ${esc(o.name)}</h3>
     <p style="text-align:center">${esc(o.diff || '')} · ${typeIcon(o.type)} ${(TYPES[o.type] || { n: '' }).n}</p>
     <p style="text-align:center;color:#7d889a;margin:14px 0 6px">Escolha o baralho:</p>
-    <div class="list dk-pickb" style="padding:0">${S.decks.map(d => `<div class="li ${d.id === S.deckSel ? 'on' : ''}" data-act="battleDeck" data-id="${d.id}">${icon('box')}<div class="grow"><b>${esc(d.name)}</b><small>${d.ids.length} cartas · ${deckPersonagens(d)} personagens${deckProblem(d.ids) ? ` · <span style="color:#e2445c">${esc(deckProblem(d.ids))}</span>` : ''}</small></div>${d.id === S.deckSel ? '✓' : ''}</div>`).join('')}</div>
+    <div class="list dk-pickb" style="padding:0">${S.decks.map(d => `<div class="li ${d.id === S.deckSel ? 'on' : ''}" data-act="battleDeck" data-id="${d.id}">${icon('box')}<div class="grow"><b>${esc(d.name)}</b><small>${knownIds(d.ids).length} cartas · ${deckPersonagens(d)} personagens${deckProblem(d.ids) ? ` · <span style="color:#e2445c">${esc(deckProblem(d.ids))}</span>` : ''}</small></div>${d.id === S.deckSel ? '✓' : ''}</div>`).join('')}</div>
     <div class="mod-foot"><button class="pill" data-act="go" data-to="decks">Editar baralho</button><button class="btn-main" style="min-width:150px;padding:12px 28px;font-size:17px" data-act="startFight">Batalhar</button></div></div>`);
 }
 

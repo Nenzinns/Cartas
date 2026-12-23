@@ -184,7 +184,11 @@ async function econLoad() {
     const { data, error } = await withTimeout(SB.rpc('game_state'), 8000);
     if (error) throw error;
     ONLINE.econ = true; applyEcon(data); return true;
-  } catch (e) { ONLINE.econ = false; console.warn('economia no servidor indisponível:', e && e.message); return false; }
+  } catch (e) {
+    // só o servidor sem a economia liga a economia local; uma falha de internet não (o que se ganhasse nela seria perdido depois)
+    ONLINE.econ = !/PGRST202|does not exist|could not find the function/i.test(`${e && e.code} ${e && e.message}`);
+    console.warn('economia no servidor indisponível:', e && e.message); return false;
+  }
 }
 // chama uma função do servidor e aplica o estado que volta
 async function econ(fn, args) {
@@ -195,6 +199,7 @@ async function econ(fn, args) {
 }
 function econErr(e) {
   const m = String((e && (e.message || e.code)) || e || '');
+  if (/sem_cartas/.test(m)) return 'O jogo ainda não tem cartas para sortear.';
   if (/sem_escolha_energia/.test(m)) return 'Sem Escolhas do dia. Elas recarregam com o tempo.';
   if (/sem_energia/.test(m)) return 'Sem energia de pacote e sem essências suficientes.';
   if (/pacote_indisponivel/.test(m)) return 'Este pacote não está mais à venda.';

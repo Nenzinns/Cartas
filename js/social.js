@@ -29,7 +29,8 @@ function socialErr(e) {
     oferta_indisponivel: 'Esse anúncio não está mais disponível.', propria_oferta: 'Esse anúncio é seu.', sem_moedas: 'Essências insuficientes.',
     so_troca: 'Esse anúncio é só para troca.', so_venda: 'Esse anúncio é só para venda.', troca_indisponivel: 'Essa troca não está mais disponível.',
   };
-  const k = Object.keys(T).find(x => m.includes(x)); if (k) return T[k];
+  // o código mais longo primeiro: 'amigo_sem_repetida' também contém 'sem_repetida'
+  const k = Object.keys(T).filter(x => m.includes(x)).sort((a, b) => b.length - a.length)[0]; if (k) return T[k];
   if (/PGRST202|could not find the function|schema cache/i.test(m)) return 'O servidor ainda não tem o Espaço Social (rode o supabase/social.sql).';
   return typeof pvpErr === 'function' ? pvpErr(e) : m;
 }
