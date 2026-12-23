@@ -165,6 +165,8 @@ SQL do servidor num Postgres de verdade, sem o Supabase: `npm install --no-save 
    - `supabase/economia-taxas-energia-2026-12.sql` (rode depois do `ranking-premios-abrir-2026-12.sql`): as chances dos pacotes
      e da Escolha do dia, a energia máxima e a recarga passam a vir da aba Economia (`rateLow`, `rate4`, `rate5`, `rateWonder`,
      `packEnergy`, `wonderMax`, `energyHours`). Teste: `node tests/economia-taxas-test.mjs`.
+   - `supabase/ranking-pontos-sinal-2026-12.sql` (rode depois do `ranking-premios-abrir-2026-12.sql`): os pontos da vitória e da
+     derrota na Fila valem com o sinal da aba Economia (3 dá, −3 tira; ninguém fica abaixo de 0).
    - `supabase/conteudo-versoes-2026-12.sql`: guarda as últimas 30 versões publicadas de cada aba (`content_history`,
      `content_versions`, `content_version`). Teste: `node tests/conteudo-versoes-test.mjs`.
 10. `supabase/matchmaking.sql` — **Fila** (Batalha → Fila): "Procurar adversário" (`pvp_queue`) entra na partida de quem já está

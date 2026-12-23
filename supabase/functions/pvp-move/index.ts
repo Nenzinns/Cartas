@@ -1,6 +1,6 @@
 // @ts-nocheck
 // GERADO por supabase/build-function.js a partir de js/data.js, js/cards-core.js, js/engine.js e supabase/function-handler.js.
-// Não edite à mão: mude os arquivos do jogo e gere de novo. (tamanho das regras: 220783)
+// Não edite à mão: mude os arquivos do jogo e gere de novo. (tamanho das regras: 220830)
 import { createClient } from 'npm:@supabase/supabase-js@2.45.4';
 
 // ===== js/data.js =====
@@ -752,7 +752,7 @@ function packCodes() {
 const packCode = id => (!id || id === 'todos' ? 'TD' : packCodes()[id] || 'TD');
 const nextPackCode = list => { let n = 1; while ((list || PACKS).some(p => String(p.code || '').toUpperCase() === 'A' + n)) n++; return 'A' + n; };
 // valores gerais (o servidor usa os mesmos quando nada foi publicado)
-const ECONOMY = { giftGold: 6, packGold: 12, winExp: 25, loseExp: 10, pvpWinExp: 25, pvpLoseExp: 10, rankWinPts: 25, rankLosePts: 10,   // EXP do nível ≠ pontos do Ranking
+const ECONOMY = { giftGold: 6, packGold: 12, winExp: 25, loseExp: 10, pvpWinExp: 25, pvpLoseExp: 10, rankWinPts: 25, rankLosePts: -10,   // EXP do nível ≠ pontos do Ranking (estes têm sinal: positivo dá, negativo tira)
   guildGoal: 50, guildGold: 20, guildMax: 20,
   deckMin: 20, deckMax: 20, copiesMax: 3,   // baralho do jogador: mínimo e máximo de cartas, cópias de uma mesma carta
   // pacotes e Escolha do dia (supabase/economia-taxas-energia-2026-12.sql): chances [Bronze, Prata, Ouro, Colorido] das cartas 1–3,

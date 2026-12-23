@@ -11,7 +11,7 @@ const DRAFT_KEY = 'arcanum-editor-draft';
 const clone = o => JSON.parse(JSON.stringify(o));
 const opt = (v, n, cur) => `<option value="${esc(v)}" ${String(cur) === String(v) ? 'selected' : ''}>${esc(n)}</option>`;
 const sel = (attr, cur, pairs) => `<select class="fi" ${attr}>${pairs.map(([v, n]) => opt(v, n, cur)).join('')}</select>`;
-const numIn = (attr, v, min = 0, max = 99, step = 1) => `<input class="fi" type="number" inputmode="numeric" ${attr} value="${esc(v)}" min="${min}" max="${max}" step="${step}">`;
+const numIn = (attr, v, min = 0, max = 99, step = 1) => `<input class="fi" type="number" inputmode="${min < 0 ? 'text' : 'numeric'}" ${attr} value="${esc(v)}" min="${min}" max="${max}" step="${step}">`;
 const txtIn = (attr, v, ph = '') => `<input class="fi" type="text" ${attr} value="${esc(v ?? '')}" placeholder="${esc(ph)}" autocomplete="off">`;
 // campo com rótulo; `chk` = caixinha que mostra/esconde aquele elemento na carta
 function fld(label, html, { chk, w = '' } = {}) {

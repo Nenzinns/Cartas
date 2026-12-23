@@ -21,6 +21,7 @@ function pvpErr(e) {
 }
 // baralho para jogar online: só cartas que o outro aparelho também conhece (nada de rascunho do Editor)
 const pvpDeck = () => knownIds(deckIds()).filter(id => !localOnly(id));
+const ptsTxt = n => (n > 0 ? '+' : n < 0 ? '−' : '') + Math.abs(+n || 0);   // pontos com sinal: +12, −3, 0
 const myUid = () => ONLINE.user && ONLINE.user.id;
 
 /* ---------------- servidor ---------------- */
@@ -205,12 +206,12 @@ Object.assign(SCREENS, {
       </div></div>`;
   }, bind(el) { pvpListLoad(el, false); }},
 
-  // Fila: jogadores aleatórios, vale pontos de ranking
+  // Fila: jogadores aleatórios, vale pontos de ranking (os valores e os sinais vêm da aba Economia)
   fila: { tab: 'battle', render() {
     return `<div class="col">
       ${pageHead(`Fila`, '', 'data-act="go" data-to="battle"')}
       <div class="col-panel pvp">
-        <p class="pvp-intro">Jogue contra alguém que também está procurando partida. <b>Vale pontos de ranking:</b> vencer dá pontos, perder tira.</p>
+        <p class="pvp-intro">Jogue contra alguém que também está procurando partida. <b>Vale pontos de ranking:</b> vitória <b>${ptsTxt(ECONOMY.rankWinPts)}</b>, derrota <b>${ptsTxt(ECONOMY.rankLosePts)}</b>.</p>
         <div class="li rk-li" data-act="go" data-to="ranking" style="margin-top:0">${icon('trophy')}<div class="grow"><b>Sua pontuação</b><small id="rkmine">Todos começam com 0 pontos</small></div>${icon('chev')}</div>
         ${pvpDeckRow()}
         <div class="pvp-btns"><button class="btn-main" data-act="pvpQueue">Procurar adversário</button></div>
@@ -403,7 +404,7 @@ Object.assign(SCREENS, {
         <div class="rk-bar"><i style="width:${pct}%"></i></div>
         <div class="rk-nx">${up ? `Faltam <b>${gap}</b> ${gap === 1 ? 'posição' : 'posições'} para <b class="rk-tn${tierCls(up)}" style="color:${up[1]}">${up[0]}</b>` : 'Você está na faixa mais alta'}</div>
         <div class="rk-chips"><div><b>${m.w}</b><small>Vitórias</small></div><div><b>${m.l}</b><small>Derrotas</small></div><div><b>${games ? Math.round(m.w / games * 100) + '%' : '—'}</b><small>Aproveit.</small></div></div></div>
-      <p class="pvp-intro small">Só as partidas da <b>Fila</b> valem pontos: vitória <b>+${ECONOMY.rankWinPts}</b>, derrota <b>−${ECONOMY.rankLosePts}</b> (nunca abaixo de 0).
+      <p class="pvp-intro small">Só as partidas da <b>Fila</b> valem pontos: vitória <b>${ptsTxt(ECONOMY.rankWinPts)}</b>, derrota <b>${ptsTxt(ECONOMY.rankLosePts)}</b> (ninguém fica abaixo de 0).
         Faixas pela posição entre todos os jogadores: 1º Colorido · até 2/10 Ouro · os 3/10 seguintes Prata · o resto Bronze.</p>${seasonHTML()}`;
     list.innerHTML = (r.top || []).map(x => `<div class="li rk-row ${x.me ? 'on' : ''}${tierCls(tierOf(x.gpos, r.n))}" style="--tc:${tierOf(x.gpos, r.n)[1]}"><span class="rk-n l${String(x.pos).length}">${x.pos}</span><div class="rk-av"><i></i><div>${avatarHTML(x.me ? S.avatar : x.avatar)}</div></div>
         <div class="grow"><b>${esc(x.name)}</b><small>${tierOf(x.gpos, r.n)[0]} · ${x.w}V · ${x.l}D</small></div><b class="rk-pts">${x.rating}</b></div>`).join('')

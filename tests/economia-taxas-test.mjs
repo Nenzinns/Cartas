@@ -17,7 +17,7 @@ create table storage.objects (id uuid primary key default gen_random_uuid(), buc
 create publication supabase_realtime;
 `);
 const files = ('schema economy catalog cards pvp pvp-server missions pvp-timer pvp-grants dev-content matchmaking ranking social open-packs wonder missions-more '
-  + 'ranking-premios-2026-12 ranking-premios-abrir-2026-12 economia-taxas-energia-2026-12').split(' ');
+  + 'bots-2026-12 ranking-premios-2026-12 ranking-premios-abrir-2026-12 economia-taxas-energia-2026-12 ranking-pontos-sinal-2026-12').split(' ');
 for (const f of files) {
   try { await db.exec(fs.readFileSync(sqlFile(f), 'utf8')); }
   catch (e) { console.log('ERRO ao carregar', f, e.message); process.exit(1); }
@@ -63,6 +63,31 @@ h = await hist('rate4', '{70,22,8,0}'); ok('zerada = padrão', near(h, [70, 22, 
 h = await hist('rate5', '{0,55,31,14}'); ok('inválida = padrão', near(h, [0, 55, 31, 14]), h);
 ok('packEnergy no limite', await one(`select game.econ_in('packEnergy', 2, 1, 10)`) === 10);
 ok('energyHours no limite', await one(`select game.econ_in('energyHours', 12, 1, 168)`) === 1);
+
+// Ranking: pontos com sinal (ranking-pontos-sinal-2026-12.sql)
+const B = '22222222-2222-4222-8222-222222222222';
+await db.query(`insert into auth.users values ($1,'b')`, [B]);
+await db.query(`select set_config('request.jwt.claim.sub', $1, false)`, [B]); await one(`select game.out(game.load(auth.uid()))`);
+const bot = await one(`select id from public.bots limit 1`) ?? await one(`insert into public.bots (name) values ('Robo') returning id`);
+async function match(win, lose, winner, rA, rB, vsBot) {
+  await econ({ ...(win == null ? {} : { rankWinPts: win }), ...(lose == null ? {} : { rankLosePts: lose }) });
+  await db.query(`update public.player set rating = case when user_id = $1 then $2::int else $3::int end`, [A, rA, rB]);
+  await db.query(`update public.bots set rating = $1`, [rB]);
+  const id = await one(`insert into public.matches (code, status, seed, p1, p2, p1_name, p2_name, p1_deck, p2_deck, winner, public_queue, bot, bot_diff)
+    values (substr(md5(random()::text), 1, 6), 'over', 1, $1, $2, 'A', 'B', '{}', '{}', $3, true, $4, $5) returning id`, [A, vsBot ? null : B, winner, vsBot ? bot : null, vsBot ? 'Avançado' : null]);
+  await db.query(`select public.pvp_reward($1)`, [id]);
+  const m = (await db.query(`select p1_delta a, p2_delta b from public.matches where id = $1`, [id])).rows[0];
+  const ra = await one(`select rating from public.player where user_id = $1`, [A]), rb = vsBot ? await one(`select rating from public.bots where id = $1`, [bot]) : await one(`select rating from public.player where user_id = $1`, [B]);
+  return [m.a, m.b, ra, rb].join();
+}
+for (const v of [false, true]) { const n = v ? 'bot' : 'jogador', eq = async (t, w, ...a) => { const x = await match(...a, v); ok(`ranking contra ${n}: ${t}`, x === w, { x, w }); };
+  await eq('derrota 3 dá pontos', '12,3,12,3', 12, 3, 'me', 0, 0);
+  await eq('derrota 3, quem perde é o p1', '3,12,8,17', 12, 3, 'op', 5, 5);
+  await eq('derrota -3 tira', '12,-3,22,7', 12, -3, 'me', 10, 10);
+  await eq('derrota -3 não passa de 0', '-2,12,0,12', 12, -3, 'op', 2, 0);
+  await eq('derrota 0', '12,0,12,5', 12, 0, 'me', 0, 5);
+  await eq('vitória negativa tira, até 0', '-4,3,0,3', -12, 3, 'me', 4, 0);
+  await eq('sem valor na Economia: +25 e -10', '25,-10,25,20', null, null, 'me', 0, 30); }
 
 console.log(fails.length ? 'FALHOU:\n' + fails.join('\n') : 'Economia (chances e energia): tudo certo');
 process.exit(fails.length ? 1 : 0);

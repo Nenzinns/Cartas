@@ -32,9 +32,10 @@ function missWhat(m) {
 }
 const ECON_FIELDS = [['levelExp', 'EXP para subir do nível 1'], ['levelGrow', 'Aumento de EXP a cada nível (%)'], ['giftGold', 'Presente diário (moedas)'], ['packGold', 'Preço padrão do pacote (moedas)'], ['winExp', 'EXP padrão por vitória'], ['loseExp', 'EXP padrão por derrota'],
   ['pvpWinExp', 'EXP da vitória online (nível)'], ['pvpLoseExp', 'EXP da derrota online (nível)'],
-  ['rankWinPts', 'Ranking: pontos por vitória na Fila'], ['rankLosePts', 'Ranking: pontos perdidos na derrota (nunca abaixo de 0)'],
+  ['rankWinPts', 'Ranking: pontos da vitória na Fila (3 dá, −3 tira)'], ['rankLosePts', 'Ranking: pontos da derrota na Fila (3 dá, −3 tira)'],
   ['guildGoal', 'Guilda: vitórias da missão semanal'], ['guildGold', 'Guilda: moedas da missão (cada membro)'], ['guildMax', 'Guilda: limite de membros'],
   ['deckMin', 'Baralho: mínimo de cartas'], ['deckMax', 'Baralho: máximo de cartas (até 40)'], ['copiesMax', 'Baralho: cópias de uma mesma carta']];
+const ECON_SIGNED = ['rankWinPts', 'rankLosePts'];   // aceitam número negativo (tira pontos; ninguém fica abaixo de 0)
 // Ranking: prêmio por partida da Fila e prêmio de cada faixa no fim da temporada (supabase/ranking-premios-2026-12.sql)
 const RANK_TIERS = [['c', 'Colorido (1º)'], ['o', 'Ouro'], ['p', 'Prata'], ['b', 'Bronze']];
 function devRankHTML(e) {
@@ -176,7 +177,7 @@ function devBind(el, after) {
     if (!obj) return;
     let v = t.type === 'checkbox' ? t.checked : t.value;
     if (t.dataset.dt === 'file') return;
-    if (t.dataset.dt === 'num') v = Math.max(0, Math.round(+v || 0));
+    if (t.dataset.dt === 'num') v = Math.max(Math.min(0, +t.min || 0), Math.round(+v || 0));   // só os campos com mínimo negativo aceitam número negativo
     setPath(obj, t.dataset.df, v);
     devMark(k);
     const pub = $('#devpub', el); if (pub) pub.innerHTML = devPubHTML(k);
@@ -416,7 +417,7 @@ Object.assign(SCREENS, {
       <div class="col-panel"><p class="ff-intro">Valores gerais do jogo. A EXP de cada oponente da Progressão e o preço de cada pacote
         são definidos nas abas deles; estes valem quando não há um valor próprio.</p><div id="devpub">${devPubHTML('economy')}</div>${devBackupHTML('economy')}</div>
       <div class="ff-form"><div class="ff-sec"><h4>Economia</h4>
-        ${ECON_FIELDS.map(([f, n]) => row(dFld(n, dNum('economy', null, f, e[f])))).join('')}
+        ${ECON_FIELDS.map(([f, n]) => row(dFld(n, dNum('economy', null, f, e[f], ECON_SIGNED.includes(f) ? -9999 : 0)))).join('')}
 </div>${devRatesHTML(e)}${devRankHTML(e)}${devEventHTML(e)}</div></div>`;
   }, bind(el) { devBind(el, t => { const k = (t.dataset.df || '').split('.')[0], c = $(`[data-rsum="${k}"]`, el); if (!c) return;   // soma da linha de chances
     const s = devGet('economy')[k].reduce((a, b) => a + (Math.max(0, Math.round(+b || 0))), 0); c.textContent = s; c.className = s === 100 ? 'ok' : 'bad'; }); }},
@@ -568,7 +569,7 @@ function devMissDrag(el) {
 function devClean(k, v) {
   v = clone(v);
   const int = (x, d = 0) => Math.max(0, Math.round(+x || d));
-  if (k === 'economy') { const g0 = +v.levelGrow === 0; ECON_FIELDS.forEach(([f]) => { v[f] = int(v[f], ECONOMY[f]); }); if (g0) v.levelGrow = 0;   // 0% = todos os níveis pedem o mesmo EXP v.packGold = Math.max(1, v.packGold);
+  if (k === 'economy') { const g0 = +v.levelGrow === 0; ECON_FIELDS.forEach(([f]) => { v[f] = ECON_SIGNED.includes(f) ? Math.max(-9999, Math.min(9999, Math.round(+v[f] || 0))) : int(v[f], ECONOMY[f]); }); if (g0) v.levelGrow = 0;   // 0% = todos os níveis pedem o mesmo EXP v.packGold = Math.max(1, v.packGold);
     // baralho: o servidor aceita até 40 cartas por partida online
     v.deckMax = Math.min(40, Math.max(1, v.deckMax)); v.deckMin = Math.min(v.deckMax, Math.max(1, v.deckMin)); v.copiesMax = Math.max(1, v.copiesMax);
     v.levelExp = Math.max(1, v.levelExp); v.levelGrow = Math.min(500, v.levelGrow);
