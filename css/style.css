@@ -1346,7 +1346,7 @@ select.fi{padding:8px 6px}
 .prof-hl>div{cursor:pointer}
 .prof-ok{text-align:center;color:#1f9a62;font-weight:800;font-size:14px}
 .mod.prof .pvp-btns{margin-top:4px}
-.fr-add{position:relative;flex:none;align-self:center;width:56px;height:48px;display:grid;place-items:center;color:#2dbb5c}
+.fr-add{position:relative;flex:none;align-self:center;width:56px;height:48px;display:grid;place-items:center;color:#2f8ef0}
 .fr-add .i,.mod.prof .pvp-btns2 .fr-add .i{width:36px;height:36px}
 .mod.prof .fr-row{justify-content:center;gap:18px}   /* adicionar, trocar e desafiar: três adesivos do mesmo tamanho, sem nome */
 .mod.prof .fr-add .i.fr-mais,.mod.prof .pvp-btns2 .fr-add .i.fr-mais{position:absolute;right:4px;bottom:3px;width:18px;height:18px;stroke-width:5;filter:none}
@@ -1355,7 +1355,7 @@ select.fi{padding:8px 6px}
 .mod.prof .pvp-btns2 .i{width:18px;height:18px}
 /* adesivos VS (Desafiar, Contra e partidas em andamento) e de Trocar: cor própria, borda recortada e sombra, levemente inclinados */
 .i.vs-stk,.i.tr-stk,.hub-btn .i.vs-stk{fill:none;stroke-width:3.4;overflow:visible;transform:rotate(-8deg);filter:drop-shadow(0 1px 1.5px var(--stk-sh))}
-.i.vs-stk,.hub-btn.blue .i.vs-stk{color:#f0503c}.i.tr-stk{color:#2f8ef0;stroke-width:3}
+.i.vs-stk,.i.tr-stk{color:#2f8ef0}.i.tr-stk{stroke-width:3}
 .vs-stk .ie,.tr-stk .ie{display:inline}.vs-stk .ie *,.tr-stk .ie *{stroke-width:8px}
 .fr-add .i.vs-stk,.fr-add .i.tr-stk{fill:none;stroke-width:3.2}.fr-add .i.tr-stk{stroke-width:2.8}
 .hub-btn .i.vs-stk .ie *,.fr-add .i.vs-stk .ie *,.fr-add .i.tr-stk .ie *{stroke-width:7px}
