@@ -1346,12 +1346,15 @@ select.fi{padding:8px 6px}
 .prof-hl>div{cursor:pointer}
 .prof-ok{text-align:center;color:#1f9a62;font-weight:800;font-size:14px}
 .mod.prof .pvp-btns{margin-top:4px}
-.fr-add{position:relative;flex:none;align-self:center;width:52px;height:44px;display:grid;place-items:center;color:#2dbb5c}
+.fr-add{position:relative;flex:none;align-self:center;width:46px;height:44px;display:grid;place-items:center;color:#2dbb5c}
 .fr-add .i,.mod.prof .pvp-btns2 .fr-add .i{width:40px;height:40px}
 .mod.prof .fr-add .i.fr-mais,.mod.prof .pvp-btns2 .fr-add .i.fr-mais{position:absolute;right:0;bottom:0;width:18px;height:18px;stroke-width:5;filter:none}
 .fr-add .fr-mais .ie *{stroke-width:11px}
-.mod.prof .pvp-btns2 .pill{min-width:0;padding:10px 8px;display:flex;align-items:center;justify-content:center;gap:6px}
+.mod.prof .pvp-btns2{gap:6px}.mod.prof .pvp-btns2 .pill{flex:1 1 auto;width:auto;min-width:0;padding:10px 7px;display:flex;align-items:center;justify-content:center;gap:5px;font-size:13px}
 .mod.prof .pvp-btns2 .i{width:18px;height:18px}
+/* Desafiar: adesivo VS (letras vermelhas, borda recortada e sombra, levemente inclinado) */
+.mod.prof .pvp-btns2 .i.vs-stk{width:23px;height:23px;margin:-4px 0;color:#f0503c;stroke-width:3.4;overflow:visible;transform:rotate(-8deg);filter:drop-shadow(0 1px 1.5px var(--stk-sh))}
+.vs-stk .ie{display:inline}.vs-stk .ie *{stroke-width:8px}
 .soc-new{display:flex;gap:8px;align-items:flex-end;margin-bottom:4px}
 .soc-new textarea{flex:1;margin:0;resize:none;font-size:14px}
 .soc-ph{display:flex;align-items:center;gap:10px}
