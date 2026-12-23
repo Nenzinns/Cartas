@@ -134,8 +134,12 @@ async function personModal(p, { guild } = {}) {
     <div class="avatar" style="margin:0 auto 12px"><div class="av-ring" style="--p:0"></div><div class="av-img">${avatarOf(d.avatar_full)}</div></div>
     <h3>${esc(d.name)}</h3>
     <p style="text-align:center">${d.ranked ? `${tierHTML(d.gpos, d.n)} ${d.rating} pontos<br>` : ''}Vitórias: ${d.w} · Derrotas: ${d.l}</p></div>`); return; }
+  SOC.prof = d;   // Trocar precisa do nome de quem está aberto (pode ser qualquer jogador)
   const lead = !inBattle && SOC.guild && SOC.guild.role === 'leader' && d.role && d.id !== myUid();
-  const friendBtn = { none: `<button class="btn-main" data-act="socFrAdd" data-code="${esc(d.code)}">Adicionar aos amigos</button>`,
+  // adicionar aos amigos: só o ícone com o + no canto; fica ao lado de Trocar e Desafiar, ou sozinho quando eles não aparecem
+  const addBtn = d.rel === 'none' ? `<button class="fr-add" data-act="socFrAdd" data-code="${esc(d.code)}" title="Adicionar aos amigos" aria-label="Adicionar aos amigos">${icon('people')}${icon('mais', 'fr-mais')}</button>` : '';
+  const inRow = !inBattle;
+  const friendBtn = { none: inRow ? '' : addBtn,
     outgoing: '<button class="pill" disabled>Pedido de amizade enviado</button>',
     incoming: `<button class="btn-main" data-act="socFrYes" data-id="${d.id}">Aceitar amizade</button>`,
     friend: '', me: '' }[d.rel] || '';
@@ -148,8 +152,7 @@ async function personModal(p, { guild } = {}) {
     <p class="av-lbl">Cartas de destaque</p>
     <div class="prof-hl">${(d.highlights || []).map(id => `<div data-act="zoom" data-id="${id}">${miniCard(id)}</div>`).join('') || '<p class="empty-msg">Nenhuma carta ainda.</p>'}</div>
     ${d.rel === 'me' ? '' : `<div class="pvp-btns">${friendBtn}
-      ${inBattle ? '' : d.close ? `<div class="pvp-btns2"><button class="pill" data-act="socTradeWith" data-id="${d.id}">${icon('trade')} Trocar</button><button class="pill" data-act="socChallenge" data-id="${d.id}">${icon('sword')} Desafiar</button></div>`
-        : '<p class="dev-note" style="text-align:center">Para trocar e desafiar, vocês precisam ser amigos ou da mesma guilda.</p>'}
+      ${inBattle ? '' : `<div class="pvp-btns2">${addBtn}<button class="pill" data-act="socTradeWith" data-id="${d.id}">${icon('trade')} Trocar</button><button class="pill" data-act="socChallenge" data-id="${d.id}">${icon('sword')} Desafiar</button></div>`}
       ${lead ? `<div class="pvp-btns2"><button class="pill" data-act="socGTransfer" data-id="${d.id}">Tornar líder</button><button class="pill soc-red" data-act="socGKick" data-id="${d.id}">Remover da guilda</button></div>` : ''}
       ${d.rel === 'friend' && !inBattle ? `<button class="pill soc-red sm" style="align-self:center" data-act="socFrRemove" data-id="${d.id}">Desfazer amizade</button>` : ''}</div>`}</div>`);
 }
@@ -302,7 +305,7 @@ async function tradeLoad() {
           : `<button class="pill" data-act="socTrCancel" data-id="${t.id}">Cancelar oferta</button>`}</div></div>`;
     const ST = { done: 'feita', declined: 'recusada', canceled: 'cancelada' };
     box.innerHTML = `<div class="col-panel pvp">
-        <p class="pvp-intro">Troque cartas <b>repetidas</b> com amigos, com a sua guilda ou com a <b>comunidade</b> (troca ou compra com essências). As cartas trocadas têm a <b>mesma raridade</b>, e cada um fica com pelo menos 1 cópia.</p>
+        <p class="pvp-intro">Troque cartas <b>repetidas</b> com qualquer jogador (toque nele e escolha Trocar) ou com a <b>comunidade</b> (troca ou compra com essências). As cartas trocadas têm a <b>mesma raridade</b>, e cada um fica com pelo menos 1 cópia.</p>
         <button class="btn-main" style="width:100%" data-act="socTradeNew">Nova troca</button>
         <div class="col-search-w" style="margin-top:12px">${icon('search')}<input class="col-search" id="mkq" placeholder="Procurar carta na comunidade…" autocomplete="off" value="${esc(SOC.mkq || '')}"></div></div>
       <div class="list">
@@ -547,9 +550,8 @@ Object.assign(ACT, {
   },
   mkCancel: async d => { try { await sRpc('market_cancel', { p_id: d.id }); toast('Anúncio retirado'); tradeLoad(); } catch (e) { sFail(e); } },
   socTradeWith: async d => {
-    let p = personById(d.id);
-    if (!p) p = (await tradePartners()).find(x => x.id === d.id);
-    if (!p) { toast('Só com amigos ou membros da sua guilda.'); return; }
+    const p = (SOC.prof && SOC.prof.id === d.id && SOC.prof) || personById(d.id) || (await tradePartners()).find(x => x.id === d.id);
+    if (!p) { toast('Abra o perfil do jogador para trocar.'); return; }
     closeModal(); tradeBuilder(p);
   },
   socTrPick: d => {

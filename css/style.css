@@ -1346,7 +1346,11 @@ select.fi{padding:8px 6px}
 .prof-hl>div{cursor:pointer}
 .prof-ok{text-align:center;color:#1f9a62;font-weight:800;font-size:14px}
 .mod.prof .pvp-btns{margin-top:4px}
-.mod.prof .pvp-btns2 .pill{display:flex;align-items:center;justify-content:center;gap:6px}
+.fr-add{position:relative;flex:none;align-self:center;width:52px;height:44px;display:grid;place-items:center;color:#2dbb5c}
+.fr-add .i,.mod.prof .pvp-btns2 .fr-add .i{width:40px;height:40px}
+.mod.prof .fr-add .i.fr-mais,.mod.prof .pvp-btns2 .fr-add .i.fr-mais{position:absolute;right:0;bottom:0;width:18px;height:18px;stroke-width:5;filter:none}
+.fr-add .fr-mais .ie *{stroke-width:11px}
+.mod.prof .pvp-btns2 .pill{min-width:0;padding:10px 8px;display:flex;align-items:center;justify-content:center;gap:6px}
 .mod.prof .pvp-btns2 .i{width:18px;height:18px}
 .soc-new{display:flex;gap:8px;align-items:flex-end;margin-bottom:4px}
 .soc-new textarea{flex:1;margin:0;resize:none;font-size:14px}
@@ -1605,8 +1609,8 @@ select.fi{padding:8px 6px}
    --stk = cor da borda recortada, --stk-bg = base do miolo (no modo noturno as duas ficam escuras, em css/dark.css) */
 :root{--stk:#fff;--stk-bg:#fff;--stk-sh:rgba(40,50,70,.3)}
 .i .ie{display:none}
-.hd-btn>.i,.nav-btn .i,.sc-star .i,.col-btns .i,.col-count .i,.hub-btn .i{fill:color-mix(in srgb,currentColor 20%,var(--stk-bg));stroke-width:2.1;overflow:visible;filter:drop-shadow(0 2px 2px var(--stk-sh))}
-.hd-btn>.i .ie,.nav-btn .i .ie,.sc-star .i .ie,.col-btns .i .ie,.col-count .i .ie,.hub-btn .i .ie{display:inline}
+.hd-btn>.i,.nav-btn .i,.sc-star .i,.col-btns .i,.col-count .i,.hub-btn .i,.fr-add .i{fill:color-mix(in srgb,currentColor 20%,var(--stk-bg));stroke-width:2.1;overflow:visible;filter:drop-shadow(0 2px 2px var(--stk-sh))}
+.hd-btn>.i .ie,.nav-btn .i .ie,.sc-star .i .ie,.col-btns .i .ie,.col-count .i .ie,.hub-btn .i .ie,.fr-add .i .ie{display:inline}
 .i .ie *{fill:var(--stk)!important;stroke:var(--stk)!important;stroke-width:5.2px;stroke-linejoin:round;stroke-linecap:round}
 .nav-btn .i .ie *,.sc-star .i .ie *,.col-count .i .ie *{stroke-width:4.4px}
 .col-btns button.on .i .ie{display:none}

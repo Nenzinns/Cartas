@@ -172,6 +172,7 @@ SQL do servidor num Postgres de verdade, sem o Supabase: `npm install --no-save 
      medalhas de temporada nas Conquistas do perfil, perfil dos bots e o id de cada linha do Ranking (tocar abre o perfil). Também
      corrige o fim da temporada, que dava erro e nunca fechava. Teste: `node tests/perfil-medalhas-test.mjs`.
    - `supabase/essencias-2026-12.sql`: a moeda do jogo passa a se chamar essências nas mensagens do servidor (só o texto).
+   - `supabase/troca-desafio-livre-2026-12.sql`: trocar e desafiar qualquer jogador, não só amigos e guilda.
    - `supabase/conteudo-versoes-2026-12.sql`: guarda as últimas 30 versões publicadas de cada aba (`content_history`,
      `content_versions`, `content_version`). Teste: `node tests/conteudo-versoes-test.mjs`.
 10. `supabase/matchmaking.sql` — **Fila** (Batalha → Fila): "Procurar adversário" (`pvp_queue`) entra na partida de quem já está

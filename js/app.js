@@ -166,6 +166,7 @@ const ICONS = {
   sword:'<path d="M14 4h6v6L9 21l-6-6zM5 13l6 6"/>',
   people:'<circle cx="16" cy="7" r="3"/><path d="M13.6 13.4A6 6 0 0 1 22 19v1h-5"/><circle cx="9" cy="8" r="3.6"/><path d="M2 20v-.5c0-3.6 3.1-6 7-6s7 2.4 7 6v.5z"/>',
   frame:'<rect x="3" y="4" width="18" height="16" rx="2"/><rect x="7" y="8" width="5" height="7" rx="1"/><rect x="13" y="8" width="5" height="7" rx="1"/>',
+  mais:'<path d="M12 5v14M5 12h14"/>',
   user:'<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-7 8-7s8 3 8 7"/>',
   reset:'<path d="M4 4v6h6"/><path d="M5 15a8 8 0 1 0 2-8L4 10"/>',
   info:'<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.01"/>',

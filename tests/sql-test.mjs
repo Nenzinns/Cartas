@@ -50,7 +50,10 @@ const call = async (u, sql, args = []) => { await as(u); try { const r = await d
   // desafio
   r = await call(A, `select public.friend_challenge($1, 'Ana', '["serpe","serpe"]'::jsonb)`, [B]); ok('desafio', r.code, r);
   r = await call(B, `select public.friends_list()`); ok('B ve desafio', r.challenges.length === 1, r);
-  r = await call(C, `select public.friend_challenge($1, 'Caio', '["serpe"]'::jsonb)`, [A]); ok('desafio sem amizade', r.ERR && /nao_e_amigo/.test(r.ERR), r);
+  r = await call(C, `select public.friend_challenge($1, 'Caio', '["serpe"]'::jsonb)`, [A]); ok('desafio sem amizade', r.code, r);
+  r = await call(A, `select public.friends_list()`); ok('A vê o desafio de quem não é amigo', r.challenges.length === 1 && r.challenges[0].from.name === 'Caio', r);
+  await call(A, `select public.challenge_decline($1)`, [r.challenges[0].id]);
+  r = await call(A, `select public.friend_challenge($1, 'Ana', '["serpe"]'::jsonb)`, [A]); ok('desafiar a si mesmo', r.ERR && /voce_mesmo/.test(r.ERR), r);
   const ch = (await call(B, `select public.friends_list()`)).challenges[0];
   await call(B, `select public.challenge_decline($1)`, [ch.id]); r = await call(B, `select public.friends_list()`); ok('recusar desafio', r.challenges.length === 0, r);
   // guilda
@@ -91,7 +94,17 @@ const call = async (u, sql, args = []) => { await as(u); try { const r = await d
     ok('cartas trocadas', ca.serpe === 2 && ca[same] === 1 && cb.serpe === 1, { ca, cb });
     const l2 = await call(A, `select public.trade_list()`); ok('historico', l2.recent.length === 1, l2);
   } else console.log('sem carta de mesma raridade para testar a troca');
-  r = await call(C, `select public.trade_cards($1)`, [A]); ok('troca sem amizade (C saiu da guilda)', r.ERR && /nao_e_amigo/.test(r.ERR), r);
+  r = await call(C, `select public.trade_cards($1)`, [A]); ok('troca sem amizade (C saiu da guilda)', r.mine && r.theirs, r);
+  if (same) {   // troca completa entre quem não é amigo nem da mesma guilda (depois volta as coleções)
+    const old = (await db.query(`select user_id, collection from public.player`)).rows;
+    await db.query(`update public.player set collection = jsonb_build_object($2::text, 2) where user_id = $1`, [C, same]);
+    r = await call(C, `select public.trade_offer($1, $2, 'serpe')`, [A, same]); ok('oferta sem amizade', r.id, r);
+    r = await call(A, `select public.trade_respond($1, true)`, [r.id]); ok('aceitar sem amizade', r.ok && r.got === same, r);
+    for (const x of old) await db.query(`update public.player set collection = $2 where user_id = $1`, [x.user_id, x.collection]);
+    await db.query(`delete from public.trades where from_id = $1`, [C]);
+  }
+  r = await call(C, `select public.trade_cards(gen_random_uuid())`); ok('troca com quem não existe', r.ERR && /nao_encontrado/.test(r.ERR), r);
+  r = await call(null, `select public.trade_cards($1)`, [A]); ok('troca sem entrar', r.ERR && /precisa_entrar/.test(r.ERR), r);
   await call(A, `select public.friend_remove($1)`, [B]); r = await call(B, `select public.friends_list()`); ok('remover', r.friends.length === 0, r);
   // fluxos anteriores continuam funcionando
   r = await call(A, `select public.open_pack('dragao')`); ok('abrir pacote', r.ids && r.ids.length === 5, r);

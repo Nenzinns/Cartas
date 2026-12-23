@@ -277,7 +277,9 @@ create or replace function public.friend_challenge(p_other uuid, p_name text, p_
 language plpgsql security definer set search_path = public, pg_temp as $$
 declare r jsonb;
 begin
-  if not game.close(auth.uid(), p_other) then raise exception 'nao_e_amigo'; end if;
+  if auth.uid() is null then raise exception 'precisa_entrar'; end if;
+  if p_other = auth.uid() then raise exception 'voce_mesmo'; end if;
+  if not exists (select 1 from public.player where user_id = p_other) then raise exception 'jogador_nao_encontrado'; end if;
   r := public.pvp_create(p_name, p_deck);
   update public.matches set invited = p_other where id = (r->>'id')::uuid;
   return r;
@@ -534,7 +536,9 @@ create or replace function public.trade_cards(p_other uuid) returns jsonb
 language plpgsql security definer set search_path = public, pg_temp as $$
 declare uid uuid := auth.uid();
 begin
-  if not game.close(uid, p_other) then raise exception 'nao_e_amigo'; end if;
+  if uid is null then raise exception 'precisa_entrar'; end if;
+  if p_other = uid then raise exception 'voce_mesmo'; end if;
+  if not exists (select 1 from public.player where user_id = p_other) then raise exception 'jogador_nao_encontrado'; end if;
   return jsonb_build_object('mine', game.dupes(uid), 'theirs', game.dupes(p_other));
 end $$;
 
@@ -542,7 +546,9 @@ create or replace function public.trade_offer(p_to uuid, p_give text, p_want tex
 language plpgsql security definer set search_path = public, pg_temp as $$
 declare uid uuid := auth.uid(); rg int; rw int; tid uuid;
 begin
-  if not game.close(uid, p_to) then raise exception 'nao_e_amigo'; end if;
+  if uid is null then raise exception 'precisa_entrar'; end if;
+  if p_to = uid then raise exception 'voce_mesmo'; end if;
+  if not exists (select 1 from public.player where user_id = p_to) then raise exception 'jogador_nao_encontrado'; end if;
   if p_give = p_want then raise exception 'mesma_carta'; end if;
   select rarity into rg from public.cards where id = p_give;
   select rarity into rw from public.cards where id = p_want;
@@ -565,7 +571,6 @@ begin
     update public.trades set status = 'declined', done_at = now() where id = p_id;
     return jsonb_build_object('ok', true);
   end if;
-  if not game.close(t.from_id, uid) then raise exception 'nao_e_amigo'; end if;
   -- trava as duas contas na mesma ordem (evita impasse) e confere de novo as cartas
   if t.from_id < uid then a := game.load(t.from_id); b := game.load(uid); else b := game.load(uid); a := game.load(t.from_id); end if;
   if coalesce((a.collection->>t.give)::int, 0) < 2 then update public.trades set status = 'canceled', done_at = now() where id = p_id; raise exception 'amigo_sem_repetida'; end if;
