@@ -71,6 +71,19 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) soci
 const avatarOf = a => (typeof a === 'string' && a.startsWith('data:image/') ? `<img src="${a}" alt="" draggable="false">`
   : avatarSVG(AVATAR_LOOKS[+a || 0] || AVATAR_LOOKS[0]));
 const seenTxt = p => (p.online ? 'online agora' : p.seen ? `visto ${new Date(p.seen).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })}` : 'offline');
+// tocar em um jogador (foto, nome ou linha) abre o perfil dele; sem o id (servidor antigo, partida Solo), não faz nada
+const personAct = id => (id ? `data-act="socPerson" data-id="${esc(id)}" role="button"` : '');
+// as medalhas do próprio perfil: guarda as últimas lidas (por conta) e confere de novo a cada abertura
+const myMedals = () => (SOC.medals && SOC.medals.uid === myUid() ? SOC.medals.list : null);
+async function myMedalsLoad() {
+  const uid = SB && myUid(); if (!uid) return;
+  try {
+    const list = (await sRpc('player_profile', { p_user: uid })).medals, old = JSON.stringify(myMedals());
+    if (uid !== myUid()) return;   // trocou de conta enquanto carregava
+    SOC.medals = { uid, list };
+    const b = $('#mymedals'); if (b && JSON.stringify(list) !== old) b.innerHTML = medalsHTML(list, true);
+  } catch (e) {}
+}
 function personHTML(p, right = '', act = '') {
   return `<div class="li soc-p" ${act}><span class="soc-av">${avatarOf(p.avatar)}<i class="soc-dot ${p.online ? 'on' : ''}"></i></span>
     <div class="grow"><b>${esc(p.name)}${p.role === 'leader' ? ' <span class="soc-lead">Líder</span>' : ''}</b>
@@ -107,14 +120,21 @@ async function friendsLoad() {
 // perfil de outro jogador (amigo ou membro da guilda): como o perfil da tela inicial, mas no lugar das fotos
 // aparecem as cartas de destaque e as ações (adicionar aos amigos, trocar, desafiar)
 async function personModal(p, { guild } = {}) {
-  modal(`<div class="mod prof"><button class="mod-close" data-act="closeModal" aria-label="Fechar">${icon('close')}</button>
+  const tk = SOC.profTk = (SOC.profTk || 0) + 1, inBattle = current === 'battleScr';   // durante a partida: só ver o perfil e pedir amizade
+  modal(`<div class="mod prof" data-tk="${tk}"><button class="mod-close" data-act="closeModal" aria-label="Fechar">${icon('close')}</button>
     <div class="avatar" style="margin:0 auto 12px"><div class="av-ring" style="--p:0"></div><div class="av-img">${avatarOf(p.avatar)}</div></div>
     <h3>${esc(p.name)}</h3>${sLoading}</div>`);
+  const open = () => !!$(`.mod.prof[data-tk="${tk}"]`);
   let d;
-  try { d = await sRpc('player_profile', { p_user: p.id }); } catch (e) { closeModal(); sFail(e); return; }
+  try { d = await sRpc('player_profile', { p_user: p.id }); } catch (e) { if (open()) { closeModal(); sFail(e); } return; }
   await needCards(d.highlights || []);
-  if (!$('.mod.prof')) return;   // fechou enquanto carregava
-  const lead = SOC.guild && SOC.guild.role === 'leader' && d.role && d.id !== myUid();
+  if (!open()) return;   // fechou (ou abriu outro perfil) enquanto carregava
+  // bot da Fila: não tem conta, então só o que o Ranking mostra dele
+  if (d.rel === 'bot') { modal(`<div class="mod prof"><button class="mod-close" data-act="closeModal" aria-label="Fechar">${icon('close')}</button>
+    <div class="avatar" style="margin:0 auto 12px"><div class="av-ring" style="--p:0"></div><div class="av-img">${avatarOf(d.avatar_full)}</div></div>
+    <h3>${esc(d.name)}</h3>
+    <p style="text-align:center">${d.ranked ? `${tierHTML(d.gpos, d.n)} ${d.rating} pontos<br>` : ''}Vitórias: ${d.w} · Derrotas: ${d.l}</p></div>`); return; }
+  const lead = !inBattle && SOC.guild && SOC.guild.role === 'leader' && d.role && d.id !== myUid();
   const friendBtn = { none: `<button class="btn-main" data-act="socFrAdd" data-code="${esc(d.code)}">Adicionar aos amigos</button>`,
     outgoing: '<button class="pill" disabled>Pedido de amizade enviado</button>',
     incoming: `<button class="btn-main" data-act="socFrYes" data-id="${d.id}">Aceitar amizade</button>`,
@@ -124,13 +144,14 @@ async function personModal(p, { guild } = {}) {
     <h3>${esc(d.name)}</h3>
     <p style="text-align:center">Nv. ${d.level}${d.ranked ? ` · ${tierHTML(d.gpos, d.n)} ${d.rating}` : ''} · ${seenTxt(d)}<br>
       Vitórias: ${d.wins} · Pacotes: ${d.packs} · Cartas: ${d.unique}${d.guild ? `<br>Guilda: ${esc(d.guild)}${d.role === 'leader' ? ' (líder)' : ''}` : ''}</p>
+    ${medalsHTML(d.medals)}
     <p class="av-lbl">Cartas de destaque</p>
     <div class="prof-hl">${(d.highlights || []).map(id => `<div data-act="zoom" data-id="${id}">${miniCard(id)}</div>`).join('') || '<p class="empty-msg">Nenhuma carta ainda.</p>'}</div>
     ${d.rel === 'me' ? '' : `<div class="pvp-btns">${friendBtn}
-      ${d.close ? `<div class="pvp-btns2"><button class="pill" data-act="socTradeWith" data-id="${d.id}">${icon('trade')} Trocar</button><button class="pill" data-act="socChallenge" data-id="${d.id}">${icon('sword')} Desafiar</button></div>`
+      ${inBattle ? '' : d.close ? `<div class="pvp-btns2"><button class="pill" data-act="socTradeWith" data-id="${d.id}">${icon('trade')} Trocar</button><button class="pill" data-act="socChallenge" data-id="${d.id}">${icon('sword')} Desafiar</button></div>`
         : '<p class="dev-note" style="text-align:center">Para trocar e desafiar, vocês precisam ser amigos ou da mesma guilda.</p>'}
       ${lead ? `<div class="pvp-btns2"><button class="pill" data-act="socGTransfer" data-id="${d.id}">Tornar líder</button><button class="pill soc-red" data-act="socGKick" data-id="${d.id}">Remover da guilda</button></div>` : ''}
-      ${d.rel === 'friend' ? `<button class="pill soc-red sm" style="align-self:center" data-act="socFrRemove" data-id="${d.id}">Desfazer amizade</button>` : ''}</div>`}</div>`);
+      ${d.rel === 'friend' && !inBattle ? `<button class="pill soc-red sm" style="align-self:center" data-act="socFrRemove" data-id="${d.id}">Desfazer amizade</button>` : ''}</div>`}</div>`);
 }
 const personById = id => { const f = SOC.friends || {};
   return [...(f.friends || []), ...(f.incoming || []), ...(f.outgoing || []), ...(f.challenges || []).map(c => c.from), ...((SOC.guild && SOC.guild.members) || [])].find(p => p && p.id === id); };
@@ -161,10 +182,10 @@ function guildHTML(g) {
   const m = g.mission, pct = Math.min(100, Math.round(m.wins / m.goal * 100)), lead = g.role === 'leader';
   const tabs = [['members', `Membros (${g.members.length})`], ['board', 'Mural'], ['rank', 'Ranking'], ...(lead ? [['req', `Pedidos${g.requests.length ? ` (${g.requests.length})` : ''}`], ['set', 'Ajustes']] : [])];
   let body = '';
-  if (SOC.gtab === 'members') body = g.members.map(p => personHTML(p, p.id === myUid() ? '<small>você</small>' : icon('chev'), p.id === myUid() ? '' : `data-act="socGPerson" data-id="${p.id}"`)).join('');
+  if (SOC.gtab === 'members') body = g.members.map(p => personHTML(p, p.id === myUid() ? '<small>você</small>' : icon('chev'), p.id === myUid() ? personAct(p.id) : `data-act="socGPerson" data-id="${p.id}"`)).join('');
   if (SOC.gtab === 'board') body = boardHTML(g);
   if (SOC.gtab === 'rank') body = '<div id="grank">' + sLoading + '</div>';
-  if (SOC.gtab === 'req') body = g.requests.map(p => personHTML(p, `<button class="pill" data-act="socGReq" data-id="${p.id}" data-ok="0">Recusar</button><button class="btn-main sm" data-act="socGReq" data-id="${p.id}" data-ok="1">Aceitar</button>`)).join('') || '<p class="empty-msg">Nenhum pedido.</p>';
+  if (SOC.gtab === 'req') body = g.requests.map(p => personHTML(p, `<button class="pill" data-act="socGReq" data-id="${p.id}" data-ok="0">Recusar</button><button class="btn-main sm" data-act="socGReq" data-id="${p.id}" data-ok="1">Aceitar</button>`, personAct(p.id))).join('') || '<p class="empty-msg">Nenhum pedido.</p>';
   if (SOC.gtab === 'set') body = guildSetHTML(g);
   return `<div class="col-panel pvp soc-g">
       <div class="soc-gh">${emblemHTML(g)}<div class="grow"><b>${esc(g.name)}</b><small>${g.members.length}/${g.max} membros · ${g.open ? 'aberta' : 'por pedido'} · você é ${lead ? 'líder' : 'membro'}</small></div></div>
@@ -218,11 +239,11 @@ function boardHTML(g) {
   const box = (id, ph) => `<div class="soc-reply"><input class="inp" id="rp${id}" maxlength="200" placeholder="${ph}" autocomplete="off"><button class="btn-main sm" data-act="socGPost" data-p="${id}">Enviar</button></div>`;
   const comment = c => {
     const reps = kids(c.id), open = SOC.open['c' + c.id];
-    return `<div class="soc-cm"><span class="soc-av sm">${avatarOf(c.avatar)}</span><div class="grow">
-        <div class="soc-bub"><b>${esc(c.name || 'Jogador')}</b>${del(c)}<p>${esc(c.body)}</p></div>
+    return `<div class="soc-cm"><span class="soc-av sm" ${personAct(c.uid)}>${avatarOf(c.avatar)}</span><div class="grow">
+        <div class="soc-bub"><b ${personAct(c.uid)}>${esc(c.name || 'Jogador')}</b>${del(c)}<p>${esc(c.body)}</p></div>
         <div class="soc-cma">${reacts(c, true)}<button class="soc-rb" data-act="socReply" data-id="${c.id}">Responder</button><span>${when(c.at)}</span></div>
-        ${reps.length ? (open ? reps.map(r => `<div class="soc-cm rep"><span class="soc-av sm">${avatarOf(r.avatar)}</span><div class="grow">
-            <div class="soc-bub"><b>${esc(r.name || 'Jogador')}</b>${del(r)}<p>${esc(r.body)}</p></div>
+        ${reps.length ? (open ? reps.map(r => `<div class="soc-cm rep"><span class="soc-av sm" ${personAct(r.uid)}>${avatarOf(r.avatar)}</span><div class="grow">
+            <div class="soc-bub"><b ${personAct(r.uid)}>${esc(r.name || 'Jogador')}</b>${del(r)}<p>${esc(r.body)}</p></div>
             <div class="soc-cma">${reacts(r, true)}<button class="soc-rb" data-act="socReply" data-id="${c.id}">Responder</button><span>${when(r.at)}</span></div></div></div>`).join('')
             + `<button class="soc-more" data-act="socOpen" data-k="c${c.id}">Ocultar respostas</button>`
           : `<button class="soc-more" data-act="socOpen" data-k="c${c.id}">↳ Ver ${reps.length} ${reps.length === 1 ? 'resposta' : 'respostas'}</button>`) : ''}
@@ -232,7 +253,7 @@ function boardHTML(g) {
     ${roots.map(x => {
       const cms = kids(x.id), open = SOC.open['p' + x.id], total = all.filter(y => y.root === x.id && y.id !== x.id).length;
       return `<div class="soc-post ${x.mine ? 'mine' : ''}">
-        <div class="soc-ph"><span class="soc-av">${avatarOf(x.avatar)}</span><div class="grow"><b>${esc(x.name || 'Jogador')}</b><small>${when(x.at)}</small></div>${del(x)}</div>
+        <div class="soc-ph"><span class="soc-av" ${personAct(x.uid)}>${avatarOf(x.avatar)}</span><div class="grow"><b ${personAct(x.uid)}>${esc(x.name || 'Jogador')}</b><small>${when(x.at)}</small></div>${del(x)}</div>
         <p>${esc(x.body)}</p>
         <div class="soc-cnt">${reacts(x)}<button class="soc-rb" data-act="socOpen" data-k="p${x.id}">${total ? `${total} ${total === 1 ? 'comentário' : 'comentários'}` : 'Comentar'}</button></div>
         ${open ? `<div class="soc-cms">${cms.map(comment).join('')}${box(x.id, 'Escreva um comentário…')}</div>` : ''}
@@ -275,7 +296,7 @@ async function tradeLoad() {
       .concat(SOC.market ? [...mk.open, ...mk.mine, ...mk.sold].flatMap(m => [m.card, m.want].filter(Boolean)) : []));
     if (current !== 'trade') return;
     const offer = (t, inc) => `<div class="soc-trade">
-        <div class="soc-tw"><b>${esc(t.who.name)}</b><small>${inc ? 'quer trocar com você' : 'ainda não respondeu'}</small></div>
+        <div class="soc-tw"><b ${personAct(t.who.id)}>${esc(t.who.name)}</b><small>${inc ? 'quer trocar com você' : 'ainda não respondeu'}</small></div>
         <div class="soc-tc"><div><small>${inc ? 'Você recebe' : 'Você dá'}</small>${miniCard(t.give)}</div><span class="soc-arrow">${icon('trade')}</span><div><small>${inc ? 'Você dá' : 'Você recebe'}</small>${miniCard(t.want)}</div></div>
         <div class="soc-ta">${inc ? `<button class="pill" data-act="socTrNo" data-id="${t.id}">Recusar</button><button class="btn-main sm" data-act="socTrYes" data-id="${t.id}">Aceitar</button>`
           : `<button class="pill" data-act="socTrCancel" data-id="${t.id}">Cancelar oferta</button>`}</div></div>`;
@@ -292,10 +313,10 @@ async function tradeLoad() {
         ${d.outgoing.length ? `<h3 class="pvp-h">Suas ofertas</h3>${d.outgoing.map(t => offer(t, false)).join('')}` : ''}
         ${!d.incoming.length && !d.outgoing.length ? '<p class="empty-msg">Nenhuma oferta esperando resposta.</p>' : ''}
         ${SOC.market && SOC.market.sold.length ? `<h3 class="pvp-h">Últimas da comunidade</h3>${SOC.market.sold.map(m => {
-          const sold = m.seller.id === myUid(), who = sold ? (m.buyer || {}).name : m.seller.name;
-          return `<div class="li soc-hist"><div class="grow"><b>${sold ? 'Você vendeu' : 'Você pegou'} ${esc(cardName(m.card))}</b>
-            <small>${sold ? 'para' : 'de'} ${esc(who || 'Jogador')} · ${m.paid === 'gold' ? `${m.price} moedas` : `troca por ${esc(cardName(m.want))}`}</small></div></div>`; }).join('')}` : ''}
-        ${d.recent.length ? `<h3 class="pvp-h">Últimas trocas</h3>${d.recent.map(t => `<div class="li soc-hist"><div class="grow"><b>${esc(t.who.name)} · ${ST[t.status] || t.status}</b>
+          const sold = m.seller.id === myUid(), who = sold ? m.buyer || {} : m.seller;
+          return `<div class="li soc-hist" ${personAct(who.id)}><div class="grow"><b>${sold ? 'Você vendeu' : 'Você pegou'} ${esc(cardName(m.card))}</b>
+            <small>${sold ? 'para' : 'de'} ${esc(who.name || 'Jogador')} · ${m.paid === 'gold' ? `${m.price} moedas` : `troca por ${esc(cardName(m.want))}`}</small></div></div>`; }).join('')}` : ''}
+        ${d.recent.length ? `<h3 class="pvp-h">Últimas trocas</h3>${d.recent.map(t => `<div class="li soc-hist" ${personAct(t.who.id)}><div class="grow"><b>${esc(t.who.name)} · ${ST[t.status] || t.status}</b>
           <small>${t.status === 'done' ? `Você recebeu ${esc(cardName(t.got))} e deu ${esc(cardName(t.gave))}` : `${esc(cardName(t.gave))} ⇄ ${esc(cardName(t.got))}`}</small></div></div>`).join('')}` : ''}
       </div>`;
     const q = $('#mkq', box); if (q) q.addEventListener('input', () => { SOC.mkq = q.value; const l = $('#mklist'); if (l) l.innerHTML = marketListHTML(); });
@@ -306,7 +327,7 @@ const normTxt = t => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g
 function marketRow(m, mine) {
   return `<div class="li mk-row" ${mine ? '' : `data-act="mkOpen" data-id="${m.id}"`}>
     <div class="mk-card" data-act="zoom" data-id="${m.card}">${miniCard(m.card)}</div>
-    <div class="grow"><b>${esc(cardName(m.card))}</b>${mine ? '' : `<small>${esc(m.seller.name)}</small>`}
+    <div class="grow"><b>${esc(cardName(m.card))}</b>${mine ? '' : `<small><span class="mk-link" ${personAct(m.seller.id)}>${esc(m.seller.name)}</span></small>`}
       <div class="mk-deal">${m.price ? `<span class="mk-gold">${icon('coin', 'gold')} ${m.price}</span>` : ''}${m.price && m.want ? '<i>ou</i>' : ''}${m.want ? `<span class="mk-swap">${icon('trade')} ${esc(cardName(m.want))}</span>` : ''}</div></div>
     ${mine ? `<button class="pill" data-act="mkCancel" data-id="${m.id}">Retirar</button>` : icon('chev')}</div>`;
 }
@@ -431,7 +452,7 @@ Object.assign(ACT, {
   socFrRemove: d => modal(`<div class="mod"><h3>Desfazer amizade?</h3><div class="mod-foot"><button class="pill" data-act="closeModal">Cancelar</button>
       <button class="pill soc-red" data-act="socFrRemoveOk" data-id="${d.id}">Desfazer</button></div></div>`),
   socFrRemoveOk: async d => { closeModal(); try { await sRpc('friend_remove', { p_other: d.id }); toast('Amizade desfeita'); friendsLoad(); } catch (e) { sFail(e); } },
-  socPerson: d => personModal(personById(d.id) || { id: d.id, name: '' }),   // perfil de amigos, pedidos e desafios (igual ao da guilda)
+  socPerson: d => d.id === myUid() ? profileModal() : personModal(personById(d.id) || { id: d.id, name: '' }),   // perfil de amigos, pedidos e desafios (igual ao da guilda)
   socChallenge: async d => {
     const ids = pvpDeck();
     const why = deckProblem(ids); if (why) { toast(why); return; }

@@ -751,8 +751,10 @@ async function seasonCheck() {
   const ids = (a.cards || []).filter(id => CARD[id]);
   if (ids.length && typeof markNew === 'function') markNew(ids);
   modal(`<div class="mod season-mod">${MOD_X}<h3>Fim da temporada!</h3>
+    ${hexHTML(t, a.pos, 1.1)}
     <p style="text-align:center">Você terminou em <b>${a.pos}º lugar</b> com ${a.rating} pontos, na faixa</p>
     <p style="text-align:center"><span class="rk-tier${t === TIERS[0] ? ' cor' : ''}" style="--tc:${t[1]};font-size:15px;padding:3px 14px">${esc(a.tier)}</span></p>
+    <p class="acc-note">A medalha da temporada está nas Conquistas do seu perfil.</p>
     ${prize.length ? `<p class="season-prize">Prêmio: ${prize.join(' + ')}</p>${prizeCardsHTML(ids)}<p class="acc-note">Já está na sua conta.</p>` : ''}
     <p class="acc-note">Os pontos do Ranking voltaram a 0. Boa sorte na nova temporada!</p>
     <div class="mod-foot"><button class="btn-next" data-act="closeModal">Continuar</button></div></div>`);

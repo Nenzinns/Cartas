@@ -154,7 +154,7 @@ function finish(winnerSide) {
     pvpFinish();
     showBanner(win ? 'Vitória!' : draw ? 'Empate' : 'Derrota…', 3000); renderBattle();
     const mid = st.pvp.id, side = myK(), ranked = !!PVP.ranked;   // empate (turno 99): o servidor não dá EXP nem mexe no ranking
-    setTimeout(() => go('result', { win, draw, opp: { id: 'pvp', name: oppName() }, exp: win ? ECONOMY.pvpWinExp : draw ? 0 : ECONOMY.pvpLoseExp, first: false, pvp: true, mid, side, ranked }), 1900);
+    setTimeout(() => go('result', { win, draw, opp: { id: 'pvp', oid: B.st.opp.oid, name: oppName() }, exp: win ? ECONOMY.pvpWinExp : draw ? 0 : ECONOMY.pvpLoseExp, first: false, pvp: true, mid, side, ranked }), 1900);
     return;
   }
   if (online()) { // com conta, quem dá a EXP é o servidor
@@ -758,7 +758,7 @@ function renderBattle() {
   root.innerHTML = `
     <div class="bt-line timed ${g.phase === 'main' && g.cur !== myK() ? 'op' : ''}">${timeBarHTML()}</div>
     ${terrainHTML()}
-    <div class="bt-oppbar"><span>${esc(isPvp() ? op.name || 'Adversário' : 'Oponente')}</span></div>
+    <div class="bt-oppbar"><span ${personAct(isPvp() && st.opp.oid)}>${esc(isPvp() ? op.name || 'Adversário' : 'Oponente')}</span></div>
     <div class="bt-ohand">${op.hand.map((_, i) => `<div class="cback" style="--r:${(i - (op.hand.length - 1) / 2) * 7}deg"></div>`).join('')}</div>
     <div class="pile o"><div class="cback"></div><span>${op.deck.length}</span></div>
     <div class="bt-field">

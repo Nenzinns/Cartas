@@ -57,7 +57,7 @@ async function pvpEnter(id) {
     pvpStop();
     Object.assign(PVP, { id, side: row.p1 === myUid() ? 'me' : 'op', next: moves.length, buf: {}, sendQ: Promise.resolve(), ranked: !!row.public_queue });
     const g = pvpBuild(row, moves);
-    openBattle({ g, lk: PVP.side, opp: { id: 'pvp', name: (PVP.side === 'me' ? row.p2_name : row.p1_name) || 'Adversário' }, pvp: { id },
+    openBattle({ g, lk: PVP.side, opp: { id: 'pvp', oid: PVP.side === 'me' ? row.p2 || row.bot : row.p1, name: (PVP.side === 'me' ? row.p2_name : row.p1_name) || 'Adversário' }, pvp: { id },
       turnT0: row.turn_started ? Date.parse(row.turn_started) : Date.now() });
     go('battleScr');
     if (g.phase === 'over') { finish(g.winner); return; }
@@ -374,13 +374,30 @@ function seasonHTML() {
 }
 const tierCls = t => (t === TIERS[0] ? ' cor' : '');   // Colorido: o degradê da linha do cabeçalho em vez de uma cor (css .cor)
 const tierHTML = (gpos, n) => { const t = tierOf(gpos, n); return `<span class="rk-tier${tierCls(t)}" style="--tc:${t[1]}">${t[0]}</span>`; };
+// hexágono adesivo: faixa e posição (Ranking, medalhas do perfil e aviso do fim da temporada); z = tamanho (1 = o do Ranking)
+const hexHTML = (t, pos, z = 1) => `<div class="hexb${tierCls(t)}" style="--tc:${t[1]};--z:${z}"><div class="rk-hex"><i class="rk-hw"></i><div class="rk-hi"><div><span>${t[0].toUpperCase()}</span><b>${pos ? `${pos}º` : '—'}</b></div></div></div></div>`;
+/* Conquistas do perfil: uma medalha por temporada terminada (supabase/perfil-medalhas-2026-12.sql, da mais nova para a mais antiga).
+   A melhor (posição mais alta; no empate, a mais nova) fica em destaque; "Ver mais" abre a grade com todas. */
+const medalMonth = m => new Date(m.ends + 'T12:00:00Z').toLocaleDateString('pt-BR', { month: 'short', year: 'numeric', timeZone: 'UTC' }).replace('.', '').replace(' de ', ' ');
+const medalTier = m => TIERS.find(t => t[0] === m.tier) || TIERS[TIERS.length - 1];
+function medalsHTML(list, mine) {
+  if (!Array.isArray(list)) return '';   // servidor ainda sem as medalhas
+  if (!list.length) return `<p class="av-lbl">Conquistas</p><p class="empty-msg medals-no">${mine ? 'Jogue na Fila para ganhar a medalha da temporada.' : 'Nenhuma medalha ainda.'}</p>`;
+  const best = list.reduce((a, b) => (b.pos < a.pos ? b : a));
+  return `<div class="medals">${hexHTML(medalTier(best), best.pos, 1.1)}
+    <small>${list.length > 1 ? 'Melhor temporada' : 'Temporada'} · ${medalMonth(best)}</small>
+    ${list.length > 1 ? `<button class="pill sm" data-act="medalsMore">Ver mais</button>
+    <div class="medals-all" hidden><p class="av-lbl">Conquistas · ${list.length} medalhas</p>
+      <div class="medals-g">${list.map(m => `<div>${hexHTML(medalTier(m), m.pos, .72)}<small>${medalMonth(m)}</small></div>`).join('')}</div></div>` : ''}</div>`;
+}
 /* abas: Geral (todos), Amigos (você e os amigos) e Guilda (os membros da sua guilda), supabase/ranking-abas-2026-12.sql */
 const RK_TABS = [['all', 'Geral'], ['friends', 'Amigos'], ['guild', 'Guilda']];
 let rkTab = 'all';
 async function rankLoad(tab = 'all') {
   try { const { data, error } = await withTimeout(tab === 'all' ? SB.rpc('ranking') : SB.rpc('ranking_tab', { p_tab: tab }), 8000); if (error) throw error; return data; } catch (e) { return { error: e }; }
 }
-Object.assign(ACT, { rkTab: d => { rkTab = d.tab; go('ranking'); } });
+Object.assign(ACT, { rkTab: d => { rkTab = d.tab; go('ranking'); },
+  medalsMore: (d, el) => { const all = el.parentElement.querySelector('.medals-all'); all.hidden = !all.hidden; el.textContent = all.hidden ? 'Ver mais' : 'Ver menos'; } });
 Object.assign(SCREENS, {
   ranking: { tab: 'battle', render() {
     return `<div class="col">
@@ -399,14 +416,14 @@ Object.assign(SCREENS, {
     const start = ti ? tierEnd(TIERS[ti - 1], n) + 1 : 1, end = tierEnd(t, n), gap = up && m.gpos ? m.gpos - tierEnd(up, n) : 0;
     const pct = up && m.gpos ? Math.max(0, Math.min(100, (end - m.gpos + 1) / (end - start + 1) * 100)) : 100;
     me.innerHTML = `<div class="rk-emb${tierCls(t)}" style="--tc:${t[1]}">
-        <div class="rk-hex"><i class="rk-hw"></i><div class="rk-hi"><div><span>${t[0].toUpperCase()}</span><b>${m.pos ? `${m.pos}º` : '—'}</b></div></div></div>
+        ${hexHTML(t, m.pos)}
         <h3>${esc(S.name)}</h3><div class="rk-ptsl">${m.rating} pontos</div>
         <div class="rk-bar"><i style="width:${pct}%"></i></div>
         <div class="rk-nx">${up ? `Faltam <b>${gap}</b> ${gap === 1 ? 'posição' : 'posições'} para <b class="rk-tn${tierCls(up)}" style="color:${up[1]}">${up[0]}</b>` : 'Você está na faixa mais alta'}</div>
         <div class="rk-chips"><div><b>${m.w}</b><small>Vitórias</small></div><div><b>${m.l}</b><small>Derrotas</small></div><div><b>${games ? Math.round(m.w / games * 100) + '%' : '—'}</b><small>Aproveit.</small></div></div></div>
       <p class="pvp-intro small">Só as partidas da <b>Fila</b> valem pontos: vitória <b>${ptsTxt(ECONOMY.rankWinPts)}</b>, derrota <b>${ptsTxt(ECONOMY.rankLosePts)}</b> (ninguém fica abaixo de 0).
         Faixas pela posição entre todos os jogadores: 1º Colorido · até 2/10 Ouro · os 3/10 seguintes Prata · o resto Bronze.</p>${seasonHTML()}`;
-    list.innerHTML = (r.top || []).map(x => `<div class="li rk-row ${x.me ? 'on' : ''}${tierCls(tierOf(x.gpos, r.n))}" style="--tc:${tierOf(x.gpos, r.n)[1]}"><span class="rk-n l${String(x.pos).length}">${x.pos}</span><div class="rk-av"><i></i><div>${avatarHTML(x.me ? S.avatar : x.avatar)}</div></div>
+    list.innerHTML = (r.top || []).map(x => `<div class="li rk-row ${x.me ? 'on' : ''}${tierCls(tierOf(x.gpos, r.n))}" style="--tc:${tierOf(x.gpos, r.n)[1]}" ${personAct(x.id)}><span class="rk-n l${String(x.pos).length}">${x.pos}</span><div class="rk-av"><i></i><div>${avatarHTML(x.me ? S.avatar : x.avatar)}</div></div>
         <div class="grow"><b>${esc(x.name)}</b><small>${tierOf(x.gpos, r.n)[0]} · ${x.w}V · ${x.l}D</small></div><b class="rk-pts">${x.rating}</b></div>`).join('')
       || `<p class="empty-msg">${r.noguild ? 'Você ainda não está em uma guilda.' : 'Ninguém jogou partidas ranqueadas ainda.'}</p>`;
   }},

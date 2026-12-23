@@ -200,6 +200,8 @@ html.dark .bt.tac .bt-banner.persist .hi-mv{color:#5fb4ff}
 html.dark .bt.tac .bt-banner.persist .hi-atk{color:#ff6b88}
 html.dark .bt.tac .bt-banner.persist button{background:#2f3846;color:#c4ccd8}
 /* Ranking: emblema da faixa no modo noturno */
+html.dark .medals-g>div{background:#2b3341}
+html.dark .medals>small,html.dark .medals-g small{color:#9aa5b5}
 html.dark .rk-emb{background:#232a36}
 html.dark .rk-emb::before{background:linear-gradient(color-mix(in srgb,var(--tc) 30%,#232a36),transparent)}
 html.dark .rk-bar{background:#2f3846}

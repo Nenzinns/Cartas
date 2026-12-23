@@ -108,12 +108,12 @@ grant execute on function public.pvp_reward(uuid) to service_role;
 -- fecha a temporada se o dia do fim já passou (uma vez por data de fim)
 create or replace function game.season_close() returns void
 language plpgsql security definer set search_path = public, pg_temp as $$
-declare s jsonb := game.cfg('economy')->'season'; ends date; sid bigint; n bigint; r record; t text; k text; pr jsonb; g jsonb;
+declare s jsonb := game.cfg('economy')->'season'; fim date; sid bigint; n bigint; r record; t text; k text; pr jsonb; g jsonb;
 begin
-  begin ends := nullif(s->>'end', '')::date; exception when others then return; end;
-  if ends is null or (now() at time zone 'utc')::date <= ends then return; end if;
+  begin fim := nullif(s->>'end', '')::date; exception when others then return; end;
+  if fim is null or (now() at time zone 'utc')::date <= fim then return; end if;
   perform pg_advisory_xact_lock(hashtext('rank_season'));
-  insert into public.rank_seasons (ends) values (ends) on conflict (ends) do nothing returning id into sid;
+  insert into public.rank_seasons (ends) values (fim) on conflict (ends) do nothing returning id into sid;
   if sid is null then return; end if;
   n := game.rank_n();
   for r in select o.user_id, o.gpos, o.rating from game.rank_all() o where not o.bot and o.w + o.l > 0 loop

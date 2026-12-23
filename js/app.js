@@ -953,7 +953,7 @@ const SCREENS = {
 
   result: { nonav: true, render(p) {
     return `<div class="res"><div class="res-top"><div class="avatar"><div class="av-ring" style="--p:${expPct()}"></div><div class="av-img">${avatarHTML()}</div></div>
-      <small>vs. ${esc(p.opp.name)}</small><h1>${p.win ? 'Vitória!' : p.draw ? 'Empate' : 'Derrota'}</h1></div>
+      <small ${personAct(p.opp.oid)}>vs. ${esc(p.opp.name)}</small><h1>${p.win ? 'Vitória!' : p.draw ? 'Empate' : 'Derrota'}</h1></div>
       <div class="res-box"><div class="lbl">${p.pvp ? 'Partida online · EXP' : 'EXP de jogador'}</div><div class="res-item"><div class="orbx">EXP</div><b>${p.exp}</b></div>${p.gold ? `<div class="res-item"><div class="orbx">${icon('coin', 'gold')}</div><b>+${p.gold}</b></div>` : ''}</div>
       <div style="margin-top:auto;padding:24px 0 34px"><button class="btn-next" data-act="go" data-to="${p.pvp ? (p.ranked ? 'fila' : 'pvp') : 'prog'}">Próximo</button></div></div>`;
   }},
@@ -1181,6 +1181,7 @@ function profileModal() {
   const img = typeof S.avatar === 'string';
   modal(`<div class="mod"><h3>Perfil</h3><div class="avatar" style="margin:0 auto 12px"><div class="av-ring" style="--p:${expPct()}"></div><div class="av-img">${avatarHTML()}</div></div>
     <p style="text-align:center">Nv. ${S.level} · ${S.exp}/${levelExp()} EXP<br>Vitórias: ${S.stats.wins} · Pacotes: ${S.stats.packs}</p>
+    <div id="mymedals">${medalsHTML(myMedals(), true)}</div>
     <p class="av-lbl">Foto de perfil</p>
     <div class="av-grid">${AVATAR_LOOKS.map((l, i) => `<button class="${!img && (+S.avatar || 0) === i ? 'on' : ''}" data-act="avPick" data-i="${i}">${avatarSVG(l)}</button>`).join('')}
       <label class="av-up ${img ? 'on' : ''}" title="Enviar uma imagem">${img ? `<img src="${S.avatar}" alt="">` : icon('frame')}<input type="file" accept="image/*" id="avfile" hidden></label></div>
@@ -1188,6 +1189,7 @@ function profileModal() {
     <p class="av-lbl">Nome</p>
     <input class="inp" id="pname" maxlength="16" value="${esc(S.name)}">
     <div class="mod-foot"><button class="btn-next" data-act="saveName" style="min-width:160px">Salvar</button></div></div>`);
+  myMedalsLoad();
 }
 // imagem enviada: corta no centro e reduz para 160×160 (cabe no save do navegador)
 document.addEventListener('change', e => {

@@ -168,6 +168,9 @@ SQL do servidor num Postgres de verdade, sem o Supabase: `npm install --no-save 
    - `supabase/ranking-pontos-sinal-2026-12.sql` (rode depois do `ranking-premios-abrir-2026-12.sql`): os pontos da vitória e da
      derrota na Fila valem com o sinal da aba Economia (3 dá, −3 tira; ninguém fica abaixo de 0).
      `supabase/ranking-recalcular-2026-12.sql` refaz os pontos com as partidas já jogadas e os valores atuais.
+   - `supabase/perfil-medalhas-2026-12.sql` (rode depois do `ranking-faixas-2026-12.sql` e do `ranking-premios-abrir-2026-12.sql`):
+     medalhas de temporada nas Conquistas do perfil, perfil dos bots e o id de cada linha do Ranking (tocar abre o perfil). Também
+     corrige o fim da temporada, que dava erro e nunca fechava. Teste: `node tests/perfil-medalhas-test.mjs`.
    - `supabase/conteudo-versoes-2026-12.sql`: guarda as últimas 30 versões publicadas de cada aba (`content_history`,
      `content_versions`, `content_version`). Teste: `node tests/conteudo-versoes-test.mjs`.
 10. `supabase/matchmaking.sql` — **Fila** (Batalha → Fila): "Procurar adversário" (`pvp_queue`) entra na partida de quem já está

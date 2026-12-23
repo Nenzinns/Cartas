@@ -136,7 +136,7 @@ function renderTac(root) {
   else if (g.phase === 'main') end = `<div class="endb op" id="btend" style="--p:${f}">Aguarde</div>`;
   root.innerHTML = `
     <div class="bt-ohand">${op.hand.map((_, i) => `<div class="cback" style="--r:${(i - (op.hand.length - 1) / 2) * 7}deg"></div>`).join('')}</div>
-    <div class="bt-oppbar"><span>${esc(isPvp() ? op.name || 'Adversário' : 'Oponente')}</span>${tacAP(opK())}<b class="tdeck" title="Cartas no baralho do adversário"><i class="cback"></i>${op.deck.length}</b></div>
+    <div class="bt-oppbar"><span ${personAct(isPvp() && st.opp.oid)}>${esc(isPvp() ? op.name || 'Adversário' : 'Oponente')}</span>${tacAP(opK())}<b class="tdeck" title="Cartas no baralho do adversário"><i class="cback"></i>${op.deck.length}</b></div>
     <div class="tboard">${tacOrder().map(sq => tacSq(sq, M)).join('')}</div>
     <div class="bt-hand" style="--ov:${ov}px">${me.hand.map((h, i) => {
       const off = i - (n - 1) / 2, playable = myMain() && E.canPlay(g, myK(), i);
