@@ -13,6 +13,16 @@ function pvpErr(e) {
   if (/codigo_nao_encontrado/.test(m)) return 'Código não encontrado. Confira com o seu amigo.';
   if (/propria_partida/.test(m)) return 'Este código é da sua própria partida. Envie para um amigo.';
   if (/partida_indisponivel/.test(m)) return 'Essa partida já começou ou foi cancelada.';
+  // o servidor confere o baralho (supabase/baralho-servidor-2026-12.sql)
+  const bk = m.match(/baralho_(tamanho|copias|nao_tem|sem_personagem|desconhecida)(?::([^:\s]+))?(?::([^:\s]+))?/);
+  if (bk) {
+    const nm = id => (CARD[id] ? CARD[id].name : 'uma carta');
+    return { tamanho: `Seu baralho precisa ter ${bk[2] === bk[3] ? bk[2] : `de ${bk[2]} a ${bk[3]}`} cartas.`,
+      copias: `No máximo ${bk[2]} cópias de cada carta: tire cópias de ${nm(bk[3])}.`,
+      nao_tem: `Você não tem todas as cópias de ${nm(bk[2])} que estão no baralho.`,
+      sem_personagem: 'Seu baralho precisa de pelo menos 1 personagem.',
+      desconhecida: 'Seu baralho tem uma carta que saiu do jogo. Recarregue a página e confira o baralho.' }[bk[1]];
+  }
   if (/baralho_invalido/.test(m)) return 'Seu baralho precisa ter entre 1 e 40 cartas.';
   if (/partida_encerrada/.test(m)) return 'Essa partida já terminou.';
   if (/pvp_queue/.test(m) && /PGRST202|does not exist|schema cache/i.test(m)) return 'O servidor ainda não tem a fila (rode o supabase/matchmaking.sql).';

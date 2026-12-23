@@ -175,6 +175,8 @@ SQL do servidor num Postgres de verdade, sem o Supabase: `npm install --no-save 
    - `supabase/troca-desafio-livre-2026-12.sql`: trocar e desafiar qualquer jogador, não só amigos e guilda.
    - `supabase/vistoria-2026-12.sql`: correções da vistoria (jogo sem cartas, Escolha do dia presa, ofertas vencidas, contagem de cartas). Rode por
      último. Teste: `node tests/vistoria-test.mjs`.
+   - `supabase/baralho-servidor-2026-12.sql`: o servidor confere o baralho em toda partida online (tamanho, cópias, personagem e se o jogador
+     tem as cartas). Rode por último. Teste: `node tests/baralho-servidor-test.mjs`.
    - `supabase/conteudo-versoes-2026-12.sql`: guarda as últimas 30 versões publicadas de cada aba (`content_history`,
      `content_versions`, `content_version`). Teste: `node tests/conteudo-versoes-test.mjs`.
 10. `supabase/matchmaking.sql` — **Fila** (Batalha → Fila): "Procurar adversário" (`pvp_queue`) entra na partida de quem já está
