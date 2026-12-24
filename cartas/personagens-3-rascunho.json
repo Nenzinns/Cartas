@@ -1,0 +1,5262 @@
+[
+ {
+  "img": 1,
+  "name": "Kaelen Vyr",
+  "race": "Draconato",
+  "cls": "Guerreiro",
+  "mov": 2,
+  "inks": [
+   "ruby"
+  ],
+  "flavor": "As escamas lembram a forja, mas o aço responde à vontade.",
+  "edit": 1,
+  "cards": [
+   {
+    "star": 1,
+    "abil": [
+     {
+      "name": "Corte Brasa",
+      "lvl": 1,
+      "range": "melee",
+      "area": "single",
+      "txt": "Causa 6 de dano."
+     }
+    ],
+    "pass": [],
+    "art": [
+     300,
+     250,
+     111
+    ]
+   },
+   {
+    "star": 2,
+    "abil": [
+     {
+      "name": "Corte Brasa",
+      "lvl": 1,
+      "range": "melee",
+      "area": "single",
+      "txt": "Causa 6 de dano."
+     },
+     {
+      "name": "Golpe Escória",
+      "lvl": 2,
+      "range": "melee",
+      "area": "single",
+      "txt": "Causa 9 de dano."
+     }
+    ],
+    "pass": [],
+    "art": [
+     -300,
+     250,
+     111
+    ]
+   },
+   {
+    "star": 3,
+    "abil": [
+     {
+      "name": "Corte Brasa",
+      "lvl": 1,
+      "range": "melee",
+      "area": "single",
+      "txt": "Causa 6 de dano e aplica queimar −4 de Vida por 2 turnos."
+     },
+     {
+      "name": "Golpe Escória",
+      "lvl": 2,
+      "range": "melee",
+      "area": "front",
+      "txt": "Causa 9 de dano."
+     },
+     {
+      "name": "Ruptura de Magma",
+      "lvl": 3,
+      "range": "melee",
+      "area": "line",
+      "txt": "Causa 12 de dano."
+     }
+    ],
+    "pass": [],
+    "art": [
+     300,
+     -250,
+     111
+    ]
+   }
+  ],
+  "mudou": 1,
+  "role": "corpo"
+ },
+ {
+  "img": 2,
+  "name": "Sorathis Vel",
+  "race": "Draconato",
+  "cls": "Paladino",
+  "mov": 2,
+  "inks": [
+   "amber"
+  ],
+  "flavor": "Juramentos não se partem diante da noite; eles queimam até virar amanhecer.",
+  "edit": 1,
+  "role": "suporte",
+  "cards": [
+   {
+    "star": 1,
+    "abil": [
+     {
+      "name": "Estocada Solar",
+      "lvl": 1,
+      "range": "melee",
+      "area": "single",
+      "txt": "Causa 6 de dano."
+     }
+    ],
+    "art": [
+     300,
+     240,
+     111
+    ],
+    "pass": []
+   },
+   {
+    "star": 2,
+    "abil": [
+     {
+      "name": "Estocada Solar",
+      "lvl": 1,
+      "range": "melee",
+      "area": "single",
+      "txt": "Causa 6 de dano e aplica Desorientado."
+     }
+    ],
+    "art": [
+     -300,
+     240,
+     111
+    ],
+    "pass": []
+   },
+   {
+    "star": 3,
+    "abil": [
+     {
+      "name": "Estocada Solar",
+      "lvl": 1,
+      "range": "melee",
+      "area": "single",
+      "txt": "Causa 6 de dano e aplica Desorientado."
+     },
+     {
+      "name": "Sentença da Aurora",
+      "lvl": 2,
+      "range": "melee",
+      "area": "single",
+      "txt": "Causa 9 de dano e todos ganham Bênção."
+     },
+     {
+      "name": "Julgamento Radiante",
+      "lvl": 3,
+      "range": "melee",
+      "area": "all",
+      "txt": "Causa 12 de dano."
+     }
+    ],
+    "art": [
+     300,
+     -240,
+     111
+    ],
+    "pass": []
+   }
+  ],
+  "mudou": 1
+ },
+ {
+  "img": 3,
+  "name": "Nyxara Korr",
+  "race": "Draconato",
+  "cls": "Assassino",
+  "mov": 3,
+  "inks": [
+   "amethyst"
+  ],
+  "flavor": "O meu veneno já chegou antes do som.",
+  "edit": 1,
+  "role": "assassino",
+  "cards": [
+   {
+    "star": 1,
+    "abil": [
+     {
+      "name": "Talho Silencioso",
+      "lvl": 1,
+      "range": "melee",
+      "area": "single",
+      "txt": "Causa 6 de dano."
+     }
+    ],
+    "art": [
+     300,
+     250,
+     111
+    ],
+    "pass": []
+   },
+   {
+    "star": 2,
+    "abil": [
+     {
+      "name": "Talho Peçonhento",
+      "lvl": 1,
+      "range": "melee",
+      "area": "single",
+      "txt": "Causa 6 de dano e aplica envenenado −4 de Vida por 2 turnos."
+     }
+    ],
+    "art": [
+     -300,
+     250,
+     111
+    ],
+    "pass": [],
+    "inks": [
+     "amethyst",
+     "emerald"
+    ],
+    "border": "ink"
+   },
+   {
+    "star": 3,
+    "abil": [
+     {
+      "name": "Talho Peçonhento",
+      "lvl": 1,
+      "range": "melee",
+      "area": "single",
+      "txt": "Causa 6 de dano e aplica envenenado −4 de Vida por 2 turnos."
+     },
+     {
+      "name": "Emboscada Língua-de-Víbora",
+      "lvl": 2,
+      "range": "mid",
+      "area": "single",
+      "txt": "Causa 9 de dano e aplica envenenado −4 de Vida por 2 turnos."
+     },
+     {
+      "name": "Execução Letal",
+      "lvl": 3,
+      "range": "melee",
+      "area": "single",
+      "txt": "Causa 12 de dano."
+     }
+    ],
+    "art": [
+     300,
+     -190,
+     100
+    ],
+    "pass": [],
+    "inks": [
+     "emerald",
+     "amethyst"
+    ],
+    "border": "ink"
+   }
+  ]
+ },
+ {
+  "img": 4,
+  "name": "Vaelen Drak",
+  "race": "Draconato",
+  "cls": "Arqueiro",
+  "mov": 1,
+  "inks": [
+   "#1f3a8a"
+  ],
+  "flavor": "Sem vento favorável — meu arco cria a própria tempestade.",
+  "edit": 1,
+  "role": "distancia",
+  "cards": [
+   {
+    "star": 1,
+    "abil": [
+     {
+      "name": "Flecha Voltaica",
+      "lvl": 1,
+      "range": "ranged",
+      "area": "single",
+      "txt": "Causa 6 de dano."
+     }
+    ],
+    "art": [
+     300,
+     250,
+     111
+    ],
+    "pass": []
+   },
+   {
+    "star": 2,
+    "abil": [
+     {
+      "name": "Flecha Voltaica",
+      "lvl": 1,
+      "range": "ranged",
+      "area": "single",
+      "txt": "Causa 6 de dano."
+     },
+     {
+      "name": "Rajada de Arco",
+      "lvl": 2,
+      "range": "ranged",
+      "area": "single",
+      "txt": "Causa 9 de dano."
+     }
+    ],
+    "art": [
+     -300,
+     250,
+     100
+    ],
+    "pass": []
+   },
+   {
+    "star": 3,
+    "abil": [
+     {
+      "name": "Flecha Voltaica",
+      "lvl": 1,
+      "range": "ranged",
+      "area": "single",
+      "txt": "Causa 6 de dano e aplica Travado."
+     },
+     {
+      "name": "Rajada de Arco",
+      "lvl": 2,
+      "range": "ranged",
+      "area": "single",
+      "txt": "Causa 9 de dano."
+     },
+     {
+      "name": "Tempestade Perfuro-Celeste",
+      "lvl": 3,
+      "range": "ranged",
+      "area": "line",
+      "txt": "Causa 12 de dano."
+     }
+    ],
+    "art": [
+     300,
+     -250,
+     111
+    ],
+    "pass": []
+   }
+  ],
+  "mudou": 1
+ },
+ {
+  "img": 5,
+  "name": "Thalor Pyre",
+  "race": "Draconato",
+  "cls": "Elementalista",
+  "mov": 1,
+  "inks": [
+   "amethyst"
+  ],
+  "flavor": "As constelações obedecem ao sangue antigo.",
+  "edit": 1,
+  "role": "distancia",
+  "cards": [
+   {
+    "star": 1,
+    "abil": [
+     {
+      "name": "Pulso Astral",
+      "lvl": 1,
+      "range": "ranged",
+      "area": "single",
+      "txt": "Causa 6 de dano."
+     }
+    ],
+    "art": [
+     300,
+     240,
+     111
+    ],
+    "pass": []
+   },
+   {
+    "star": 2,
+    "abil": [
+     {
+      "name": "Pulso Astral",
+      "lvl": 1,
+      "range": "ranged",
+      "area": "single",
+      "txt": "Causa 6 de dano e aplica Lento."
+     }
+    ],
+    "art": [
+     -245,
+     185,
+     85
+    ],
+    "pass": []
+   },
+   {
+    "star": 3,
+    "abil": [
+     {
+      "name": "Pulso Astral",
+      "lvl": 1,
+      "range": "ranged",
+      "area": "single",
+      "txt": "Causa 6 de dano e aplica Lento."
+     },
+     {
+      "name": "Lança de Cometa",
+      "lvl": 2,
+      "range": "ranged",
+      "area": "single",
+      "txt": "Causa 9 de dano."
+     },
+     {
+      "name": "Supernova",
+      "lvl": 3,
+      "range": "mid",
+      "area": "all",
+      "txt": "Causa 12 de dano."
+     }
+    ],
+    "art": [
+     245,
+     -160,
+     80
+    ],
+    "pass": []
+   }
+  ],
+  "mudou": 1
+ },
+ {
+  "img": 6,
+  "name": "Gorvak Thul",
+  "race": "Draconato",
+  "cls": "Bárbaro",
+  "mov": 2,
+  "inks": [
+   "ruby"
+  ],
+  "flavor": "Dor é só combustível.",
+  "edit": 1,
+  "role": "corpo",
+  "cards": [
+   {
+    "star": 1,
+    "abil": [
+     {
+      "name": "Machado Selvagem",
+      "lvl": 1,
+      "range": "melee",
+      "area": "single",
+      "txt": "Causa 6 de dano."
+     }
+    ],
+    "art": [
+     300,
+     240,
+     111
+    ],
+    "pass": []
+   },
+   {
+    "star": 2,
+    "abil": [
+     {
+      "name": "Machado Selvagem Sangrento",
+      "lvl": 1,
+      "range": "melee",
+      "area": "single",
+      "txt": "Causa 6 de dano e aplica sangramento −4 de Vida por 2 turnos."
+     }
+    ],
+    "art": [
+     -270,
+     200,
+     90
+    ],
+    "pass": []
+   },
+   {
+    "star": 3,
+    "abil": [
+     {
+      "name": "Machado Selvagem Sangrento",
+      "lvl": 1,
+      "range": "melee",
+      "area": "single",
+      "txt": "Causa 6 de dano e aplica sangramento −4 de Vida por 2 turnos."
+     },
+     {
+      "name": "Maré Rubra",
+      "lvl": 2,
+      "range": "melee",
+      "area": "line",
+      "txt": "Causa 9 de dano e ganha Vampirismo."
+     }
+    ],
+    "art": [
+     290,
+     -180,
+     90
+    ],
+    "pass": [
+     {
+      "k": "lider",
+      "n": 3,
+      "name": "Fúria do Clã",
+      "w": "race:draconato"
+     }
+    ]
+   }
+  ],
+  "mudou": 1
+ },
+ {
+  "img": 7,
+  "name": "Zephira Sol",
+  "race": "Draconato",
+  "cls": "Elementalista",
+  "mov": 2,
+  "inks": [
+   "#0d9488"
+  ],
+  "flavor": "Água molda a pedra; trovão quebra o orgulho.",
+  "edit": 1,
+  "cards": [
+   {
+    "star": 1,
+    "abil": [
+     {
+      "name": "Palma de Vento",
+      "lvl": 1,
+      "range": "mid",
+      "area": "single",
+      "txt": "Causa 6 de dano."
+     }
+    ],
+    "pass": [],
+    "art": [
+     300,
+     240,
+     111
+    ]
+   },
+   {
+    "star": 2,
+    "abil": [
+     {
+      "name": "Palma de Vento",
+      "lvl": 1,
+      "range": "mid",
+      "area": "single",
+      "txt": "Causa 6 de dano."
+     },
+     {
+      "name": "Cascata Cortante",
+      "lvl": 2,
+      "range": "mid",
+      "area": "front",
+      "txt": "Causa 9 de dano."
+     }
+    ],
+    "pass": [],
+    "art": [
+     -300,
+     240,
+     100
+    ]
+   },
+   {
+    "star": 3,
+    "abil": [
+     {
+      "name": "Palma de Vento",
+      "lvl": 1,
+      "range": "mid",
+      "area": "single",
+      "txt": "Causa 6 de dano e empurra o alvo 1 casa."
+     },
+     {
+      "name": "Cascata Cortante",
+      "lvl": 2,
+      "range": "mid",
+      "area": "front",
+      "txt": "Causa 9 de dano."
+     },
+     {
+      "name": "Ciclone do Dragão",
+      "lvl": 3,
+      "range": "mid",
+      "area": "all",
+      "txt": "Causa 12 de dano."
+     }
+    ],
+    "pass": [],
+    "art": [
+     300,
+     -240,
+     100
+    ]
+   }
+  ],
+  "mudou": 1,
+  "role": "meia"
+ },
+ {
+  "img": 8,
+  "name": "Myrrha Lune",
+  "race": "Draconato",
+  "cls": "Bardo",
+  "mov": 1,
+  "inks": [
+   "amethyst",
+   "#1f3a8a"
+  ],
+  "flavor": "Cada escama vibra numa oitava diferente.",
+  "edit": 1,
+  "cards": [
+   {
+    "star": 1,
+    "abil": [
+     {
+      "name": "Nota Cortante",
+      "lvl": 1,
+      "range": "mid",
+      "area": "single",
+      "txt": "Causa 6 de dano."
+     }
+    ],
+    "pass": [],
+    "art": [
+     300,
+     225,
+     100
+    ]
+   },
+   {
+    "star": 2,
+    "abil": [
+     {
+      "name": "Nota Cortante",
+      "lvl": 1,
+      "range": "mid",
+      "area": "single",
+      "txt": "Causa 6 de dano."
+     },
+     {
+      "name": "Canção das Escamas",
+      "lvl": 2,
+      "range": "mid",
+      "area": "single",
+      "txt": "Concede +8 de Vida por 3 turnos (só Draconato)."
+     }
+    ],
+    "pass": [],
+    "art": [
+     -300,
+     225,
+     100
+    ]
+   },
+   {
+    "star": 3,
+    "abil": [
+     {
+      "name": "Nota Cortante Ressonante",
+      "lvl": 1,
+      "range": "mid",
+      "area": "single",
+      "txt": "Causa 6 de dano e aplica Desorientado."
+     },
+     {
+      "name": "Canção das Escamas",
+      "lvl": 2,
+      "range": "mid",
+      "area": "single",
+      "txt": "Concede +8 de Vida por 3 turnos (só Draconato)."
+     },
+     {
+      "name": "Sinfonia do Abismo",
+      "lvl": 3,
+      "range": "mid",
+      "area": "line",
+      "txt": "Causa 12 de dano."
+     }
+    ],
+    "pass": [],
+    "art": [
+     280,
+     -200,
+     90
+    ]
+   }
+  ],
+  "mudou": 1,
+  "role": "curador"
+ },
+ {
+  "img": 9,
+  "file": "Gemini_Generated_Image_47566348531888ed.jpeg",
+  "name": "Brannok Zarn",
+  "race": "Draconato",
+  "cls": "Artífice",
+  "mov": 1,
+  "inks": [
+   "amber"
+  ],
+  "flavor": "Se a garra quebra, eu forjo outra melhor.",
+  "cards": [
+   {
+    "star": 1,
+    "abil": [
+     {
+      "name": "Punho de Bronze",
+      "lvl": 1,
+      "range": "melee",
+      "area": "single",
+      "txt": "Causa 6 de dano."
+     }
+    ],
+    "pass": [],
+    "art": [
+     300,
+     276,
+     111
+    ]
+   },
+   {
+    "star": 2,
+    "abil": [
+     {
+      "name": "Punho de Bronze",
+      "lvl": 1,
+      "range": "melee",
+      "area": "single",
+      "txt": "Causa 6 de dano."
+     },
+     {
+      "name": "Soco a Vapor",
+      "lvl": 2,
+      "range": "melee",
+      "area": "single",
+      "txt": "Causa 9 de dano e empurra o alvo 1 casa."
+     }
+    ],
+    "pass": [],
+    "art": [
+     -300,
+     303,
+     111
+    ]
+   },
+   {
+    "star": 3,
+    "abil": [
+     {
+      "name": "Punho a Vapor",
+      "lvl": 1,
+      "range": "melee",
+      "area": "single",
+      "txt": "Causa 6 de dano e empurra o alvo 1 casa."
+     },
+     {
+      "name": "Blindagem de Engrenagens",
+      "lvl": 2,
+      "range": "melee",
+      "area": "single",
+      "txt": "Causa 9 de dano, ganha Provocação e +3 de escudo por 2 turnos."
+     },
+     {
+      "name": "Sobrecarga da Forja",
+      "lvl": 3,
+      "range": "melee",
+      "area": "all",
+      "txt": "Causa 12 de dano."
+     }
+    ],
+    "pass": [],
+    "art": [
+     257,
+     -166,
+     95
+    ]
+   }
+  ],
+  "mudou": 1,
+  "role": "tanque"
+ },
+ {
+  "img": 10,
+  "file": "Gemini_Generated_Image_86f1d8e5b6731c46.jpeg",
+  "name": "Morvath Ossyn",
+  "race": "Draconato",
+  "cls": "Necromante",
+  "mov": 1,
+  "inks": [
+   "emerald",
+   "steel"
+  ],
+  "flavor": "A morte é só uma porta, e eu guardo a chave.",
+  "cards": [
+   {
+    "star": 1,
+    "abil": [
+     {
+      "name": "Toque Sepulcral",
+      "lvl": 1,
+      "range": "ranged",
+      "area": "single",
+      "txt": "Causa 6 de dano."
+     }
+    ],
+    "pass": [],
+    "art": [
+     300,
+     276,
+     111
+    ]
+   },
+   {
+    "star": 2,
+    "abil": [
+     {
+      "name": "Chama Fúnebre",
+      "lvl": 1,
+      "range": "ranged",
+      "area": "single",
+      "txt": "Causa 6 de dano e aplica Amaldiçoado."
+     }
+    ],
+    "pass": [],
+    "art": [
+     -300,
+     288,
+     111
+    ]
+   },
+   {
+    "star": 3,
+    "abil": [
+     {
+      "name": "Chama Fúnebre",
+      "lvl": 1,
+      "range": "ranged",
+      "area": "single",
+      "txt": "Causa 6 de dano e aplica Amaldiçoado."
+     },
+     {
+      "name": "Colheita de Almas",
+      "lvl": 2,
+      "range": "mid",
+      "area": "single",
+      "txt": "Causa 9 de dano e aplica −3 de dano por 2 turnos."
+     },
+     {
+      "name": "Procissão dos Mortos",
+      "lvl": 3,
+      "range": "melee",
+      "area": "single",
+      "txt": "Traz 1 personagem do descarte ao campo com 30% da Vida."
+     }
+    ],
+    "pass": [],
+    "art": [
+     257,
+     -153,
+     95
+    ]
+   }
+  ],
+  "mudou": 1,
+  "role": "debuffer"
+ },
+ {
+  "img": 11,
+  "file": "Gemini_Generated_Image_ffc8684ba5b95232.jpeg",
+  "name": "Sylwen Faeril",
+  "race": "Elfo",
+  "cls": "Druida",
+  "mov": 1,
+  "inks": [
+   "emerald"
+  ],
+  "flavor": "Toda ferida é um solo à espera de uma semente.",
+  "cards": [
+   {
+    "star": 1,
+    "abil": [
+     {
+      "name": "Semente de Luz",
+      "lvl": 1,
+      "range": "mid",
+      "area": "single",
+      "txt": "Causa 6 de dano."
+     }
+    ],
+    "pass": [],
+    "art": [
+     300,
+     276,
+     111
+    ]
+   },
+   {
+    "star": 2,
+    "abil": [
+     {
+      "name": "Semente de Luz",
+      "lvl": 1,
+      "range": "mid",
+      "area": "single",
+      "txt": "Causa 6 de dano."
+     },
+     {
+      "name": "Brisa Curativa",
+      "lvl": 2,
+      "range": "mid",
+      "area": "single",
+      "txt": "+6 de Vida."
+     }
+    ],
+    "pass": [],
+    "art": [
+     -300,
+     290,
+     111
+    ]
+   },
+   {
+    "star": 3,
+    "abil": [
+     {
+      "name": "Semente Enraizada",
+      "lvl": 1,
+      "range": "mid",
+      "area": "single",
+      "txt": "Causa 6 de dano e aplica Lento."
+     },
+     {
+      "name": "Brisa Curativa",
+      "lvl": 2,
+      "range": "mid",
+      "area": "single",
+      "txt": "+6 de Vida e remove os estados negativos."
+     },
+     {
+      "name": "Florescer da Mata",
+      "lvl": 3,
+      "range": "mid",
+      "area": "single",
+      "txt": "Causa 12 de dano e todos ganham +4 de Vida por 2 turnos."
+     }
+    ],
+    "pass": [],
+    "art": [
+     257,
+     -153,
+     95
+    ]
+   }
+  ],
+  "role": "curador",
+  "mudou": 1
+ },
+ {
+  "img": 12,
+  "file": "Gemini_Generated_Image_15cfa460c60cb91a.jpeg",
+  "name": "Liraen Vesper",
+  "race": "Elfo",
+  "cls": "Bardo",
+  "mov": 2,
+  "inks": [
+   "amethyst"
+  ],
+  "flavor": "Toda guerra tem um ritmo. Eu escolho a hora do silêncio.",
+  "cards": [
+   {
+    "star": 1,
+    "abil": [
+     {
+      "name": "Acorde Vibrante",
+      "lvl": 1,
+      "range": "mid",
+      "area": "single",
+      "txt": "Causa 6 de dano."
+     }
+    ],
+    "pass": [],
+    "art": [
+     300,
+     276,
+     111
+    ]
+   },
+   {
+    "star": 2,
+    "abil": [
+     {
+      "name": "Acorde Dissonante",
+      "lvl": 1,
+      "range": "mid",
+      "area": "single",
+      "txt": "Causa 6 de dano e aplica −3 de dano por 2 turnos."
+     }
+    ],
+    "pass": [],
+    "art": [
+     -300,
+     288,
+     111
+    ]
+   },
+   {
+    "star": 3,
+    "abil": [
+     {
+      "name": "Acorde Dissonante",
+      "lvl": 1,
+      "range": "mid",
+      "area": "single",
+      "txt": "Causa 6 de dano e aplica −3 de dano por 2 turnos."
+     },
+     {
+      "name": "Balada do Silêncio",
+      "lvl": 2,
+      "range": "mid",
+      "area": "single",
+      "txt": "Causa 9 de dano e aplica Silenciado."
+     },
+     {
+      "name": "Grande Final",
+      "lvl": 3,
+      "range": "mid",
+      "area": "front",
+      "txt": "Causa 12 de dano."
+     }
+    ],
+    "pass": [],
+    "art": [
+     257,
+     -166,
+     95
+    ]
+   }
+  ],
+  "mudou": 1,
+  "role": "debuffer"
+ },
+ {
+  "img": 13,
+  "file": "Gemini_Generated_Image_20ba65b581478a78.jpeg",
+  "name": "Caelion Thar",
+  "race": "Elfo",
+  "cls": "Guerreiro",
+  "mov": 2,
+  "inks": [
+   "sapphire",
+   "amber"
+  ],
+  "flavor": "Enquanto o estandarte estiver de pé, nós também estaremos.",
+  "cards": [
+   {
+    "star": 1,
+    "abil": [
+     {
+      "name": "Estocada de Lança",
+      "lvl": 1,
+      "range": "mid",
+      "area": "single",
+      "txt": "Causa 6 de dano."
+     }
+    ],
+    "pass": [],
+    "art": [
+     300,
+     286,
+     111
+    ]
+   },
+   {
+    "star": 2,
+    "abil": [
+     {
+      "name": "Investida do Capitão",
+      "lvl": 1,
+      "range": "mid",
+      "area": "single",
+      "txt": "Causa 6 de dano e ganha +3 de escudo por 1 turno."
+     }
+    ],
+    "pass": [],
+    "art": [
+     -300,
+     300,
+     111
+    ]
+   },
+   {
+    "star": 3,
+    "abil": [
+     {
+      "name": "Investida do Capitão",
+      "lvl": 1,
+      "range": "mid",
+      "area": "single",
+      "txt": "Causa 6 de dano e ganha +3 de escudo por 1 turno."
+     },
+     {
+      "name": "Ordem de Ataque",
+      "lvl": 2,
+      "range": "mid",
+      "area": "single",
+      "txt": "Causa 9 de dano e todos ganham +3 de dano por 1 turno."
+     },
+     {
+      "name": "Avanço do Estandarte",
+      "lvl": 3,
+      "range": "mid",
+      "area": "line",
+      "txt": "Causa 12 de dano."
+     }
+    ],
+    "pass": [],
+    "art": [
+     257,
+     -155,
+     95
+    ]
+   }
+  ],
+  "role": "suporte"
+ },
+ {
+  "img": 14,
+  "file": "Gemini_Generated_Image_952cbeb8d0c09633.jpeg",
+  "name": "Elowen Auriel",
+  "race": "Elfo",
+  "cls": "Clérigo",
+  "mov": 1,
+  "inks": [
+   "amber"
+  ],
+  "flavor": "Minha luz não escolhe quem merece; ela apenas alcança.",
+  "cards": [
+   {
+    "star": 1,
+    "abil": [
+     {
+      "name": "Centelha Sagrada",
+      "lvl": 1,
+      "range": "mid",
+      "area": "single",
+      "txt": "Causa 6 de dano."
+     }
+    ],
+    "pass": [],
+    "art": [
+     300,
+     276,
+     111
+    ]
+   },
+   {
+    "star": 2,
+    "abil": [
+     {
+      "name": "Centelha Sagrada",
+      "lvl": 1,
+      "range": "mid",
+      "area": "single",
+      "txt": "Causa 6 de dano."
+     },
+     {
+      "name": "Bênção da Aurora",
+      "lvl": 2,
+      "range": "mid",
+      "area": "single",
+      "txt": "+3 de Vida e concede Bênção."
+     }
+    ],
+    "pass": [],
+    "art": [
+     -300,
+     303,
+     111
+    ]
+   },
+   {
+    "star": 3,
+    "abil": [
+     {
+      "name": "Centelha Purificadora",
+      "lvl": 1,
+      "range": "mid",
+      "area": "single",
+      "txt": "Causa 6 de dano e remove os estados positivos."
+     },
+     {
+      "name": "Bênção da Aurora",
+      "lvl": 2,
+      "range": "mid",
+      "area": "single",
+      "txt": "+6 de Vida e concede Bênção."
+     },
+     {
+      "name": "Luz do Santuário",
+      "lvl": 3,
+      "range": "mid",
+      "area": "single",
+      "txt": "Causa 12 de dano e todos ganham +3 de escudo por 2 turnos."
+     }
+    ],
+    "pass": [],
+    "art": [
+     257,
+     -153,
+     95
+    ]
+   }
+  ],
+  "role": "curador"
+ },
+ {
+  "img": 15,
+  "file": "Gemini_Generated_Image_a84fdb3535d5a9a7.jpeg",
+  "name": "Thandor Silvae",
+  "race": "Elfo",
+  "cls": "Guerreiro",
+  "mov": 2,
+  "inks": [
+   "emerald",
+   "steel"
+  ],
+  "flavor": "A folha cai em silêncio. A minha lâmina também.",
+  "cards": [
+   {
+    "star": 1,
+    "abil": [
+     {
+      "name": "Corte Gracioso",
+      "lvl": 1,
+      "range": "melee",
+      "area": "single",
+      "txt": "Causa 6 de dano."
+     }
+    ],
+    "pass": [],
+    "art": [
+     300,
+     276,
+     111
+    ]
+   },
+   {
+    "star": 2,
+    "abil": [
+     {
+      "name": "Corte Preciso",
+      "lvl": 1,
+      "range": "melee",
+      "area": "single",
+      "txt": "Causa 9 de dano e ignora defesa."
+     }
+    ],
+    "pass": [],
+    "art": [
+     -300,
+     288,
+     111
+    ]
+   },
+   {
+    "star": 3,
+    "abil": [
+     {
+      "name": "Corte Preciso",
+      "lvl": 1,
+      "range": "melee",
+      "area": "single",
+      "txt": "Causa 9 de dano e ignora defesa."
+     },
+     {
+      "name": "Lâmina do Vento",
+      "lvl": 2,
+      "range": "mid",
+      "area": "line",
+      "txt": "Causa 9 de dano."
+     },
+     {
+      "name": "Última Folha",
+      "lvl": 3,
+      "range": "melee",
+      "area": "single",
+      "txt": "Causa 12 de dano. Se o Alvo tiver menos de 50% da Vida, +6 de dano."
+     }
+    ],
+    "pass": [],
+    "art": [
+     257,
+     -166,
+     95
+    ]
+   }
+  ],
+  "role": "corpo"
+ },
+ {
+  "img": 16,
+  "file": "Gemini_Generated_Image_5d3e1b7ce3d955c0.jpeg",
+  "name": "Vesryn Noctar",
+  "race": "Elfo",
+  "cls": "Assassino",
+  "mov": 3,
+  "inks": [
+   "amethyst",
+   "steel"
+  ],
+  "flavor": "Você só viu a minha sombra porque eu deixei.",
+  "cards": [
+   {
+    "star": 1,
+    "abil": [
+     {
+      "name": "Adaga Oculta",
+      "lvl": 1,
+      "range": "melee",
+      "area": "single",
+      "txt": "Causa 6 de dano."
+     }
+    ],
+    "pass": [],
+    "art": [
+     300,
+     276,
+     111
+    ]
+   },
+   {
+    "star": 2,
+    "abil": [
+     {
+      "name": "Adaga Oportunista",
+      "lvl": 1,
+      "range": "melee",
+      "area": "single",
+      "txt": "Causa 6 de dano. Se o Alvo tiver um efeito negativo, +3 de dano."
+     }
+    ],
+    "pass": [],
+    "art": [
+     -300,
+     288,
+     111
+    ]
+   },
+   {
+    "star": 3,
+    "abil": [
+     {
+      "name": "Adaga Oportunista",
+      "lvl": 1,
+      "range": "melee",
+      "area": "single",
+      "txt": "Causa 6 de dano. Se o Alvo tiver um efeito negativo, +3 de dano."
+     },
+     {
+      "name": "Passo Sombrio",
+      "lvl": 2,
+      "range": "melee",
+      "area": "single",
+      "txt": "Causa 9 de dano e ganha Abrigo."
+     },
+     {
+      "name": "Mil Lâminas Sombrias",
+      "lvl": 3,
+      "range": "melee",
+      "area": "all",
+      "txt": "Causa 12 de dano."
+     }
+    ],
+    "pass": [],
+    "art": [
+     257,
+     -166,
+     95
+    ]
+   }
+  ],
+  "role": "assassino"
+ },
+ {
+  "img": 17,
+  "file": "Gemini_Generated_Image_e2ba4d5b5546cbdb.jpeg",
+  "name": "Faelar Ventis",
+  "race": "Elfo",
+  "cls": "Arqueiro",
+  "mov": 2,
+  "inks": [
+   "#0d9488"
+  ],
+  "flavor": "O vento leva a flecha; a flecha leva o recado.",
+  "cards": [
+   {
+    "star": 1,
+    "abil": [
+     {
+      "name": "Flecha do Bosque",
+      "lvl": 1,
+      "range": "ranged",
+      "area": "single",
+      "txt": "Causa 6 de dano."
+     }
+    ],
+    "pass": [],
+    "art": [
+     300,
+     276,
+     111
+    ]
+   },
+   {
+    "star": 2,
+    "abil": [
+     {
+      "name": "Flecha do Vento",
+      "lvl": 1,
+      "range": "ranged",
+      "area": "single",
+      "txt": "Causa 6 de dano e empurra o alvo 1 casa."
+     }
+    ],
+    "pass": [],
+    "art": [
+     -300,
+     288,
+     111
+    ]
+   },
+   {
+    "star": 3,
+    "abil": [
+     {
+      "name": "Flecha do Vento",
+      "lvl": 1,
+      "range": "ranged",
+      "area": "single",
+      "txt": "Causa 6 de dano e empurra o alvo 1 casa."
+     },
+     {
+      "name": "Flecha Marcada",
+      "lvl": 2,
+      "range": "ranged",
+      "area": "single",
+      "txt": "Causa 9 de dano e aplica −3 de escudo por 2 turnos."
+     },
+     {
+      "name": "Vendaval de Flechas",
+      "lvl": 3,
+      "range": "ranged",
+      "area": "line",
+      "txt": "Causa 12 de dano."
+     }
+    ],
+    "pass": [],
+    "art": [
+     257,
+     -166,
+     95
+    ]
+   }
+  ],
+  "role": "distancia"
+ },
+ {
+  "img": 18,
+  "file": "Gemini_Generated_Image_8982a84f03879afe.jpeg",
+  "name": "Isylra Nox",
+  "race": "Elfo",
+  "cls": "Mago",
+  "mov": 1,
+  "inks": [
+   "amethyst",
+   "amber"
+  ],
+  "flavor": "Há páginas que não se leem. Elas leem você.",
+  "cards": [
+   {
+    "star": 1,
+    "abil": [
+     {
+      "name": "Dardo Arcano",
+      "lvl": 1,
+      "range": "ranged",
+      "area": "single",
+      "txt": "Causa 6 de dano."
+     }
+    ],
+    "pass": [],
+    "art": [
+     300,
+     276,
+     111
+    ]
+   },
+   {
+    "star": 2,
+    "abil": [
+     {
+      "name": "Dardo Arcano",
+      "lvl": 1,
+      "range": "ranged",
+      "area": "single",
+      "txt": "Causa 6 de dano."
+     },
+     {
+      "name": "Página Proibida",
+      "lvl": 2,
+      "range": "mid",
+      "area": "single",
+      "txt": "Causa 9 de dano."
+     }
+    ],
+    "pass": [],
+    "art": [
+     -300,
+     290,
+     111
+    ]
+   },
+   {
+    "star": 3,
+    "abil": [
+     {
+      "name": "Dardo Estelar",
+      "lvl": 1,
+      "range": "ranged",
+      "area": "single",
+      "txt": "Causa 6 de dano e aplica Lento."
+     },
+     {
+      "name": "Página Proibida",
+      "lvl": 2,
+      "range": "mid",
+      "area": "single",
+      "txt": "Causa 9 de dano."
+     },
+     {
+      "name": "Nebulosa",
+      "lvl": 3,
+      "range": "mid",
+      "area": "all",
+      "txt": "Causa 12 de dano."
+     }
+    ],
+    "pass": [],
+    "art": [
+     257,
+     -178,
+     95
+    ]
+   }
+  ],
+  "role": "distancia",
+  "mudou": 1
+ },
+ {
+  "img": 19,
+  "file": "Gemini_Generated_Image_31f04fdca540fa2d.jpeg",
+  "name": "Orendil Thorn",
+  "race": "Elfo",
+  "cls": "Guardião",
+  "mov": 1,
+  "inks": [
+   "emerald"
+  ],
+  "flavor": "A floresta não recua. Ela cria raiz.",
+  "cards": [
+   {
+    "star": 1,
+    "abil": [
+     {
+      "name": "Chicote de Cipó",
+      "lvl": 1,
+      "range": "melee",
+      "area": "single",
+      "txt": "Causa 6 de dano."
+     }
+    ],
+    "pass": [],
+    "art": [
+     300,
+     276,
+     111
+    ]
+   },
+   {
+    "star": 2,
+    "abil": [
+     {
+      "name": "Raízes Firmes",
+      "lvl": 1,
+      "range": "melee",
+      "area": "single",
+      "txt": "Causa 6 de dano e ganha Provocação."
+     }
+    ],
+    "pass": [],
+    "art": [
+     -300,
+     288,
+     111
+    ]
+   },
+   {
+    "star": 3,
+    "abil": [
+     {
+      "name": "Raízes Firmes",
+      "lvl": 1,
+      "range": "melee",
+      "area": "single",
+      "txt": "Causa 6 de dano e ganha Provocação."
+     },
+     {
+      "name": "Casca Viva",
+      "lvl": 2,
+      "range": "melee",
+      "area": "front",
+      "txt": "Causa 9 de dano e ganha +3 de escudo por 2 turnos."
+     },
+     {
+      "name": "Fúria da Floresta",
+      "lvl": 3,
+      "range": "melee",
+      "area": "line",
+      "txt": "Causa 12 de dano."
+     }
+    ],
+    "pass": [],
+    "art": [
+     257,
+     -166,
+     95
+    ]
+   }
+  ],
+  "mudou": 1,
+  "role": "tanque"
+ },
+ {
+  "img": 20,
+  "file": "Gemini_Generated_Image_6f16f6238f125b5c.jpeg",
+  "name": "Tamsin Voltra",
+  "race": "Elfo",
+  "cls": "Artífice",
+  "mov": 2,
+  "inks": [
+   "#38bdf8"
+  ],
+  "flavor": "Se soltar faísca, é porque está funcionando.",
+  "cards": [
+   {
+    "star": 1,
+    "abil": [
+     {
+      "name": "Punho Elétrico",
+      "lvl": 1,
+      "range": "mid",
+      "area": "single",
+      "txt": "Causa 6 de dano."
+     }
+    ],
+    "pass": [],
+    "art": [
+     300,
+     276,
+     111
+    ]
+   },
+   {
+    "star": 2,
+    "abil": [
+     {
+      "name": "Punho Elétrico",
+      "lvl": 1,
+      "range": "mid",
+      "area": "single",
+      "txt": "Causa 6 de dano."
+     },
+     {
+      "name": "Descarga",
+      "lvl": 2,
+      "range": "mid",
+      "area": "line",
+      "txt": "Causa 9 de dano."
+     }
+    ],
+    "pass": [],
+    "art": [
+     -300,
+     290,
+     111
+    ]
+   },
+   {
+    "star": 3,
+    "abil": [
+     {
+      "name": "Punho Eletrizado",
+      "lvl": 1,
+      "range": "mid",
+      "area": "single",
+      "txt": "Causa 6 de dano e aplica Desorientado."
+     },
+     {
+      "name": "Descarga",
+      "lvl": 2,
+      "range": "mid",
+      "area": "line",
+      "txt": "Causa 9 de dano."
+     },
+     {
+      "name": "Sobretensão",
+      "lvl": 3,
+      "range": "mid",
+      "area": "single",
+      "txt": "Causa 12 de dano e recarrega as próprias habilidades."
+     }
+    ],
+    "pass": [],
+    "art": [
+     257,
+     -143,
+     95
+    ]
+   }
+  ],
+  "role": "meia",
+  "mudou": 1
+ },
+ {
+  "img": 21,
+  "file": "Gemini_Generated_Image_82cf4212952be5c8.jpeg",
+  "name": "Ulric Lunar",
+  "race": "Bestial",
+  "cls": "Bardo",
+  "mov": 2,
+  "inks": [
+   "sapphire",
+   "amethyst"
+  ],
+  "flavor": "Quando a trompa soa, a alcateia inteira responde.",
+  "cards": [
+   {
+    "star": 1,
+    "abil": [
+     {
+      "name": "Toque de Trompa",
+      "lvl": 1,
+      "range": "mid",
+      "area": "single",
+      "txt": "Causa 6 de dano."
+     }
+    ],
+    "pass": [],
+    "art": [
+     300,
+     276,
+     111
+    ]
+   },
+   {
+    "star": 2,
+    "abil": [
+     {
+      "name": "Toque de Trompa",
+      "lvl": 1,
+      "range": "mid",
+      "area": "single",
+      "txt": "Causa 6 de dano."
+     },
+     {
+      "name": "Uivo de Guerra",
+      "lvl": 2,
+      "range": "mid",
+      "area": "single",
+      "txt": "Concede +3 de dano por 2 turnos."
+     }
+    ],
+    "pass": [],
+    "art": [
+     -300,
+     303,
+     111
+    ]
+   },
+   {
+    "star": 3,
+    "abil": [
+     {
+      "name": "Sopro Atordoante",
+      "lvl": 1,
+      "range": "mid",
+      "area": "single",
+      "txt": "Causa 6 de dano e aplica Desorientado."
+     },
+     {
+      "name": "Uivo de Guerra",
+      "lvl": 2,
+      "range": "mid",
+      "area": "front",
+      "txt": "Concede +3 de dano por 2 turnos."
+     },
+     {
+      "name": "Caçada da Alcateia",
+      "lvl": 3,
+      "range": "mid",
+      "area": "line",
+      "txt": "Causa 12 de dano."
+     }
+    ],
+    "pass": [],
+    "art": [
+     257,
+     -166,
+     95
+    ]
+   }
+  ],
+  "role": "suporte"
+ },
+ {
+  "img": 22,
+  "file": "Gemini_Generated_Image_1cb26cbb9c5a90fb.jpeg",
+  "name": "Bruk Magmor",
+  "race": "Bestial",
+  "cls": "Bárbaro",
+  "mov": 2,
+  "inks": [
+   "ruby",
+   "amber"
+  ],
+  "flavor": "Acordaram o urso. Agora o vulcão acordou junto.",
+  "cards": [
+   {
+    "star": 1,
+    "abil": [
+     {
+      "name": "Clava Pesada",
+      "lvl": 1,
+      "range": "melee",
+      "area": "single",
+      "txt": "Causa 6 de dano."
+     }
+    ],
+    "pass": [],
+    "art": [
+     300,
+     276,
+     111
+    ]
+   },
+   {
+    "star": 2,
+    "abil": [
+     {
+      "name": "Clava Ardente",
+      "lvl": 1,
+      "range": "melee",
+      "area": "single",
+      "txt": "Causa 6 de dano e aplica queimar −4 de Vida por 2 turnos."
+     }
+    ],
+    "pass": [],
+    "art": [
+     -300,
+     288,
+     111
+    ]
+   },
+   {
+    "star": 3,
+    "abil": [
+     {
+      "name": "Clava Ardente",
+      "lvl": 1,
+      "range": "melee",
+      "area": "single",
+      "txt": "Causa 6 de dano e aplica queimar −4 de Vida por 2 turnos."
+     },
+     {
+      "name": "Racha-Chão",
+      "lvl": 2,
+      "range": "melee",
+      "area": "front",
+      "txt": "Causa 9 de dano."
+     },
+     {
+      "name": "Erupção",
+      "lvl": 3,
+      "range": "melee",
+      "area": "all",
+      "txt": "Causa 12 de dano."
+     }
+    ],
+    "pass": [],
+    "art": [
+     257,
+     -178,
+     95
+    ]
+   }
+  ],
+  "role": "corpo",
+  "mudou": 1
+ },
+ {
+  "img": 23,
+  "file": "Gemini_Generated_Image_4d26d11c3af764e0.jpeg",
+  "name": "Narquis Marel",
+  "race": "Bestial",
+  "cls": "Ilusionista",
+  "mov": 2,
+  "inks": [
+   "#0ea5e9",
+   "amethyst"
+  ],
+  "flavor": "Qual de nós é o verdadeiro? O que acabou de te acertar.",
+  "cards": [
+   {
+    "star": 1,
+    "abil": [
+     {
+      "name": "Tridente das Marés",
+      "lvl": 1,
+      "range": "mid",
+      "area": "single",
+      "txt": "Causa 6 de dano."
+     }
+    ],
+    "pass": [],
+    "art": [
+     300,
+     276,
+     111
+    ]
+   },
+   {
+    "star": 2,
+    "abil": [
+     {
+      "name": "Tridente das Marés",
+      "lvl": 1,
+      "range": "mid",
+      "area": "single",
+      "txt": "Causa 6 de dano."
+     },
+     {
+      "name": "Miragem",
+      "lvl": 2,
+      "range": "mid",
+      "area": "single",
+      "txt": "Causa 9 de dano e aplica Desorientado."
+     }
+    ],
+    "pass": [],
+    "art": [
+     -300,
+     303,
+     111
+    ]
+   },
+   {
+    "star": 3,
+    "abil": [
+     {
+      "name": "Reflexo das Marés",
+      "lvl": 1,
+      "range": "mid",
+      "area": "single",
+      "txt": "Causa 6 de dano e aplica −3 de dano por 2 turnos."
+     },
+     {
+      "name": "Miragem",
+      "lvl": 2,
+      "range": "mid",
+      "area": "single",
+      "txt": "Causa 9 de dano e aplica Desorientado."
+     },
+     {
+      "name": "Cardume Espectral",
+      "lvl": 3,
+      "range": "mid",
+      "area": "all",
+      "txt": "Causa 12 de dano."
+     }
+    ],
+    "pass": [],
+    "art": [
+     257,
+     -166,
+     95
+    ]
+   }
+  ],
+  "mudou": 1,
+  "role": "debuffer"
+ },
+ {
+  "img": 24,
+  "file": "Gemini_Generated_Image_47598817e36ddd6d.jpeg",
+  "name": "Barden Cornalva",
+  "race": "Bestial",
+  "cls": "Druida",
+  "mov": 1,
+  "inks": [
+   "emerald",
+   "amber"
+  ],
+  "flavor": "Devagar também se chega. Pergunte ao carvalho.",
+  "cards": [
+   {
+    "star": 1,
+    "abil": [
+     {
+      "name": "Cajado de Carvalho",
+      "lvl": 1,
+      "range": "mid",
+      "area": "single",
+      "txt": "Causa 6 de dano."
+     }
+    ],
+    "pass": [],
+    "art": [
+     300,
+     276,
+     111
+    ]
+   },
+   {
+    "star": 2,
+    "abil": [
+     {
+      "name": "Cajado de Carvalho",
+      "lvl": 1,
+      "range": "mid",
+      "area": "single",
+      "txt": "Causa 6 de dano."
+     },
+     {
+      "name": "Solo Fértil",
+      "lvl": 2,
+      "range": "mid",
+      "area": "single",
+      "txt": "Concede +4 de Vida por 2 turnos."
+     }
+    ],
+    "pass": [],
+    "art": [
+     -300,
+     303,
+     111
+    ]
+   },
+   {
+    "star": 3,
+    "abil": [
+     {
+      "name": "Raiz Dourada",
+      "lvl": 1,
+      "range": "mid",
+      "area": "single",
+      "txt": "Causa 6 de dano e aplica −3 de dano por 2 turnos."
+     },
+     {
+      "name": "Solo Fértil",
+      "lvl": 2,
+      "range": "mid",
+      "area": "front",
+      "txt": "Concede +4 de Vida por 2 turnos."
+     },
+     {
+      "name": "Abraço do Carvalho",
+      "lvl": 3,
+      "range": "mid",
+      "area": "front",
+      "txt": "Causa 12 de dano."
+     }
+    ],
+    "pass": [],
+    "art": [
+     257,
+     -166,
+     95
+    ]
+   }
+  ],
+  "role": "curador"
+ },
+ {
+  "img": 25,
+  "file": "Gemini_Generated_Image_42ce03bbdde300af.jpeg",
+  "name": "Skarrix Vorn",
+  "race": "Bestial",
+  "cls": "Assassino",
+  "mov": 2,
+  "inks": [
+   "#65a30d",
+   "steel"
+  ],
+  "flavor": "Prenda a respiração. Não vai adiantar.",
+  "cards": [
+   {
+    "star": 1,
+    "abil": [
+     {
+      "name": "Cuspe Ácido",
+      "lvl": 1,
+      "range": "mid",
+      "area": "single",
+      "txt": "Causa 6 de dano."
+     }
+    ],
+    "pass": [],
+    "art": [
+     300,
+     276,
+     111
+    ]
+   },
+   {
+    "star": 2,
+    "abil": [
+     {
+      "name": "Sopro Tóxico",
+      "lvl": 1,
+      "range": "mid",
+      "area": "single",
+      "txt": "Causa 6 de dano e aplica envenenado −4 de Vida por 2 turnos."
+     }
+    ],
+    "pass": [],
+    "art": [
+     -300,
+     288,
+     111
+    ]
+   },
+   {
+    "star": 3,
+    "abil": [
+     {
+      "name": "Sopro Tóxico",
+      "lvl": 1,
+      "range": "mid",
+      "area": "single",
+      "txt": "Causa 6 de dano e aplica envenenado −4 de Vida por 2 turnos."
+     },
+     {
+      "name": "Nuvem Corrosiva",
+      "lvl": 2,
+      "range": "mid",
+      "area": "line",
+      "txt": "Causa 9 de dano e aplica −3 de escudo por 2 turnos."
+     },
+     {
+      "name": "Praga do Esgoto",
+      "lvl": 3,
+      "range": "mid",
+      "area": "single",
+      "txt": "Causa 12 de dano. Se o Alvo tiver um efeito negativo, +6 de dano."
+     }
+    ],
+    "pass": [],
+    "art": [
+     257,
+     -153,
+     95
+    ]
+   }
+  ],
+  "role": "assassino"
+ },
+ {
+  "img": 26,
+  "file": "Gemini_Generated_Image_5fa78626194553b1.jpeg",
+  "name": "Corvin Nimbus",
+  "race": "Bestial",
+  "cls": "Arqueiro",
+  "mov": 3,
+  "inks": [
+   "sapphire",
+   "steel"
+  ],
+  "flavor": "Lá de cima, todo exército é um alvo só.",
+  "cards": [
+   {
+    "star": 1,
+    "abil": [
+     {
+      "name": "Flecha Negra",
+      "lvl": 1,
+      "range": "ranged",
+      "area": "single",
+      "txt": "Causa 6 de dano."
+     }
+    ],
+    "pass": [],
+    "art": [
+     300,
+     276,
+     111
+    ]
+   },
+   {
+    "star": 2,
+    "abil": [
+     {
+      "name": "Olho do Corvo",
+      "lvl": 1,
+      "range": "ranged",
+      "area": "single",
+      "txt": "Causa 6 de dano e aplica −3 de escudo por 2 turnos e Rastreado."
+     }
+    ],
+    "pass": [],
+    "art": [
+     -300,
+     288,
+     111
+    ]
+   },
+   {
+    "star": 3,
+    "abil": [
+     {
+      "name": "Olho do Corvo",
+      "lvl": 1,
+      "range": "ranged",
+      "area": "single",
+      "txt": "Causa 6 de dano e aplica −3 de escudo por 2 turnos e Rastreado."
+     },
+     {
+      "name": "Mergulho Relâmpago",
+      "lvl": 2,
+      "range": "mid",
+      "area": "single",
+      "txt": "Causa 9 de dano e recua 1 casa."
+     },
+     {
+      "name": "Céu Partido",
+      "lvl": 3,
+      "range": "ranged",
+      "area": "line",
+      "txt": "Causa 12 de dano."
+     }
+    ],
+    "pass": [],
+    "art": [
+     257,
+     -166,
+     95
+    ]
+   }
+  ],
+  "role": "distancia"
+ },
+ {
+  "img": 27,
+  "file": "Gemini_Generated_Image_11dc4ca1bf9f9ef5.jpeg",
+  "name": "Garrick Bastião",
+  "race": "Bestial",
+  "cls": "Guardião",
+  "mov": 1,
+  "inks": [
+   "steel",
+   "amber"
+  ],
+  "flavor": "Atrás deste escudo, todo mundo volta para casa.",
+  "cards": [
+   {
+    "star": 1,
+    "abil": [
+     {
+      "name": "Pancada de Escudo",
+      "lvl": 1,
+      "range": "melee",
+      "area": "single",
+      "txt": "Causa 6 de dano."
+     }
+    ],
+    "pass": [],
+    "art": [
+     300,
+     276,
+     111
+    ]
+   },
+   {
+    "star": 2,
+    "abil": [
+     {
+      "name": "Escudo à Frente",
+      "lvl": 1,
+      "range": "melee",
+      "area": "single",
+      "txt": "Causa 6 de dano, ganha Provocação e +3 de escudo por 2 turnos."
+     }
+    ],
+    "pass": [],
+    "art": [
+     -300,
+     288,
+     111
+    ]
+   },
+   {
+    "star": 3,
+    "abil": [
+     {
+      "name": "Escudo à Frente",
+      "lvl": 1,
+      "range": "melee",
+      "area": "single",
+      "txt": "Causa 6 de dano, ganha Provocação e +3 de escudo por 2 turnos."
+     },
+     {
+      "name": "Rajada do Bastião",
+      "lvl": 2,
+      "range": "mid",
+      "area": "single",
+      "txt": "Causa 9 de dano e empurra o alvo 1 casa."
+     }
+    ],
+    "pass": [
+     {
+      "k": "couraca",
+      "n": 3,
+      "name": "Placas do Bastião"
+     }
+    ],
+    "art": [
+     257,
+     -166,
+     95
+    ]
+   }
+  ],
+  "role": "tanque"
+ },
+ {
+  "img": 28,
+  "file": "Gemini_Generated_Image_35564df8996b8c75.jpeg",
+  "name": "Selka Rubra",
+  "race": "Bestial",
+  "cls": "Assassino",
+  "mov": 3,
+  "inks": [
+   "ruby",
+   "steel"
+  ],
+  "flavor": "A caça só termina quando eu fico entediada.",
+  "cards": [
+   {
+    "star": 1,
+    "abil": [
+     {
+      "name": "Garra Veloz",
+      "lvl": 1,
+      "range": "melee",
+      "area": "single",
+      "txt": "Causa 6 de dano."
+     }
+    ],
+    "pass": [],
+    "art": [
+     300,
+     276,
+     111
+    ]
+   },
+   {
+    "star": 2,
+    "abil": [
+     {
+      "name": "Garra Sedenta",
+      "lvl": 1,
+      "range": "melee",
+      "area": "single",
+      "txt": "Causa 6 de dano e ganha Vampirismo."
+     }
+    ],
+    "pass": [],
+    "art": [
+     -300,
+     288,
+     111
+    ]
+   },
+   {
+    "star": 3,
+    "abil": [
+     {
+      "name": "Garra Sedenta",
+      "lvl": 1,
+      "range": "melee",
+      "area": "single",
+      "txt": "Causa 6 de dano e ganha Vampirismo."
+     },
+     {
+      "name": "Salto Predador",
+      "lvl": 2,
+      "range": "melee",
+      "area": "single",
+      "txt": "Causa 9 de dano. Se o Alvo tiver menos de 50% da Vida, +6 de dano."
+     },
+     {
+      "name": "Frenesi Escarlate",
+      "lvl": 3,
+      "range": "melee",
+      "area": "front",
+      "txt": "Causa 12 de dano."
+     }
+    ],
+    "pass": [],
+    "art": [
+     257,
+     -166,
+     95
+    ]
+   }
+  ],
+  "role": "assassino"
+ },
+ {
+  "img": 29,
+  "file": "Gemini_Generated_Image_595a6c2470360783.jpeg",
+  "name": "Renko Volt",
+  "race": "Bestial",
+  "cls": "Artífice",
+  "mov": 2,
+  "inks": [
+   "amber",
+   "#38bdf8"
+  ],
+  "flavor": "Nove caudas, nove ideias. Oito explodem.",
+  "cards": [
+   {
+    "star": 1,
+    "abil": [
+     {
+      "name": "Choque de Bobina",
+      "lvl": 1,
+      "range": "mid",
+      "area": "single",
+      "txt": "Causa 6 de dano."
+     }
+    ],
+    "pass": [],
+    "art": [
+     300,
+     276,
+     111
+    ]
+   },
+   {
+    "star": 2,
+    "abil": [
+     {
+      "name": "Choque de Bobina",
+      "lvl": 1,
+      "range": "mid",
+      "area": "single",
+      "txt": "Causa 6 de dano."
+     },
+     {
+      "name": "Bobina Reserva",
+      "lvl": 2,
+      "range": "mid",
+      "area": "single",
+      "txt": "Causa 9 de dano e compra 1 carta."
+     }
+    ],
+    "pass": [],
+    "art": [
+     -300,
+     303,
+     111
+    ]
+   },
+   {
+    "star": 3,
+    "abil": [
+     {
+      "name": "Choque Travante",
+      "lvl": 1,
+      "range": "mid",
+      "area": "single",
+      "txt": "Causa 6 de dano e aplica Travado."
+     },
+     {
+      "name": "Bobina Reserva",
+      "lvl": 2,
+      "range": "mid",
+      "area": "single",
+      "txt": "Causa 9 de dano e compra 1 carta."
+     },
+     {
+      "name": "Nove Caudas de Raio",
+      "lvl": 3,
+      "range": "mid",
+      "area": "all",
+      "txt": "Causa 12 de dano."
+     }
+    ],
+    "pass": [],
+    "art": [
+     257,
+     -166,
+     95
+    ]
+   }
+  ],
+  "role": "meia",
+  "mudou": 1
+ },
+ {
+  "img": 30,
+  "file": "Gemini_Generated_Image_6830b8c244db80ed.jpeg",
+  "name": "Seraphis Alvor",
+  "race": "Bestial",
+  "cls": "Clérigo",
+  "mov": 2,
+  "inks": [
+   "amber",
+   "steel"
+  ],
+  "flavor": "Onde minhas asas fazem sombra, nada de mal pousa.",
+  "cards": [
+   {
+    "star": 1,
+    "abil": [
+     {
+      "name": "Raio de Fé",
+      "lvl": 1,
+      "range": "mid",
+      "area": "single",
+      "txt": "Causa 6 de dano."
+     }
+    ],
+    "pass": [],
+    "art": [
+     300,
+     276,
+     111
+    ]
+   },
+   {
+    "star": 2,
+    "abil": [
+     {
+      "name": "Raio de Fé",
+      "lvl": 1,
+      "range": "mid",
+      "area": "single",
+      "txt": "Causa 6 de dano."
+     },
+     {
+      "name": "Selo de Proteção",
+      "lvl": 2,
+      "range": "mid",
+      "area": "single",
+      "txt": "Concede Barreira."
+     }
+    ],
+    "pass": [],
+    "art": [
+     -300,
+     303,
+     111
+    ]
+   },
+   {
+    "star": 3,
+    "abil": [
+     {
+      "name": "Raio Revelador",
+      "lvl": 1,
+      "range": "mid",
+      "area": "single",
+      "txt": "Causa 6 de dano e aplica Rastreado e −3 de dano por 2 turnos."
+     },
+     {
+      "name": "Selo de Proteção",
+      "lvl": 2,
+      "range": "mid",
+      "area": "single",
+      "txt": "Concede Barreira."
+     },
+     {
+      "name": "Asas do Amanhecer",
+      "lvl": 3,
+      "range": "mid",
+      "area": "front",
+      "txt": "Causa 12 de dano e todos ganham Bênção."
+     }
+    ],
+    "pass": [],
+    "art": [
+     257,
+     -153,
+     95
+    ]
+   }
+  ],
+  "role": "suporte"
+ },
+ {
+  "img": 31,
+  "file": "Gemini_Generated_Image_538479fc31b0f3be.jpeg",
+  "name": "Malrik Vex",
+  "race": "Tiefling",
+  "cls": "Bruxo",
+  "mov": 1,
+  "inks": [
+   "#c026d3",
+   "steel"
+  ],
+  "flavor": "O pacto era simples: eu ganho, você assina.",
+  "cards": [
+   {
+    "star": 1,
+    "abil": [
+     {
+      "name": "Runa Profana",
+      "lvl": 1,
+      "range": "ranged",
+      "area": "single",
+      "txt": "Causa 6 de dano."
+     }
+    ],
+    "pass": [],
+    "art": [
+     300,
+     276,
+     111
+    ]
+   },
+   {
+    "star": 2,
+    "abil": [
+     {
+      "name": "Maldição Rúnica",
+      "lvl": 1,
+      "range": "ranged",
+      "area": "single",
+      "txt": "Causa 6 de dano e aplica −3 de dano por 2 turnos e Amaldiçoado."
+     }
+    ],
+    "pass": [],
+    "art": [
+     -300,
+     288,
+     111
+    ]
+   },
+   {
+    "star": 3,
+    "abil": [
+     {
+      "name": "Maldição Rúnica",
+      "lvl": 1,
+      "range": "ranged",
+      "area": "single",
+      "txt": "Causa 6 de dano e aplica −3 de dano por 2 turnos e Amaldiçoado."
+     },
+     {
+      "name": "Pacto Quebrado",
+      "lvl": 2,
+      "range": "ranged",
+      "area": "single",
+      "txt": "Causa 9 de dano e remove os estados positivos."
+     },
+     {
+      "name": "Ruína Violeta",
+      "lvl": 3,
+      "range": "ranged",
+      "area": "front",
+      "txt": "Causa 12 de dano."
+     }
+    ],
+    "pass": [],
+    "art": [
+     257,
+     -166,
+     95
+    ]
+   }
+  ],
+  "role": "debuffer"
+ },
+ {
+  "img": 32,
+  "file": "Gemini_Generated_Image_f2b3653d8d8df1f4.jpeg",
+  "name": "Azhara Solmek",
+  "race": "Tiefling",
+  "cls": "Elementalista",
+  "mov": 1,
+  "inks": [
+   "ruby",
+   "amber"
+  ],
+  "flavor": "O céu me deve algumas estrelas. Vim cobrar.",
+  "cards": [
+   {
+    "star": 1,
+    "abil": [
+     {
+      "name": "Brasa Viva",
+      "lvl": 1,
+      "range": "ranged",
+      "area": "single",
+      "txt": "Causa 6 de dano."
+     }
+    ],
+    "pass": [],
+    "art": [
+     300,
+     276,
+     111
+    ]
+   },
+   {
+    "star": 2,
+    "abil": [
+     {
+      "name": "Brasa Viva",
+      "lvl": 1,
+      "range": "ranged",
+      "area": "single",
+      "txt": "Causa 6 de dano."
+     },
+     {
+      "name": "Raio Flamejante",
+      "lvl": 2,
+      "range": "mid",
+      "area": "line",
+      "txt": "Causa 9 de dano."
+     }
+    ],
+    "pass": [],
+    "art": [
+     -300,
+     290,
+     111
+    ]
+   },
+   {
+    "star": 3,
+    "abil": [
+     {
+      "name": "Brasa Persistente",
+      "lvl": 1,
+      "range": "ranged",
+      "area": "single",
+      "txt": "Causa 6 de dano e aplica queimar −4 de Vida por 2 turnos."
+     },
+     {
+      "name": "Raio Flamejante",
+      "lvl": 2,
+      "range": "mid",
+      "area": "line",
+      "txt": "Causa 9 de dano."
+     },
+     {
+      "name": "Chuva de Meteoros",
+      "lvl": 3,
+      "range": "mid",
+      "area": "all",
+      "txt": "Causa 12 de dano."
+     }
+    ],
+    "pass": [],
+    "art": [
+     257,
+     -178,
+     95
+    ]
+   }
+  ],
+  "role": "distancia"
+ },
+ {
+  "img": 33,
+  "file": "Gemini_Generated_Image_f0920fa9da430871.jpeg",
+  "name": "Zorvan Mortis",
+  "race": "Tiefling",
+  "cls": "Necromante",
+  "mov": 1,
+  "inks": [
+   "#0d9488",
+   "steel"
+  ],
+  "flavor": "Os mortos não descansam. Eles aguardam ordens.",
+  "cards": [
+   {
+    "star": 1,
+    "abil": [
+     {
+      "name": "Elo Espectral",
+      "lvl": 1,
+      "range": "mid",
+      "area": "single",
+      "txt": "Causa 6 de dano."
+     }
+    ],
+    "pass": [],
+    "art": [
+     300,
+     276,
+     111
+    ]
+   },
+   {
+    "star": 2,
+    "abil": [
+     {
+      "name": "Corrente de Almas",
+      "lvl": 1,
+      "range": "mid",
+      "area": "single",
+      "txt": "Causa 6 de dano e aplica Lento e Amaldiçoado."
+     }
+    ],
+    "pass": [],
+    "art": [
+     -300,
+     288,
+     111
+    ]
+   },
+   {
+    "star": 3,
+    "abil": [
+     {
+      "name": "Corrente de Almas",
+      "lvl": 1,
+      "range": "mid",
+      "area": "single",
+      "txt": "Causa 6 de dano e aplica Lento e Amaldiçoado."
+     },
+     {
+      "name": "Espírito Guardião",
+      "lvl": 2,
+      "range": "mid",
+      "area": "single",
+      "txt": "Concede Refletir."
+     },
+     {
+      "name": "Cortejo Fantasma",
+      "lvl": 3,
+      "range": "mid",
+      "area": "line",
+      "txt": "Causa 12 de dano e aplica Desorientado."
+     }
+    ],
+    "pass": [],
+    "art": [
+     257,
+     -153,
+     95
+    ]
+   }
+  ],
+  "role": "debuffer"
+ },
+ {
+  "img": 34,
+  "file": "Gemini_Generated_Image_8210aaf3632c8caf.jpeg",
+  "name": "Tessara Crono",
+  "race": "Tiefling",
+  "cls": "Mago",
+  "mov": 2,
+  "inks": [
+   "amber",
+   "#0d9488"
+  ],
+  "flavor": "Você perdeu essa luta amanhã.",
+  "cards": [
+   {
+    "star": 1,
+    "abil": [
+     {
+      "name": "Grão de Areia",
+      "lvl": 1,
+      "range": "mid",
+      "area": "single",
+      "txt": "Causa 6 de dano."
+     }
+    ],
+    "pass": [],
+    "art": [
+     300,
+     276,
+     111
+    ]
+   },
+   {
+    "star": 2,
+    "abil": [
+     {
+      "name": "Atraso Temporal",
+      "lvl": 1,
+      "range": "mid",
+      "area": "single",
+      "txt": "Causa 6 de dano e aplica Lento."
+     }
+    ],
+    "pass": [],
+    "art": [
+     -300,
+     288,
+     111
+    ]
+   },
+   {
+    "star": 3,
+    "abil": [
+     {
+      "name": "Atraso Temporal",
+      "lvl": 1,
+      "range": "mid",
+      "area": "single",
+      "txt": "Causa 6 de dano e aplica Lento."
+     },
+     {
+      "name": "Voltar o Relógio",
+      "lvl": 2,
+      "range": "mid",
+      "area": "single",
+      "txt": "Recarrega as habilidades e remove os estados negativos."
+     },
+     {
+      "name": "Colapso das Horas",
+      "lvl": 3,
+      "range": "mid",
+      "area": "all",
+      "txt": "Causa 12 de dano."
+     }
+    ],
+    "pass": [],
+    "art": [
+     257,
+     -153,
+     95
+    ]
+   }
+  ],
+  "role": "meia"
+ },
+ {
+  "img": 35,
+  "file": "Gemini_Generated_Image_a3436b71a6638262.jpeg",
+  "name": "Nerion Vitral",
+  "race": "Tiefling",
+  "cls": "Assassino",
+  "mov": 3,
+  "inks": [
+   "#0ea5e9",
+   "steel"
+  ],
+  "flavor": "Cada caco de vidro guarda um jeito diferente de você cair.",
+  "cards": [
+   {
+    "star": 1,
+    "abil": [
+     {
+      "name": "Leque Cortante",
+      "lvl": 1,
+      "range": "melee",
+      "area": "single",
+      "txt": "Causa 6 de dano."
+     }
+    ],
+    "pass": [],
+    "art": [
+     300,
+     276,
+     111
+    ]
+   },
+   {
+    "star": 2,
+    "abil": [
+     {
+      "name": "Estilhaço Gélido",
+      "lvl": 1,
+      "range": "melee",
+      "area": "single",
+      "txt": "Causa 6 de dano e aplica Desorientado."
+     }
+    ],
+    "pass": [],
+    "art": [
+     -300,
+     288,
+     111
+    ]
+   },
+   {
+    "star": 3,
+    "abil": [
+     {
+      "name": "Estilhaço Gélido",
+      "lvl": 1,
+      "range": "melee",
+      "area": "single",
+      "txt": "Causa 6 de dano e aplica Desorientado."
+     },
+     {
+      "name": "Corpo de Vidro",
+      "lvl": 2,
+      "range": "melee",
+      "area": "single",
+      "txt": "Causa 9 de dano e ganha Abrigo."
+     },
+     {
+      "name": "Salão dos Espelhos",
+      "lvl": 3,
+      "range": "melee",
+      "area": "front",
+      "txt": "Causa 12 de dano."
+     }
+    ],
+    "pass": [],
+    "art": [
+     257,
+     -166,
+     95
+    ]
+   }
+  ],
+  "mudou": 1,
+  "role": "assassino"
+ },
+ {
+  "img": 36,
+  "file": "Gemini_Generated_Image_d5ef8b63c00ba346.jpeg",
+  "name": "Hespera Dral",
+  "race": "Tiefling",
+  "cls": "Guardião",
+  "mov": 1,
+  "inks": [
+   "amethyst",
+   "amber"
+  ],
+  "flavor": "A fé move montanhas. A minha as derruba.",
+  "cards": [
+   {
+    "star": 1,
+    "abil": [
+     {
+      "name": "Maça Penitente",
+      "lvl": 1,
+      "range": "melee",
+      "area": "single",
+      "txt": "Causa 6 de dano."
+     }
+    ],
+    "pass": [],
+    "art": [
+     300,
+     276,
+     111
+    ]
+   },
+   {
+    "star": 2,
+    "abil": [
+     {
+      "name": "Maça Penitente",
+      "lvl": 1,
+      "range": "melee",
+      "area": "single",
+      "txt": "Causa 6 de dano."
+     },
+     {
+      "name": "Órbita Sagrada",
+      "lvl": 2,
+      "range": "melee",
+      "area": "single",
+      "txt": "Causa 9 de dano e ganha +3 de escudo por 2 turnos."
+     }
+    ],
+    "pass": [],
+    "art": [
+     -300,
+     303,
+     111
+    ]
+   },
+   {
+    "star": 3,
+    "abil": [
+     {
+      "name": "Peso da Culpa",
+      "lvl": 1,
+      "range": "melee",
+      "area": "single",
+      "txt": "Causa 6 de dano e ganha Provocação."
+     },
+     {
+      "name": "Órbita Sagrada",
+      "lvl": 2,
+      "range": "melee",
+      "area": "single",
+      "txt": "Causa 9 de dano e ganha +6 de escudo por 2 turnos."
+     },
+     {
+      "name": "Colapso Gravitacional",
+      "lvl": 3,
+      "range": "melee",
+      "area": "all",
+      "txt": "Causa 12 de dano."
+     }
+    ],
+    "pass": [],
+    "art": [
+     257,
+     -166,
+     95
+    ]
+   }
+  ],
+  "mudou": 1,
+  "role": "tanque"
+ },
+ {
+  "img": 37,
+  "file": "Gemini_Generated_Image_0ea04d20b3aad6fe.jpeg",
+  "name": "Fenric Azoth",
+  "race": "Tiefling",
+  "cls": "Artífice",
+  "mov": 2,
+  "inks": [
+   "amber"
+  ],
+  "flavor": "Não é veneno. É uma ideia que ainda não deu certo.",
+  "cards": [
+   {
+    "star": 1,
+    "abil": [
+     {
+      "name": "Frasco Volátil",
+      "lvl": 1,
+      "range": "mid",
+      "area": "single",
+      "txt": "Causa 6 de dano."
+     }
+    ],
+    "pass": [],
+    "art": [
+     300,
+     276,
+     111
+    ]
+   },
+   {
+    "star": 2,
+    "abil": [
+     {
+      "name": "Frasco Volátil",
+      "lvl": 1,
+      "range": "mid",
+      "area": "single",
+      "txt": "Causa 6 de dano."
+     },
+     {
+      "name": "Tônico de Ouro",
+      "lvl": 2,
+      "range": "mid",
+      "area": "single",
+      "txt": "+6 de Vida."
+     }
+    ],
+    "pass": [],
+    "art": [
+     -300,
+     290,
+     111
+    ]
+   },
+   {
+    "star": 3,
+    "abil": [
+     {
+      "name": "Frasco Ácido",
+      "lvl": 1,
+      "range": "mid",
+      "area": "single",
+      "txt": "Causa 6 de dano e aplica −3 de escudo por 2 turnos."
+     },
+     {
+      "name": "Tônico de Ouro",
+      "lvl": 2,
+      "range": "mid",
+      "area": "single",
+      "txt": "+6 de Vida e remove os estados negativos."
+     },
+     {
+      "name": "Reação em Cadeia",
+      "lvl": 3,
+      "range": "mid",
+      "area": "all",
+      "txt": "Causa 12 de dano."
+     }
+    ],
+    "pass": [],
+    "art": [
+     257,
+     -166,
+     95
+    ]
+   }
+  ],
+  "mudou": 1,
+  "role": "curador"
+ },
+ {
+  "img": 38,
+  "file": "Gemini_Generated_Image_cb9fb503e8fc0f1b.jpeg",
+  "name": "Raska Dorn",
+  "race": "Tiefling",
+  "cls": "Pistoleiro",
+  "mov": 2,
+  "inks": [
+   "ruby",
+   "#38bdf8"
+  ],
+  "flavor": "Dou seis motivos para você se render. Já usei dois.",
+  "cards": [
+   {
+    "star": 1,
+    "abil": [
+     {
+      "name": "Tiro Rápido",
+      "lvl": 1,
+      "range": "ranged",
+      "area": "single",
+      "txt": "Causa 6 de dano."
+     }
+    ],
+    "pass": [],
+    "art": [
+     300,
+     276,
+     111
+    ]
+   },
+   {
+    "star": 2,
+    "abil": [
+     {
+      "name": "Tiro Rápido",
+      "lvl": 1,
+      "range": "ranged",
+      "area": "single",
+      "txt": "Causa 6 de dano."
+     },
+     {
+      "name": "Bala Ricochete",
+      "lvl": 2,
+      "range": "ranged",
+      "area": "front",
+      "txt": "Causa 9 de dano."
+     }
+    ],
+    "pass": [],
+    "art": [
+     -300,
+     290,
+     111
+    ]
+   },
+   {
+    "star": 3,
+    "abil": [
+     {
+      "name": "Tiro Perfurante",
+      "lvl": 1,
+      "range": "ranged",
+      "area": "single",
+      "txt": "Causa 6 de dano e ignora defesa."
+     },
+     {
+      "name": "Bala Ricochete",
+      "lvl": 2,
+      "range": "ranged",
+      "area": "front",
+      "txt": "Causa 9 de dano."
+     },
+     {
+      "name": "Duelo Final",
+      "lvl": 3,
+      "range": "ranged",
+      "area": "single",
+      "txt": "Causa 18 de dano."
+     }
+    ],
+    "pass": [],
+    "art": [
+     257,
+     -178,
+     95
+    ]
+   }
+  ],
+  "role": "distancia"
+ },
+ {
+  "img": 39,
+  "file": "Gemini_Generated_Image_cd1c64ccad9da56c.jpeg",
+  "name": "Kasimir Riven",
+  "race": "Tiefling",
+  "cls": "Guerreiro",
+  "mov": 2,
+  "inks": [
+   "amethyst",
+   "sapphire"
+  ],
+  "flavor": "Entre um passo e outro, existe um mundo inteiro.",
+  "cards": [
+   {
+    "star": 1,
+    "abil": [
+     {
+      "name": "Florete Veloz",
+      "lvl": 1,
+      "range": "melee",
+      "area": "single",
+      "txt": "Causa 6 de dano."
+     }
+    ],
+    "pass": [],
+    "art": [
+     300,
+     276,
+     111
+    ]
+   },
+   {
+    "star": 2,
+    "abil": [
+     {
+      "name": "Corte Dimensional",
+      "lvl": 1,
+      "range": "melee",
+      "area": "single",
+      "txt": "Causa 6 de dano e aplica Desorientado."
+     }
+    ],
+    "pass": [],
+    "art": [
+     -300,
+     288,
+     111
+    ]
+   },
+   {
+    "star": 3,
+    "abil": [
+     {
+      "name": "Corte Dimensional",
+      "lvl": 1,
+      "range": "melee",
+      "area": "single",
+      "txt": "Causa 6 de dano e aplica Desorientado."
+     },
+     {
+      "name": "Golpe da Fenda",
+      "lvl": 2,
+      "range": "melee",
+      "area": "line",
+      "txt": "Causa 9 de dano."
+     },
+     {
+      "name": "Cruz do Vazio",
+      "lvl": 3,
+      "range": "melee",
+      "area": "front",
+      "txt": "Causa 12 de dano."
+     }
+    ],
+    "pass": [],
+    "art": [
+     257,
+     -178,
+     95
+    ]
+   }
+  ],
+  "mudou": 1,
+  "role": "corpo"
+ },
+ {
+  "img": 40,
+  "file": "Gemini_Generated_Image_e455647c966a0c55.jpeg",
+  "name": "Ashkar Duna",
+  "race": "Tiefling",
+  "cls": "Xamã",
+  "mov": 1,
+  "inks": [
+   "amber",
+   "ruby"
+  ],
+  "flavor": "O deserto engole impérios. Eu só peço com educação.",
+  "cards": [
+   {
+    "star": 1,
+    "abil": [
+     {
+      "name": "Cajado de Ossos",
+      "lvl": 1,
+      "range": "mid",
+      "area": "single",
+      "txt": "Causa 6 de dano."
+     }
+    ],
+    "pass": [],
+    "art": [
+     300,
+     276,
+     111
+    ]
+   },
+   {
+    "star": 2,
+    "abil": [
+     {
+      "name": "Cajado de Ossos",
+      "lvl": 1,
+      "range": "mid",
+      "area": "single",
+      "txt": "Causa 6 de dano."
+     },
+     {
+      "name": "Totem das Dunas",
+      "lvl": 2,
+      "range": "mid",
+      "area": "single",
+      "txt": "Concede +3 de escudo por 2 turnos e Adaptação."
+     }
+    ],
+    "pass": [],
+    "art": [
+     -300,
+     303,
+     111
+    ]
+   },
+   {
+    "star": 3,
+    "abil": [
+     {
+      "name": "Areia nos Olhos",
+      "lvl": 1,
+      "range": "mid",
+      "area": "single",
+      "txt": "Causa 6 de dano e aplica Desorientado."
+     },
+     {
+      "name": "Totem das Dunas",
+      "lvl": 2,
+      "range": "mid",
+      "area": "front",
+      "txt": "Concede +3 de escudo por 2 turnos e Adaptação."
+     },
+     {
+      "name": "Tempestade de Areia",
+      "lvl": 3,
+      "range": "mid",
+      "area": "all",
+      "txt": "Causa 12 de dano."
+     }
+    ],
+    "pass": [],
+    "art": [
+     257,
+     -166,
+     95
+    ]
+   }
+  ],
+  "role": "suporte"
+ },
+ {
+  "img": 41,
+  "file": "Gemini_Generated_Image_73f354a531069b21.jpeg",
+  "name": "Durgan Baluar",
+  "race": "Anão",
+  "cls": "Guardião",
+  "mov": 1,
+  "inks": [
+   "steel",
+   "amber"
+  ],
+  "flavor": "A montanha nunca recuou. Eu aprendi com ela.",
+  "cards": [
+   {
+    "star": 1,
+    "abil": [
+     {
+      "name": "Martelo de Guarda",
+      "lvl": 1,
+      "range": "melee",
+      "area": "single",
+      "txt": "Causa 6 de dano."
+     }
+    ],
+    "pass": [],
+    "art": [
+     300,
+     276,
+     111
+    ]
+   },
+   {
+    "star": 2,
+    "abil": [
+     {
+      "name": "Muralha Erguida",
+      "lvl": 1,
+      "range": "melee",
+      "area": "single",
+      "txt": "Causa 6 de dano e ganha Barreira."
+     }
+    ],
+    "pass": [],
+    "art": [
+     -300,
+     288,
+     111
+    ]
+   },
+   {
+    "star": 3,
+    "abil": [
+     {
+      "name": "Muralha Erguida",
+      "lvl": 1,
+      "range": "melee",
+      "area": "single",
+      "txt": "Causa 6 de dano e ganha Barreira."
+     },
+     {
+      "name": "Grito de Defesa",
+      "lvl": 2,
+      "range": "melee",
+      "area": "single",
+      "txt": "Causa 9 de dano, ganha Provocação e todos ganham +3 de escudo por 2 turnos."
+     },
+     {
+      "name": "Eco da Montanha",
+      "lvl": 3,
+      "range": "melee",
+      "area": "front",
+      "txt": "Causa 12 de dano."
+     }
+    ],
+    "pass": [],
+    "art": [
+     257,
+     -153,
+     95
+    ]
+   }
+  ],
+  "mudou": 1,
+  "role": "tanque"
+ },
+ {
+  "img": 42,
+  "file": "Gemini_Generated_Image_ae7a55837e65af1b.jpeg",
+  "name": "Borin Fornalha",
+  "race": "Anão",
+  "cls": "Artífice",
+  "mov": 1,
+  "inks": [
+   "ruby",
+   "amber"
+  ],
+  "flavor": "Bom aço apanha muito antes de ficar bonito.",
+  "cards": [
+   {
+    "star": 1,
+    "abil": [
+     {
+      "name": "Martelo em Brasa",
+      "lvl": 1,
+      "range": "melee",
+      "area": "single",
+      "txt": "Causa 6 de dano."
+     }
+    ],
+    "pass": [],
+    "art": [
+     300,
+     276,
+     111
+    ]
+   },
+   {
+    "star": 2,
+    "abil": [
+     {
+      "name": "Martelo em Brasa",
+      "lvl": 1,
+      "range": "melee",
+      "area": "single",
+      "txt": "Causa 6 de dano."
+     },
+     {
+      "name": "Jorro de Lava",
+      "lvl": 2,
+      "range": "melee",
+      "area": "line",
+      "txt": "Causa 9 de dano."
+     }
+    ],
+    "pass": [],
+    "art": [
+     -300,
+     290,
+     111
+    ]
+   },
+   {
+    "star": 3,
+    "abil": [
+     {
+      "name": "Marca da Forja",
+      "lvl": 1,
+      "range": "melee",
+      "area": "single",
+      "txt": "Causa 6 de dano e aplica queimar −4 de Vida por 2 turnos."
+     },
+     {
+      "name": "Têmpera",
+      "lvl": 2,
+      "range": "melee",
+      "area": "single",
+      "txt": "Causa 9 de dano e ganha +3 de dano por 2 turnos."
+     },
+     {
+      "name": "Coração da Fornalha",
+      "lvl": 3,
+      "range": "melee",
+      "area": "all",
+      "txt": "Causa 12 de dano."
+     }
+    ],
+    "pass": [],
+    "art": [
+     257,
+     -166,
+     95
+    ]
+   }
+  ],
+  "role": "corpo",
+  "mudou": 1
+ },
+ {
+  "img": 43,
+  "file": "Gemini_Generated_Image_3d53696e33b6df47.jpeg",
+  "name": "Hakkon Rubro",
+  "race": "Anão",
+  "cls": "Assassino",
+  "mov": 3,
+  "inks": [
+   "ruby",
+   "steel"
+  ],
+  "flavor": "Cada cicatriz é uma dívida que alguém já pagou.",
+  "cards": [
+   {
+    "star": 1,
+    "abil": [
+     {
+      "name": "Machado Carrasco",
+      "lvl": 1,
+      "range": "melee",
+      "area": "single",
+      "txt": "Causa 6 de dano."
+     }
+    ],
+    "pass": [],
+    "art": [
+     300,
+     276,
+     111
+    ]
+   },
+   {
+    "star": 2,
+    "abil": [
+     {
+      "name": "Golpe do Carrasco",
+      "lvl": 1,
+      "range": "melee",
+      "area": "single",
+      "txt": "Causa 6 de dano. Se o Alvo tiver menos de 50% da Vida, +6 de dano."
+     }
+    ],
+    "pass": [],
+    "art": [
+     -300,
+     288,
+     111
+    ]
+   },
+   {
+    "star": 3,
+    "abil": [
+     {
+      "name": "Golpe do Carrasco",
+      "lvl": 1,
+      "range": "melee",
+      "area": "single",
+      "txt": "Causa 6 de dano. Se o Alvo tiver menos de 50% da Vida, +6 de dano."
+     },
+     {
+      "name": "Golpe Sangrento",
+      "lvl": 2,
+      "range": "melee",
+      "area": "single",
+      "txt": "Causa 9 de dano e ganha Vampirismo."
+     },
+     {
+      "name": "Círculo de Sangue",
+      "lvl": 3,
+      "range": "melee",
+      "area": "front",
+      "txt": "Causa 12 de dano."
+     }
+    ],
+    "pass": [],
+    "art": [
+     257,
+     -166,
+     95
+    ]
+   }
+  ],
+  "mudou": 1,
+  "role": "assassino"
+ },
+ {
+  "img": 44,
+  "file": "Gemini_Generated_Image_83d7a4129db6e428.jpeg",
+  "name": "Thorgar Nevasca",
+  "race": "Anão",
+  "cls": "Xamã",
+  "mov": 1,
+  "inks": [
+   "#38bdf8",
+   "steel"
+  ],
+  "flavor": "O inverno me chamou pelo nome. Eu respondi com trovão.",
+  "cards": [
+   {
+    "star": 1,
+    "abil": [
+     {
+      "name": "Cajado Glacial",
+      "lvl": 1,
+      "range": "ranged",
+      "area": "single",
+      "txt": "Causa 6 de dano."
+     }
+    ],
+    "pass": [],
+    "art": [
+     300,
+     276,
+     111
+    ]
+   },
+   {
+    "star": 2,
+    "abil": [
+     {
+      "name": "Toque Gélido",
+      "lvl": 1,
+      "range": "ranged",
+      "area": "single",
+      "txt": "Causa 6 de dano e aplica Lento."
+     }
+    ],
+    "pass": [],
+    "art": [
+     -300,
+     288,
+     111
+    ]
+   },
+   {
+    "star": 3,
+    "abil": [
+     {
+      "name": "Toque Gélido",
+      "lvl": 1,
+      "range": "ranged",
+      "area": "single",
+      "txt": "Causa 6 de dano e aplica Lento."
+     },
+     {
+      "name": "Runa do Trovão",
+      "lvl": 2,
+      "range": "ranged",
+      "area": "single",
+      "txt": "Causa 9 de dano."
+     },
+     {
+      "name": "Nevasca Eterna",
+      "lvl": 3,
+      "range": "ranged",
+      "area": "line",
+      "txt": "Causa 12 de dano."
+     }
+    ],
+    "pass": [],
+    "art": [
+     257,
+     -178,
+     95
+    ]
+   }
+  ],
+  "mudou": 1,
+  "role": "distancia"
+ },
+ {
+  "img": 45,
+  "file": "Gemini_Generated_Image_bd6faa8dd6af7f4a.jpeg",
+  "name": "Gundrik Cobre",
+  "race": "Anão",
+  "cls": "Artífice",
+  "mov": 1,
+  "inks": [
+   "sapphire",
+   "amber"
+  ],
+  "flavor": "Quebrou? Ótimo. Agora dá para melhorar.",
+  "cards": [
+   {
+    "star": 1,
+    "abil": [
+     {
+      "name": "Faísca da Chave",
+      "lvl": 1,
+      "range": "mid",
+      "area": "single",
+      "txt": "Causa 6 de dano."
+     }
+    ],
+    "pass": [],
+    "art": [
+     300,
+     276,
+     111
+    ]
+   },
+   {
+    "star": 2,
+    "abil": [
+     {
+      "name": "Faísca da Chave",
+      "lvl": 1,
+      "range": "mid",
+      "area": "single",
+      "txt": "Causa 6 de dano."
+     },
+     {
+      "name": "Arco Voltaico",
+      "lvl": 2,
+      "range": "mid",
+      "area": "single",
+      "txt": "Causa 9 de dano e recarrega as próprias habilidades."
+     }
+    ],
+    "pass": [],
+    "art": [
+     -300,
+     303,
+     111
+    ]
+   },
+   {
+    "star": 3,
+    "abil": [
+     {
+      "name": "Choque da Chave",
+      "lvl": 1,
+      "range": "mid",
+      "area": "single",
+      "txt": "Causa 6 de dano e aplica Desorientado."
+     },
+     {
+      "name": "Arco Voltaico",
+      "lvl": 2,
+      "range": "mid",
+      "area": "single",
+      "txt": "Causa 9 de dano e recarrega as próprias habilidades."
+     },
+     {
+      "name": "Descarga Dupla",
+      "lvl": 3,
+      "range": "mid",
+      "area": "front",
+      "txt": "Causa 12 de dano."
+     }
+    ],
+    "pass": [],
+    "art": [
+     257,
+     -166,
+     95
+    ]
+   }
+  ],
+  "mudou": 1,
+  "role": "meia"
+ },
+ {
+  "img": 46,
+  "file": "Gemini_Generated_Image_8ce44e3c8e48bcd2.jpeg",
+  "name": "Halvar Canora",
+  "race": "Anão",
+  "cls": "Bardo",
+  "mov": 1,
+  "inks": [
+   "amber",
+   "ruby"
+  ],
+  "flavor": "Um salão sem música é só uma caverna.",
+  "cards": [
+   {
+    "star": 1,
+    "abil": [
+     {
+      "name": "Corda Dourada",
+      "lvl": 1,
+      "range": "mid",
+      "area": "single",
+      "txt": "Causa 6 de dano."
+     }
+    ],
+    "pass": [],
+    "art": [
+     300,
+     276,
+     111
+    ]
+   },
+   {
+    "star": 2,
+    "abil": [
+     {
+      "name": "Corda Dourada",
+      "lvl": 1,
+      "range": "mid",
+      "area": "single",
+      "txt": "Causa 6 de dano."
+     },
+     {
+      "name": "Hino do Salão",
+      "lvl": 2,
+      "range": "mid",
+      "area": "front",
+      "txt": "Concede +3 de dano por 2 turnos."
+     }
+    ],
+    "pass": [],
+    "art": [
+     -300,
+     303,
+     111
+    ]
+   },
+   {
+    "star": 3,
+    "abil": [
+     {
+      "name": "Corda Estridente",
+      "lvl": 1,
+      "range": "mid",
+      "area": "single",
+      "txt": "Causa 6 de dano e aplica Rastreado e −3 de escudo por 2 turnos."
+     },
+     {
+      "name": "Hino do Salão",
+      "lvl": 2,
+      "range": "mid",
+      "area": "all",
+      "txt": "Concede +3 de dano por 2 turnos."
+     },
+     {
+      "name": "Último Refrão",
+      "lvl": 3,
+      "range": "mid",
+      "area": "front",
+      "txt": "Causa 12 de dano e todos ganham +3 de escudo por 1 turno."
+     }
+    ],
+    "pass": [],
+    "art": [
+     257,
+     -153,
+     95
+    ]
+   }
+  ],
+  "role": "suporte",
+  "mudou": 1
+ },
+ {
+  "img": 47,
+  "file": "Gemini_Generated_Image_0161ede6b394ec72.jpeg",
+  "name": "Runnar Vortek",
+  "race": "Anão",
+  "cls": "Mago",
+  "mov": 1,
+  "inks": [
+   "amethyst",
+   "steel"
+  ],
+  "flavor": "Escrevi seu nome na pedra. A pedra não gostou.",
+  "cards": [
+   {
+    "star": 1,
+    "abil": [
+     {
+      "name": "Machado Rúnico",
+      "lvl": 1,
+      "range": "melee",
+      "area": "single",
+      "txt": "Causa 6 de dano."
+     }
+    ],
+    "pass": [],
+    "art": [
+     300,
+     276,
+     111
+    ]
+   },
+   {
+    "star": 2,
+    "abil": [
+     {
+      "name": "Runa de Atração",
+      "lvl": 1,
+      "range": "mid",
+      "area": "single",
+      "txt": "Causa 6 de dano e aplica Travado."
+     }
+    ],
+    "pass": [],
+    "art": [
+     -300,
+     288,
+     111
+    ]
+   },
+   {
+    "star": 3,
+    "abil": [
+     {
+      "name": "Runa de Atração",
+      "lvl": 1,
+      "range": "mid",
+      "area": "single",
+      "txt": "Causa 6 de dano e aplica Travado."
+     },
+     {
+      "name": "Runa do Selo",
+      "lvl": 2,
+      "range": "mid",
+      "area": "single",
+      "txt": "Causa 9 de dano e aplica Silenciado."
+     },
+     {
+      "name": "Vórtice Rúnico",
+      "lvl": 3,
+      "range": "mid",
+      "area": "all",
+      "txt": "Causa 12 de dano."
+     }
+    ],
+    "pass": [],
+    "art": [
+     257,
+     -166,
+     95
+    ]
+   }
+  ],
+  "role": "debuffer"
+ },
+ {
+  "img": 48,
+  "file": "Gemini_Generated_Image_e4923f994483dd38.jpeg",
+  "name": "Odrik Cálice",
+  "race": "Anão",
+  "cls": "Clérigo",
+  "mov": 1,
+  "inks": [
+   "amber"
+  ],
+  "flavor": "Beba. Se arder, é porque a fé pegou.",
+  "cards": [
+   {
+    "star": 1,
+    "abil": [
+     {
+      "name": "Turíbulo Ardente",
+      "lvl": 1,
+      "range": "mid",
+      "area": "single",
+      "txt": "Causa 6 de dano."
+     }
+    ],
+    "pass": [],
+    "art": [
+     300,
+     276,
+     111
+    ]
+   },
+   {
+    "star": 2,
+    "abil": [
+     {
+      "name": "Turíbulo Ardente",
+      "lvl": 1,
+      "range": "mid",
+      "area": "single",
+      "txt": "Causa 6 de dano."
+     },
+     {
+      "name": "Cálice da Vida",
+      "lvl": 2,
+      "range": "melee",
+      "area": "single",
+      "txt": "+9 de Vida."
+     }
+    ],
+    "pass": [],
+    "art": [
+     -300,
+     290,
+     111
+    ]
+   },
+   {
+    "star": 3,
+    "abil": [
+     {
+      "name": "Fumaça Sagrada",
+      "lvl": 1,
+      "range": "mid",
+      "area": "single",
+      "txt": "Causa 6 de dano e aplica Amaldiçoado."
+     },
+     {
+      "name": "Cálice da Vida",
+      "lvl": 2,
+      "range": "melee",
+      "area": "single",
+      "txt": "+9 de Vida."
+     },
+     {
+      "name": "Incenso em Chamas",
+      "lvl": 3,
+      "range": "mid",
+      "area": "front",
+      "txt": "Causa 12 de dano."
+     }
+    ],
+    "pass": [],
+    "art": [
+     257,
+     -178,
+     95
+    ]
+   }
+  ],
+  "role": "curador"
+ },
+ {
+  "img": 49,
+  "file": "Gemini_Generated_Image_7ab8d55e3103c55c.jpeg",
+  "name": "Krag Dentaço",
+  "race": "Anão",
+  "cls": "Bárbaro",
+  "mov": 2,
+  "inks": [
+   "amber",
+   "steel"
+  ],
+  "flavor": "Se a porta não abre, a porta é que estava errada.",
+  "cards": [
+   {
+    "star": 1,
+    "abil": [
+     {
+      "name": "Serra Giratória",
+      "lvl": 1,
+      "range": "melee",
+      "area": "single",
+      "txt": "Causa 6 de dano."
+     }
+    ],
+    "pass": [],
+    "art": [
+     300,
+     276,
+     111
+    ]
+   },
+   {
+    "star": 2,
+    "abil": [
+     {
+      "name": "Serra Faminta",
+      "lvl": 1,
+      "range": "melee",
+      "area": "single",
+      "txt": "Causa 6 de dano e aplica −3 de escudo por 2 turnos."
+     }
+    ],
+    "pass": [],
+    "art": [
+     -300,
+     288,
+     111
+    ]
+   },
+   {
+    "star": 3,
+    "abil": [
+     {
+      "name": "Serra Faminta",
+      "lvl": 1,
+      "range": "melee",
+      "area": "single",
+      "txt": "Causa 6 de dano e aplica −3 de escudo por 2 turnos."
+     },
+     {
+      "name": "Jato de Óleo",
+      "lvl": 2,
+      "range": "mid",
+      "area": "line",
+      "txt": "Causa 9 de dano e aplica Lento."
+     },
+     {
+      "name": "Explosão da Caldeira",
+      "lvl": 3,
+      "range": "melee",
+      "area": "all",
+      "txt": "Causa 15 de dano."
+     }
+    ],
+    "pass": [],
+    "art": [
+     257,
+     -166,
+     95
+    ]
+   }
+  ],
+  "role": "corpo"
+ },
+ {
+  "img": 50,
+  "file": "Gemini_Generated_Image_0731a2810e725e7c.jpeg",
+  "name": "Torvald Musgo",
+  "race": "Anão",
+  "cls": "Druida",
+  "mov": 2,
+  "inks": [
+   "emerald"
+  ],
+  "flavor": "Corte uma raiz e outra segura o seu pé.",
+  "cards": [
+   {
+    "star": 1,
+    "abil": [
+     {
+      "name": "Machados Gêmeos",
+      "lvl": 1,
+      "range": "melee",
+      "area": "single",
+      "txt": "Causa 6 de dano."
+     }
+    ],
+    "pass": [],
+    "art": [
+     300,
+     276,
+     111
+    ]
+   },
+   {
+    "star": 2,
+    "abil": [
+     {
+      "name": "Raiz e Lâmina",
+      "lvl": 1,
+      "range": "melee",
+      "area": "single",
+      "txt": "Causa 6 de dano e ganha Provocação."
+     }
+    ],
+    "pass": [],
+    "art": [
+     -300,
+     288,
+     111
+    ]
+   },
+   {
+    "star": 3,
+    "abil": [
+     {
+      "name": "Raiz e Lâmina",
+      "lvl": 1,
+      "range": "melee",
+      "area": "single",
+      "txt": "Causa 6 de dano e ganha Provocação."
+     },
+     {
+      "name": "Ira da Mata",
+      "lvl": 2,
+      "range": "melee",
+      "area": "single",
+      "txt": "Causa 9 de dano e ganha +4 de Vida por 2 turnos."
+     }
+    ],
+    "pass": [
+     {
+      "k": "espinhos",
+      "n": 3,
+      "name": "Pele de Espinhos"
+     }
+    ],
+    "art": [
+     257,
+     -166,
+     95
+    ]
+   }
+  ],
+  "role": "tanque",
+  "mudou": 1
+ },
+ {
+  "img": 51,
+  "file": "Gemini_Generated_Image_bae4666d242cebe4.jpeg",
+  "name": "Roland Ferraz",
+  "race": "Humano",
+  "cls": "Guerreiro",
+  "mov": 2,
+  "inks": [
+   "steel",
+   "ruby"
+  ],
+  "flavor": "Não sou o mais forte. Sou o que não saiu da frente.",
+  "cards": [
+   {
+    "star": 1,
+    "abil": [
+     {
+      "name": "Golpe de Espada",
+      "lvl": 1,
+      "range": "melee",
+      "area": "single",
+      "txt": "Causa 6 de dano."
+     }
+    ],
+    "pass": [],
+    "art": [
+     300,
+     276,
+     111
+    ]
+   },
+   {
+    "star": 2,
+    "abil": [
+     {
+      "name": "Golpe de Espada",
+      "lvl": 1,
+      "range": "melee",
+      "area": "single",
+      "txt": "Causa 6 de dano."
+     },
+     {
+      "name": "Contra-Ataque",
+      "lvl": 2,
+      "range": "melee",
+      "area": "single",
+      "txt": "Causa 9 de dano e ganha Refletir."
+     }
+    ],
+    "pass": [],
+    "art": [
+     -300,
+     303,
+     111
+    ]
+   },
+   {
+    "star": 3,
+    "abil": [
+     {
+      "name": "Golpe Desafiador",
+      "lvl": 1,
+      "range": "melee",
+      "area": "single",
+      "txt": "Causa 6 de dano e ganha Provocação."
+     },
+     {
+      "name": "Contra-Ataque",
+      "lvl": 2,
+      "range": "melee",
+      "area": "single",
+      "txt": "Causa 9 de dano e ganha Refletir."
+     },
+     {
+      "name": "Lâmina do Juramento",
+      "lvl": 3,
+      "range": "melee",
+      "area": "front",
+      "txt": "Causa 12 de dano."
+     }
+    ],
+    "pass": [],
+    "art": [
+     257,
+     -166,
+     95
+    ]
+   }
+  ],
+  "role": "tanque"
+ },
+ {
+  "img": 52,
+  "file": "Gemini_Generated_Image_72406c0c358f03d8.jpeg",
+  "name": "Ayla Meridian",
+  "race": "Humano",
+  "cls": "Mago",
+  "mov": 1,
+  "inks": [
+   "sapphire",
+   "amethyst"
+  ],
+  "flavor": "O tempo cura tudo. Menos quem me irrita.",
+  "cards": [
+   {
+    "star": 1,
+    "abil": [
+     {
+      "name": "Ponteiro de Luz",
+      "lvl": 1,
+      "range": "mid",
+      "area": "single",
+      "txt": "Causa 6 de dano."
+     }
+    ],
+    "pass": [],
+    "art": [
+     300,
+     276,
+     111
+    ]
+   },
+   {
+    "star": 2,
+    "abil": [
+     {
+      "name": "Ponteiro de Luz",
+      "lvl": 1,
+      "range": "mid",
+      "area": "single",
+      "txt": "Causa 6 de dano."
+     },
+     {
+      "name": "Instante Roubado",
+      "lvl": 2,
+      "range": "mid",
+      "area": "single",
+      "txt": "Causa 9 de dano e aplica Travado."
+     }
+    ],
+    "pass": [],
+    "art": [
+     -300,
+     303,
+     111
+    ]
+   },
+   {
+    "star": 3,
+    "abil": [
+     {
+      "name": "Ponteiro Lento",
+      "lvl": 1,
+      "range": "mid",
+      "area": "single",
+      "txt": "Causa 6 de dano e aplica Lento."
+     },
+     {
+      "name": "Instante Roubado",
+      "lvl": 2,
+      "range": "mid",
+      "area": "single",
+      "txt": "Causa 9 de dano e aplica Travado."
+     },
+     {
+      "name": "Hora Zero",
+      "lvl": 3,
+      "range": "mid",
+      "area": "all",
+      "txt": "Causa 12 de dano."
+     }
+    ],
+    "pass": [],
+    "art": [
+     257,
+     -166,
+     95
+    ]
+   }
+  ],
+  "mudou": 1,
+  "role": "debuffer"
+ },
+ {
+  "img": 53,
+  "file": "Gemini_Generated_Image_723b439c6b252f91.jpeg",
+  "name": "Dorian Véu",
+  "race": "Humano",
+  "cls": "Assassino",
+  "mov": 3,
+  "inks": [
+   "sapphire",
+   "steel"
+  ],
+  "flavor": "Você acertou em cheio. Pena que era o outro.",
+  "cards": [
+   {
+    "star": 1,
+    "abil": [
+     {
+      "name": "Punhal do Beco",
+      "lvl": 1,
+      "range": "melee",
+      "area": "single",
+      "txt": "Causa 6 de dano."
+     }
+    ],
+    "pass": [],
+    "art": [
+     300,
+     276,
+     111
+    ]
+   },
+   {
+    "star": 2,
+    "abil": [
+     {
+      "name": "Duplo Ilusório",
+      "lvl": 1,
+      "range": "melee",
+      "area": "single",
+      "txt": "Causa 6 de dano e ganha Esquiva por 1 turno."
+     }
+    ],
+    "pass": [],
+    "art": [
+     -300,
+     288,
+     111
+    ]
+   },
+   {
+    "star": 3,
+    "abil": [
+     {
+      "name": "Duplo Ilusório",
+      "lvl": 1,
+      "range": "melee",
+      "area": "single",
+      "txt": "Causa 6 de dano e ganha Esquiva por 1 turno."
+     },
+     {
+      "name": "Golpe pelas Costas",
+      "lvl": 2,
+      "range": "melee",
+      "area": "single",
+      "txt": "Causa 9 de dano e ignora defesa."
+     },
+     {
+      "name": "Dança dos Punhais",
+      "lvl": 3,
+      "range": "melee",
+      "area": "front",
+      "txt": "Causa 12 de dano."
+     }
+    ],
+    "pass": [],
+    "art": [
+     257,
+     -166,
+     95
+    ]
+   }
+  ],
+  "role": "assassino"
+ },
+ {
+  "img": 54,
+  "file": "Gemini_Generated_Image_65597355e14e0374.jpeg",
+  "name": "Beatriz Solane",
+  "race": "Humano",
+  "cls": "Paladino",
+  "mov": 1,
+  "inks": [
+   "amber",
+   "ruby"
+  ],
+  "flavor": "Minha promessa é maior que o meu medo.",
+  "cards": [
+   {
+    "star": 1,
+    "abil": [
+     {
+      "name": "Luz do Juramento",
+      "lvl": 1,
+      "range": "mid",
+      "area": "single",
+      "txt": "Causa 6 de dano."
+     }
+    ],
+    "pass": [],
+    "art": [
+     300,
+     276,
+     111
+    ]
+   },
+   {
+    "star": 2,
+    "abil": [
+     {
+      "name": "Luz do Juramento",
+      "lvl": 1,
+      "range": "mid",
+      "area": "single",
+      "txt": "Causa 6 de dano."
+     },
+     {
+      "name": "Mãos que Curam",
+      "lvl": 2,
+      "range": "mid",
+      "area": "single",
+      "txt": "+3 de Vida e remove os estados negativos."
+     }
+    ],
+    "pass": [],
+    "art": [
+     -300,
+     303,
+     111
+    ]
+   },
+   {
+    "star": 3,
+    "abil": [
+     {
+      "name": "Luz Protetora",
+      "lvl": 1,
+      "range": "mid",
+      "area": "single",
+      "txt": "Causa 6 de dano e todos ganham Bênção."
+     },
+     {
+      "name": "Mãos que Curam",
+      "lvl": 2,
+      "range": "mid",
+      "area": "single",
+      "txt": "+6 de Vida e remove os estados negativos."
+     },
+     {
+      "name": "Catedral de Luz",
+      "lvl": 3,
+      "range": "melee",
+      "area": "front",
+      "txt": "Causa 12 de dano e ganha Imortalidade por 1 turno."
+     }
+    ],
+    "pass": [],
+    "art": [
+     257,
+     -153,
+     95
+    ]
+   }
+  ],
+  "role": "curador",
+  "mudou": 1
+ },
+ {
+  "img": 55,
+  "file": "Gemini_Generated_Image_73bc5e522000319e.jpeg",
+  "name": "Rowan Trovoa",
+  "race": "Humano",
+  "cls": "Arqueiro",
+  "mov": 2,
+  "inks": [
+   "#38bdf8",
+   "steel"
+  ],
+  "flavor": "Conto até três depois do clarão. Você não chega no dois.",
+  "cards": [
+   {
+    "star": 1,
+    "abil": [
+     {
+      "name": "Flecha de Caça",
+      "lvl": 1,
+      "range": "ranged",
+      "area": "single",
+      "txt": "Causa 6 de dano."
+     }
+    ],
+    "pass": [],
+    "art": [
+     300,
+     276,
+     111
+    ]
+   },
+   {
+    "star": 2,
+    "abil": [
+     {
+      "name": "Flecha do Trovão",
+      "lvl": 1,
+      "range": "ranged",
+      "area": "single",
+      "txt": "Causa 6 de dano. Se o Alvo tiver mais de 50% da Vida, +3 de dano."
+     }
+    ],
+    "pass": [],
+    "art": [
+     -300,
+     288,
+     111
+    ]
+   },
+   {
+    "star": 3,
+    "abil": [
+     {
+      "name": "Flecha do Trovão",
+      "lvl": 1,
+      "range": "ranged",
+      "area": "single",
+      "txt": "Causa 6 de dano. Se o Alvo tiver mais de 50% da Vida, +3 de dano."
+     },
+     {
+      "name": "Flecha Fincada",
+      "lvl": 2,
+      "range": "ranged",
+      "area": "single",
+      "txt": "Causa 9 de dano e aplica Travado."
+     },
+     {
+      "name": "Ira da Tormenta",
+      "lvl": 3,
+      "range": "ranged",
+      "area": "front",
+      "txt": "Causa 12 de dano."
+     }
+    ],
+    "pass": [],
+    "art": [
+     257,
+     -166,
+     95
+    ]
+   }
+  ],
+  "role": "distancia"
+ },
+ {
+  "img": 56,
+  "file": "Gemini_Generated_Image_8f39b8494dc9c449.jpeg",
+  "name": "Lázaro Sombral",
+  "race": "Humano",
+  "cls": "Necromante",
+  "mov": 1,
+  "inks": [
+   "amethyst",
+   "emerald"
+  ],
+  "flavor": "Enterre suas mágoas. Eu desenterro o resto.",
+  "role": "debuffer",
+  "cards": [
+   {
+    "star": 1,
+    "abil": [
+     {
+      "name": "Toque da Cripta",
+      "lvl": 1,
+      "range": "mid",
+      "area": "single",
+      "txt": "Causa 6 de dano."
+     }
+    ],
+    "art": [
+     300,
+     276,
+     111
+    ],
+    "pass": []
+   },
+   {
+    "star": 2,
+    "abil": [
+     {
+      "name": "Sussurro Fúnebre",
+      "lvl": 1,
+      "range": "mid",
+      "area": "single",
+      "txt": "Causa 6 de dano e aplica −3 de escudo por 2 turnos."
+     }
+    ],
+    "art": [
+     -300,
+     288,
+     111
+    ],
+    "pass": []
+   },
+   {
+    "star": 3,
+    "abil": [
+     {
+      "name": "Sussurro Fúnebre",
+      "lvl": 1,
+      "range": "mid",
+      "area": "single",
+      "txt": "Causa 6 de dano e aplica −3 de escudo por 2 turnos."
+     },
+     {
+      "name": "Coro dos Mortos",
+      "lvl": 2,
+      "range": "mid",
+      "area": "single",
+      "txt": "Causa 9 de dano e aplica −3 de dano por 2 turnos."
+     },
+     {
+      "name": "Noite dos Espectros",
+      "lvl": 3,
+      "range": "mid",
+      "area": "all",
+      "txt": "Causa 12 de dano."
+     }
+    ],
+    "art": [
+     257,
+     -166,
+     95
+    ],
+    "pass": []
+   }
+  ],
+  "mudou": 1
+ },
+ {
+  "img": 57,
+  "file": "Gemini_Generated_Image_9c5c80ee29412152.jpeg",
+  "name": "Lívia Cantárea",
+  "race": "Humano",
+  "cls": "Bardo",
+  "mov": 2,
+  "inks": [
+   "ruby",
+   "amber"
+  ],
+  "flavor": "Minha harpa tem dois lados. Torça para ouvir só um.",
+  "role": "suporte",
+  "cards": [
+   {
+    "star": 1,
+    "abil": [
+     {
+      "name": "Corda Cortante",
+      "lvl": 1,
+      "range": "mid",
+      "area": "single",
+      "txt": "Causa 6 de dano."
+     }
+    ],
+    "art": [
+     300,
+     276,
+     111
+    ],
+    "pass": []
+   },
+   {
+    "star": 2,
+    "abil": [
+     {
+      "name": "Corda Cortante",
+      "lvl": 1,
+      "range": "mid",
+      "area": "single",
+      "txt": "Causa 6 de dano."
+     },
+     {
+      "name": "Marcha Heroica",
+      "lvl": 2,
+      "range": "mid",
+      "area": "single",
+      "txt": "Causa 9 de dano e todos ganham Bênção."
+     }
+    ],
+    "art": [
+     -300,
+     303,
+     111
+    ],
+    "pass": []
+   },
+   {
+    "star": 3,
+    "abil": [
+     {
+      "name": "Acorde Cortante",
+      "lvl": 1,
+      "range": "mid",
+      "area": "single",
+      "txt": "Causa 6 de dano e aplica Desorientado."
+     },
+     {
+      "name": "Marcha Heroica",
+      "lvl": 2,
+      "range": "mid",
+      "area": "front",
+      "txt": "Causa 9 de dano e todos ganham Bênção."
+     },
+     {
+      "name": "Hino da Vitória",
+      "lvl": 3,
+      "range": "mid",
+      "area": "line",
+      "txt": "Causa 12 de dano e todos ganham Firmeza."
+     }
+    ],
+    "art": [
+     257,
+     -153,
+     95
+    ],
+    "pass": []
+   }
+  ],
+  "mudou": 1
+ },
+ {
+  "img": 58,
+  "file": "Gemini_Generated_Image_68d5149a72edd4c2.jpeg",
+  "name": "Otávio Engrenal",
+  "race": "Humano",
+  "cls": "Artífice",
+  "mov": 2,
+  "inks": [
+   "amber",
+   "sapphire"
+  ],
+  "flavor": "Três pernas, duas faíscas e nenhuma garantia.",
+  "role": "meia",
+  "cards": [
+   {
+    "star": 1,
+    "abil": [
+     {
+      "name": "Faísca de Bancada",
+      "lvl": 1,
+      "range": "mid",
+      "area": "single",
+      "txt": "Causa 6 de dano."
+     }
+    ],
+    "art": [
+     300,
+     276,
+     111
+    ],
+    "pass": []
+   },
+   {
+    "star": 2,
+    "abil": [
+     {
+      "name": "Faísca de Bancada",
+      "lvl": 1,
+      "range": "mid",
+      "area": "single",
+      "txt": "Causa 6 de dano."
+     },
+     {
+      "name": "Bobina de Campo",
+      "lvl": 2,
+      "range": "mid",
+      "area": "line",
+      "txt": "Causa 9 de dano."
+     }
+    ],
+    "art": [
+     -300,
+     290,
+     111
+    ],
+    "pass": []
+   },
+   {
+    "star": 3,
+    "abil": [
+     {
+      "name": "Chave Sobrecarregada",
+      "lvl": 1,
+      "range": "mid",
+      "area": "single",
+      "txt": "Causa 6 de dano e aplica −3 de escudo por 2 turnos."
+     },
+     {
+      "name": "Bobina de Campo",
+      "lvl": 2,
+      "range": "mid",
+      "area": "line",
+      "txt": "Causa 9 de dano."
+     },
+     {
+      "name": "Arco Duplo",
+      "lvl": 3,
+      "range": "mid",
+      "area": "front",
+      "txt": "Causa 12 de dano."
+     }
+    ],
+    "art": [
+     257,
+     -178,
+     95
+    ],
+    "pass": []
+   }
+  ],
+  "mudou": 1
+ },
+ {
+  "img": 59,
+  "file": "Gemini_Generated_Image_6b652c98c37875c0.jpeg",
+  "name": "Augusto Linhares",
+  "race": "Humano",
+  "cls": "Guerreiro",
+  "mov": 2,
+  "inks": [
+   "sapphire",
+   "steel"
+  ],
+  "flavor": "Eu já venci esta luta três vezes. No mapa.",
+  "role": "corpo",
+  "cards": [
+   {
+    "star": 1,
+    "abil": [
+     {
+      "name": "Lâmina de Comando",
+      "lvl": 1,
+      "range": "melee",
+      "area": "single",
+      "txt": "Causa 6 de dano."
+     }
+    ],
+    "art": [
+     300,
+     276,
+     111
+    ],
+    "pass": []
+   },
+   {
+    "star": 2,
+    "abil": [
+     {
+      "name": "Golpe Calculado",
+      "lvl": 1,
+      "range": "melee",
+      "area": "single",
+      "txt": "Causa 6 de dano e ganha +3 de dano por 2 turnos."
+     }
+    ],
+    "art": [
+     -300,
+     288,
+     111
+    ],
+    "pass": []
+   },
+   {
+    "star": 3,
+    "abil": [
+     {
+      "name": "Golpe Calculado",
+      "lvl": 1,
+      "range": "melee",
+      "area": "single",
+      "txt": "Causa 6 de dano e ganha +3 de dano por 2 turnos."
+     },
+     {
+      "name": "Campo Traçado",
+      "lvl": 2,
+      "range": "melee",
+      "area": "front",
+      "txt": "Causa 9 de dano e aplica Lento."
+     },
+     {
+      "name": "Xeque-Mate",
+      "lvl": 3,
+      "range": "melee",
+      "area": "single",
+      "txt": "Causa 12 de dano. Se o Alvo tiver menos de 50% da Vida, +6 de dano."
+     }
+    ],
+    "art": [
+     257,
+     -153,
+     95
+    ],
+    "pass": []
+   }
+  ]
+ },
+ {
+  "img": 60,
+  "file": "Gemini_Generated_Image_a7167d2b65c9b0cf.jpeg",
+  "name": "Celina Vitríolo",
+  "race": "Humano",
+  "cls": "Artífice",
+  "mov": 2,
+  "inks": [
+   "#65a30d",
+   "amber"
+  ],
+  "flavor": "Não pise na poça. Ou pise, eu preciso testar.",
+  "role": "meia",
+  "cards": [
+   {
+    "star": 1,
+    "abil": [
+     {
+      "name": "Frasco Âmbar",
+      "lvl": 1,
+      "range": "mid",
+      "area": "single",
+      "txt": "Causa 6 de dano."
+     }
+    ],
+    "art": [
+     300,
+     276,
+     111
+    ],
+    "pass": []
+   },
+   {
+    "star": 2,
+    "abil": [
+     {
+      "name": "Óleo Negro",
+      "lvl": 1,
+      "range": "mid",
+      "area": "single",
+      "txt": "Causa 6 de dano e aplica Lento."
+     }
+    ],
+    "art": [
+     -300,
+     288,
+     111
+    ],
+    "pass": []
+   },
+   {
+    "star": 3,
+    "abil": [
+     {
+      "name": "Óleo Negro",
+      "lvl": 1,
+      "range": "mid",
+      "area": "single",
+      "txt": "Causa 6 de dano e aplica Lento."
+     },
+     {
+      "name": "Mistura Instável",
+      "lvl": 2,
+      "range": "mid",
+      "area": "single",
+      "txt": "Causa 9 de dano e aplica envenenado −4 de Vida por 2 turnos."
+     },
+     {
+      "name": "Reação Verde",
+      "lvl": 3,
+      "range": "mid",
+      "area": "all",
+      "txt": "Causa 12 de dano."
+     }
+    ],
+    "art": [
+     257,
+     -166,
+     95
+    ],
+    "pass": []
+   }
+  ]
+ }
+]

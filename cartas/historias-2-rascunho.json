@@ -1,0 +1,272 @@
+[
+ {
+  "id": "u_histforja",
+  "name": "A Forja Ancestral",
+  "img": 1,
+  "art": [
+   300,
+   -215,
+   111
+  ],
+  "inks": [
+   "ruby"
+  ],
+  "hp": 20,
+  "mis": {
+   "k": "dano",
+   "n": 30,
+   "w": "race:draconato"
+  },
+  "rew": [
+   {
+    "k": "forca",
+    "n": 2,
+    "w": "race:draconato"
+   }
+  ],
+  "flavor": "A forja dos primeiros dragões dormiu por mil anos, até Kaelen encostar a mão na pedra fria. Ela não quer lenha nem carvão: só o calor da batalha a desperta. Quem a alimentar terá aço que nunca esfria."
+ },
+ {
+  "id": "u_histvigilia",
+  "name": "A Vigília da Floresta",
+  "img": 11,
+  "art": [
+   -300,
+   325,
+   111
+  ],
+  "inks": [
+   "emerald"
+  ],
+  "hp": 20,
+  "mis": {
+   "k": "semPerder",
+   "n": 2
+  },
+  "rew": [
+   {
+    "k": "vigor",
+    "n": 2,
+    "w": "race:elfo"
+   }
+  ],
+  "flavor": "Quando a floresta adoece, Sylwen canta até o sol nascer duas vezes. Enquanto a canção durar, nenhuma folha pode cair. Os elfos fecham o círculo ao redor dela e esperam. Ao fim, as raízes devolvem a vida que receberam."
+ },
+ {
+  "id": "u_histlua",
+  "name": "A Lua da Caçada",
+  "img": 21,
+  "art": [
+   257,
+   -150,
+   95
+  ],
+  "inks": [
+   "sapphire",
+   "amethyst"
+  ],
+  "hp": 20,
+  "mis": {
+   "k": "derrotar",
+   "n": 1
+  },
+  "rew": [
+   {
+    "k": "espinhos",
+    "n": 2,
+    "w": "race:bestiais"
+   }
+  ],
+  "flavor": "Uma vez por ano a lua desce tão perto que os lobos sentem o cheiro dela. Ulric ergue a trompa, e a mata inteira prende a respiração. Quando a primeira presa cai, ninguém mais ousa tocar na alcateia."
+ },
+ {
+  "id": "u_histpacto",
+  "name": "O Pacto de Malrik",
+  "img": 31,
+  "art": [
+   257,
+   -137,
+   95
+  ],
+  "inks": [
+   "#c026d3",
+   "steel"
+  ],
+  "hp": 20,
+  "mis": {
+   "k": "sacrificar",
+   "n": 1,
+   "w": "race:tiefling"
+  },
+  "rew": [
+   {
+    "k": "forca",
+    "n": 3,
+    "w": "race:tiefling"
+   },
+   {
+    "k": "couraca",
+    "n": 2,
+    "w": "race:tiefling"
+   }
+  ],
+  "flavor": "Malrik encontrou o contrato numa cidade que não existe mais. A última linha estava em branco, à espera de um nome. Ele jurou aos seus que nada seria cobrado. Naquela noite, a tinta secou sozinha."
+ },
+ {
+  "id": "u_histmuralha",
+  "name": "A Muralha de Durgan",
+  "img": 41,
+  "art": [
+   300,
+   310,
+   111
+  ],
+  "inks": [
+   "steel",
+   "amber"
+  ],
+  "hp": 20,
+  "mis": {
+   "k": "frente",
+   "n": 1
+  },
+  "rew": [
+   {
+    "k": "couraca",
+    "n": 3,
+    "w": "race:anao"
+   }
+  ],
+  "flavor": "Quando os portões da montanha caíram, Durgan não mandou erguer outros. Chamou os irmãos, bateu o escudo no chão e disse: a muralha somos nós. Dizem que as flechas daquele dia ainda estão lá, todas quebradas."
+ },
+ {
+  "id": "u_histestandarte",
+  "name": "O Estandarte de Roland",
+  "img": 51,
+  "art": [
+   257,
+   -150,
+   95
+  ],
+  "inks": [
+   "steel",
+   "ruby"
+  ],
+  "hp": 20,
+  "mis": {
+   "k": "campo",
+   "n": 4
+  },
+  "rew": [
+   {
+    "k": "vidaMax",
+    "n": 5,
+    "w": "race:humano"
+   }
+  ],
+  "flavor": "Na manhã do cerco, metade do exército já tinha fugido. Roland fincou o estandarte na lama e ficou sozinho ao lado dele. Então veio um ferreiro. Depois, uma arqueira. Quando o quarto chegou, o inimigo parou de rir."
+ },
+ {
+  "id": "u_histcurandeira",
+  "name": "O Juramento da Curandeira",
+  "img": 14,
+  "art": [
+   -300,
+   320,
+   111
+  ],
+  "inks": [
+   "amber"
+  ],
+  "hp": 20,
+  "mis": {
+   "k": "cura",
+   "n": 12
+  },
+  "rew": [
+   {
+    "k": "vigor",
+    "n": 2
+   }
+  ],
+  "flavor": "Elowen perdeu um paciente uma única vez, e gravou o nome dele no cajado. Desde então, prometeu não dormir enquanto alguém sangrasse. Os soldados dizem que a luz da tenda dela nunca se apagou."
+ },
+ {
+  "id": "u_histpreco",
+  "name": "O Preço da Vitória",
+  "img": 56,
+  "art": [
+   -300,
+   320,
+   111
+  ],
+  "inks": [
+   "amethyst",
+   "emerald"
+  ],
+  "hp": 20,
+  "mis": {
+   "k": "perder",
+   "n": 2
+  },
+  "rew": [
+   {
+    "k": "forca",
+    "n": 2
+   }
+  ],
+  "flavor": "Lázaro não enterra os mortos: ele os escuta. Cada caído sussurra um último golpe, e os nomes são gravados nas lâminas de quem ficou. Nenhuma vitória sai de graça. Esta, pelo menos, será lembrada."
+ },
+ {
+  "id": "u_histsegredos",
+  "name": "Os Segredos da Guerra",
+  "img": 52,
+  "art": [
+   300,
+   322,
+   111
+  ],
+  "inks": [
+   "sapphire",
+   "amethyst"
+  ],
+  "hp": 20,
+  "mis": {
+   "k": "dano",
+   "n": 40
+  },
+  "rew": [
+   {
+    "k": "compra",
+    "n": 1
+   }
+  ],
+  "flavor": "Ayla abriu o livro e as páginas estavam vazias. Só depois da primeira batalha surgiu uma linha, escrita com letra que não era a dela. Cada golpe revela mais uma frase. O último capítulo conta como a guerra termina."
+ },
+ {
+  "id": "u_histcampeoes",
+  "name": "A Queda dos Campeões",
+  "img": 59,
+  "art": [
+   257,
+   -162,
+   95
+  ],
+  "inks": [
+   "sapphire",
+   "steel"
+  ],
+  "hp": 20,
+  "mis": {
+   "k": "derrotar",
+   "n": 2
+  },
+  "rew": [
+   {
+    "k": "couraca",
+    "n": 2
+   }
+  ],
+  "flavor": "Três campeões juraram que ninguém ficaria de pé diante deles. Augusto ouviu o juramento até o fim, tirou as luvas e pediu que viessem um de cada vez. Duas coroas já estão no chão. O terceiro parou de sorrir."
+ }
+]

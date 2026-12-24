@@ -163,6 +163,9 @@ Isolado **3**; Silenciado, Mais uma habilidade, Recarregar e Imortalidade **2**.
 
 **O pé:** −3 de Vida a cada casa acima de 1 (pé 1 0, pé 2 −3, pé 3 −6, pé 4 −9).
 
+**Função corpo a corpo:** o personagem com essa função (o atacante da frente, não o tanque nem o assassino) ganha **+3 de Vida**,
+porque apanha antes de chegar no alvo. É posto à mão na carta; o Editor aceita até 3 de diferença da regra.
+
 **Só a habilidade mais cara** é cobrada; as outras não custam nada.
 
 | Parte | Custo |
