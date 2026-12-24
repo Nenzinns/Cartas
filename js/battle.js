@@ -766,7 +766,7 @@ function sceneHTML(a) {
   a = arenaFix(a);
   const c = Object.fromEntries(SCENE_COLORS.map(f => [f, hexOk(a[f], SCENES[a.scene][f])])), img = imgUrl(a.img);
   const art = img ? '' : `<svg class="sc-art" viewBox="0 0 400 800" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><rect width="400" height="800" fill="${c.ground}"/>${SCENE_ART[a.scene](c)}</svg>`;
-  return `<div class="bt-scene sc-${a.scene} ${a.fx ? 'fx' : ''}" style="--light:${c.light}${img ? `;background-image:${img}` : ''}">${art}</div>`;
+  return `<div class="bt-scene sc-${a.scene} ${a.fx ? 'fx' : ''}" style="${img ? `background-image:${img}` : ''}">${art}</div>`;
 }
 // cenário da batalha atual: o cenário base (o primeiro da lista de Cenários) em todas as partidas;
 // com um terreno em jogo, a arte da carta cobre a tela (sem arte, fica o cenário base)

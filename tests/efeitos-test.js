@@ -7,7 +7,7 @@ const load = f => vm.runInContext(fs.readFileSync(path.join(__dirname, '..', f),
 load('js/data.js'); load('tests/test-cards.js'); load('js/cards-core.js'); load('js/skill-text.js');
 vm.runInContext('var CARD = Object.fromEntries(CARDS.map(c => [c.id, c]));', ctx);
 load('js/engine.js');
-const X = vm.runInContext('({ E, CARD, STATUS, STATUS_OLD, STATUS_KEYS, FX_GONE, stText, terText, ACTIONS, TRACOS, ITEM_FX, FX_LIST, fxInfo, newFx, fxFits, joinRows, fxsOf, toFxs, abilFx, fxL, normalizeDef, normalizeAbil, customToCard, cardUse, normalizeUse, itemUse, itemUseOf, defaultLook, traitAbil, supFace, noFx, buildDeck, abilityLine, freeText, txtTemplate, txtMissing, remapTxt, rowText, cardTerms, skillText, readSkill, setSkill, AREAS })', ctx);
+const X = vm.runInContext('({ E, CARD, STATUS, STATUS_OLD, STATUS_KEYS, FX_GONE, stText, terText, ACTIONS, TRACOS, ITEM_FX, FX_LIST, fxInfo, newFx, fxFits, joinRows, fxsOf, toFxs, abilFx, fxL, normalizeDef, normalizeAbil, customToCard, cardUse, normalizeUse, itemUse, itemUseOf, defaultLook, traitAbil, supFace, noFx, buildDeck, abilityLine, freeText, txtTemplate, txtMissing, remapTxt, fxSay, cardTerms, skillText, readSkill, setSkill, AREAS })', ctx);
 // os efeitos que ainda se escolhem no Editor (FX_GONE: saíram, ver js/data.js)
 const LIVE = X.FX_LIST.filter(k => !X.FX_GONE.includes(k));
 const { E, CARD, STATUS, ACTIONS, fxL } = X;
@@ -200,7 +200,7 @@ for (const ax of ['race', 'type']) for (const g in X.TRACOS[ax]) { const s = new
   // cada efeito tem um texto que cabe no meio da frase, e o ponto de partida cita todos
   for (const k of LIVE) for (const kind of ['attack', 'support']) for (const item of [false, true]) { if (!X.fxFits(k, kind, 'single', item)) continue;
     const c = { ...X.noFx(), kind, area: 'single', dmg: 9, mend: 9, fxs: [X.newFx(k)] }; c.txt = X.txtTemplate(c, item); const t = X.freeText(c, item);
-    ok(`texto ${k} ${kind}`, !/undefined|NaN|[{}]|\.\./.test(t) && X.rowText(c.fxs[0], c, item) && !X.txtMissing(c, item).length, t); } }
+    ok(`texto ${k} ${kind}`, !/undefined|NaN|[{}]|\.\./.test(t) && X.fxSay(c.fxs[0], item) && !X.txtMissing(c, item).length, t); } }
 
 /* ---------------- o texto do Editor (js/skill-text.js): escrever é montar a habilidade ---------------- */
 let nTxt = 0;

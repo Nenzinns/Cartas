@@ -55,7 +55,7 @@ function walk(text) {
   return out;
 }
 const head = `/* GERADO por tools/gen-dark.js a partir de style.css — não edite à mão (ajustes manuais ficam no fim, em "retoques") */
-html.dark{--bg:#12161d;--panel:#232a36;--ink:#e6ebf2;--ink2:#98a3b4;--line:#3a4352;--shadow:0 6px 18px rgba(0,0,0,.45);--shadow-s:0 3px 8px rgba(0,0,0,.4);color-scheme:dark}
+html.dark{--bg:#12161d;--ink:#e6ebf2;--ink2:#98a3b4;--line:#3a4352;--shadow:0 6px 18px rgba(0,0,0,.45);--shadow-s:0 3px 8px rgba(0,0,0,.4);color-scheme:dark}
 html.dark,html.dark body{background:#0b0e13}
 `;
 const touch = `

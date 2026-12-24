@@ -507,7 +507,6 @@ Object.assign(ACT, {
     try { guildSet(await sRpc('guild_react', { p_id: +d.id, p_v: x.my === +d.v ? 0 : +d.v })); } catch (e) { sFail(e); }
   },
   socOpen: d => { SOC.open[d.k] = !SOC.open[d.k]; guildSet(SOC.guild); },
-  socComment: d => { SOC.open['p' + d.id] = true; SOC.replyTo = null; guildSet(SOC.guild); const i = $('#rp' + d.id); if (i) i.focus(); },
   socReply: d => { SOC.replyTo = +d.id; SOC.open['c' + d.id] = true; guildSet(SOC.guild); const i = $('#rp' + d.id); if (i) i.focus(); },
   socPostDel: d => modal(`<div class="mod"><h3>Apagar?</h3><p style="text-align:center;color:#7d889a">Os comentários e respostas vão junto.</p>
       <div class="mod-foot"><button class="pill" data-act="closeModal">Cancelar</button><button class="pill soc-red" data-act="socPostDelOk" data-id="${d.id}">Apagar</button></div></div>`),

@@ -164,7 +164,6 @@ const ICONS = {
   trade:'<path d="M4 7.5h15M15.5 3.5l4 4-4 4M20 16.5H5M8.5 12.5l-4 4 4 4"/>',
   box:'<path d="M3 8l9-5 9 5v8l-9 5-9-5zM3 8l9 5 9-5M12 13v8"/>',
   star:'<path d="M12 3l2.6 5.6 6 .6-4.5 4 1.3 6L12 16l-5.4 3.2 1.3-6-4.5-4 6-.6z"/>',
-  binder:'<rect x="6" y="3" width="13" height="18" rx="2"/><path d="M3 6v13a2 2 0 0 0 2 2M9 8h7"/>',
   sword:'<path d="M14 4h6v6L9 21l-6-6zM5 13l6 6"/>',
   people:'<circle cx="16" cy="7" r="3"/><path d="M13.6 13.4A6 6 0 0 1 22 19v1h-5"/><circle cx="9" cy="8" r="3.6"/><path d="M2 20v-.5c0-3.6 3.1-6 7-6s7 2.4 7 6v.5z"/>',
   frame:'<rect x="3" y="4" width="18" height="16" rx="2"/><rect x="7" y="8" width="5" height="7" rx="1"/><rect x="13" y="8" width="5" height="7" rx="1"/>',
@@ -172,7 +171,6 @@ const ICONS = {
   mais:'<path d="M12 5v14M5 12h14"/>',
   user:'<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-7 8-7s8 3 8 7"/>',
   reset:'<path d="M4 4v6h6"/><path d="M5 15a8 8 0 1 0 2-8L4 10"/>',
-  info:'<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.01"/>',
   bolt:'<path d="M13 2L4 14h7l-1 8 9-12h-7z"/>',
   mountain:'<path d="M2 20l7-11 4 6 3-4 6 9z"/><path d="M9 9V3l4 1.5L9 6"/>',   // Progressão
   trophy:'<path d="M8 4h8v5a4 4 0 0 1-8 0z"/><path d="M8 6H5a3 3 0 0 0 3 4M16 6h3a3 3 0 0 1-3 4M12 13v4M8 21h8l-1-4H9z"/>',   // Ranking

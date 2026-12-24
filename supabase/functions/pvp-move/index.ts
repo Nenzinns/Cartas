@@ -1,6 +1,6 @@
 // @ts-nocheck
 // GERADO por supabase/build-function.js a partir de js/data.js, js/cards-core.js, js/engine.js e supabase/function-handler.js.
-// Não edite à mão: mude os arquivos do jogo e gere de novo. (tamanho das regras: 220834)
+// Não edite à mão: mude os arquivos do jogo e gere de novo. (tamanho das regras: 219586)
 import { createClient } from 'npm:@supabase/supabase-js@2.45.4';
 
 // ===== js/data.js =====
@@ -11,8 +11,8 @@ import { createClient } from 'npm:@supabase/supabase-js@2.45.4';
    Quando `img` está vazio, a carta aparece como retângulo preto.
    ========================================================= */
 
-/* Elementos (a ordem é a do ciclo de afinidades, ver AFFINITY abaixo).
-   `neutro` fica fora do ciclo: só aparece em cartas do editor cujo elemento não foi reconhecido. */
+/* Elementos (a ordem é a que aparece nas listas).
+   `neutro` fica fora da lista: só aparece em cartas do editor cujo elemento não foi reconhecido. */
 const TYPES = {
   fogo:         { n:'Fogo',         c:'#f0643a', p:'M12 2c1 4 6 6 6 12a6 6 0 0 1-12 0c0-3 2-5 3-6 0 2 1 3 2 3 0-3-1-6 1-9z' },
   ar:           { n:'Ar',           c:'#7fcfe0', p:'M3 4h18v2.6H3zM5 9h14v2.6H5zM8 14h10v2.6H8zM10 19h6v2.6h-6z' },
@@ -28,11 +28,7 @@ const TYPE_ALIAS = { raio:'eletricidade', psiquico:'ar', luta:'terra', sombra:'v
 const typeKey = t => TYPES[t] ? t : TYPE_ALIAS[t] || 'neutro';
 
 /* ---------------- Elemento, Raça e Classe ----------------
-   Cada personagem tem um de cada. Nas três listas, a afinidade depende de quantas posições o alvo está
-   depois de quem ataca (o ciclo fecha: depois do último vem o primeiro): 1 posição = +3, 2 = +2, 3 = +1,
-   4 = −1, 5 = −2, 6 = −3 (as três de antes resistem) e o mesmo valor = 0.
-   Ex.: Fogo contra Ar: +3 · Fogo contra Vazio (6 posições depois, ou seja, 1 antes): −3 · Fogo contra Fogo: 0.
-   Quem ataca soma Elemento + Raça + Classe no dano (de −9 a +9). */
+   Cada personagem tem um de cada. Nenhum muda o dano sozinho. */
 const ELEMENTS = ['fogo', 'ar', 'eletricidade', 'agua', 'planta', 'terra', 'vazio'];
 const RACES = {
   arcanos:'Arcanos', abissais:'Abissais', elementares:'Elementares', titanicos:'Titânicos',
@@ -42,7 +38,6 @@ const CLASSES = {
   vanguarda:'Vanguarda', furtivos:'Furtivos', atiradores:'Atiradores', conjuradores:'Conjuradores',
   canalizadores:'Canalizadores', suporte:'Suporte', artifices:'Artífices',
 };
-const AFFINITY = [0, 3, 2, 1, -1, -2, -3]; // afinidade pela distância no ciclo: [mesmo valor, 1 posição depois, 2, …, 6]
 const AXES = [
   { k:'type', n:'Elemento', list: ELEMENTS,             name: k => TYPES[k].n },
   { k:'race', n:'Raça',     get list() { return Object.keys(RACES); },   name: k => RACES[k] || axisPretty(k) },
@@ -62,14 +57,6 @@ function learnClass(cls) {
   const [r = '', c = ''] = String(cls || '').replace(/\{[^}]*\}/g, '').split(/\s*[•·|\/]\s*/);
   learnAxis(RACES, r); learnAxis(CLASSES, c);
 }
-// +3..−3: quanto `a` ganha (ou perde) contra `b` numa lista em ciclo (0 quando um dos dois não está na lista)
-function affinity(list, a, b) {
-  const i = list.indexOf(a), j = list.indexOf(b), n = list.length;
-  if (i < 0 || j < 0) return 0;
-  return AFFINITY[(j - i + n) % n] || 0;
-}
-// a afinidade pelo ciclo não muda mais o dano (dezembro de 2026). matchup continua para quem ainda pergunta, sempre 0.
-function matchup(a, d) { return { parts: [], total: 0 }; }
 // efeitos e ações de uma habilidade: um só ([chave, …]) ou uma lista deles (habilidades feitas de Traços)
 // porcentagens (Barreira, Refletir…). Nas cartas de antes o número era uma fração 1/n: de 1 a 9 ainda é lido assim (2 = 50%)
 const pct = n => (n > 9 ? n : Math.round(100 / Math.max(2, +n || 2)));
@@ -768,7 +755,6 @@ const ECONOMY = { giftGold: 6, packGold: 12, winExp: 25, loseExp: 10, pvpWinExp:
 const levelExp = (lv = (typeof S !== 'undefined' && S.level) || 1) => Math.max(1, Math.round(Math.max(1, +ECONOMY.levelExp || 100) * Math.pow(1 + Math.max(0, +ECONOMY.levelGrow || 0) / 100, Math.max(0, lv - 1))));
 
 const DECK_TYPES = ELEMENTS;
-const DECK_NAMES = { fogo:'Baralho Chamas', ar:'Baralho Ventos', eletricidade:'Baralho Trovão', agua:'Baralho Marés', planta:'Baralho Floresta', terra:'Baralho Rocha', vazio:'Baralho Vazio' };
 
 /* Batalha de Progressão, em ordem (cada um libera o próximo). level = nível mínimo do jogador;
    deck = cartas do oponente (vazio = não pode ser enfrentado); expWin/expLose = EXP; firstGold = essências na 1ª vitória. */
@@ -1316,7 +1302,6 @@ function cardUse(u) {
    a.txt, o texto é automático (autoTxt). */
 const rowsOf = (a, item) => (Array.isArray(a.fxs) ? a.fxs : rowsFx(abilFx(a, item)));
 const hasTxt = a => !!String(a.txt || '').trim();
-const rowText = (e, a, item) => fxSay(e, item);
 // um efeito explicado, para o Editor: "Silenciado: não usa habilidades, por 2 turnos"
 function fxExplain(e, a, item) {
   if (e.k === 'if') return fxSay(e, item);

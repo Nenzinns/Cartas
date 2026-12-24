@@ -327,11 +327,6 @@
   user-select: none;
 }
 
-.lorcana-card .plus-grid-symbol {
-  width: 38px;
-  height: 38px;
-  filter: drop-shadow(0 3px 4px rgba(0, 0, 0, 0.95)) drop-shadow(0 1px 2px rgba(0, 0, 0, 0.9));
-}
 
 /* BARRA DE CLASSIFICAÇÃO DUAL-INK */
 .lorcana-card .classification-bar {

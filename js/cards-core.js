@@ -388,7 +388,6 @@ function cardUse(u) {
    a.txt, o texto é automático (autoTxt). */
 const rowsOf = (a, item) => (Array.isArray(a.fxs) ? a.fxs : rowsFx(abilFx(a, item)));
 const hasTxt = a => !!String(a.txt || '').trim();
-const rowText = (e, a, item) => fxSay(e, item);
 // um efeito explicado, para o Editor: "Silenciado: não usa habilidades, por 2 turnos"
 function fxExplain(e, a, item) {
   if (e.k === 'if') return fxSay(e, item);

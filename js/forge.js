@@ -281,9 +281,6 @@ const BONUS_ST = ['furia', 'escudo', 'fraco', 'exposto'];               // os b�
 /* As tabelas antigas (estados que não são bônus, ações, dano com condição, Ignorar defesa / Provocação e passivas) foram medidas
    com Vida base 55 a 70 e dano base 15; HP_OLD as traz para a escala nova pelo mesmo fator do dano (base 15 → 6 = 0,4). */
 const HP_OLD = 6 / 15;
-// número de efeitos (o dano ou a cura principal conta como um); serve só para avisos
-const fxCount = (a, item) => (a.kind === 'support' ? +a.mend > 0 : a.area !== 'none' && +a.dmg > 0) + rowsOf(a, item)
-  .filter(e => !/^bane:|^act:sacrificio$/.test(e.k)).length;
 // grau mínimo dos efeitos que travam o adversário (regra C6), mesmo quando vêm sozinhos
 const GRAU_MIN = { banir: 3, devolver: 3, isolado: 3, atordoado: 2, energia: 2, energiaSi: 2, recarregar: 2, recarregarSi: 2, inabalavel: 2 };
 // os efeitos de uma habilidade com os de dentro das condicionais
@@ -296,7 +293,6 @@ const grauOf = a => Math.min(3, Math.max(1, +a.lvl || 1, grauMin(a)));
 const grauRule = a => grauMin(a);
 /* Ataque base pelo grau: 6 / 9 / 12 (DMG_MIN + DMG_GRAU por grau acima de 1); o dano a mais do grau não custa Vida. DMG_MIN (6) também
    é o mínimo. Cura base: CURE_BASE (3). Bônus base: ±3 (STATUS.pow). */
-const AREA_TXT = { single: 'alvo único', line: 'perfuração', front: 'linha de frente', all: 'todos' };
 const DMG_MIN = 6, DMG_GRAU = 3, CURE_BASE = 3;
 const dmgBase = (area, lvl, range, race) => (area && area !== 'none' ? DMG_MIN + DMG_GRAU * (Math.min(3, Math.max(1, +lvl || 1)) - 1) : 0);
 /* Estados: Vida por turno, num alvo, na força padrão. No aliado escolhido (Suporte) custa ×1,5 e em todos os seus ×3,5;
@@ -651,7 +647,6 @@ function grauHTML(a, i) {
     <p class="ff-hint ff-grau"><b style="background:${LEVELS[l].c}">Grau ${l}</b> ${l < g ? `pela regra é no mínimo ${g} (${why})` : why ? `${why}. ` : ''}${a.kind !== 'support' ? `Dano base do grau ${l}: ${dmgBase('single', l)} (grau 1 6, grau 2 9, grau 3 12), sem custo de Vida.` : ''}</p>`;
 }
 // quanto a habilidade sozinha desconta de Vida
-const numBR = n => String(n).replace('.', ',');
 function costHTML(a) {
   let cost = 0; try { const c = customToCard({ ...ED.def, abil: [a], pass: [] }); cost = Math.round(HP_BASE(starOf(c)) - hpRule({ ...c, mov: 1 }).hp); } catch (e) { /* carta incompleta */ }
   return `<p class="ff-hint">${cost < 0 ? `Devolve ${-cost}` : `Desconta ${cost}`} de Vida (só a habilidade mais cara da carta conta).${a.kind !== 'support' && a.area !== 'none' ? ` Dano base do grau: ${dmgBase('single', a.lvl)} (sem custo); cada 3 de dano acima dele tiram 1 de Vida.` : a.kind === 'support' ? ` Cura base: ${CURE_BASE}. Cada 1 de cura tira ${HP_CURE} de Vida.` : ''} Alcance: meia distância −${HP_DIST.mid}, distância −${HP_DIST.ranged}. Área: perfuração e linha de frente −${HP_AREA.line}, todos −${HP_AREA.all}. Bônus (±${STATUS.furia.pow}): cada 3 tiram 1 de Vida.</p>`;
@@ -1475,9 +1470,6 @@ Object.assign(ACT, {
     edSnap('rt', false); const txt = runeTxtOf(D).trim(); D.pass = [...R.tags, normalizeTag({ q: d.q, k: d.k })];
     if (R.bad.length) D.rtxt = `${txt}${txt ? '\n' : ''}${runeText({ q: d.q, k: d.k })}`; else delete D.rtxt;
     ED.menu = 'r'; edChanged(true); },
-  // Runa: o tipo (k = a passiva que ela dá); o bônus volta ao padrão do tipo
-  edRune: d => { const D = ED.def;
-    edSnap('rune', false); D.slot = 'runa'; D.pass = [newRune(d.k)]; delete D.use; delete D.rtxt; edChanged(true); },
   edTerHp: () => { edSnap('l:hp', false); ED.def.look.hp = String(TER_HP(ED.def.rarity)); edChanged(true); },
   edInk: d => {
     const L = ED.def.look, i = L.activeInks.indexOf(d.k);

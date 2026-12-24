@@ -33,12 +33,6 @@ function inkPal(k) {
 const sid = p => p + '_' + Math.random().toString(36).slice(2, 9);
 const INK_RE = 'amber|amethyst|emerald|ruby|sapphire|steel';
 
-// pedrinha de tinta usada como símbolo de nível (e, vazada, como símbolo de passiva)
-function scSymbolSVG(kind, fillColor = '#060608', strokeColor = '#ffffff') {
-  const s = `stroke="${strokeColor}" stroke-width="4.5" stroke-linejoin="round"`;
-  if (kind === 'passive') return `<svg viewBox="0 0 100 100" width="100%" height="100%"><polygon points="50,6 90,28 90,72 50,94 10,72 10,28" fill="#060608" ${s}/><circle cx="50" cy="50" r="17" fill="none" stroke="${strokeColor}" stroke-width="9"/></svg>`;
-  return `<svg viewBox="0 0 100 100" width="100%" height="100%"><polygon points="50,6 90,28 90,72 50,94 10,72 10,28" fill="${fillColor}" ${s}/></svg>`;
-}
 /* raridade: estrela de quatro pontas (curvas) na cor da raridade, com contorno escuro para aparecer em qualquer fundo. */
 const RARITY_NAMES = { 1: 'Bronze', 2: 'Prata', 3: 'Ouro', 4: 'Colorido' };
 const RARITY_STOPS = { 1: ['#ffd2a6', '#c9783a', '#8a4a1c'], 2: ['#ffffff', '#cfd8e3', '#8794a6'], 3: ['#fff6b0', '#f7b51c', '#b87408'],
@@ -144,7 +138,6 @@ const FX_ST = { veneno: 'perda', fraco: 'dano', desorientado: 'cego', escudo: 'e
   sangrando: 'sangue', congelado: 'ampulheta', amaldicoado: 'caveira', rastreado: 'mira', vampirismo: 'presas', abrigado: 'chuva', inabalavel: 'infinito', firme: 'montanha',
   espinhos: 'galho', abencoado: 'brilho', afiado: 'broca', ampliado: 'leque',
   absorcao: 'esponja', esquivo: 'copias', adaptado: 'terrenos' };
-const FX_EL = ['fogo', 'ar', 'eletricidade', 'agua', 'planta', 'terra', 'vazio'].filter(k => TYPES[k]);   // elementos que têm desenho em FX_ICON
 const fxIcon = k => `<svg class="fx-ic ic-${k}" viewBox="0 0 100 100" aria-hidden="true">${FX_ICON[k][0] === '<' ? FX_ICON[k] : `<path fill-rule="evenodd" d="${FX_ICON[k]}"/>`}</svg>`;
 // o ícone de um estado (os nomes antigos usam o do estado que ficou, ver STATUS_OLD)
 const stIcon = k => { const q = (STATUS_OLD[k] || [k])[0]; return FX_ST[q] ? fxIcon(FX_ST[q]) : STATUS[k].ic; };
