@@ -575,6 +575,14 @@
 .lorcana-card.dd-darkname .dd-name { color: var(--dk); }
 /* atrás das letras: contorno da cor do corpo, alisado pelo filtro (desfoque + corte), que tapa os buracos e arredonda as pontas */
 .lorcana-card .dd-name-bg { position: absolute; inset: 0; color: var(--body) !important; -webkit-text-stroke: 14px var(--body); filter: url(#dd-smooth); }
+/* 2 ou mais cores: o degradê (--wide) tem a largura da carta (450px) e começa na borda dela em todas as partes, para o contorno do nome
+   emendar com a faixa e o corpo. --col-x = começo da coluna (.dd-col); os 30px são a folga para o contorno não ser cortado */
+.lorcana-card.dd-multi { --col-x: 16px; }
+.lorcana-card.dd-multi.border-ereader { --col-x: 28px; }
+.lorcana-card.dd-multi.dd-std { background: var(--wide); }
+.lorcana-card.dd-multi.dd-full .dd-nm { background: var(--wide) calc(-1 * var(--col-x)) 0 / 450px 100% no-repeat; }
+.lorcana-card.dd-multi .dd-name-bg { inset: -30px; padding: 30px; color: transparent !important; -webkit-text-stroke-color: transparent;
+  background: var(--wide) calc(30px - var(--col-x) - var(--name-x, 18px)) 0 / 450px 100% no-repeat; -webkit-background-clip: text; background-clip: text; }
 /* o nome fica na frente da faixa de Raça: as pernas do g, j, p, q, y e ç descem sobre o espaço livre de cima da faixa,
    faixa do título e faixa de Raça com 45px cada; o meio do nome fica no topo da faixa do título (metade dele sobre a arte)
    e o texto da Raça fica no meio da faixa */

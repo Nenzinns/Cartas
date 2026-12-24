@@ -269,8 +269,11 @@ function studioCardHTML(d, ov = {}) {
   const dk = inkMix(p1.subbar, -.35);
   // body = cor do contorno do nome (e do corpo, no Padrão) · strip = fundo da faixa do título na full art
   const body = glass || white ? '#fff' : p1.primary, strip = glass ? 'rgba(8,12,22,.72)' : p1.primary;
+  // 2 ou mais cores: corpo, faixa do título e contorno do nome no mesmo degradê, da esquerda para a direita (classe dd-multi)
+  const multi = inks.length > 1 && !glass && !white;
+  const wide = multi ? `linear-gradient(90deg, ${inks.map((k, i) => `${inkPal(k).primary} ${i / (inks.length - 1) * 100}%`).join(', ')})` : '';
   const cls = ['dd', isFull ? 'is-full dd-full' : 'dd-std', `nm-${isFull ? card.nameStyle || 'ink' : 'ink'}`, `tx-${card.textStyle || (isFull ? 'dark' : 'parch')}`,
-    glass || white ? 'dd-darkname' : '', white ? 'dd-white' : ''].filter(Boolean).join(' ');
+    glass || white ? 'dd-darkname' : '', white ? 'dd-white' : '', multi ? 'dd-multi' : ''].filter(Boolean).join(' ');
   const s = v => String(v == null ? '' : v);
   const title = scNameCase(s(card.cardTitle).trim()) + (border === 'prism' && s(card.cardTitle).trim() && !s(card.cardTitle).includes('♢') ? ' ♢' : '');
   const subt = '';   // o título/subtítulo saiu da carta (dezembro de 2026): a faixa fica só para o nome, centralizado
@@ -278,7 +281,7 @@ function studioCardHTML(d, ov = {}) {
   const cls0 = cardClassShown(s(card.cardClass));
   const rules = s(card.rulesText).trim(), flavor = card.chkFlavor && s(card.flavorText).trim(), hp = s(card.hp).trim() || '0';
   return `<div class="lorcana-card border-${border} foil-${foil} ${cls}"
-    style="--ink-primary:${p1.primary};--ink-secondary:${p1.secondary};--ink-subbar:${p1.subbar};--ink-accent:${p1.accent};--ink-gradient:${grad};--ink-subbar-gradient:${sub};--body:${body};--strip:${strip};--dk:${dk}">
+    style="--ink-primary:${p1.primary};--ink-secondary:${p1.secondary};--ink-subbar:${p1.subbar};--ink-accent:${p1.accent};--ink-gradient:${grad};--ink-subbar-gradient:${sub};--body:${body};--strip:${strip};--dk:${dk}${multi ? `;--wide:${wide}` : ''}">
     <div class="card-outer-frame"></div>
     <div class="ereader-dotcode-bars"><div class="ereader-strip-left"></div><div class="ereader-strip-bottom"></div></div>
     <div class="foil-card-overlay"></div>
