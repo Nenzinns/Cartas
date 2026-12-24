@@ -599,7 +599,7 @@ function menuHTML(a, i, item) {
       const what = FX_GEN.includes(k) ? '' : cap1(FX_PLACES[k.split(':')[0]] ? STATUS[k.split(':')[1]].d : fxExplain(newFx(k), { ...a, kind: ok || a.kind }, item));
       return `<tr ${ok ? `data-act="edPut" data-i="${i}" data-fk="${k}"` : 'class="off"'}><td><button type="button" ${ok ? '' : 'disabled'}>${st ? st.ic + ' ' : ''}${esc(ph)}</button></td><td>${esc(what)}</td></tr>`; });
     return l.length ? `<details data-grp="${esc(g)}" ${(ED.grp || ['Dano e cura', 'No alvo']).includes(g) ? 'open' : ''}><summary>${g} <small>${l.length}</small></summary><table class="ff-fxt">${rows.join('')}</table></details>` : ''; }).join('');
-  return `<p class="ff-hint">Toque num efeito para pôr no texto, onde está o cursor. Dano, Vida e escudo são só o número: “aplica −6 de Vida por 3 turnos”, “concede +3 de escudo por 2 turnos”. “+3 de Vida” sem turnos é a cura na hora. Nos outros, os turnos só aparecem quando não são ${STD_T}.${off ? ' Apagados: não cabem nesta área ou não combinam com o que a habilidade já faz.' : ''}</p>
+  return `<p class="ff-hint">Toque num efeito para pôr no texto, onde está o cursor. Dano, Vida e escudo são só o número: “aplica −6 de Vida por 3 turnos”, “concede +3 de escudo por 2 turnos”. “+3 de Vida” sem turnos é a cura na hora. Nos outros, os turnos só aparecem quando não são ${STD_T}.${off ? ' Apagados: não cabem nesta área ou não combinam com o que a habilidade já faz.' + (a.area === 'none' ? '' : a.kind === 'support' ? ' Para dano e efeitos negativos, mude o Alvo para Inimigos.' : ' Para cura e efeitos no aliado, mude o Alvo para Aliados.') : ''}</p>
     <details data-grp="Condicional" ${(ED.grp || []).includes('Condicional') ? 'open' : ''}><summary>Condicional <small>Se…</small></summary>${condHTML(a, i, item)}</details>${body}`;
 }
 const FX_GEN = ['DANO', 'CURA', 'MOEDA'];
@@ -635,6 +635,7 @@ function putFx(i, a, k, item, live) {
 // só o que depende do texto muda na tela: refazer o formulário tiraria o cursor do lugar
 function skillRefresh(i, el = document) {
   const a = abilAt(i), item = i === 'u', r = el.querySelector(`[data-read="${i}"]`), m = el.querySelector(`[data-menub="${i}"]`);
+  const w = el.querySelector(`[data-mira="${i}"]`); if (w) w.innerHTML = miraHTML(a, i);   // o texto também pode trocar a mira
   if (r) r.innerHTML = readHTML(a, i, item); if (m) m.innerHTML = menuHTML(a, i, item);
 }
 /* o grau é escolhido no Editor (botões Grau); só sobe sozinho quando um efeito exige um grau mínimo (grauRule) */
@@ -650,6 +651,18 @@ function grauHTML(a, i) {
 function costHTML(a) {
   let cost = 0; try { const c = customToCard({ ...ED.def, abil: [a], pass: [] }); cost = Math.round(HP_BASE(starOf(c)) - hpRule({ ...c, mov: 1 }).hp); } catch (e) { /* carta incompleta */ }
   return `<p class="ff-hint">${cost < 0 ? `Devolve ${-cost}` : `Desconta ${cost}`} de Vida (só a habilidade mais cara da carta conta).${a.kind !== 'support' && a.area !== 'none' ? ` Dano base do grau: ${dmgBase('single', a.lvl)} (sem custo); cada 3 de dano acima dele tiram 1 de Vida.` : a.kind === 'support' ? ` Cura base: ${CURE_BASE}. Cada 1 de cura tira ${HP_CURE} de Vida.` : ''} Alcance: meia distância −${HP_DIST.mid}, distância −${HP_DIST.ranged}. Área: perfuração e linha de frente −${HP_AREA.line}, todos −${HP_AREA.all}. Bônus (±${STATUS.furia.pow}): cada 3 tiram 1 de Vida.</p>`;
+}
+// quem a habilidade mira: inimigos (dano e efeitos negativos) ou aliados (cura e efeitos positivos)
+const miraHTML = (a, i) => [['attack', 'Inimigos', 'dano e efeitos negativos'], ['support', 'Aliados', 'cura e efeitos positivos']]
+  .map(([k, n, h]) => `<button type="button" class="${(a.kind === 'support') === (k === 'support') ? 'on' : ''}" data-act="edMira" data-i="${i}" data-v="${k}">${n}<small>${h}</small></button>`).join('');
+/* troca a mira: os efeitos positivos em si passam para o aliado (e o contrário), sai o que não cabe, e o dano dá lugar à cura (ou o
+   contrário) quando não sobra efeito nenhum. O texto é escrito de novo. Devolve quantos efeitos saíram. */
+function setMira(a, kind, item) {
+  toFxs(a, item); const n = a.fxs.length, sup = kind === 'support', [from, to] = sup ? ['self:', 'aid:'] : ['aid:', 'self:'];
+  a.kind = kind; a.fxs = a.fxs.map(e => (e.k.startsWith(from) && FX_LIST.includes(to + e.k.slice(from.length)) ? { ...e, k: to + e.k.slice(from.length) } : e)).filter(e => fxFits(e.k, kind, a.area, item, e));
+  a.dmg = sup ? 0 : dmgBase(a.area, a.lvl, a.range, edRace()) || DMG_MIN; a.mend = sup && !a.fxs.length ? HP_MIN : 0;
+  a.note = ''; a.txt = ''; a.txt = txtTemplate(a, item);
+  return n - a.fxs.length;
 }
 // uma habilidade de personagem (i = posição) ou o efeito de um item (i = 'u': sem nome, nível nem alcance; pode ser sem alvo)
 function abilityHTML(a, i, n) {
@@ -667,6 +680,8 @@ function abilityHTML(a, i, n) {
     <div class="ff-seg ff-areas">${RANGES.map(r => btn('range', r, `${areaHTML('single', r, true)}<small>${REACH_NAMES[r]}</small>`)).join('')}</div>`}
     <small class="ff-lbl">Área</small>
     <div class="ff-seg ff-areas">${(item ? [...AREA_ORDER, 'none'] : AREA_ORDER).map(ar => btn('area', ar, `${areaHTML(ar, 'melee', true)}<small>${ar === 'none' ? 'Sem alvo' : AREAS[ar].n}</small>`)).join('')}</div>
+    ${a.area === 'none' ? '' : `<small class="ff-lbl">Alvo</small>
+    <div class="ff-seg" data-mira="${i}">${miraHTML(a, i)}</div>`}
     ${txtHTML(a, i, item)}
     ${item ? '' : `<div data-cost="${i}">${costHTML(a)}</div>`}</div>`;
 }
@@ -1549,6 +1564,11 @@ Object.assign(ACT, {
     else if (a.fxs) { const n = a.fxs.length; let j = 0; remapTxt(a, a.fxs.map(e => (fxFits(e.k, a.kind, a.area, item, e) ? j++ : -1))); a.fxs = a.fxs.filter(e => fxFits(e.k, a.kind, a.area, item, e)); if (a.fxs.length < n) toast('Saíram os efeitos que não cabem nesta mira ou área (Ctrl+Z desfaz)'); }
     if (!item) setGrau(a);
     edChanged(true); },
+  edMira: d => { if (d.i !== 'u' && !ED.def.abil[+d.i]) return; const a = abilAt(d.i), item = d.i === 'u'; if ((a.kind === 'support') === (d.v === 'support')) return;
+    edSnap('mira', false); ED.caret = null; const out = setMira(a, d.v, item), g = d.v === 'support' ? 'No aliado' : 'No alvo';
+    ED.grp = [...new Set([...(ED.grp || ['Dano e cura', 'No alvo']), g])];   // o menu ☰ já abre no grupo que passou a valer
+    if (!item) setGrau(a); edChanged(true);
+    if (out) toast(`${out === 1 ? 'Saiu 1 efeito que não cabe' : `Saíram ${out} efeitos que não cabem`} neste alvo (Ctrl+Z desfaz)`); },
   edLvl: d => { const a = ED.def.abil[+d.i]; if (!a) return; edSnap('grau', false); const b0 = dmgBase(a.area, a.lvl); a.lvl = Math.max(+d.v, grauRule(a)); setGrau(a);
     if (a.kind !== 'support' && +a.dmg === b0) a.dmg = dmgBase(a.area, a.lvl);   // dano no padrão do grau antigo: vai para o do grau novo
     edChanged(true); },
