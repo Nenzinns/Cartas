@@ -75,7 +75,7 @@ async function pvpEnter(id) {
     pvpClock();
     if (!moves.length) battleOpening();   // partida nova: avisa quem começa
     // contra bot, na vez dele (ele começa, ou alguma jogada dele não foi gravada): pede ao servidor para jogar
-    if (row.bot_diff && (row.waiting_for || []).includes('op')) SB.functions.invoke('pvp-move', { body: { match_id: id, bot: true } }).catch(() => {});
+    if (row.bot_diff && (row.waiting_for || []).includes('op')) SB.functions.invoke('pvp-move', { body: { match_id: id, bot: true } }).then(pvpCatchUp).catch(() => {});
   } catch (e) { toast(pvpErr(e)); }
 }
 // tempo real: novas jogadas e mudanças na partida
@@ -83,6 +83,8 @@ function pvpListen(id) {
   PVP.chan = SB.channel('match-' + id)
     .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'match_moves', filter: `match_id=eq.${id}` }, p => pvpOnMove(p.new))
     .subscribe(s => { if (s === 'SUBSCRIBED') pvpCatchUp(); });
+  // o tempo real pode perder jogadas (as primeiras do bot saem antes de ele estar ligado de verdade): confere no servidor também
+  clearInterval(PVP.poll); PVP.poll = setInterval(() => { if (current === 'battleScr') pvpCatchUp(); }, 4000);
 }
 function pvpStop() {
   if (PVP.chan) { try { SB.removeChannel(PVP.chan); } catch (e) {} PVP.chan = null; }
@@ -146,7 +148,7 @@ function pvpSend(move) {
   const id = PVP.id;
   PVP.sendQ = PVP.sendQ.then(async () => {
     for (let tries = 0; tries < 4; tries++) {
-      try { await pvpPost(id, move); return; }
+      try { await pvpPost(id, move); if (PVP.id === id) pvpCatchUp(); return; }   // contra bot, a resposta dele já está gravada
       catch (e) {
         if (/fora_de_ordem/.test(e.message) && tries < 3) { await sleep(300 + 300 * tries); continue; } // outra jogada entrou antes: tenta de novo
         pvpResync(e.why ? `O servidor recusou a jogada: ${e.why}` : pvpErr(e)); return;
