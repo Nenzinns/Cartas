@@ -273,6 +273,9 @@ function studioCardHTML(d, ov = {}) {
   // o Elemento não faz mais parte da carta (ver cardClassShown): a faixa mostra só Raça • Classe
   const cls0 = cardClassShown(s(card.cardClass));
   const rules = s(card.rulesText).trim(), flavor = card.chkFlavor && s(card.flavorText).trim(), hp = s(card.hp).trim() || '0';
+  const line = `<svg class="flavor-divider" viewBox="0 0 320 12"><line x1="0" y1="6" x2="22" y2="6" stroke="#6e5a3b" stroke-width="1"/><polygon points="22,6 32,2 42,6 32,10" fill="none" stroke="#6e5a3b" stroke-width="1"/><polygon points="42,6 49,3.5 56,6 49,8.5" fill="none" stroke="#6e5a3b" stroke-width="1"/><line x1="56" y1="6" x2="315" y2="6" stroke="#6e5a3b" stroke-width="1"/></svg>`;
+  // História: a lore vem primeiro, depois a missão (ou o pré-requisito) e o que ela dá
+  const tale = flavor && /^História/.test(cls0) ? `<div class="flavor-content">${esc(flavor)}</div>${rules ? line : ''}` : '';
   return `<div class="lorcana-card border-${border} foil-${foil} ${cls}"
     style="--ink-primary:${p1.primary};--ink-secondary:${p1.secondary};--ink-subbar:${p1.subbar};--ink-accent:${p1.accent};--ink-gradient:${grad};--ink-subbar-gradient:${sub};--body:${body};--strip:${strip};--dk:${dk}${multi ? `;--wide:${wide}` : ''}">
     <div class="card-outer-frame"></div>
@@ -287,9 +290,8 @@ function studioCardHTML(d, ov = {}) {
       ${card.mov ? `<div class="dd-marks">${scFootSVG(+card.mov, p1)}</div>` : ''}
       ${cls0 ? `<div class="classification-bar${card.mov ? ' has-foot' : ''}"><div class="classification-label">${esc(cls0)}</div></div>` : ''}
       ${rules || flavor ? `<div class="parchment-box"><div class="text-fit-wrapper">
-        ${rules ? `<div class="rules-content">${scRules(card.rulesText)}</div>` : ''}
-        ${flavor ? `<svg class="flavor-divider" viewBox="0 0 320 12"><line x1="0" y1="6" x2="22" y2="6" stroke="#6e5a3b" stroke-width="1"/><polygon points="22,6 32,2 42,6 32,10" fill="none" stroke="#6e5a3b" stroke-width="1"/><polygon points="42,6 49,3.5 56,6 49,8.5" fill="none" stroke="#6e5a3b" stroke-width="1"/><line x1="56" y1="6" x2="315" y2="6" stroke="#6e5a3b" stroke-width="1"/></svg>` : ''}
-        ${flavor ? `<div class="flavor-content">${esc(flavor)}</div>` : ''}
+        ${tale}${rules ? `<div class="rules-content">${scRules(card.rulesText)}</div>` : ''}
+        ${flavor && !tale ? `${line}<div class="flavor-content">${esc(flavor)}</div>` : ''}
       </div></div>` : ''}
     </div>
     ${card.star ? scStarsHTML(+card.star) : ''}
