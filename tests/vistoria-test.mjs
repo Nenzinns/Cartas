@@ -16,7 +16,7 @@ create publication supabase_realtime;
 `);
 const load = f => db.exec(fs.readFileSync(sqlFile(f), 'utf8'));
 for (const f of ('schema economy catalog cards pvp pvp-server missions pvp-timer pvp-grants dev-content matchmaking ranking social open-packs wonder missions-more '
-  + 'bots-2026-12 ranking-faixas-2026-12 ranking-premios-2026-12 ranking-premios-abrir-2026-12 economia-taxas-energia-2026-12 ranking-zero-2026-12 perfil-medalhas-2026-12 troca-desafio-livre-2026-12 vistoria-2026-12 vistoria-2026-12').split(' ')) {
+  + 'bots-2026-12 ranking-faixas-2026-12 ranking-premios-2026-12 ranking-premios-abrir-2026-12 economia-taxas-energia-2026-12 ranking-zero-2026-12 perfil-medalhas-2026-12 troca-desafio-livre-2026-12 vistoria-2026-12 vistoria-2026-12 ranking-pontos-sinal-2026-12 bots-perfil-2026-12 bots-perfil-2026-12').split(' ')) {
   try { await load(f); } catch (e) { console.log('ERRO ao carregar', f, e.message); process.exit(1); }
 }
 const fails = []; const ok = (name, cond, info) => { if (!cond) fails.push(name + ' ' + JSON.stringify(info ?? '')); };
@@ -64,6 +64,19 @@ r = await call(C, `select public.pvp_queue_bot($1)`, [q.id]); ok('bot sem cartas
 await db.query(`update public.bots set deck = $1`, [JSON.stringify([cr, 'sumiu', cr])]);
 r = await call(C, `select public.pvp_queue_bot($1)`, [q.id]); ok('bot com cartas', r.matched, r);
 ok('só cartas que existem', (await db.query(`select p2_deck from public.matches where id = $1`, [q.id])).rows[0].p2_deck.join() === [cr, cr].join());
+
+// perfil do bot: os campos de um jogador; desafio: aceita na hora, amistoso (EXP sim, Ranking não); a Fila continua valendo pontos
+const bot = (await db.query(`select id from public.bots where name = 'Robo'`)).rows[0].id, botRow = async () => (await db.query(`select rating, rank_w, rank_l from public.bots where id = $1`, [bot])).rows[0];
+r = await call(C, `select public.player_profile($1)`, [bot]); ok('perfil do bot', r.rel === 'bot' && r.level >= 1 && r.unique === 1 && r.highlights.join() === cr && r.online && Array.isArray(r.medals) && 'packs' in r && 'wins' in r, r);
+const fim = async (id, w) => { await db.query(`update public.matches set status = 'over', winner = $2 where id = $1`, [id, w]); return call(null, `select public.pvp_reward($1)`, [id]); };
+await col(C, { [cr]: 3 });
+r = await call(C, `select public.friend_challenge($1, 'Caio', $2::jsonb)`, [bot, JSON.stringify([cr])]); ok('bot aceita o desafio', r.matched && r.id, r);
+const ch = (await db.query(`select * from public.matches where id = $1`, [r.id])).rows[0];
+ok('partida do desafio', ch.status === 'playing' && ch.bot === bot && ch.bot_diff && !ch.public_queue && ch.p2_deck.length === 2 && ch.waiting_for.length === 1 && ch.p2 === null, ch);
+const c0 = await row(C), b0 = await botRow(); r = await fim(ch.id, 'me'); const c1 = await row(C), b1 = await botRow();
+ok('desafio: EXP sim, Ranking não', r.ok && c1.stats.battles === (c0.stats.battles || 0) + 1 && (c1.exp !== c0.exp || c1.level !== c0.level) && c1.rating === c0.rating && c1.rank_w === c0.rank_w && (c1.stats.ranked || 0) === (c0.stats.ranked || 0) && JSON.stringify(b0) === JSON.stringify(b1), [r, c0.stats, c1.stats, b0, b1]);
+r = await fim(q.id, 'me'); const c2 = await row(C); ok('Fila contra bot vale pontos', r.ok && c2.rank_w === c1.rank_w + 1 && c2.rating > c1.rating && c2.stats.ranked === 1, [r, c2.rating, c2.stats]);
+r = await call(A, `select public.friend_challenge($1, 'Ana', $2::jsonb)`, [B, JSON.stringify([cr])]); ok('desafio entre jogadores continua', r.id && !r.matched || /baralho|precisa/.test(r.ERR || ''), r);
 
 // prêmio com cartas e sem nenhuma carta no jogo
 r = await call(null, `select game.give_open($1, 7, 'pk', 1)`, [A]); ok('prêmio com pacote', r.ids.length === 5 && r.gold === 7, r);

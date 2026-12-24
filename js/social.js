@@ -22,6 +22,7 @@ function socialErr(e) {
     recado_invalido: 'O recado precisa ter de 1 a 200 letras.', devagar: 'Calma! Espere um pouco para mandar outro recado.',
     missao_incompleta: 'A missão da guilda ainda não foi completada.', ja_resgatada: 'Você já resgatou esta semana.',
     mesma_carta: 'Escolha cartas diferentes.', carta_invalida: 'Carta desconhecida.', raridade_diferente: 'As duas cartas precisam ter a mesma raridade.',
+    bot_sem_baralho: 'Este jogador não pode jogar agora.',
     sem_repetida: 'Você precisa ter essa carta repetida (fica com pelo menos 1).', amigo_sem_repetida: 'A outra pessoa não tem mais essa carta repetida.',
     muitas_ofertas: 'Você já tem 5 ofertas esperando resposta.', imagem_invalida: 'Imagem inválida ou grande demais.',
     recado_sumiu: 'Esse recado foi apagado.', anuncio_vazio: 'Coloque um preço ou escolha uma carta para trocar.',
@@ -130,20 +131,16 @@ async function personModal(p, { guild } = {}) {
   try { d = await sRpc('player_profile', { p_user: p.id }); } catch (e) { if (open()) { closeModal(); sFail(e); } return; }
   await needCards(d.highlights || []);
   if (!open()) return;   // fechou (ou abriu outro perfil) enquanto carregava
-  // bot da Fila: não tem conta, então só o que o Ranking mostra dele
-  if (d.rel === 'bot') { modal(`<div class="mod prof"><button class="mod-close" data-act="closeModal" aria-label="Fechar">${icon('close')}</button>
-    <div class="avatar" style="margin:0 auto 12px"><div class="av-ring" style="--p:0"></div><div class="av-img">${avatarOf(d.avatar_full)}</div></div>
-    <h3>${esc(d.name)}</h3>
-    <p style="text-align:center">${d.ranked ? `${tierHTML(d.gpos, d.n)} ${d.rating} pontos<br>` : ''}Vitórias: ${d.w} · Derrotas: ${d.l}</p></div>`); return; }
   SOC.prof = d;   // Trocar precisa do nome de quem está aberto (pode ser qualquer jogador)
   const lead = !inBattle && SOC.guild && SOC.guild.role === 'leader' && d.role && d.id !== myUid();
   // adicionar aos amigos: só o ícone com o + no canto; fica ao lado de Trocar e Desafiar, ou sozinho quando eles não aparecem
-  const addBtn = d.rel === 'none' ? `<button class="fr-add" data-act="socFrAdd" data-code="${esc(d.code)}" title="Adicionar aos amigos" aria-label="Adicionar aos amigos">${icon('people')}${icon('mais', 'fr-mais')}</button>` : '';
+  const bot = d.rel === 'bot';   // bot da Fila: o perfil é igual, mas ele recusa amizade e troca (o desafio, aceita)
+  const addBtn = d.rel === 'none' || bot ? `<button class="fr-add" ${bot ? 'data-act="socBotNo" data-k="amizade"' : `data-act="socFrAdd" data-code="${esc(d.code)}"`} title="Adicionar aos amigos" aria-label="Adicionar aos amigos">${icon('people')}${icon('mais', 'fr-mais')}</button>` : '';
   const inRow = !inBattle;
   const friendBtn = { none: inRow ? '' : addBtn,
     outgoing: '<button class="pill" disabled>Pedido de amizade enviado</button>',
     incoming: `<button class="btn-main" data-act="socFrYes" data-id="${d.id}">Aceitar amizade</button>`,
-    friend: '', me: '' }[d.rel] || '';
+    bot: inRow ? '' : addBtn, friend: '', me: '' }[d.rel] || '';
   modal(`<div class="mod prof"><button class="mod-close" data-act="closeModal" aria-label="Fechar">${icon('close')}</button>
     <div class="avatar" style="margin:0 auto 12px"><div class="av-ring" style="--p:${d.exp || 0}"></div><div class="av-img">${avatarOf(d.avatar_full)}</div></div>
     <h3>${esc(d.name)}</h3>
@@ -153,7 +150,7 @@ async function personModal(p, { guild } = {}) {
     <p class="av-lbl">Cartas de destaque</p>
     <div class="prof-hl">${(d.highlights || []).map(id => `<div data-act="zoom" data-id="${id}">${miniCard(id)}</div>`).join('') || '<p class="empty-msg">Nenhuma carta ainda.</p>'}</div>
     ${d.rel === 'me' ? '' : `<div class="pvp-btns">${friendBtn}
-      ${inBattle ? '' : `<div class="pvp-btns2 fr-row">${addBtn}<button class="fr-add" data-act="socTradeWith" data-id="${d.id}" title="Trocar cartas" aria-label="Trocar cartas">${icon('trade', 'tr-stk')}</button><button class="fr-add" data-act="socChallenge" data-id="${d.id}" title="Desafiar" aria-label="Desafiar">${icon('vs', 'vs-stk')}</button></div>`}
+      ${inBattle ? '' : `<div class="pvp-btns2 fr-row">${addBtn}<button class="fr-add" ${bot ? 'data-act="socBotNo" data-k="troca"' : `data-act="socTradeWith" data-id="${d.id}"`} title="Trocar cartas" aria-label="Trocar cartas">${icon('trade', 'tr-stk')}</button><button class="fr-add" data-act="socChallenge" data-id="${d.id}" title="Desafiar" aria-label="Desafiar">${icon('vs', 'vs-stk')}</button></div>`}
       ${lead ? `<div class="pvp-btns2"><button class="pill" data-act="socGTransfer" data-id="${d.id}">Tornar líder</button><button class="pill soc-red" data-act="socGKick" data-id="${d.id}">Remover da guilda</button></div>` : ''}
       ${d.rel === 'friend' && !inBattle ? `<button class="pill soc-red sm" style="align-self:center" data-act="socFrRemove" data-id="${d.id}">Desfazer amizade</button>` : ''}</div>`}</div>`);
 }
@@ -461,8 +458,11 @@ Object.assign(ACT, {
     const ids = pvpDeck();
     const why = deckProblem(ids); if (why) { toast(why); return; }
     closeModal();
-    try { const r = await sRpc('friend_challenge', { p_other: d.id, p_name: S.name, p_deck: ids }); toast('Desafio enviado!'); go('pvpWait', { id: r.id, code: r.code }); } catch (e) { sFail(e); }
+    try { const r = await sRpc('friend_challenge', { p_other: d.id, p_name: S.name, p_deck: ids });
+      if (r.matched) { toast(`${(SOC.prof && SOC.prof.name) || 'O jogador'} aceitou o desafio!`); pvpEnter(r.id); return; }   // bot: aceita na hora
+      toast('Desafio enviado!'); go('pvpWait', { id: r.id, code: r.code }); } catch (e) { sFail(e); }
   },
+  socBotNo: d => { const n = (SOC.prof && SOC.prof.name) || 'O jogador'; toast(d.k === 'troca' ? `${n} não quer trocar cartas agora` : `${n} recusou o pedido de amizade`); },
   socChYes: async d => {
     const ids = pvpDeck();
     const why = deckProblem(ids); if (why) { toast(why); return; }
