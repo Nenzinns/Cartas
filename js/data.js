@@ -51,6 +51,9 @@ function learnClass(cls) {
   const [r = '', c = ''] = String(cls || '').replace(/\{[^}]*\}/g, '').split(/\s*[•·|\/]\s*/);
   learnAxis(RACES, r); learnAxis(CLASSES, c);
 }
+// antes de ler uma lista de cartas: aprende todas as Raças e Classes, para o texto de uma carta que cita uma delas sair com o nome certo
+// (uma Missão lida antes dos Anões escreveria "Anao")
+const learnDefs = l => (l || []).forEach(d => { if (d && d.kind === 'criatura' && d.look) learnClass(d.look.cardClass); });
 // efeitos e ações de uma habilidade: um só ([chave, …]) ou uma lista deles (habilidades feitas de Traços)
 // porcentagens (Barreira, Refletir…). Nas cartas de antes o número era uma fração 1/n: de 1 a 9 ainda é lido assim (2 = 50%)
 const pct = n => (n > 9 ? n : Math.round(100 / Math.max(2, +n || 2)));

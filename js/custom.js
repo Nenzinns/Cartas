@@ -10,6 +10,7 @@ const CUSTOM_KEY = 'arcanum-custom-v1';
 let CUSTOM = [];
 try { CUSTOM = JSON.parse(localStorage.getItem(CUSTOM_KEY) || '[]'); } catch (e) { CUSTOM = []; }
 if (!Array.isArray(CUSTOM)) CUSTOM = [];
+learnDefs(CUSTOM);
 
 const newCardId = () => 'u_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 

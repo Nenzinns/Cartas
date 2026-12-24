@@ -237,6 +237,7 @@ async function loadOfficial() {
     const { data, error } = await withTimeout(SB.from('cards').select('id, def, active, updated_at').not('def', 'is', null), 10000);
     if (error) throw error;
     OFFICIAL.clear();
+    learnDefs((data || []).map(r => r.def));
     let stale = 0;
     (data || []).forEach(r => {
       OFFICIAL.set(r.id, r);
