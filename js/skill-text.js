@@ -130,7 +130,7 @@ function readSkill(a, text, item) {
   else if (hasM) bad.push({ t: mq, why: area === 'none' ? 'escolha uma Área: sem alvo, a cura não chega a ninguém' : item ? 'não combina com o dano ou com os efeitos no alvo' : 'num ataque, escreva "ganha +5 de Vida por 1 turno"' });
   // 4. os efeitos viram marcas
   const txt = bits.map((b, i) => { if (isS(b)) return b; if (b.junk) return raw.slice(b.at, b.end); if (b.coin) { coin = true; return '{moeda}'; }
-    if (!fxFits(b.e.k, kind, area, item, b.e)) { bad.push({ t: raw.slice(b.at, b.end), why: kind === 'attack' && area !== 'none' && /^(aid|bane):/.test(b.e.k) ? 'não combina com o dano: mude o Alvo para Aliados ou, para dar a quem ataca, escreva "ganha" ou "todos ganham"' : 'não vale com esta área ou com o resto da habilidade' }); return raw.slice(b.at, b.end); }
+    if (!fxFits(b.e.k, kind, area, item, b.e)) { bad.push({ t: raw.slice(b.at, b.end), why: 'não vale com esta área ou com o resto da habilidade' }); return raw.slice(b.at, b.end); }
     fxs.push(b.e); return `{efeito ${fxs.length}}`; }).join('');
   return { txt, kind, dmg, mend, coin, fxs: fixFxs(fxs), bad };
 }

@@ -46,7 +46,7 @@ Tudo num só lugar, dentro do jogo (sem programas à parte). O formulário segue
    quiser, com os efeitos **dentro dela** — "Causa 15 de dano e aplica Silenciado.". Mudar o texto muda o jogo.
    Estado: verbo (aplica = alvo, concede = aliado, ganha = este personagem, todos ganham) + nome + força + turnos + grupo: "aplica Envenenado −6 por 3 turnos (só Bestiais)". Sem força e sem turnos valem os padrões (`STATUS.pow` e 2 turnos, `STD_T`).
    O menu **☰ Efeitos**, logo abaixo, é a tabela de todos os efeitos: tocar num deles põe a frase onde está o cursor. Entre os dois, o Editor mostra o que entendeu
-   (quem recebe e, se quiser, só para qual Raça, Classe ou Elemento) e avisa do que não é um efeito. O **Alvo** (Inimigos ou Aliados) se escolhe nos botões acima do texto; escrever a frase também troca (cura e "concede" = aliados).
+   (quem recebe e, se quiser, só para qual Raça, Classe ou Elemento) e avisa do que não é um efeito. Se a habilidade mira inimigos ou aliados sai do próprio texto.
    Vale também para os itens. Quem lê e escreve a frase é `js/skill-text.js`; na carta o texto fica guardado com marcas
    (`txt`: "Causa {dano} de dano e {efeito 1}."). Na carta, a bolinha na faixa do nome é o nível, e ao lado vêm
    os símbolos do dano, da distância (o número de casas; sem ele, é corpo a corpo) e da área (sem ele, é alvo único); a passiva não tem símbolo. **＋ Passiva** adiciona uma habilidade passiva (`PASSIVES` em `js/data.js`):
